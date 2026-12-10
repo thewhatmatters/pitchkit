@@ -2,7 +2,7 @@
 
 Dated log of product decisions. The plan ([V1-PLAN-2026-12.md](./V1-PLAN-2026-12.md)) says what to build; this file says why. Newest entries at the bottom.
 
-Status key: **Decided** = Randy agreed. **Recommended** = proposed, awaiting Randy's yes. **Open** = still to answer.
+Status key: **Decided** = Randy agreed. **Recommended** = proposed, awaiting Randy's yes. **Default (Chief of Staff), Randy can override** = shown to Randy with "unless you say otherwise", no objection so far. **Open** = still to answer.
 
 ## 2026-12-10
 
@@ -29,5 +29,10 @@ Status key: **Decided** = Randy agreed. **Recommended** = proposed, awaiting Ran
 | 17 | **WhatMatters owns the Meta app and Business Verification**; M0 uses WhatMatters's documents. | Decided (Randy, 2026-12-10) | An existing registered business; no new entity needed before review. |
 | 18 | Run Product Designer's hand-made concierge test with 5 creators in parallel? | Open | Tests willingness to pay before Advanced Access. |
 | 19 | The public kit is built **fully on WMDS** to match the admin: the app's pinned WMDS version and its own `components/pattern-tokens.ts`. Three launch themes on one layout, chosen per kit by the creator: **Paper** (warm paper, Geist Serif intro, dark rates card), **Studio** (deep ink, Geist intro, amber rates card; the dark option for now), **Report** (flat white, Geist Mono intro, square ruled cards, one red accent). No separate dark version per theme yet. To ship, Studio and Report become WMDS themes beside light, soft and dark, and WMDS Chip must wrap at phone width. | Decided (Randy approved) | One design system for owner and public pages; themes give creators a choice without forking the layout; the Chip fix stops a long result label pushing the past-brands row sideways on phones. |
+| 20 | Stripe Checkout only for Pitchkit's own subscription (plan Q2). | Default (Chief of Staff), Randy can override | Never touches brand money, so it fits "no payments". |
+| 21 | Rates shown as a range, CPM table built from Aspire and Lumanu data, USD first (plan Q3). | Default (Chief of Staff), Randy can override | Published 2026 data, no invented numbers; a range is honest about uncertainty; US buyers first. |
+| 22 | Archived pitch links fall back to the plain kit, untracked (plan Q5). | Default (Chief of Staff), Randy can override | Old emails keep working without tracking a pitch the creator closed. |
+| 23 | Brand segmentation later, only as creator opt-in (plan Q7). | Default (Chief of Staff), Randy can override | Meta's terms forbid selling platform data (see 4). |
+| 24 | A Pitchkit support address before launch; until then randy@whatmatters.so (plan Q9). | Default (Chief of Staff), Randy can override | A product address on the kit footer, without blocking the build. |
 
 Research behind these: Researcher's *what creators want* (2026-12-10), X Scout's *X* and *asks* pulls (2026-12-10).
