@@ -87,6 +87,7 @@ async function ownerFromSnapshot(
     reach_series: snapshot.reach_series,
     audience: snapshot.audience,
     reach_follow_type: snapshot.reach_follow_type,
+    rate_card: snapshot.rate_card ?? null,
     ...snapshotKitProfile(snapshot),
   });
   if (!kit) {
@@ -126,6 +127,7 @@ export async function loadPublicKit(
     );
     return assemblePublicKit(user, excludeHiddenFromPublicKit(media), now, {
       ...(await resolveDemoKitProfile()),
+      rate_card: (await readGraphSnapshot(DEMO_USER_ID))?.rate_card ?? null,
     });
   }
 
@@ -144,6 +146,7 @@ export async function loadPublicKit(
     reach_series: snapshot.reach_series,
     audience: snapshot.audience,
     reach_follow_type: snapshot.reach_follow_type,
+    rate_card: snapshot.rate_card ?? null,
     ...snapshotKitProfile(snapshot),
   });
 }
@@ -176,6 +179,7 @@ export async function loadOwnerKit(
       reach_series: seedReachSeries,
       audience: EMPTY_AUDIENCE,
       ...(await resolveDemoKitProfile(access)),
+      rate_card: (await readGraphSnapshot(DEMO_USER_ID, access))?.rate_card ?? null,
     });
     if (!kit) {
       return null;

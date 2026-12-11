@@ -188,12 +188,14 @@ export function hasRates(rates: KitRates | null | undefined): rates is KitRates 
   return rates != null && rates.items.length > 0;
 }
 
-/** Stored kit details + the stored non-follower share → layout extras (rates come from M3). */
+/** Stored kit details, the stored non-follower share and the creator's public rates → layout extras. */
 export function kitExtrasFromStored(input: {
   details: KitDetails;
   nonFollowerReachPercent: number | null;
+  rates?: KitRates | null;
 }): KitExtras {
   return {
+    rates: input.rates ?? null,
     contactEmail: input.details.contact_email,
     topics: input.details.topics,
     city: input.details.city,

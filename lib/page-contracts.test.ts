@@ -173,7 +173,10 @@ describe("critical page contracts", () => {
     assert.match(ownerKit, /renderPostMenu=\{\(post, index\) => \(\s*<MoreMenu/);
     assert.match(ownerKit, /hideFromKit/);
     assert.match(ownerKit, /restoreToKit/);
-    assert.doesNotMatch(ownerKit, /Coming soon|label="Edit"|Swap post|bio|rates/);
+    assert.doesNotMatch(ownerKit, /Coming soon|label="Edit"|Swap post|bio/);
+    // Rates: the owner editor (suggestions owner-only); the preview gets only publicRates().
+    assert.match(ownerKit, /<RatesEditor/);
+    assert.match(ownerKit, /rates: publicRates\(rateCard\)/);
     assert.doesNotMatch(page, /KitInventory/);
   });
 

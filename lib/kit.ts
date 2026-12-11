@@ -1,6 +1,7 @@
 import type { RankedShare } from "./audience";
 import { engagementRate, typicalFromPosts } from "./engagement";
 import { nonFollowerReachPercent } from "./reach-follow-type";
+import { normalizeRateCard, type RateCard } from "./rate-card";
 import {
   EMPTY_KIT_DETAILS,
   EMPTY_KIT_PROFILE,
@@ -50,6 +51,8 @@ export type PublicKit = {
   details: KitDetails;
   /** Percent of reached accounts that don't follow (stored follow-type split), or null. */
   nonFollowerReachPercent: number | null;
+  /** The creator's stored rates, or null. Brands see only `publicRates(rate_card)`. */
+  rate_card: RateCard | null;
 };
 
 export type AssembleKitOptions = {
@@ -61,6 +64,7 @@ export type AssembleKitOptions = {
   theme?: PitchKitTheme;
   details?: KitDetails;
   reach_follow_type?: unknown;
+  rate_card?: RateCard | null;
 };
 
 /** Public kit reach well — always keep the Card. Chart only when plottable. */
@@ -182,6 +186,7 @@ export function assemblePublicKit(
     theme: options.theme ?? PITCHKIT_THEME_DEFAULT,
     details: options.details ?? { ...EMPTY_KIT_DETAILS, topics: [] },
     nonFollowerReachPercent: hasInsights ? nonFollowerReachPercent(options.reach_follow_type) : null,
+    rate_card: options.rate_card ? normalizeRateCard(options.rate_card) : null,
   };
 }
 

@@ -25,12 +25,15 @@ import {
   normalizePastBrands,
   normalizeKitDetails,
   normalizeTheme,
+  SEED_INTRO,
+  SEED_PAST_BRANDS,
   type KitDetails,
   type KitProfile,
   type PastBrand,
   type PitchKitTheme,
 } from "./kit-profile";
 import type { ReachFollowType } from "./reach-follow-type";
+import { normalizeRateCard, type RateCard } from "./rate-card";
 import type { ReachPoint } from "./reach-series";
 import type { Media, User } from "./schema";
 import { DEMO_HANDLE, seedOwnerMedia, seedReachSeries, seedUsers } from "./seed";
@@ -69,6 +72,8 @@ export type GraphSnapshot = {
   theme?: PitchKitTheme;
   /** Contact email, topics, city, reply note. Optional on disk — parse stays tolerant. */
   details?: KitDetails;
+  /** Creator rates (KV-only creators; SQL owners keep `rate_cards`). */
+  rate_card?: RateCard | null;
   /** Account reach by follow type (Insights `breakdown=follow_type`). Payload extra. */
   reach_follow_type?: ReachFollowType | null;
 };
@@ -183,6 +188,7 @@ function snapshotFromSql(
   media: Media[],
   extras: GraphPayloadExtras,
   sqlProfile: KitProfile | null,
+  rateCard: RateCard | null = null,
 ): GraphSnapshot {
   // SQL `kit_profile` is the SoT. KV extras only cover rows written before db/008.
   const profile =
@@ -198,6 +204,7 @@ function snapshotFromSql(
     past_brands: profile.past_brands,
     theme: profile.theme,
     details: profile.details,
+    ...(rateCard ? { rate_card: rateCard } : {}),
   };
 }
 
@@ -220,7 +227,9 @@ async function loadSqlSnapshot(
       profile = fromKv;
     }
   }
-  return snapshotFromSql(user, media, extras, profile);
+  // Missing `rate_cards` (pre-db/018) must not break the kit: no rates.
+  const rateCard = await sql.readRateCard(user.id).catch(() => null);
+  return snapshotFromSql(user, media, extras, profile, rateCard);
 }
 
 function hasProfileFields(value: {
@@ -338,6 +347,11 @@ async function writeSqlSnapshot(
         return false;
       }
     }
+    if (snapshot.rate_card !== undefined) {
+      if (!(await sql.replaceRateCard(snapshot.user.id, normalizeRateCard(snapshot.rate_card)))) {
+        return false;
+      }
+    }
     // Best effort: a missing `connections` table (pre-db/007) must not push
     // the kit to the KV fallback.
     await sql.upsertInstagramConnection(snapshot.user);
@@ -422,8 +436,10 @@ function mergeKitProfile(
     next.theme !== undefined ? next.theme : previous?.theme,
     next.details !== undefined ? next.details : previous?.details,
   );
+  const rateCard = next.rate_card !== undefined ? next.rate_card : previous?.rate_card;
   return {
     ...next,
+    ...(rateCard ? { rate_card: rateCard } : {}),
     intro: profile.intro,
     past_brands: profile.past_brands,
     theme: profile.theme,
@@ -684,3 +700,40 @@ export async function persistOwnerDisconnect(
   return writeGraphSnapshot(disconnectGraphSnapshot(snapshot, at), access);
 }
 
+
+/**
+ * Owner rates → SQL `rate_cards` when SQL owns the user; otherwise the KV Graph
+ * snapshot's `rate_card`. Demo without a snapshot has nothing to attach to.
+ */
+export async function persistOwnerRateCard(
+  session: { handle: string; userId: string },
+  card: RateCard,
+  access: HiddenKitAccess = "route",
+): Promise<boolean> {
+  const clean = normalizeRateCard(card);
+  try {
+    const sql = await resolveSqlStore(access);
+    if (sql && (await sql.findUserById(session.userId))) {
+      return sql.replaceRateCard(session.userId, clean);
+    }
+  } catch {
+    // SQL threw — fall through to the snapshot path (KV fallback).
+  }
+  const existing =
+    (await readGraphSnapshot(session.userId, access)) ??
+    (await readGraphSnapshotByHandle(session.handle, access));
+  if (existing) {
+    return writeGraphSnapshot({ ...existing, rate_card: clean }, access);
+  }
+  if (session.handle !== DEMO_HANDLE) {
+    return false;
+  }
+  // Demo: create the snapshot the same way the profile save does, then attach rates.
+  // Keep the demo's frozen intro and brands (what /k/demo shows before any snapshot).
+  const seedProfile: KitProfile = { ...EMPTY_KIT_PROFILE, intro: SEED_INTRO, past_brands: [...SEED_PAST_BRANDS] };
+  if (!(await persistOwnerKitProfile(session, seedProfile, access))) {
+    return false;
+  }
+  const created = await readGraphSnapshot(session.userId, access);
+  return created ? writeGraphSnapshot({ ...created, rate_card: clean }, access) : false;
+}

@@ -20,6 +20,7 @@ import {
   PATTERN_THEME_KIT_CLASS,
   PATTERN_THEME_PICKER_ROW_CLASS,
 } from "@/components/pattern-tokens";
+import { RatesEditor } from "@/components/rates-editor";
 import { ShareKitButton } from "@/components/share-kit-button";
 import {
   AlertDialog,
@@ -49,6 +50,7 @@ import {
 import type { KitAudience } from "@/lib/kit";
 import { kitExtrasFromStored, type FollowerHistoryPoint } from "@/lib/kit-layout";
 import { saveKitProfile } from "@/lib/kit-profile-client";
+import { publicRates, type RateCard } from "@/lib/rate-card";
 import {
   EMPTY_KIT_DETAILS,
   PITCHKIT_THEME_DEFAULT,
@@ -91,6 +93,7 @@ type OwnerPitchKitProps = {
   details?: KitDetails;
   nonFollowerReachPercent?: number | null;
   followerHistory?: readonly FollowerHistoryPoint[];
+  rateCard?: RateCard | null;
 };
 
 /**
@@ -117,7 +120,9 @@ export function OwnerPitchKit({
   details: detailsProp = EMPTY_KIT_DETAILS,
   nonFollowerReachPercent = null,
   followerHistory = [],
+  rateCard: rateCardProp = null,
 }: OwnerPitchKitProps) {
+  const [rateCard, setRateCard] = useState<RateCard | null>(rateCardProp);
   const [postNotice, setPostNotice] = useState<string | null>(null);
   const [pendingHidePostId, setPendingHidePostId] = useState<string | null>(null);
   const [intro, setIntro] = useState(introProp ?? "");
@@ -355,6 +360,8 @@ export function OwnerPitchKit({
         </Card.Body>
       </Card>
 
+      <RatesEditor card={rateCard} posts={posts} onSaved={setRateCard} />
+
       <OwnerPastBrands brands={brands} onBrandsChange={handleBrandsChange} />
 
       <section aria-labelledby="kit-preview" className="col-span-full flex min-w-0 flex-col gap-3">
@@ -380,7 +387,7 @@ export function OwnerPitchKit({
             pastBrands={brands}
             theme={savedTheme}
             followerHistory={followerHistory}
-            extras={kitExtrasFromStored({ details, nonFollowerReachPercent })}
+            extras={kitExtrasFromStored({ details, nonFollowerReachPercent, rates: publicRates(rateCard) })}
             postNotice={postNotice}
             renderPostMenu={(post, index) => (
               <MoreMenu

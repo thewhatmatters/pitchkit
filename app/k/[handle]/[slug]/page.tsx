@@ -10,6 +10,7 @@ import { SupportFooter } from "@/components/support-footer";
 import { kitPath } from "@/lib/kit";
 import { kitExtrasFromStored } from "@/lib/kit-layout";
 import { PITCHKIT_WMDS_THEME } from "@/lib/kit-profile";
+import { publicRates } from "@/lib/rate-card";
 import { loadKitFollowerHistory } from "@/lib/owner-history-load";
 import { formatValidUntil, loadPitchPage, pitchTitle } from "@/lib/pitch-page";
 import { pitchPath } from "@/lib/pitches";
@@ -78,7 +79,7 @@ export default async function PitchPage({ params }: PitchPageProps) {
           pastBrands={kit.past_brands}
           theme={kit.theme}
           followerHistory={followerHistory}
-          extras={kitExtrasFromStored(kit)}
+          extras={kitExtrasFromStored({ ...kit, rates: publicRates(kit.rate_card) })}
           pitch={
             pitch
               ? {

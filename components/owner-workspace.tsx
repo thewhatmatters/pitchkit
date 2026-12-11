@@ -19,6 +19,7 @@ import type { KitAudience } from "@/lib/kit";
 import type { PitchSummary } from "@/lib/pitch-views";
 import { followerHistoryPoints } from "@/lib/kit-layout";
 import type { KitDetails, PastBrand, PitchKitTheme } from "@/lib/kit-profile";
+import type { RateCard } from "@/lib/rate-card";
 import type { ReachPoint } from "@/lib/reach-series";
 import type { Media, User } from "@/lib/schema";
 
@@ -36,6 +37,7 @@ type OwnerWorkspaceProps = {
   pastBrands?: readonly PastBrand[];
   details?: KitDetails;
   nonFollowerReachPercent?: number | null;
+  rateCard?: RateCard | null;
   theme?: PitchKitTheme;
   gridReady: boolean;
   retrieving?: boolean;
@@ -67,6 +69,7 @@ export function OwnerWorkspace({
   theme,
   details,
   nonFollowerReachPercent = null,
+  rateCard = null,
   gridReady,
   retrieving = false,
   defaultMenuOpen = false,
@@ -112,6 +115,7 @@ export function OwnerWorkspace({
               pastBrands={pastBrands}
               theme={theme}
               details={details}
+              rateCard={rateCard}
               nonFollowerReachPercent={nonFollowerReachPercent}
               followerHistory={followerHistoryPoints(
                 history.months.map((m) => ({ month: m.month, followersEnd: m.followersEnd, partial: m.partial })),

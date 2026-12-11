@@ -8,6 +8,7 @@ import type { HiddenKitAccess } from "./hidden-kit-kv";
 import { readHyperdriveBinding, resolveHasHyperdrive } from "./hyperdrive";
 import { createPostgresExecutor, type SqlExecutor, type SqlQueryRow } from "./postgres";
 import { kitProfileFromUnknown, type KitProfile } from "./kit-profile";
+import { normalizeRateCard, type RateCard } from "./rate-card";
 import type { Media, MediaType, User } from "./schema";
 
 const UUID_RE =
@@ -35,6 +36,10 @@ export type SqlStore = {
   readKitProfile(userId: string): Promise<KitProfile | null>;
   /** Upsert `kit_profile`. Never throws; `false` = write failed. */
   upsertKitProfile(userId: string, profile: KitProfile): Promise<boolean>;
+  /** `rate_cards` rows as one card. Null when the creator has none. */
+  readRateCard(userId: string): Promise<RateCard | null>;
+  /** Replace the creator's `rate_cards` rows. Never throws; `false` = write failed. */
+  replaceRateCard(userId: string, card: RateCard): Promise<boolean>;
   /**
    * Instagram `connections` row from the user's Instagram columns, so every
    * creator written through writeGraphSnapshot (legacy login, KV move,
@@ -49,6 +54,7 @@ export type SqlStore = {
  * table must be added here — `schema-sql.test.ts` fails otherwise.
  */
 export const CREATOR_TABLES = [
+  "rate_cards",
   "pitch_views",
   "pitches",
   "account_audience",
@@ -314,6 +320,21 @@ ON CONFLICT (user_id) DO UPDATE SET
   updated_at = now()
 `.trim();
 
+export const SELECT_RATE_CARDS_SQL = `
+SELECT deliverable, suggested_low, suggested_high, model_version, inputs, price, currency,
+  usage_lines, whitelisting_monthly, valid_days, visible, updated_at
+FROM rate_cards
+WHERE user_id = $1
+`.trim();
+
+export const DELETE_RATE_CARDS_SQL = `DELETE FROM rate_cards WHERE user_id = $1`;
+
+export const INSERT_RATE_CARD_SQL = `
+INSERT INTO rate_cards (user_id, deliverable, suggested_low, suggested_high, model_version, inputs, price,
+  currency, usage_lines, whitelisting_monthly, valid_days, visible, updated_at)
+VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9::jsonb, $10, $11, $12, $13::timestamptz)
+`.trim();
+
 export const UPDATE_CONTACT_EMAIL_SQL = `UPDATE users SET contact_email = $2 WHERE id = $1`;
 
 export const DELETE_USER_SQL = `
@@ -480,6 +501,50 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
       });
     },
 
+    async readRateCard(userId) {
+      const rows = await executor.query(SELECT_RATE_CARDS_SQL, [userId]);
+      if (rows.length === 0) {
+        return null;
+      }
+      const parse = (v: unknown) => (typeof v === "string" ? safeJson(v) : v);
+      const first = rows[0]!;
+      const stamp = (v: unknown) => (v instanceof Date ? v.toISOString() : typeof v === "string" ? v : null);
+      return normalizeRateCard({
+        rows: rows.map((row) => ({ ...row, inputs: parse(row.inputs) })),
+        usage_lines: parse(first.usage_lines),
+        whitelisting_monthly: first.whitelisting_monthly,
+        valid_days: first.valid_days,
+        updated_at: rows.map((row) => stamp(row.updated_at)).filter(Boolean).sort().pop() ?? null,
+      });
+    },
+
+    async replaceRateCard(userId, card) {
+      try {
+        const clean = normalizeRateCard(card);
+        await executor.query(DELETE_RATE_CARDS_SQL, [userId]);
+        for (const row of clean.rows) {
+          await executor.query(INSERT_RATE_CARD_SQL, [
+            userId,
+            row.deliverable,
+            row.suggested_low,
+            row.suggested_high,
+            row.model_version,
+            row.inputs ? JSON.stringify(row.inputs) : null,
+            row.price,
+            clean.currency,
+            JSON.stringify(clean.usage_lines),
+            clean.whitelisting_monthly,
+            clean.valid_days,
+            row.visible,
+            clean.updated_at ?? new Date().toISOString(),
+          ]);
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
     async upsertInstagramConnection(user) {
       try {
         await executor.query(UPSERT_INSTAGRAM_CONNECTION_SQL, [
@@ -550,6 +615,7 @@ export function createMemorySqlStore(
   const users = new Map<string, User>();
   const media = new Map<string, Media>();
   const kitProfiles = new Map<string, KitProfile>();
+  const rateCards = new Map<string, RateCard>();
   /** Opaque rows for tables without a store API yet (connections, daily, monthly). */
   const other = new Map<CreatorTable, string[]>();
 
@@ -656,6 +722,7 @@ export function createMemorySqlStore(
         }
       }
       kitProfiles.delete(userId);
+      rateCards.delete(userId);
       for (const [table, ids] of other) {
         other.set(
           table,
@@ -680,6 +747,16 @@ export function createMemorySqlStore(
       return true;
     },
 
+    async readRateCard(userId) {
+      const card = rateCards.get(userId);
+      return card && card.rows.length > 0 ? normalizeRateCard(JSON.parse(JSON.stringify(card))) : null;
+    },
+
+    async replaceRateCard(userId, card) {
+      rateCards.set(userId, normalizeRateCard(JSON.parse(JSON.stringify(card))));
+      return true;
+    },
+
     async upsertInstagramConnection(user) {
       const rows = (other.get("connections") ?? []).filter((id) => id !== user.id);
       other.set("connections", [...rows, user.id]);
@@ -693,6 +770,7 @@ export function createMemorySqlStore(
         users: users.has(userId) ? 1 : 0,
         media: [...media.values()].filter((row) => row.user_id === userId).length,
         kit_profile: kitProfiles.has(userId) ? 1 : 0,
+        rate_cards: rateCards.get(userId)?.rows.length ?? 0,
         connections: count("connections"),
         account_audience: count("account_audience"),
         account_daily: count("account_daily"),

@@ -8,6 +8,7 @@ import { hasLiveAuthSecrets, readSecrets } from "@/lib/env";
 import { assemblePublicKit, kitPath } from "@/lib/kit";
 import { followerHistoryPoints, kitExtrasFromStored } from "@/lib/kit-layout";
 import { PITCHKIT_WMDS_THEME } from "@/lib/kit-profile";
+import { publicRates } from "@/lib/rate-card";
 import {
   parseKitSample,
   SAMPLE_AUDIENCE,
@@ -68,6 +69,7 @@ export default async function KitPage({ params, searchParams }: KitPageProps) {
     ? (assemblePublicKit(loaded.user, seedOwnerMedia, now, { intro: loaded.intro, theme: loaded.theme }) ?? loaded)
     : loaded;
   const theme = sample?.theme ?? kit.theme;
+  const storedRates = publicRates(loaded.rate_card, now);
   const followerHistory = sample
     ? followerHistoryPoints(sampleFollowerMonths(now))
     : await loadKitFollowerHistory(kit.user.id);
@@ -89,8 +91,12 @@ export default async function KitPage({ params, searchParams }: KitPageProps) {
           followerHistory={followerHistory}
           extras={
             sample
-              ? { ...SAMPLE_EXTRAS, ...(sample.mode === "pitch" ? { rates: SAMPLE_QUOTE } : {}) }
-              : kitExtrasFromStored(kit)
+              ? {
+                  ...SAMPLE_EXTRAS,
+                  // Stored rates win over the sample ones once the demo owner saves some.
+                  rates: storedRates ?? (sample.mode === "pitch" ? SAMPLE_QUOTE : SAMPLE_EXTRAS.rates),
+                }
+              : kitExtrasFromStored({ ...kit, rates: storedRates })
           }
           pitch={sample?.mode === "pitch" ? SAMPLE_PITCH : null}
           showCreateBand={session == null}
