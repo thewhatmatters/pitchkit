@@ -125,6 +125,46 @@ describe("email sign-in (Supabase Auth OTP)", () => {
     assert.equal(normalizeEmail("nope"), null);
     assert.equal(normalizeOtpCode("123-456"), "123456");
     assert.equal(normalizeOtpCode("12345"), null);
+    // Supabase Email OTP length is a dashboard setting; accept 6–8 digits.
+    assert.equal(normalizeOtpCode("1234 5678"), "12345678");
+    assert.equal(normalizeOtpCode("1234567"), "1234567");
+    assert.equal(normalizeOtpCode("123456789"), null);
+    assert.equal(normalizeOtpCode("12a456"), null);
+  });
+
+  it("an 8-digit code is sent to Supabase verify", async () => {
+    const calls: Call[] = [];
+    setEmailFetchForTests(supabaseFetch(calls));
+    const response = await handleEmailVerify(
+      form("/auth/email/verify", { code: "1234 5678" }, `${EMAIL_PENDING_COOKIE}=creator%40example.com`),
+    );
+    assert.equal(response.headers.get("location"), "http://localhost/");
+    const verify = calls.find((c) => c.url.endsWith("/auth/v1/verify"));
+    assert.equal(verify?.body.token, "12345678");
+  });
+
+  it("a failed verify logs route + Supabase status + error code only (no code, token hash, or email)", async () => {
+    const lines: string[] = [];
+    const original = console.warn;
+    console.warn = (...args: unknown[]) => lines.push(args.map(String).join(" "));
+    try {
+      setEmailFetchForTests(async () =>
+        new Response(JSON.stringify({ code: 403, error_code: "otp_expired", msg: "Token has expired or is invalid" }), {
+          status: 403,
+        }),
+      );
+      await handleEmailVerify(form("/auth/email/verify", { code: "654321" }, `${EMAIL_PENDING_COOKIE}=secret%40example.com`));
+      await handleEmailConfirm(
+        form("/auth/email/confirm", { token_hash: "hashvalue123456" }, `${EMAIL_PENDING_COOKIE}=secret%40example.com`),
+      );
+    } finally {
+      console.warn = original;
+    }
+    assert.deepEqual(lines, [
+      'pitchkit.email_verify_failed {"route":"/auth/email/verify","status":403,"error_code":"otp_expired"}',
+      'pitchkit.email_verify_failed {"route":"/auth/email/confirm","status":403,"error_code":"otp_expired"}',
+    ]);
+    for (const line of lines) assert.doesNotMatch(line, /654321|hashvalue|secret|example\.com/);
   });
 
   it("is off without Supabase config or SQL", async () => {
