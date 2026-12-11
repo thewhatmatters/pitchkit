@@ -74,6 +74,22 @@ export function formatDayRange(from: string, to: string): string {
   return `${fmt(from)} – ${fmt(to)}`;
 }
 
+/** `Nov 1–30, 2026` for a month row's inclusive range. */
+export function formatMonthRange(from: string, to: string): string {
+  const d = (day: string) => new Date(`${day}T00:00:00.000Z`);
+  const month = d(from).toLocaleString("en-US", { month: "short", timeZone: "UTC" });
+  return `${month} ${d(from).getUTCDate()}–${d(to).getUTCDate()}, ${d(from).getUTCFullYear()}`;
+}
+
+/** First and last stored follower counts in the series (both real values), or null. */
+export function followersChange(series: readonly FollowersPoint[]): { first: number; last: number; delta: number } | null {
+  const values = series.filter((p) => p.followers != null).map((p) => p.followers as number);
+  if (values.length < 2) return null;
+  const first = values[0]!;
+  const last = values[values.length - 1]!;
+  return { first, last, delta: last - first };
+}
+
 /** Calendar-filled followers series: days without a stored value are null, never estimated. */
 export function followersSeries(daily: readonly AccountDaily[]): FollowersPoint[] {
   const withFollowers = daily.filter((row) => row.followers != null).sort((a, b) => a.day.localeCompare(b.day));
@@ -149,8 +165,8 @@ export function tokenBanner(status: TokenStatus): TokenBanner | null {
   if (status === "dead") {
     return {
       status,
-      title: "Reconnect Instagram",
-      body: "Your Instagram connection stopped working, so your stats aren’t updating. Days without data stay empty in your history.",
+      title: "Your stats stopped updating",
+      body: "Your Instagram connection stopped working. Days without data stay empty in your history.",
     };
   }
   if (status === "expiring") {

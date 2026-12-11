@@ -6,14 +6,22 @@ import { HIDDEN_COOKIE, parseHiddenOverlay } from "@/lib/hidden-kit";
 import { insightsGate, resolveSession, SESSION_COOKIE } from "@/lib/session";
 import { loadOwnerHistory } from "@/lib/owner-history-load";
 import { ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
+import { sampleOwnerHistory } from "@/lib/seed-history";
 import { hiddenOverlayForHandle, loadOwnerKit } from "@/lib/store";
 
 type InsightsProps = {
-  searchParams: Promise<{ grid?: string; refresh?: string; menu?: string }>;
+  searchParams: Promise<{
+    grid?: string;
+    refresh?: string;
+    menu?: string;
+    view?: string;
+    token?: string;
+    history?: string;
+  }>;
 };
 
 export default async function InsightsPage({ searchParams }: InsightsProps) {
-  const { grid, refresh, menu } = await searchParams;
+  const { grid, refresh, menu, view, token, history: historyParam } = await searchParams;
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
   if (!insightsGate(session)) {
@@ -35,13 +43,17 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   }
 
   const now = new Date();
-  const { history, storedTokenStatus } = await loadOwnerHistory(session.userId, now, "page");
-  const banner = tokenBanner(
-    ownerTokenStatus({ stored: storedTokenStatus, tokenExpiresAt: ownerKit.user.token_expires_at, now }),
-  );
+  const loaded = await loadOwnerHistory(session.userId, now, "page");
 
-  // Preview/demo builds only: production has live Instagram secrets, so this stays false there.
-  const menuOpenOnLoad = menu === "open" && !hasLiveAuthSecrets(await readSecrets("page"));
+  // Preview/demo builds only: production has live Instagram secrets, so these stay off there.
+  const previewOnly = !hasLiveAuthSecrets(await readSecrets("page"));
+  const menuOpenOnLoad = menu === "open" && previewOnly;
+  const previewToken = previewOnly && (token === "expiring" || token === "dead") ? token : null;
+  const history = previewOnly && historyParam === "sample" ? sampleOwnerHistory(now) : loaded.history;
+  const banner = tokenBanner(
+    previewToken ??
+      ownerTokenStatus({ stored: loaded.storedTokenStatus, tokenExpiresAt: ownerKit.user.token_expires_at, now }),
+  );
 
   return (
     <OwnerWorkspace
@@ -61,6 +73,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       retrieving={retrieving}
       history={history}
       tokenBanner={banner}
+      defaultView={view === "history" || view === "pitchkit" ? view : "insights"}
     />
   );
 }

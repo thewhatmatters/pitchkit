@@ -253,7 +253,8 @@ describe("critical page contracts", () => {
     assert.match(workspace, /CREATOR_INSIGHTS_BODY_BAND_CLASS/);
     assert.match(workspace, /CREATOR_INSIGHTS_BODY_INNER_CLASS/);
     assert.match(workspace, /OwnerNav/);
-    assert.match(workspace, /useState<OwnerView>\("insights"\)/);
+    assert.match(workspace, /useState<OwnerView>\(defaultView\)/);
+    assert.match(workspace, /defaultView = "insights"/);
     assert.match(workspace, /<OwnerNav[\s\S]*\{view === "pitchkit"/);
     assert.match(workspace, /OwnerPitchKit/);
     assert.doesNotMatch(workspace, /KitEdit|ShareableKit|PitchKitComingSoon|Coming soon/);
@@ -684,7 +685,8 @@ describe("critical page contracts", () => {
 
   it("preview deep links: ?menu=open is gated off when live Instagram secrets exist; #danger-zone anchor", () => {
     const page = read("app/insights/page.tsx");
-    assert.match(page, /menu === "open" && !hasLiveAuthSecrets\(await readSecrets\("page"\)\)/);
+    assert.match(page, /const previewOnly = !hasLiveAuthSecrets\(await readSecrets\("page"\)\)/);
+    assert.match(page, /menu === "open" && previewOnly/);
     assert.match(read("components/delete-account-control.tsx"), /id="danger-zone"/);
   });
 

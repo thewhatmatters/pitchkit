@@ -6,7 +6,9 @@ import { createMemoryHistoryStore, setHistoryStoreForTests } from "./history-sto
 import {
   buildOwnerHistory,
   EMPTY_OWNER_HISTORY,
+  followersChange,
   followersSeries,
+  formatMonthRange,
   ownerTokenStatus,
   tokenBanner,
 } from "./owner-history";
@@ -103,5 +105,42 @@ describe("token status banner", () => {
     assert.match(view, /Partial/);
     assert.match(view, /formatDayRange/);
     assert.doesNotMatch(view, /Math\.random|EXAMPLE/);
+  });
+
+  it("dead banner title does not repeat the button label", () => {
+    assert.notEqual(tokenBanner("dead")!.title, "Reconnect Instagram");
+  });
+});
+
+describe("History view polish (seen in the browser)", () => {
+  it("compact month range and a followers change built only from stored values", () => {
+    assert.equal(formatMonthRange("2026-11-01", "2026-11-30"), "Nov 1–30, 2026");
+    assert.deepEqual(
+      followersChange([
+        { day: "a", followers: null },
+        { day: "b", followers: 100 },
+        { day: "c", followers: null },
+        { day: "d", followers: 130 },
+      ]),
+      { first: 100, last: 130, delta: 30 },
+    );
+    assert.equal(followersChange([{ day: "a", followers: 5 }]), null);
+  });
+
+  it("sample history is demo/preview only and shows a partial month with a gap", async () => {
+    const { sampleOwnerHistory } = await import("./seed-history");
+    const sample = sampleOwnerHistory(new Date("2026-12-10T12:00:00Z"));
+    assert.ok(sample.followers.some((p) => p.followers == null), "gap kept");
+    assert.ok(sample.months.length >= 2 && sample.months.every((m) => m.partial || m.daysWithData === m.daysInMonth));
+    const page = readFileSync(join(process.cwd(), "app/insights/page.tsx"), "utf8");
+    assert.match(page, /const previewOnly = !hasLiveAuthSecrets/);
+    assert.match(page, /previewOnly && historyParam === "sample"/);
+    assert.match(page, /previewOnly && \(token === "expiring" \|\| token === "dead"\)/);
+  });
+
+  it("phones get stacked month blocks, desktop the table", () => {
+    const view = readFileSync(join(process.cwd(), "components/owner-history.tsx"), "utf8");
+    assert.match(view, /md:hidden/);
+    assert.match(view, /hidden overflow-x-auto p-3 md:block/);
   });
 });

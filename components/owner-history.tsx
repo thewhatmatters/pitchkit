@@ -22,7 +22,13 @@ import {
   chartSeriesConfigFromKeys,
 } from "@/components/wmds";
 import { formatCount, formatEngagementRate } from "@/lib/engagement";
-import { formatDayRange, type HistoryMonthRow, type OwnerHistory } from "@/lib/owner-history";
+import {
+  followersChange,
+  formatDayRange,
+  formatMonthRange,
+  type HistoryMonthRow,
+  type OwnerHistory,
+} from "@/lib/owner-history";
 
 const NO_DATA = "No data";
 const DASH = "—";
@@ -61,12 +67,20 @@ function FollowersCard({ history }: { history: OwnerHistory }) {
   const config = chartSeriesConfigFromKeys([{ key: "followers", label: "Followers" }]);
   const first = history.followers[0]?.day;
   const last = history.followers[history.followers.length - 1]?.day;
+  const change = followersChange(history.followers);
   return (
     <Card variant="outlined" shape="rounded" bodyTerminal className="col-span-full min-w-0" data-history="followers">
       <Card.Header
         start={
           <>
             <h2 className={cardTitleClasses}>Followers over time</h2>
+            {change ? (
+              <p className="type-body text-fg tabular-nums" data-history="followers-change">
+                {formatCount(change.first)} → {formatCount(change.last)} (
+                {change.delta >= 0 ? "+" : "−"}
+                {formatCount(Math.abs(change.delta))})
+              </p>
+            ) : null}
             <p className={cardSubtitleClasses}>
               {first && last
                 ? `${formatDayRange(first, last)}. From Instagram, saved daily. Gaps are days we have no data for.`
@@ -114,13 +128,15 @@ function MonthRow({ row }: { row: HistoryMonthRow }) {
               </Badge>
             ) : null}
           </span>
-          <span className="text-muted">
-            {formatDayRange(row.from, row.to)}
-            {row.partial ? ` · ${row.daysWithData} of ${row.daysInMonth} days` : ""}
-          </span>
+          <span className="text-muted whitespace-nowrap">{formatMonthRange(row.from, row.to)}</span>
+          {row.partial ? (
+            <span className="text-muted whitespace-nowrap">
+              {row.daysWithData} of {row.daysInMonth} days
+            </span>
+          ) : null}
         </span>
       </th>
-      <td className="py-2 pr-4 text-right tabular-nums">
+      <td className="py-2 pr-4 text-right tabular-nums whitespace-nowrap">
         {row.followersStart == null && row.followersEnd == null
           ? DASH
           : `${count(row.followersStart)} → ${count(row.followersEnd)}`}
@@ -134,6 +150,49 @@ function MonthRow({ row }: { row: HistoryMonthRow }) {
         {row.engagementRate == null ? DASH : formatEngagementRate(row.engagementRate)}
       </td>
     </tr>
+  );
+}
+
+function followersRange(row: HistoryMonthRow): string {
+  return row.followersStart == null && row.followersEnd == null
+    ? DASH
+    : `${count(row.followersStart)} → ${count(row.followersEnd)}`;
+}
+
+/** Phones: one stacked block per month instead of a sideways-scrolling table. */
+function MonthBlock({ row }: { row: HistoryMonthRow }) {
+  const items: [string, string][] = [
+    ["Followers", followersRange(row)],
+    ["Reach", count(row.reachTotal)],
+    ["Posts", String(row.posts)],
+    ["Median Reel reach", count(row.medianReachReel)],
+    ["Median post reach", count(row.medianReachFeed)],
+    ["Median carousel reach", count(row.medianReachCarousel)],
+    ["Engagement rate", row.engagementRate == null ? DASH : formatEngagementRate(row.engagementRate)],
+  ];
+  return (
+    <li className="flex flex-col gap-2 border-t border-border py-3 first:border-t-0" data-month={row.month}>
+      <span className="flex flex-wrap items-center gap-2">
+        <span className="type-body text-fg">{row.label}</span>
+        {row.partial ? (
+          <Badge variant="neutral" emphasis="muted">
+            Partial
+          </Badge>
+        ) : null}
+      </span>
+      <span className="type-body text-muted">
+        {formatMonthRange(row.from, row.to)}
+        {row.partial ? ` · ${row.daysWithData} of ${row.daysInMonth} days` : ""}
+      </span>
+      <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 type-body">
+        {items.map(([label, value]) => (
+          <div key={label} className="contents">
+            <dt className="text-muted">{label}</dt>
+            <dd className="text-right tabular-nums text-fg">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </li>
   );
 }
 
@@ -158,7 +217,13 @@ function MonthsCard({ months }: { months: HistoryMonthRow[] }) {
             body="Your first month closes on the 3rd of next month."
           />
         ) : (
-          <div className="overflow-x-auto p-3">
+          <>
+          <ul className="flex flex-col px-3 pb-3 md:hidden" aria-label="Monthly Instagram history">
+            {months.map((row) => (
+              <MonthBlock key={row.month} row={row} />
+            ))}
+          </ul>
+          <div className="hidden overflow-x-auto p-3 md:block">
             <table className="w-full min-w-[720px] type-body">
               <caption className="sr-only">Monthly Instagram history</caption>
               <thead>
@@ -180,6 +245,7 @@ function MonthsCard({ months }: { months: HistoryMonthRow[] }) {
               </tbody>
             </table>
           </div>
+          </>
         )}
       </Card.Body>
     </Card>

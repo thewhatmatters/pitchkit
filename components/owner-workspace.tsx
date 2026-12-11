@@ -36,6 +36,8 @@ type OwnerWorkspaceProps = {
   retrieving?: boolean;
   history?: OwnerHistory;
   tokenBanner?: TokenBanner | null;
+  /** `?view=history|pitchkit` deep link; default Insights. */
+  defaultView?: OwnerView;
 };
 
 /**
@@ -61,8 +63,9 @@ export function OwnerWorkspace({
   defaultMenuOpen = false,
   history = EMPTY_OWNER_HISTORY,
   tokenBanner = null,
+  defaultView = "insights",
 }: OwnerWorkspaceProps) {
-  const [view, setView] = useState<OwnerView>("insights");
+  const [view, setView] = useState<OwnerView>(defaultView);
   const [posts, setPosts] = useState(ownerPosts);
 
   useEffect(() => {
