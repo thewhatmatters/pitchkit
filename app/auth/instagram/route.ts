@@ -5,7 +5,7 @@ import {
   readSecrets,
   type PitchkitSecrets,
 } from "@/lib/env";
-import { bindOAuthState, LEGACY_STATE_PREFIX } from "@/lib/oauth-account";
+import { bindOAuthState, oauthStateOwner } from "@/lib/oauth-account";
 import { isSameOriginPost } from "@/lib/request-guard";
 import {
   authorizeUrl,
@@ -23,8 +23,6 @@ import {
 import {
   isHttpsRequest,
   readRequestCookie,
-  resolveAccountSession,
-  resolveSession,
   serializeSessionCookie,
   SESSION_COOKIE,
   stubConnect,
@@ -69,11 +67,7 @@ async function beginOAuth(request: Request): Promise<Response> {
     if (request.method === "POST" && !isSameOriginPost(request)) {
       return redirectWithCookies(request, "/", []);
     }
-    const cookie = readRequestCookie(request, SESSION_COOKIE);
-    const account = await resolveAccountSession(cookie, "route");
-    // Pre-M1 creators (Instagram login, no email yet) can still Reconnect.
-    const legacy = account ? null : await resolveSession(cookie, "route");
-    const boundTo = account ? account.userId : legacy ? `${LEGACY_STATE_PREFIX}${legacy.userId}` : null;
+    const boundTo = await oauthStateOwner(readRequestCookie(request, SESSION_COOKIE));
     if (!boundTo) {
       // Sign in with email first; Instagram is not the login any more.
       return redirectWithCookies(request, "/", []);

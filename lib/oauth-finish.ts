@@ -26,7 +26,12 @@ import {
   resolveRedirectUri,
 } from "./instagram-oauth";
 import { resolveAccountStore, type Account, type AccountStore } from "./account-store";
-import { consumeOAuthState, LEGACY_STATE_PREFIX, resolveConnectTarget } from "./oauth-account";
+import {
+  consumeOAuthState,
+  LEGACY_STATE_PREFIX,
+  legacySessionOwns,
+  resolveConnectTarget,
+} from "./oauth-account";
 import { pollInsights, snapshotFromMe } from "./poll";
 import { encryptTokenIfPossible } from "./token-crypto";
 import {
@@ -34,7 +39,6 @@ import {
   createSessionCookie,
   readRequestCookie,
   resolveAccountSession,
-  resolveSession,
   SESSION_COOKIE,
   sessionClearCookieHeader,
 } from "./session";
@@ -172,8 +176,7 @@ export async function finishLiveOAuth(input: {
     const cookie = readRequestCookie(request, SESSION_COOKIE);
     if (boundId?.startsWith(LEGACY_STATE_PREFIX)) {
       legacyUserId = boundId.slice(LEGACY_STATE_PREFIX.length);
-      const legacy = await resolveSession(cookie, "route");
-      if (!legacy || legacy.userId !== legacyUserId) {
+      if (!(await legacySessionOwns(cookie, legacyUserId))) {
         return redirectWithCookies(request, oauthLandingPath("oauth_state"), []);
       }
     } else {

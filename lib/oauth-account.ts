@@ -8,6 +8,7 @@
 
 import type { Account, AccountStore } from "./account-store";
 import { readHiddenKitBinding, type HiddenKitAccess } from "./hidden-kit-kv";
+import { resolveAccountSession, resolveSession } from "./session";
 import type { User } from "./schema";
 
 export const OAUTH_STATE_KV_PREFIX = "oauth-state:";
@@ -22,6 +23,24 @@ async function stateKey(state: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(state));
   const hex = Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");
   return `${OAUTH_STATE_KV_PREFIX}${hex}`;
+}
+
+/**
+ * Who an Instagram connect may land on: the signed-in email account, or a
+ * pre-M1 kit session (Instagram login, no email yet) reconnecting its own
+ * Instagram. Null → sign in with email first.
+ */
+export async function oauthStateOwner(sessionCookie: string | null): Promise<string | null> {
+  const account = await resolveAccountSession(sessionCookie, "route");
+  if (account) return account.userId;
+  const legacy = await resolveSession(sessionCookie, "route");
+  return legacy ? `${LEGACY_STATE_PREFIX}${legacy.userId}` : null;
+}
+
+/** Before the OAuth exchange: the legacy state's kit session is still this browser's. */
+export async function legacySessionOwns(sessionCookie: string | null, userId: string): Promise<boolean> {
+  const legacy = await resolveSession(sessionCookie, "route");
+  return legacy != null && legacy.userId === userId;
 }
 
 export async function bindOAuthState(
