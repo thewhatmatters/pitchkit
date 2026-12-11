@@ -15,6 +15,7 @@ import { publicRates } from "@/lib/rate-card";
 import { loadKitFollowerHistory } from "@/lib/owner-history-load";
 import { formatValidUntil, loadPitchPage, pitchTitle } from "@/lib/pitch-page";
 import { pitchPath } from "@/lib/pitches";
+import { toClientUser } from "@/lib/schema";
 import { resolveSession, SESSION_COOKIE } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -76,7 +77,7 @@ export default async function PitchPage({ params, searchParams }: PitchPageProps
       {preview ? <PitchPreviewBar /> : null}
       <main className={KIT_PAGE_CLASS}>
         <KitProfileLayout
-          user={kit.user}
+          user={toClientUser(kit.user)}
           posts={kit.posts}
           engagementRate={kit.engagementRate}
           typicalReach={kit.typicalReach}

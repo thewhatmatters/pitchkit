@@ -1,6 +1,10 @@
 -- kit_profile.theme — the three launch kit themes (V1-PLAN-2026-12 §3, DECISIONS #19).
 -- paper (WMDS soft), studio, report. Old values: light / soft → paper, dark → studio.
--- The app maps the old values on read too, so this can run before or after the deploy.
+-- Run AFTER the app that writes paper / studio / report is deployed: the CHECK below
+-- rejects the old app's light / soft / dark upserts, and a failed kit_profile write
+-- has no KV fallback, so running it first breaks every owner profile save until the
+-- deploy lands. The new app also maps old values on read, so stored rows are safe
+-- either way.
 
 UPDATE kit_profile
 SET theme = CASE WHEN theme = 'dark' THEN 'studio' ELSE 'paper' END

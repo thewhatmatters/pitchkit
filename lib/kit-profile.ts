@@ -438,9 +438,39 @@ export function pastBrandIdFromName(name: string, usedIds: readonly string[]): s
 
 export type KitProfileBodyError = "invalid_body" | "intro_too_long" | "brands_too_many" | "invalid_email";
 
+/**
+ * An owner save: only the fields present in the request. A field that is
+ * missing keeps its stored value (an older client that sends only
+ * `{ intro, past_brands }` must not erase theme or details); `details` merges
+ * field by field the same way.
+ */
+export type KitProfilePatch = {
+  intro?: string | null;
+  past_brands?: PastBrand[];
+  theme?: PitchKitTheme;
+  details?: Partial<KitDetails>;
+};
+
 export type ParseKitProfileBody =
-  | { ok: true; profile: KitProfile }
+  | { ok: true; profile: KitProfilePatch }
   | { ok: false; error: KitProfileBodyError };
+
+/** Stored profile + patch → the profile to write. */
+export function applyKitProfilePatch(stored: KitProfile, patch: KitProfilePatch): KitProfile {
+  return {
+    intro: patch.intro !== undefined ? normalizeIntro(patch.intro) : stored.intro,
+    past_brands: patch.past_brands !== undefined ? normalizePastBrands(patch.past_brands) : stored.past_brands,
+    theme: patch.theme !== undefined ? normalizeTheme(patch.theme) : stored.theme,
+    details:
+      patch.details !== undefined
+        ? normalizeKitDetails({ ...stored.details, ...definedOnly(patch.details) })
+        : stored.details,
+  };
+}
+
+function definedOnly<T extends object>(value: T): Partial<T> {
+  return Object.fromEntries(Object.entries(value).filter(([, v]) => v !== undefined)) as Partial<T>;
+}
 
 /** Owner POST body. Reject over-limit instead of silently clipping. */
 export function parseKitProfileBody(body: unknown): ParseKitProfileBody {
@@ -509,15 +539,20 @@ export function parseKitProfileBody(body: unknown): ParseKitProfileBody {
       }
     }
   }
-  return {
-    ok: true,
-    profile: {
-      intro: normalizeIntro(row.intro),
-      past_brands: normalizePastBrands(row.past_brands ?? []),
-      theme: normalizeTheme(row.theme),
-      details: normalizeKitDetails(row.details),
-    },
-  };
+  const profile: KitProfilePatch = {};
+  if ("intro" in row) profile.intro = normalizeIntro(row.intro);
+  if ("past_brands" in row) profile.past_brands = normalizePastBrands(row.past_brands ?? []);
+  if (row.theme != null) profile.theme = normalizeTheme(row.theme);
+  if (row.details != null) {
+    const d = row.details as Partial<Record<keyof KitDetails, unknown>>;
+    const details: Partial<KitDetails> = {};
+    if ("contact_email" in d) details.contact_email = normalizeContactEmail(d.contact_email);
+    if ("topics" in d) details.topics = normalizeTopics(d.topics);
+    if ("city" in d) details.city = normalizeKitDetails({ city: d.city }).city;
+    if ("reply_note" in d) details.reply_note = normalizeKitDetails({ reply_note: d.reply_note }).reply_note;
+    profile.details = details;
+  }
+  return { ok: true, profile };
 }
 
 export type KitProfileError =

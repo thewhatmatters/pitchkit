@@ -89,7 +89,7 @@ describe("kit details", () => {
     assert.equal(parseKitProfileBody({ details: { city: 3 } }).ok, false);
     const ok = parseKitProfileBody({ intro: "Hi", details: { ...DETAILS, contact_email: "" } });
     assert.equal(ok.ok, true);
-    assert.equal(ok.ok && ok.profile.details.contact_email, null);
+    assert.equal(ok.ok && ok.profile.details?.contact_email, null);
   });
 
   it("KV path: persists details on the Graph snapshot and keeps them through a poll write", async () => {

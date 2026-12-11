@@ -49,10 +49,12 @@ function toDraft(card: RateCard | null): Draft {
 }
 
 const usd = (value: number) => `$${value.toLocaleString("en-US")}`;
+/** Whole number ≥ 1 (rounded first, like the server), else null. */
 const wholeOrNull = (value: string) => {
-  const n = Number(value.replace(/[$,%\s]/g, ""));
-  return value.trim() === "" || !Number.isFinite(n) || n <= 0 ? null : Math.round(n);
+  const n = Math.round(Number(value.replace(/[$,%\s]/g, "")));
+  return value.trim() === "" || !Number.isFinite(n) || n < 1 ? null : n;
 };
+const invalidNumber = (value: string) => value.trim() !== "" && wholeOrNull(value) == null;
 
 /**
  * Owner rates (V1-PLAN §7): the creator sets a price per deliverable, the
@@ -93,6 +95,10 @@ export function RatesEditor({
     }
     setPriceErrors(errors);
     if (Object.keys(errors).length > 0) return;
+    if ([draft.oneMonth, draft.perpetual, draft.whitelisting, draft.validDays].some(invalidNumber)) {
+      toast.add({ title: "Check the add-ons", description: "Use whole numbers of 1 or more, or leave a field empty." });
+      return;
+    }
     setSaving(true);
     try {
       const usage_lines = [
@@ -171,7 +177,7 @@ export function RatesEditor({
                     />
                     <Switch
                       size="sm"
-                      label="Show on kit"
+                      label={`Show ${label} on kit`}
                       disabled={locked}
                       checked={!locked && draft.rows[d].visible}
                       onChange={(event) => setRow(d, { visible: event.target.checked })}

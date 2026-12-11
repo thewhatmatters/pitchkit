@@ -38,10 +38,10 @@ import {
 } from "@/lib/copy";
 import { creatorIdentityFromUser } from "@/lib/creator-identity";
 import { inventoryLastUpdated } from "@/lib/inventory";
-import type { Media, User } from "@/lib/schema";
+import type { ClientUser, Media } from "@/lib/schema";
 
 type AccountSettingsProps = {
-  user: User;
+  user: ClientUser;
   posts: Media[];
 };
 

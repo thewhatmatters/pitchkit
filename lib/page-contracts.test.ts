@@ -178,6 +178,11 @@ describe("critical page contracts", () => {
     assert.doesNotMatch(ownerKit, /Coming soon|label="Edit"|Swap post|bio/);
     // Rates: the owner editor (suggestions owner-only); the preview gets only publicRates().
     assert.match(ownerKit, /<RatesEditor/);
+    // A delayed intro save reads the latest profile (theme, details) when it fires.
+    assert.match(ownerKit, /latestProfile\.current = \{ intro: normalizeIntro\(intro\), past_brands: brands, theme: savedTheme, details \}/);
+    assert.match(ownerKit, /return \{ \.\.\.latestProfile\.current, \.\.\.overrides \}/);
+    assert.match(read("components/rates-editor.tsx"), /label=\{`Show \$\{label\} on kit`\}/);
+    assert.match(read("db/017_kit_theme.sql"), /Run AFTER the app/);
     assert.match(ownerKit, /rates: publicRates\(rateCard\)/);
     assert.doesNotMatch(page, /KitInventory/);
   });
@@ -479,7 +484,7 @@ describe("critical page contracts", () => {
     );
     assert.match(read("components/wmds.ts"), /TextArea/);
     assert.match(read("components/wmds.ts"), /dialogFooterActionsClasses/);
-    assert.match(read("app/api/kit/profile/route.ts"), /persistOwnerKitProfile/);
+    assert.match(read("lib/kit-owner-routes.ts"), /patchOwnerKitProfile/);
     assert.match(read("lib/graph-store.ts"), /persistOwnerKitProfile/);
     assert.match(read("lib/kit-profile.ts"), /PITCHKIT_INTRO_HARD_LIMIT = 280/);
     assert.match(read("lib/kit-profile.ts"), /PITCHKIT_BRANDS_MAX = 8/);

@@ -44,7 +44,7 @@ import {
 import { shouldShowPastBrands, type PastBrand, type PitchKitTheme } from "@/lib/kit-profile";
 import { formatPostedAt } from "@/lib/posted-at";
 import { publicObjectUrl } from "@/lib/r2";
-import type { Media, User } from "@/lib/schema";
+import type { ClientUser, Media } from "@/lib/schema";
 
 /** Each kit theme's rates card: Paper's inverse is the warm-ink dark card, Studio's field is amber, Report keeps the page and takes the red rule. */
 const RATES_TONE: Record<PitchKitTheme, "inverse" | "field" | "default"> = {
@@ -60,7 +60,7 @@ export type KitPitch = {
 };
 
 export type KitProfileLayoutProps = {
-  user: User;
+  user: ClientUser;
   posts: Media[];
   engagementRate: number | null;
   typicalReach: number | null;
@@ -133,7 +133,7 @@ function SectionCard({
   );
 }
 
-function Identity({ user, intro, extras }: { user: User; intro: string | null; extras: KitExtras }) {
+function Identity({ user, intro, extras }: { user: ClientUser; intro: string | null; extras: KitExtras }) {
   const identity = creatorIdentityFromUser(user);
   const name = identity.displayName ?? `@${identity.handle}`;
   const meta = [`@${identity.handle}`, extras.city].filter(Boolean).join(" · ");

@@ -9,6 +9,7 @@ import { loadOwnerPitches } from "@/lib/pitch-page";
 import { markOwnerBrowser } from "@/lib/pitch-owner-mark";
 import { ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
 import { sampleOwnerHistory } from "@/lib/seed-history";
+import { toClientUser } from "@/lib/schema";
 import { hiddenOverlayForHandle, loadOwnerKit } from "@/lib/store";
 
 type InsightsProps = {
@@ -65,7 +66,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   return (
     <OwnerWorkspace
       defaultMenuOpen={menuOpenOnLoad}
-      user={ownerKit.user}
+      user={toClientUser(ownerKit.user)}
       ownerPosts={ownerKit.posts}
       engagementRate={ownerKit.engagementRate}
       typicalReach={ownerKit.typicalReach}

@@ -327,12 +327,38 @@ FROM rate_cards
 WHERE user_id = $1
 `.trim();
 
-export const DELETE_RATE_CARDS_SQL = `DELETE FROM rate_cards WHERE user_id = $1`;
-
-export const INSERT_RATE_CARD_SQL = `
+/**
+ * Replace a creator's rates in ONE statement (atomic): rows not in the new card
+ * are deleted by a CTE and the rest are upserted, so a failure (a timeout, a
+ * CHECK) leaves the old rates exactly as they were. $2 = rows as a JSON array.
+ */
+export const REPLACE_RATE_CARD_SQL = `
+WITH input AS (
+  SELECT * FROM jsonb_to_recordset($2::jsonb) AS r(
+    deliverable text, suggested_low integer, suggested_high integer, model_version text,
+    inputs jsonb, price integer, visible boolean
+  )
+), removed AS (
+  DELETE FROM rate_cards
+  WHERE user_id = $1 AND deliverable <> ALL (ARRAY(SELECT deliverable FROM input))
+)
 INSERT INTO rate_cards (user_id, deliverable, suggested_low, suggested_high, model_version, inputs, price,
   currency, usage_lines, whitelisting_monthly, valid_days, visible, updated_at)
-VALUES ($1, $2, $3, $4, $5, $6::jsonb, $7, $8, $9::jsonb, $10, $11, $12, $13::timestamptz)
+SELECT $1, deliverable, suggested_low, suggested_high, model_version, inputs, price,
+  $3, $4::jsonb, $5, $6, visible, $7::timestamptz
+FROM input
+ON CONFLICT (user_id, deliverable) DO UPDATE SET
+  suggested_low = EXCLUDED.suggested_low,
+  suggested_high = EXCLUDED.suggested_high,
+  model_version = EXCLUDED.model_version,
+  inputs = EXCLUDED.inputs,
+  price = EXCLUDED.price,
+  currency = EXCLUDED.currency,
+  usage_lines = EXCLUDED.usage_lines,
+  whitelisting_monthly = EXCLUDED.whitelisting_monthly,
+  valid_days = EXCLUDED.valid_days,
+  visible = EXCLUDED.visible,
+  updated_at = EXCLUDED.updated_at
 `.trim();
 
 export const UPDATE_CONTACT_EMAIL_SQL = `UPDATE users SET contact_email = $2 WHERE id = $1`;
@@ -521,24 +547,24 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
     async replaceRateCard(userId, card) {
       try {
         const clean = normalizeRateCard(card);
-        await executor.query(DELETE_RATE_CARDS_SQL, [userId]);
-        for (const row of clean.rows) {
-          await executor.query(INSERT_RATE_CARD_SQL, [
-            userId,
-            row.deliverable,
-            row.suggested_low,
-            row.suggested_high,
-            row.model_version,
-            row.inputs ? JSON.stringify(row.inputs) : null,
-            row.price,
-            clean.currency,
-            JSON.stringify(clean.usage_lines),
-            clean.whitelisting_monthly,
-            clean.valid_days,
-            row.visible,
-            clean.updated_at ?? new Date().toISOString(),
-          ]);
-        }
+        const rows = clean.rows.map((row) => ({
+          deliverable: row.deliverable,
+          suggested_low: row.suggested_low,
+          suggested_high: row.suggested_high,
+          model_version: row.model_version,
+          inputs: row.inputs,
+          price: row.price,
+          visible: row.visible,
+        }));
+        await executor.query(REPLACE_RATE_CARD_SQL, [
+          userId,
+          JSON.stringify(rows),
+          clean.currency,
+          JSON.stringify(clean.usage_lines),
+          clean.whitelisting_monthly,
+          clean.valid_days,
+          clean.updated_at ?? new Date().toISOString(),
+        ]);
         return true;
       } catch {
         return false;

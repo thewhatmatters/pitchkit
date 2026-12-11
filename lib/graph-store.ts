@@ -23,12 +23,14 @@ import {
   kitProfileFromUnknown,
   normalizeIntro,
   normalizePastBrands,
+  applyKitProfilePatch,
   normalizeKitDetails,
   normalizeTheme,
   SEED_INTRO,
   SEED_PAST_BRANDS,
   type KitDetails,
   type KitProfile,
+  type KitProfilePatch,
   type PastBrand,
   type PitchKitTheme,
 } from "./kit-profile";
@@ -612,23 +614,22 @@ export function snapshotKitProfile(snapshot: GraphSnapshot | null | undefined): 
 }
 
 /**
- * Owner intro / past brands → SQL `kit_profile` when SQL owns the user;
- * otherwise the KV Graph snapshot via writeGraphSnapshot.
- * Demo without a snapshot writes seed user/media plus the profile fields.
+ * Owner profile save as a patch: fields missing from `patch` keep their stored
+ * value. SQL `kit_profile` when SQL owns the user; otherwise the KV Graph
+ * snapshot. Demo without a snapshot starts from the frozen seed profile.
+ * Returns the profile as written, or null when nothing could be stored.
  */
-export async function persistOwnerKitProfile(
+export async function patchOwnerKitProfile(
   session: { handle: string; userId: string },
-  profile: KitProfile,
+  patch: KitProfilePatch,
   access: HiddenKitAccess = "route",
-): Promise<boolean> {
-  const intro = normalizeIntro(profile.intro);
-  const pastBrands = normalizePastBrands(profile.past_brands);
-  const theme = normalizeTheme(profile.theme);
-  const details = normalizeKitDetails(profile.details);
+): Promise<KitProfile | null> {
   try {
     const sql = await resolveSqlStore(access);
     if (sql && (await sql.findUserById(session.userId))) {
-      return sql.upsertKitProfile(session.userId, { intro, past_brands: pastBrands, theme, details });
+      const stored = (await sql.readKitProfile(session.userId)) ?? { ...EMPTY_KIT_PROFILE };
+      const next = applyKitProfilePatch(stored, patch);
+      return (await sql.upsertKitProfile(session.userId, next)) ? next : null;
     }
   } catch {
     // SQL threw — fall through to the snapshot path (KV fallback).
@@ -637,38 +638,39 @@ export async function persistOwnerKitProfile(
     (await readGraphSnapshot(session.userId, access)) ??
     (await readGraphSnapshotByHandle(session.handle, access));
   if (existing) {
-    return writeGraphSnapshot(
-      {
-        ...existing,
-        intro,
-        past_brands: pastBrands,
-        theme,
-        details,
-      },
-      access,
-    );
+    const next = applyKitProfilePatch(snapshotKitProfile(existing), patch);
+    return (await writeGraphSnapshot({ ...existing, ...next }, access)) ? next : null;
   }
   if (session.handle !== DEMO_HANDLE) {
-    return false;
+    return null;
   }
   const seedUser = seedUsers.find((row) => row.id === session.userId) ?? seedUsers[0];
   if (!seedUser) {
-    return false;
+    return null;
   }
-  return writeGraphSnapshot(
+  const seedProfile: KitProfile = { ...EMPTY_KIT_PROFILE, intro: SEED_INTRO, past_brands: [...SEED_PAST_BRANDS] };
+  const next = applyKitProfilePatch(seedProfile, patch);
+  const written = await writeGraphSnapshot(
     {
       user: seedUser,
       media: seedOwnerMedia.filter((row) => row.user_id === seedUser.id),
       reach_series: seedReachSeries,
       audience: EMPTY_AUDIENCE,
       polled_at: "",
-      intro,
-      past_brands: pastBrands,
-      theme,
-      details,
+      ...next,
     },
     access,
   );
+  return written ? next : null;
+}
+
+/** Full-profile save (every field given). */
+export async function persistOwnerKitProfile(
+  session: { handle: string; userId: string },
+  profile: KitProfile,
+  access: HiddenKitAccess = "route",
+): Promise<boolean> {
+  return (await patchOwnerKitProfile(session, profile, access)) != null;
 }
 
 /**

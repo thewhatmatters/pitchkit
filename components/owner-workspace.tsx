@@ -21,11 +21,11 @@ import { followerHistoryPoints } from "@/lib/kit-layout";
 import type { KitDetails, PastBrand, PitchKitTheme } from "@/lib/kit-profile";
 import type { RateCard } from "@/lib/rate-card";
 import type { ReachPoint } from "@/lib/reach-series";
-import type { Media, User } from "@/lib/schema";
+import type { ClientUser, Media } from "@/lib/schema";
 
 type OwnerWorkspaceProps = {
   defaultMenuOpen?: boolean;
-  user: User;
+  user: ClientUser;
   ownerPosts: Media[];
   engagementRate: number | null;
   typicalReach: number | null;

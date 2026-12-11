@@ -21,6 +21,7 @@ import {
 import { loadKitFollowerHistory } from "@/lib/owner-history-load";
 import { DEMO_HANDLE, seedOwnerMedia } from "@/lib/seed";
 import { resolveSession, SESSION_COOKIE } from "@/lib/session";
+import { toClientUser } from "@/lib/schema";
 import { hiddenOverlayForHandle, loadPublicKit } from "@/lib/store";
 
 type KitPageProps = {
@@ -78,7 +79,7 @@ export default async function KitPage({ params, searchParams }: KitPageProps) {
     <div data-theme={PITCHKIT_WMDS_THEME[theme]} className={KIT_THEME_GROUND_CLASS}>
       <main className={KIT_PAGE_CLASS}>
         <KitProfileLayout
-          user={kit.user}
+          user={toClientUser(kit.user)}
           posts={kit.posts}
           engagementRate={kit.engagementRate}
           typicalReach={kit.typicalReach}

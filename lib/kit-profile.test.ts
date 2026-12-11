@@ -178,14 +178,12 @@ describe("kit intro + past brands contract", () => {
       profile: {
         intro: "Hello",
         past_brands: [{ id: "acme", name: "Acme" }],
-        theme: PITCHKIT_THEME_DEFAULT,
-        details: EMPTY_KIT_DETAILS,
       },
     });
     assert.equal(parseKitProfileBody({ intro: "Hi", theme: "neon" }).ok, false);
     assert.deepEqual(parseKitProfileBody({ intro: "Hi", theme: "studio" }), {
       ok: true,
-      profile: { intro: "Hi", past_brands: [], theme: "studio", details: EMPTY_KIT_DETAILS },
+      profile: { intro: "Hi", theme: "studio" },
     });
     // Old picker values are no longer accepted on write.
     assert.equal(parseKitProfileBody({ intro: "Hi", theme: "dark" }).ok, false);
@@ -211,8 +209,6 @@ describe("kit intro + past brands contract", () => {
             result_label: "y".repeat(PITCHKIT_BRAND_RESULT_MAX),
           },
         ],
-        theme: PITCHKIT_THEME_DEFAULT,
-        details: EMPTY_KIT_DETAILS,
       },
     });
   });

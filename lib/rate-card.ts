@@ -56,10 +56,19 @@ export const EMPTY_RATE_CARD: RateCard = {
   updated_at: null,
 };
 
+/**
+ * Whole USD (or percent) ≥ 1. Rounds first, then checks, so "0.4" is refused
+ * instead of stored as 0 (which shows "$0" on KV and fails the SQL CHECK).
+ */
 function wholeAmount(value: unknown, max: number): number | null {
-  if (typeof value === "string" && value.trim() !== "") value = Number(value.replace(/[$,\s]/g, ""));
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
-  return Math.min(max, Math.round(value));
+  if (typeof value === "string" && value.trim() !== "") value = Number(value.replace(/[$,%\s]/g, ""));
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  const rounded = Math.round(value);
+  return rounded >= 1 ? Math.min(max, rounded) : null;
+}
+
+function presentButInvalid(value: unknown, max: number): boolean {
+  return value != null && value !== "" && wholeAmount(value, max) == null;
 }
 
 function isDeliverable(value: unknown): value is RateDeliverable {
@@ -141,7 +150,7 @@ export function parseRatesBody(body: unknown): { ok: true; value: RatesBody } | 
     if (!isDeliverable(r.deliverable) || rows.some((x) => x.deliverable === r.deliverable)) {
       return { ok: false, error: "invalid_body" };
     }
-    if (r.price != null && r.price !== "" && wholeAmount(r.price, RATE_PRICE_MAX) == null) {
+    if (presentButInvalid(r.price, RATE_PRICE_MAX)) {
       return { ok: false, error: "invalid_price" };
     }
     if (r.visible != null && typeof r.visible !== "boolean") return { ok: false, error: "invalid_body" };
@@ -149,13 +158,23 @@ export function parseRatesBody(body: unknown): { ok: true; value: RatesBody } | 
     const price = r.deliverable === "story" && !storyRateUnlocked() ? null : wholeAmount(r.price, RATE_PRICE_MAX);
     rows.push({ deliverable: r.deliverable, price, visible: r.visible !== false });
   }
+  // Add-ons and valid days: refuse a bad value rather than silently dropping it.
+  if (b.usage_lines != null && !Array.isArray(b.usage_lines)) return { ok: false, error: "invalid_body" };
+  for (const raw of Array.isArray(b.usage_lines) ? b.usage_lines : []) {
+    const u = raw as Record<string, unknown> | null;
+    if (!u || (u.kind !== "one_month" && u.kind !== "perpetual")) return { ok: false, error: "invalid_body" };
+    if (presentButInvalid(u.percent, RATE_PCT_MAX) || u.percent == null || u.percent === "") {
+      return { ok: false, error: "invalid_price" };
+    }
+  }
+  if (presentButInvalid(b.whitelisting_monthly, RATE_PRICE_MAX)) return { ok: false, error: "invalid_price" };
   const card = normalizeRateCard({
     rows: rows.map((r) => ({ ...r })),
     usage_lines: b.usage_lines,
     whitelisting_monthly: b.whitelisting_monthly,
     valid_days: b.valid_days,
   });
-  if (b.valid_days != null && b.valid_days !== "" && wholeAmount(b.valid_days, RATE_VALID_DAYS_MAX) == null) {
+  if (presentButInvalid(b.valid_days, RATE_VALID_DAYS_MAX)) {
     return { ok: false, error: "invalid_body" };
   }
   return {

@@ -74,12 +74,12 @@ import {
 import { excludeHiddenFromPublicKit, selectSixPosts } from "@/lib/kit";
 import { formatPostedAt } from "@/lib/posted-at";
 import { publicObjectUrl } from "@/lib/r2";
-import type { Media, User } from "@/lib/schema";
+import type { ClientUser, Media } from "@/lib/schema";
 
 export type OwnerPostsUpdater = Media[] | ((current: Media[]) => Media[]);
 
 type OwnerPitchKitProps = {
-  user: User;
+  user: ClientUser;
   posts: Media[];
   onPostsChange: (posts: OwnerPostsUpdater) => void;
   engagementRate: number | null;
@@ -161,7 +161,12 @@ export function OwnerPitchKit({
   );
   const { hidden } = useMemo(() => partitionOwnerProofPosts(posts), [posts]);
 
-  async function persistProfile(profile: KitProfile) {
+  async function persistProfile(profile: KitProfile, fromIntroTimer = false) {
+    // Any other save already carries the current intro: drop a pending intro save.
+    if (!fromIntroTimer && introSaveTimer.current) {
+      clearTimeout(introSaveTimer.current);
+      introSaveTimer.current = null;
+    }
     const result = await saveKitProfile(profile);
     if (!result.ok) {
       toast.add({
@@ -173,14 +178,13 @@ export function OwnerPitchKit({
     return true;
   }
 
+  // The profile as of the latest render. A delayed save (the intro timer) reads
+  // this when it fires, so it never sends a theme or details from an older render.
+  const latestProfile = useRef<KitProfile>({ intro: normalizeIntro(intro), past_brands: brands, theme: savedTheme, details });
+  latestProfile.current = { intro: normalizeIntro(intro), past_brands: brands, theme: savedTheme, details };
+
   function currentProfile(overrides: Partial<KitProfile> = {}): KitProfile {
-    return {
-      intro: normalizeIntro(intro),
-      past_brands: brands,
-      theme: savedTheme,
-      details,
-      ...overrides,
-    };
+    return { ...latestProfile.current, ...overrides };
   }
 
   async function handleDetailsChange(next: KitDetails) {
@@ -197,7 +201,8 @@ export function OwnerPitchKit({
       clearTimeout(introSaveTimer.current);
     }
     introSaveTimer.current = setTimeout(() => {
-      void persistProfile(currentProfile({ intro: normalizeIntro(value) }));
+      introSaveTimer.current = null;
+      void persistProfile(currentProfile({ intro: normalizeIntro(value) }), true);
     }, 400);
   }
 

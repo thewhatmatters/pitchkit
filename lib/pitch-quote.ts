@@ -19,10 +19,12 @@ export const QUOTE_PRICE_MAX = 1_000_000;
 export type QuoteLine = { name: string; detail: string | null; price: number };
 export type PitchQuote = { items: QuoteLine[]; add_ons: QuoteLine[]; total: number | null };
 
+/** Whole USD ≥ 1: round first, then check, so "0.4" is refused rather than stored as $0. */
 function amount(value: unknown): number | null {
   if (typeof value === "string" && value.trim() !== "") value = Number(value.replace(/[$,\s]/g, ""));
-  if (typeof value !== "number" || !Number.isFinite(value) || value <= 0) return null;
-  return Math.min(QUOTE_PRICE_MAX, Math.round(value));
+  if (typeof value !== "number" || !Number.isFinite(value)) return null;
+  const rounded = Math.round(value);
+  return rounded >= 1 ? Math.min(QUOTE_PRICE_MAX, rounded) : null;
 }
 
 function text(value: unknown, max: number): string | null {
