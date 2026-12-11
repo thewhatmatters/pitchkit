@@ -228,11 +228,27 @@ export async function migrateKvSnapshotToSql(
   snapshot: GraphSnapshot,
   access: HiddenKitAccess = "route",
 ): Promise<boolean> {
+  let sql: SqlStore | null = null;
+  let existed = true;
   try {
-    return await writeSqlSnapshot(snapshot, access);
+    sql = await resolveSqlStore(access);
+    if (!sql) return false;
+    existed = (await sql.findUserById(snapshot.user.id)) != null;
+    if (await writeSqlSnapshot(snapshot, access)) return true;
   } catch {
-    return false;
+    // fall through to compensation
   }
+  // All or nothing: the `users` row is what makes SQL authoritative on later
+  // reads, so a half-written move (user but missing posts / profile) is
+  // rolled back and the full KV snapshot keeps serving until the next try.
+  if (sql && !existed) {
+    try {
+      await sql.deleteUser(snapshot.user.id);
+    } catch {
+      // Best effort.
+    }
+  }
+  return false;
 }
 
 async function kvSnapshotMigratingToSql(

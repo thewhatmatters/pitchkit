@@ -177,4 +177,24 @@ describe("kit_profile in SQL (moved from KV)", () => {
     assert.deepEqual(ids, ["kp-0", "kp-1", "old-1"]);
     assert.equal(sql.countRowsForUser(u.id).connections, 1);
   });
+
+  it("a KV→SQL move that fails halfway is rolled back, so KV keeps serving the full kit", async () => {
+    const kv = mapKv();
+    setHiddenKitNamespaceForTests(kv);
+    const u = user({ id: "55555555-5555-4555-8555-555555555555", handle: "half.move", ig_user_id: "ig-half" });
+    assert.equal(
+      await writeGraphSnapshot(snapshot(u, { intro: "Full KV", past_brands: [{ id: "b", name: "Brand" }] }), "route"),
+      true,
+    );
+    const base = createMemorySqlStore();
+    const flaky = { ...base, replaceUserMedia: async () => false };
+    setSqlStoreForTests(flaky);
+    setHasHyperdriveForTests(true);
+    const read = await readGraphSnapshotByHandle(u.handle, "route");
+    assert.equal(read?.intro, "Full KV");
+    assert.equal(read?.media.length, 2);
+    assert.equal(await base.findUserById(u.id), null, "no half-written SQL owner left behind");
+    const again = await readGraphSnapshotByHandle(u.handle, "route");
+    assert.equal(again?.past_brands?.length, 1, "still served from KV");
+  });
 });
