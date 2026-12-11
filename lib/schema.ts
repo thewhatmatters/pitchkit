@@ -42,14 +42,6 @@ export const MEDIA_COLUMNS = [
   "hidden_from_kit_at",
 ] as const;
 
-export const DETECTION_COLUMNS = [
-  "media_id",
-  "label",
-  "confidence",
-  "model_version",
-  "detected_at",
-] as const;
-
 export type MediaType = "IMAGE" | "VIDEO" | "CAROUSEL";
 
 export type User = {
@@ -90,14 +82,6 @@ export type Media = {
   insights_fetched_at: string | null;
   /** NULL = on the public kit. ISO timestamptz = hidden from /k/[handle]. */
   hidden_from_kit_at: string | null;
-};
-
-export type Detection = {
-  media_id: string;
-  label: string;
-  confidence: number;
-  model_version: string;
-  detected_at: string;
 };
 
 /** Empty until the first consented rollup. No identifying columns. */

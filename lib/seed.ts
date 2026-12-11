@@ -1,5 +1,5 @@
 import type { ReachPoint } from "./kit";
-import type { Detection, Media, User, WeeklyCount } from "./schema";
+import type { Media, User, WeeklyCount } from "./schema";
 
 /** Frozen Pitchkit handle for the in-repo seed. Live kits freeze at first connect by default (WHA-313 optional reconnect update). */
 export const DEMO_HANDLE = "demo";
@@ -180,7 +180,6 @@ export const seedReachSeries: ReachPoint[] = utcDaysEnding(
 }));
 
 /** Empty until computer vision exists. */
-export const seedDetections: Detection[] = [];
 
 /** Empty until consented rollups exist. No identifying columns. */
 export const seedWeeklyCounts: WeeklyCount[] = [];

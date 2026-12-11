@@ -59,7 +59,7 @@ One row per post we actually fetched. First kit: **one page**, not the archive.
 
 | Column | Type / notes | Source | Refresh |
 |---|---|---|---|
-| `id` | our primary key; future CV joins `detections.media_id` | us | never |
+| `id` | our primary key | us | never |
 | `user_id` | → `users.id` | us | never |
 | `ig_media_id` | unique | Graph | never |
 | `permalink` | | Graph | if Graph sends an update |
@@ -80,19 +80,9 @@ One row per post we actually fetched. First kit: **one page**, not the archive.
 
 ---
 
-## `detections`
+## `detections` (dropped)
 
-Create now. **Leave empty** until computer vision exists.
-
-| Column | Type / notes |
-|---|---|
-| `media_id` | → `media.id` |
-| `label` / SKU | |
-| `confidence` | |
-| `model_version` | |
-| `detected_at` | |
-
----
+Created empty by `db/003`, dropped by `db/014_drop_detections.sql` (V1-PLAN-2026-12 §2: no computer vision). Nothing reads it.
 
 ## `weekly_counts`
 

@@ -7,7 +7,7 @@ import { CREATOR_TABLES } from "./sql-store";
 const DB_DIR = join(process.cwd(), "db");
 
 describe("schema SQL one-shot apply", () => {
-  it("ships users/media plus empty detections and weekly_counts, idempotent", () => {
+  it("ships users/media plus empty weekly_counts (detections created then dropped), idempotent", () => {
     const files = readdirSync(DB_DIR).filter((name) => name.endsWith(".sql")).sort();
     assert.deepEqual(files, [
       "001_users.sql",
@@ -23,6 +23,7 @@ describe("schema SQL one-shot apply", () => {
       "011_media_history.sql",
       "012_account_audience.sql",
       "013_connections_from_users.sql",
+      "014_drop_detections.sql",
     ]);
 
     const texts = Object.fromEntries(
@@ -33,6 +34,7 @@ describe("schema SQL one-shot apply", () => {
     assert.match(texts["002_media.sql"]!, /CREATE TABLE IF NOT EXISTS media/);
     assert.match(texts["002_media.sql"]!, /hidden_from_kit_at/);
     assert.match(texts["003_detections.sql"]!, /CREATE TABLE IF NOT EXISTS detections/);
+    assert.match(texts["014_drop_detections.sql"]!, /DROP TABLE IF EXISTS detections;/);
     assert.match(texts["004_weekly_counts.sql"]!, /CREATE TABLE IF NOT EXISTS weekly_counts/);
     assert.match(texts["005_media_hidden_from_kit.sql"]!, /ADD COLUMN IF NOT EXISTS hidden_from_kit_at/);
 
