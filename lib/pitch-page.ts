@@ -1,0 +1,48 @@
+/**
+ * `/k/[handle]/[slug]` loader. A pitch page is the public kit plus
+ * "Prepared for {brand}", note and valid-until. 404 unless the slug belongs to
+ * this handle's creator. Archived → the plain kit, untracked (DECISIONS #22).
+ * No SQL (no Hyperdrive) → 404: pitch links are off.
+ */
+
+import type { PublicKit } from "./kit";
+import { isPitchSlug, resolvePitchStore, type Pitch } from "./pitches";
+import { hiddenOverlayForHandle, loadPublicKit } from "./store";
+
+export type PitchPage = {
+  kit: PublicKit;
+  /** Null when the pitch is archived: render the plain kit with no beacon. */
+  pitch: Pitch | null;
+};
+
+export async function loadPitchPage(handle: string, slug: string, now: Date = new Date()): Promise<PitchPage | null> {
+  if (!isPitchSlug(slug)) return null;
+  const store = await resolvePitchStore("page");
+  if (!store) return null;
+  let pitch: Pitch | null;
+  try {
+    pitch = await store.findBySlug(slug);
+  } catch {
+    return null;
+  }
+  if (!pitch) return null;
+  const overlay = await hiddenOverlayForHandle(handle);
+  const kit = await loadPublicKit(handle, now, overlay);
+  if (!kit || kit.user.id !== pitch.user_id) return null;
+  return { kit, pitch: pitch.archived_at ? null : pitch };
+}
+
+/** `2027-01-31` → `Jan 31, 2027` (date only, no time zone shift). */
+export function formatValidUntil(day: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
+}
+
+export function pitchTitle(kit: PublicKit, pitch: Pitch | null): string {
+  const base = `${kit.user.name} (@${kit.user.handle})`;
+  return pitch ? `${base} for ${pitch.brand_name}` : base;
+}
