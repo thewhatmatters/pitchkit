@@ -13,7 +13,7 @@ import {
 import { summarizePitches } from "./pitch-views";
 import { kvSaltSource, SALT_TTL_SECONDS } from "./pitch-salt";
 import { setHiddenKitNamespaceForTests } from "./hidden-kit-kv";
-import { createMemoryPitchStore, type MemoryPitchStore, type Pitch } from "./pitches";
+import { createMemoryPitchStore, INSERT_VIEW_SQL, TOUCH_VISIT_SQL, type MemoryPitchStore, type Pitch } from "./pitches";
 import { SESSION_COOKIE } from "./session";
 
 const SALT = "test-only-daily-salt";
@@ -154,7 +154,7 @@ describe("POST /api/v/[slug]", () => {
     const rows = [...store.views.values()];
     assert.equal(rows.length, 1);
     assert.equal(rows[0]!.dwell_ms, 3200 + 15000 + 4000);
-    assert.deepEqual(rows[0]!.sections, ["Rates", "Audience"]);
+    assert.deepEqual([...rows[0]!.sections].sort(), ["Audience", "Rates"]);
     assert.equal(rows[0]!.country, "US");
     assert.equal(rows[0]!.device, "desktop");
     assert.equal(rows[0]!.referrer_host, "mail.google.com");
@@ -175,6 +175,38 @@ describe("POST /api/v/[slug]", () => {
     const rows = [...store.views.values()].sort((a, b) => a.started_at.localeCompare(b.started_at));
     assert.equal(rows[0]!.visitor_hash, null);
     assert.match(rows[1]!.visitor_hash!, /^[0-9a-f]{64}$/);
+  });
+
+  it("a visit that crosses UTC midnight counts once (yesterday's salt still merges)", async () => {
+    const salts: Record<string, string> = { "2026-12-08": "salt-a", "2026-12-09": "salt-b" };
+    const salt = async (day: string) => salts[day] ?? null;
+    const late = new Date("2026-12-08T23:58:00.000Z");
+    const d = { store, salt, rate: allow };
+    assert.equal(await recordBeacon(beacon(open), pitch.slug, late, d), "counted");
+    assert.equal(await recordBeacon(beacon({ event: "heartbeat", visible_ms: 15000 }), pitch.slug, at(late, 3 * 60_000), d), "merged");
+    assert.equal(await recordBeacon(beacon({ event: "leave", visible_ms: 5000 }), pitch.slug, at(late, 4 * 60_000), d), "merged");
+    assert.equal(store.views.size, 1);
+    assert.equal([...store.views.values()][0]!.dwell_ms, 3200 + 15000 + 5000);
+  });
+
+  it("heartbeat or leave with no live visit is dropped, never a new open", async () => {
+    assert.equal(await recordBeacon(beacon({ event: "heartbeat", visible_ms: 15000 }), pitch.slug, T0, deps()), "no_visit");
+    assert.equal(await recordBeacon(beacon({ event: "leave", visible_ms: 15000 }), pitch.slug, T0, deps()), "no_visit");
+    assert.equal(store.views.size, 0);
+  });
+
+  it("concurrent opens from one visitor make one visit", async () => {
+    const outcomes = await Promise.all(Array.from({ length: 5 }, () => recordBeacon(beacon(open), pitch.slug, T0, deps())));
+    assert.equal(store.views.size, 1);
+    assert.equal(outcomes.filter((o) => o === "counted").length, 1);
+    assert.equal(outcomes.filter((o) => o === "merged").length, 4);
+  });
+
+  it("SQL: opens upsert on the live-visit unique index; heartbeats add dwell atomically", () => {
+    const migration = readFileSync(join(process.cwd(), "db/016_pitch_views.sql"), "utf8");
+    assert.match(migration, /CREATE UNIQUE INDEX IF NOT EXISTS pitch_views_live_visit_uidx\s+ON pitch_views \(pitch_id, visitor_hash\) WHERE visitor_hash IS NOT NULL;/);
+    assert.match(INSERT_VIEW_SQL, /ON CONFLICT \(pitch_id, visitor_hash\) WHERE visitor_hash IS NOT NULL DO UPDATE/);
+    assert.match(TOUCH_VISIT_SQL, /dwell_ms = dwell_ms \+ \$3/);
   });
 
   it("under 3s visible is not a visit", async () => {

@@ -134,9 +134,16 @@ export type PitchStore = {
   /** Owner-scoped: false when the pitch is not this user's. Idempotent. */
   archivePitch(userId: string, pitchId: string, now: string): Promise<Pitch | null>;
   /** Latest view row for this visitor on this pitch with `last_seen_at >= since`. */
-  findRecentVisit(pitchId: string, visitorHash: string, since: string): Promise<PitchViewRow | null>;
-  insertView(row: NewPitchView): Promise<PitchViewRow>;
-  updateView(id: string, patch: { last_seen_at: string; dwell_ms: number; sections: string[] }): Promise<void>;
+  /** Latest visit with any of `visitorHashes` (today's and, near midnight, yesterday's). */
+  findRecentVisit(pitchId: string, visitorHashes: readonly string[], since: string): Promise<PitchViewRow | null>;
+  /**
+   * Insert a visit, or merge into the live one with the same (pitch_id,
+   * visitor_hash) — one statement over a partial unique index, so concurrent
+   * opens cannot create two visits. `inserted` is false on a merge.
+   */
+  insertView(row: NewPitchView): Promise<{ view: PitchViewRow; inserted: boolean }>;
+  /** Atomic: dwell is added in SQL and sections are unioned in SQL. */
+  touchVisit(id: string, patch: { last_seen_at: string; add_dwell_ms: number; sections: string[] }): Promise<void>;
   /** Null `visitor_hash` on this pitch's visits idle since before `before`. */
   scrubVisitorHashes(pitchId: string, before: string): Promise<void>;
   /** Rows (counted or filtered) for this pitch started at or after `since`. */
@@ -165,16 +172,30 @@ RETURNING ${PITCH_COLUMNS}
 `.trim();
 export const FIND_RECENT_VISIT_SQL = `
 SELECT ${VIEW_COLUMNS} FROM pitch_views
-WHERE pitch_id = $1 AND visitor_hash = $2 AND last_seen_at >= $3::timestamptz
+WHERE pitch_id = $1 AND visitor_hash = ANY($2::text[]) AND last_seen_at >= $3::timestamptz
 ORDER BY last_seen_at DESC LIMIT 1
 `.trim();
 export const INSERT_VIEW_SQL = `
 INSERT INTO pitch_views (id, pitch_id, user_id, started_at, last_seen_at, dwell_ms, sections, country, device, referrer_host, visitor_hash, counted, filtered_reason)
 VALUES ($1, $2, $3, $4::timestamptz, $5::timestamptz, $6, $7::jsonb, $8, $9, $10, $11, $12, $13)
-RETURNING ${VIEW_COLUMNS}
+ON CONFLICT (pitch_id, visitor_hash) WHERE visitor_hash IS NOT NULL DO UPDATE SET
+  last_seen_at = GREATEST(pitch_views.last_seen_at, EXCLUDED.last_seen_at),
+  dwell_ms = pitch_views.dwell_ms + EXCLUDED.dwell_ms,
+  sections = (
+    SELECT COALESCE(jsonb_agg(DISTINCT s), '[]'::jsonb)
+    FROM jsonb_array_elements_text(pitch_views.sections || EXCLUDED.sections) AS t(s)
+  )
+RETURNING ${VIEW_COLUMNS}, (xmax = 0) AS inserted
 `.trim();
-export const UPDATE_VIEW_SQL = `
-UPDATE pitch_views SET last_seen_at = $2::timestamptz, dwell_ms = $3, sections = $4::jsonb WHERE id = $1
+export const TOUCH_VISIT_SQL = `
+UPDATE pitch_views SET
+  last_seen_at = GREATEST(last_seen_at, $2::timestamptz),
+  dwell_ms = dwell_ms + $3,
+  sections = (
+    SELECT COALESCE(jsonb_agg(DISTINCT s), '[]'::jsonb)
+    FROM jsonb_array_elements_text(sections || $4::jsonb) AS t(s)
+  )
+WHERE id = $1
 `.trim();
 export const SCRUB_VISITOR_HASHES_SQL = `
 UPDATE pitch_views SET visitor_hash = NULL
@@ -258,8 +279,8 @@ export function createSqlPitchStore(sql: SqlExecutor): PitchStore {
       const rows = await sql.query(ARCHIVE_PITCH_SQL, [userId, pitchId, now]);
       return rows[0] ? mapPitch(rows[0]) : null;
     },
-    async findRecentVisit(pitchId, visitorHash, since) {
-      const rows = await sql.query(FIND_RECENT_VISIT_SQL, [pitchId, visitorHash, since]);
+    async findRecentVisit(pitchId, visitorHashes, since) {
+      const rows = await sql.query(FIND_RECENT_VISIT_SQL, [pitchId, [...visitorHashes], since]);
       return rows[0] ? mapView(rows[0]) : null;
     },
     async insertView(row) {
@@ -268,10 +289,10 @@ export function createSqlPitchStore(sql: SqlExecutor): PitchStore {
         JSON.stringify(row.sections), row.country, row.device, row.referrer_host, row.visitor_hash,
         row.counted, row.filtered_reason,
       ]);
-      return mapView(rows[0]!);
+      return { view: mapView(rows[0]!), inserted: rows[0]!.inserted === true };
     },
-    async updateView(id, patch) {
-      await sql.query(UPDATE_VIEW_SQL, [id, patch.last_seen_at, patch.dwell_ms, JSON.stringify(patch.sections)]);
+    async touchVisit(id, patch) {
+      await sql.query(TOUCH_VISIT_SQL, [id, patch.last_seen_at, patch.add_dwell_ms, JSON.stringify(patch.sections)]);
     },
     async scrubVisitorHashes(pitchId, before) {
       await sql.query(SCRUB_VISITOR_HASHES_SQL, [pitchId, before]);
@@ -318,20 +339,39 @@ export function createMemoryPitchStore(): MemoryPitchStore {
       pitch.archived_at ??= now;
       return { ...pitch };
     },
-    async findRecentVisit(pitchId, visitorHash, since) {
+    async findRecentVisit(pitchId, visitorHashes, since) {
       const rows = [...views.values()]
-        .filter((v) => v.pitch_id === pitchId && v.visitor_hash === visitorHash && v.last_seen_at >= since)
+        .filter(
+          (v) =>
+            v.pitch_id === pitchId &&
+            v.visitor_hash != null &&
+            visitorHashes.includes(v.visitor_hash) &&
+            v.last_seen_at >= since,
+        )
         .sort((a, b) => b.last_seen_at.localeCompare(a.last_seen_at));
       return rows[0] ? { ...rows[0], sections: [...rows[0].sections] } : null;
     },
     async insertView(row) {
+      // Same contract as the partial unique index: one live row per (pitch, hash).
+      const live = [...views.values()].find(
+        (v) => row.visitor_hash != null && v.pitch_id === row.pitch_id && v.visitor_hash === row.visitor_hash,
+      );
+      if (live) {
+        live.last_seen_at = live.last_seen_at > row.last_seen_at ? live.last_seen_at : row.last_seen_at;
+        live.dwell_ms += row.dwell_ms;
+        live.sections = [...new Set([...live.sections, ...row.sections])];
+        return { view: { ...live, sections: [...live.sections] }, inserted: false };
+      }
       const saved = { ...row, id: crypto.randomUUID(), sections: [...row.sections] };
       views.set(saved.id, saved);
-      return { ...saved };
+      return { view: { ...saved }, inserted: true };
     },
-    async updateView(id, patch) {
+    async touchVisit(id, patch) {
       const row = views.get(id);
-      if (row) Object.assign(row, { ...patch, sections: [...patch.sections] });
+      if (!row) return;
+      row.last_seen_at = row.last_seen_at > patch.last_seen_at ? row.last_seen_at : patch.last_seen_at;
+      row.dwell_ms += patch.add_dwell_ms;
+      row.sections = [...new Set([...row.sections, ...patch.sections])];
     },
     async scrubVisitorHashes(pitchId, before) {
       for (const v of views.values()) {

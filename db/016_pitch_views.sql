@@ -23,4 +23,8 @@ CREATE TABLE IF NOT EXISTS pitch_views (
 );
 
 CREATE INDEX IF NOT EXISTS pitch_views_pitch_idx ON pitch_views (pitch_id, last_seen_at DESC);
-CREATE INDEX IF NOT EXISTS pitch_views_visitor_idx ON pitch_views (pitch_id, visitor_hash, last_seen_at DESC);
+-- One live visit per (pitch, visitor_hash): opens upsert on this, so two
+-- concurrent beacons cannot create two visits. Rows whose hash was nulled
+-- (past the merge window) drop out of the index.
+CREATE UNIQUE INDEX IF NOT EXISTS pitch_views_live_visit_uidx
+  ON pitch_views (pitch_id, visitor_hash) WHERE visitor_hash IS NOT NULL;

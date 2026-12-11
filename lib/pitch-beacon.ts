@@ -19,7 +19,7 @@
 
 import { isPitchSection, PITCH_SECTIONS } from "./pitch-views";
 import { isPitchSlug, resolvePitchStore, type PitchStore, type PitchViewRow } from "./pitches";
-import { kvSaltSource, ipDayHash, utcDay, type SaltSource } from "./pitch-salt";
+import { kvSaltSource, ipDayHash, previousUtcDay, utcDay, type SaltSource } from "./pitch-salt";
 import { takeRateToken, type RateRule } from "./rate-limit";
 import { SESSION_COOKIE, readRequestCookie } from "./session";
 
@@ -143,6 +143,7 @@ export type BeaconOutcome =
   | "filtered"
   | "owner"
   | "too_soon"
+  | "no_visit"
   | "untracked"
   | "invalid"
   | "rate_limited"
@@ -203,7 +204,8 @@ export async function recordBeacon(
 
   const store = deps.store !== undefined ? deps.store : await resolvePitchStore("route");
   if (!store) return "untracked";
-  const salt = await (deps.salt ?? kvSaltSource("route"))(utcDay(now));
+  const saltFor = deps.salt ?? kvSaltSource("route");
+  const salt = await saltFor(utcDay(now));
   if (!salt) return "untracked";
 
   const rate = deps.rate ?? kvRate;
@@ -219,24 +221,26 @@ export async function recordBeacon(
 
     const ua = request.headers.get("user-agent") ?? "";
     const hash = await visitorHash(ip, ua, pitch.id, salt);
+    // A visit that crosses UTC midnight keeps merging: yesterday's salt is still in KV (48h TTL).
+    const prevSalt = await saltFor(previousUtcDay(now));
+    const hashes = prevSalt ? [hash, await visitorHash(ip, ua, pitch.id, prevSalt)] : [hash];
     const at = now.toISOString();
     const delta = Math.min(body.visible_ms, MAX_DWELL_DELTA_MS);
     if (!(await rate(BEACON_PER_VISITOR, `visitor:${hash}`, now))) return "rate_limited";
 
     const existing: PitchViewRow | null = await store.findRecentVisit(
       pitch.id,
-      hash,
+      hashes,
       new Date(now.getTime() - VISIT_MERGE_MS).toISOString(),
     );
     if (existing) {
-      await store.updateView(existing.id, {
-        last_seen_at: at,
-        dwell_ms: existing.dwell_ms + delta,
-        sections: mergeSections(existing.sections, body.sections),
-      });
+      await store.touchVisit(existing.id, { last_seen_at: at, add_dwell_ms: delta, sections: body.sections });
       return existing.counted ? "merged" : "filtered";
     }
 
+    // Only an `open` starts a visit. A heartbeat or leave with no live visit (salt
+    // rotated, tab idle past the window) is dropped, never counted as a new open.
+    if (body.event !== "open") return "no_visit";
     // A new visit needs 3s visible in this beacon (the page only sends `open` after that).
     if (body.visible_ms < OPEN_AFTER_MS) return "too_soon";
     // New visits: at most a few per IP per pitch per day (a new UA string is not a new person),
@@ -247,7 +251,7 @@ export async function recordBeacon(
     // Hashes are only for merging: drop them from this pitch's idle visits.
     await store.scrubVisitorHashes(pitch.id, new Date(now.getTime() - VISIT_MERGE_MS).toISOString());
     const bot = detectBot(ua);
-    await store.insertView({
+    const { view, inserted } = await store.insertView({
       pitch_id: pitch.id,
       user_id: pitch.user_id,
       started_at: at,
@@ -261,7 +265,8 @@ export async function recordBeacon(
       counted: bot == null,
       filtered_reason: bot,
     });
-    return bot ? "filtered" : "counted";
+    if (!view.counted) return "filtered";
+    return inserted ? "counted" : "merged";
   } catch {
     return "untracked";
   }
