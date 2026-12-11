@@ -6,6 +6,7 @@ import {
   type PitchkitSecrets,
 } from "@/lib/env";
 import { bindOAuthState } from "@/lib/oauth-account";
+import { isSameOriginPost } from "@/lib/request-guard";
 import {
   authorizeUrl,
   newOAuthState,
@@ -64,6 +65,9 @@ async function beginOAuth(request: Request): Promise<Response> {
   const redirectUri = resolveRedirectUri(request, secrets);
   const state = newOAuthState();
   if (await emailAccountMode(secrets)) {
+    if (request.method === "POST" && !isSameOriginPost(request)) {
+      return redirectWithCookies(request, "/", []);
+    }
     const account = await resolveAccountSession(readRequestCookie(request, SESSION_COOKIE), "route");
     if (!account) {
       // Sign in with email first; Instagram is not the login any more.

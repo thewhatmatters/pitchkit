@@ -65,6 +65,8 @@ function form(path: string, fields: Record<string, string>, cookie?: string) {
     method: "POST",
     headers: {
       "content-type": "application/x-www-form-urlencoded",
+      origin: "http://localhost",
+      "sec-fetch-site": "same-origin",
       ...(cookie ? { cookie } : {}),
     },
     body: new URLSearchParams(fields).toString(),
@@ -163,7 +165,9 @@ describe("email sign-in (Supabase Auth OTP)", () => {
     );
     assert.equal(get.headers.get("location"), "http://localhost/?step=confirm&token_hash=abcdef123456");
     assert.equal(calls.length, 0);
-    const post = await handleEmailConfirm(form("/auth/email/confirm", { token_hash: "abcdef123456" }));
+    const post = await handleEmailConfirm(
+      form("/auth/email/confirm", { token_hash: "abcdef123456" }, `${EMAIL_PENDING_COOKIE}=creator%40example.com`),
+    );
     assert.equal(post.headers.get("location"), "http://localhost/");
     assert.deepEqual(calls[0]!.body, { type: "email", token_hash: "abcdef123456" });
     assert.ok(sessionTokenFromSetCookie(post.headers.get("set-cookie")));
@@ -194,6 +198,53 @@ function oauthFinish(state: string, sessionToken: string) {
     headers: { cookie: `${SESSION_COOKIE}=${sessionToken}; ${OAUTH_STATE_COOKIE}=${state}` },
   });
 }
+
+describe("email sign-in abuse guards", () => {
+  it("login CSRF: cross-site POSTs are refused; a token for another email never signs in", async () => {
+    const calls: Call[] = [];
+    setEmailFetchForTests(supabaseFetch(calls));
+    const cross = new Request("http://localhost/auth/email/confirm", {
+      method: "POST",
+      headers: {
+        "content-type": "application/x-www-form-urlencoded",
+        origin: "https://evil.example",
+        "sec-fetch-site": "cross-site",
+        cookie: `${EMAIL_PENDING_COOKIE}=creator%40example.com`,
+      },
+      body: "token_hash=abcdef123456",
+    });
+    assert.equal((await handleEmailConfirm(cross)).headers.get("location"), "http://localhost/?error=email_origin");
+    const noHeaders = new Request("http://localhost/auth/email", {
+      method: "POST",
+      headers: { "content-type": "application/x-www-form-urlencoded" },
+      body: "email=a%40b.co",
+    });
+    assert.equal((await handleEmailStart(noHeaders)).headers.get("location"), "http://localhost/?error=email_origin");
+    // Same-origin but no pending cookie (link opened elsewhere / planted token).
+    const noPending = await handleEmailConfirm(form("/auth/email/confirm", { token_hash: "abcdef123456" }));
+    assert.equal(noPending.headers.get("location"), "http://localhost/?error=email_device");
+    // Pending cookie is the victim's; the token verifies as the attacker's email.
+    const mismatch = await handleEmailConfirm(
+      form("/auth/email/confirm", { token_hash: "abcdef123456" }, `${EMAIL_PENDING_COOKIE}=victim%40example.com`),
+    );
+    assert.equal(mismatch.headers.get("location"), "http://localhost/?error=email_device");
+    assert.equal(mismatch.headers.get("set-cookie"), null);
+    assert.equal(calls.length, 1, "only the mismatch reached Supabase");
+  });
+
+  it("rate limits code sends per email and verify attempts per email", async () => {
+    setEmailFetchForTests(supabaseFetch([]));
+    const send = () => handleEmailStart(form("/auth/email", { email: "spam@example.com" }));
+    for (let i = 0; i < 5; i++) assert.equal((await send()).headers.get("location"), "http://localhost/?step=code");
+    assert.equal((await send()).headers.get("location"), "http://localhost/?error=email_rate");
+
+    setEmailFetchForTests(supabaseFetch([], false));
+    const guess = () =>
+      handleEmailVerify(form("/auth/email/verify", { code: "000000" }, `${EMAIL_PENDING_COOKIE}=victim%40example.com`));
+    for (let i = 0; i < 8; i++) assert.equal((await guess()).headers.get("location"), "http://localhost/?error=email_code");
+    assert.equal((await guess()).headers.get("location"), "http://localhost/?error=email_rate");
+  });
+});
 
 describe("Instagram as a connection (state bound to the account)", () => {
   it("state is single use", async () => {

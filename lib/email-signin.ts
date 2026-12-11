@@ -11,6 +11,15 @@
  */
 
 import { resolveAccountStore, type Account } from "./account-store";
+import {
+  clientIp,
+  SEND_PER_EMAIL,
+  SEND_PER_IP,
+  takeAll,
+  VERIFY_PER_EMAIL,
+  VERIFY_PER_IP,
+} from "./rate-limit";
+import { isSameOriginPost } from "./request-guard";
 import { hasEmailSignIn, readSecrets, type PitchkitSecrets } from "./env";
 import {
   createSessionCookie,
@@ -35,7 +44,16 @@ export const AUTH_EMAIL_CONFIRM_PATH = "/auth/email/confirm";
 export const EMAIL_PENDING_COOKIE = "pitchkit_email";
 export const EMAIL_PENDING_MAX_AGE = 60 * 10;
 
-export const EMAIL_LANDING_ERRORS = ["email_off", "email_invalid", "email_rate", "email_send", "email_code", "email_account"] as const;
+export const EMAIL_LANDING_ERRORS = [
+  "email_off",
+  "email_invalid",
+  "email_rate",
+  "email_send",
+  "email_code",
+  "email_account",
+  "email_origin",
+  "email_device",
+] as const;
 export type EmailLandingError = (typeof EMAIL_LANDING_ERRORS)[number];
 
 let fetchForTests: FetchLike | undefined;
@@ -76,8 +94,14 @@ async function enabled(): Promise<SupabaseAuthConfig | null> {
 export async function handleEmailStart(request: Request): Promise<Response> {
   const config = await enabled();
   if (!config) return redirect(request, "/?error=email_off");
+  if (!isSameOriginPost(request)) return redirect(request, "/?error=email_origin");
   const email = normalizeEmail(await formField(request, "email"));
   if (!email) return redirect(request, "/?error=email_invalid");
+  const allowed = await takeAll([
+    { rule: SEND_PER_EMAIL, subject: email },
+    { rule: SEND_PER_IP, subject: clientIp(request) },
+  ]);
+  if (!allowed) return redirect(request, "/?error=email_rate");
   const sent = await sendEmailOtp(
     config,
     { email, redirectTo: new URL(AUTH_EMAIL_CONFIRM_PATH, request.url).toString() },
@@ -105,8 +129,16 @@ export function pendingEmail(request: Request): string | null {
   }
 }
 
-async function signIn(request: Request, verified: VerifyResult): Promise<Response> {
+async function signIn(
+  request: Request,
+  verified: VerifyResult,
+  pending: string,
+): Promise<Response> {
   if (!verified.ok) return redirect(request, "/?error=email_code");
+  // Login CSRF: the verified email must be the one this browser asked a
+  // code for (httpOnly pending cookie). An attacker's own token_hash or
+  // code cannot sign a victim's browser into the attacker's account.
+  if (verified.identity.email !== pending) return redirect(request, "/?error=email_device");
   const store = await resolveAccountStore("route");
   const account: Account | null = store ? await store.findOrCreateByAuth(verified.identity) : null;
   if (!account) return redirect(request, "/?error=email_account");
@@ -124,10 +156,12 @@ async function signIn(request: Request, verified: VerifyResult): Promise<Respons
 export async function handleEmailVerify(request: Request): Promise<Response> {
   const config = await enabled();
   if (!config) return redirect(request, "/?error=email_off");
+  if (!isSameOriginPost(request)) return redirect(request, "/?error=email_origin");
   const email = pendingEmail(request);
   const code = await formField(request, "code");
   if (!email || !code) return redirect(request, "/?error=email_code");
-  return signIn(request, await verifyEmailOtp(config, { email, code }, fetchForTests));
+  if (!(await verifyAllowed(request, email))) return redirect(request, "/?error=email_rate");
+  return signIn(request, await verifyEmailOtp(config, { email, code }, fetchForTests), email);
 }
 
 /**
@@ -148,7 +182,19 @@ export async function handleEmailConfirmGet(request: Request): Promise<Response>
 export async function handleEmailConfirm(request: Request): Promise<Response> {
   const config = await enabled();
   if (!config) return redirect(request, "/?error=email_off");
+  if (!isSameOriginPost(request)) return redirect(request, "/?error=email_origin");
+  // The link only works in the browser that asked for it; elsewhere, use the code.
+  const email = pendingEmail(request);
+  if (!email) return redirect(request, "/?error=email_device");
   const tokenHash = await formField(request, "token_hash");
   if (!tokenHash) return redirect(request, "/?error=email_code");
-  return signIn(request, await verifyEmailTokenHash(config, tokenHash, fetchForTests));
+  if (!(await verifyAllowed(request, email))) return redirect(request, "/?error=email_rate");
+  return signIn(request, await verifyEmailTokenHash(config, tokenHash, fetchForTests), email);
+}
+
+function verifyAllowed(request: Request, email: string): Promise<boolean> {
+  return takeAll([
+    { rule: VERIFY_PER_EMAIL, subject: email },
+    { rule: VERIFY_PER_IP, subject: clientIp(request) },
+  ]);
 }

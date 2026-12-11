@@ -31,6 +31,8 @@ export const EMAIL_INVALID_FAIL = "Enter a valid email address.";
 export const EMAIL_RATE_FAIL = "Too many codes sent. Wait a minute, then try again.";
 export const EMAIL_SEND_FAIL = "We could not send your code. Try again.";
 export const EMAIL_CODE_FAIL = "That code didn’t work or has expired. Send a new one.";
+export const EMAIL_DEVICE_FAIL =
+  "Open the sign-in link in the browser where you asked for it, or enter the 6-digit code.";
 export const EMAIL_ACCOUNT_FAIL = "We could not open your account. Try again.";
 
 export const EMAIL_SIGNIN_PROMPT = "Sign in with your email. We’ll send a 6-digit code and a sign-in link.";
@@ -58,6 +60,10 @@ export function landingErrorCopy(error: string | undefined): string | null {
       return EMAIL_CODE_FAIL;
     case "email_account":
       return EMAIL_ACCOUNT_FAIL;
+    case "email_origin":
+      return EMAIL_SEND_FAIL;
+    case "email_device":
+      return EMAIL_DEVICE_FAIL;
     case "personal":
       return PERSONAL_FAIL;
     case "persist":
