@@ -8,6 +8,7 @@ import { isSameOriginPost } from "./request-guard";
 import { readRequestCookie, resolveSession, SESSION_COOKIE } from "./session";
 import { createPitch, parsePitchInput, resolvePitchStore, type PitchStore } from "./pitches";
 import { summarizePitches } from "./pitch-views";
+import { markOwnerBrowser } from "./pitch-owner-mark";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -49,6 +50,7 @@ export async function createPitchRoute(request: Request, now: Date = new Date())
   try {
     const pitch = await createPitch(ctx.store, ctx.userId, parsed.input, now);
     if (!pitch) return json({ error: "persist_failed" }, 500);
+    await markOwnerBrowser(ctx.userId, request.headers.get("cf-connecting-ip"), "route", now);
     return json({ pitch: summarizePitches(ctx.handle, [pitch], [], now)[0] }, 201);
   } catch {
     return json({ error: "persist_failed" }, 500);

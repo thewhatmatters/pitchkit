@@ -6,7 +6,9 @@
  *    requires `visible_ms >= 3000`); link-preview bots never run the script.
  * 2. Not a known bot: user agent checked against `BOT_UA_PATTERNS`; matches
  *    are stored with `counted = false` + `filtered_reason`, never shown.
- * 3. Not the creator: any `pitchkit_session` cookie → nothing stored.
+ * 3. Not the creator: any `pitchkit_session` cookie, or an IP where this
+ *    creator was signed in today/yesterday (`lib/pitch-owner-mark.ts`) →
+ *    nothing stored.
  * 4. One visit per person: same `visitor_hash` within 30 minutes merges into
  *    one row. Hash = sha256(IP + UA + pitch + daily salt); the salt is 32
  *    random bytes in KV for 48 hours (`lib/pitch-salt.ts`), never derived
@@ -19,6 +21,7 @@
 
 import { isPitchSection, PITCH_SECTIONS } from "./pitch-views";
 import { isPitchSlug, resolvePitchStore, type PitchStore, type PitchViewRow } from "./pitches";
+import { kvOwnerMarked, type OwnerMarkCheck } from "./pitch-owner-mark";
 import { kvSaltSource, ipDayHash, previousUtcDay, utcDay, type SaltSource } from "./pitch-salt";
 import { takeRateToken, type RateRule } from "./rate-limit";
 import { SESSION_COOKIE, readRequestCookie } from "./session";
@@ -186,7 +189,7 @@ export async function recordBeacon(
   request: Request,
   slug: string,
   now: Date = new Date(),
-  deps: { store?: PitchStore | null; salt?: SaltSource; rate?: RateTaker } = {},
+  deps: { store?: PitchStore | null; salt?: SaltSource; rate?: RateTaker; ownerMarked?: OwnerMarkCheck } = {},
 ): Promise<BeaconOutcome> {
   if (!isSameSiteBeacon(request)) return "cross_site";
   if (!isPitchSlug(slug)) return "invalid";
@@ -218,6 +221,8 @@ export async function recordBeacon(
     const pitch = await store.findBySlug(slug);
     if (!pitch || pitch.archived_at) return "untracked";
     if (!(await rate(BEACON_PER_PITCH, `pitch:${pitch.id}`, now))) return "rate_limited";
+    // The creator was signed in from this IP today or yesterday: their own check, not stored.
+    if (await (deps.ownerMarked ?? kvOwnerMarked)(pitch.user_id, ip, now)) return "owner";
 
     const ua = request.headers.get("user-agent") ?? "";
     const hash = await visitorHash(ip, ua, pitch.id, salt);

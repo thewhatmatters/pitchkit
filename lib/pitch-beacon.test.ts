@@ -13,6 +13,7 @@ import {
 import { summarizePitches } from "./pitch-views";
 import { kvSaltSource, SALT_TTL_SECONDS } from "./pitch-salt";
 import { setHiddenKitNamespaceForTests } from "./hidden-kit-kv";
+import { markOwnerBrowser } from "./pitch-owner-mark";
 import { createMemoryPitchStore, INSERT_VIEW_SQL, TOUCH_VISIT_SQL, type MemoryPitchStore, type Pitch } from "./pitches";
 import { SESSION_COOKIE } from "./session";
 
@@ -226,6 +227,24 @@ describe("POST /api/v/[slug]", () => {
   it("owner session cookie: nothing stored", async () => {
     assert.equal(await recordBeacon(beacon(open, { cookie: `${SESSION_COOKIE}=abc` }), pitch.slug, T0, deps()), "owner");
     assert.equal(store.views.size, 0);
+  });
+
+  it("opens from an IP where the creator was signed in today are not stored", async () => {
+    const data = new Map<string, string>();
+    setHiddenKitNamespaceForTests({
+      async get(key) { return data.get(key) ?? null; },
+      async put(key, value) { data.set(key, value); },
+    });
+    try {
+      await markOwnerBrowser("u1", "203.0.113.7", "route", T0);
+      assert.ok([...data.keys()].some((k) => k.startsWith("pitch-owner:u1:")));
+      assert.ok(![...data.keys()].some((k) => k.includes("203.0.113.7")), "no bare IP in KV");
+      assert.equal(await recordBeacon(beacon(open, { ua: IPHONE }), pitch.slug, at(T0, 60_000), { store, rate: allow }), "owner");
+      assert.equal(store.views.size, 0);
+      assert.equal(await recordBeacon(beacon(open, { ip: "198.51.100.9" }), pitch.slug, at(T0, 60_000), { store, rate: allow }), "counted");
+    } finally {
+      setHiddenKitNamespaceForTests(undefined);
+    }
   });
 
   it("archived, unknown, no SQL, no TOKEN_KEY, cross-site: untracked", async () => {
