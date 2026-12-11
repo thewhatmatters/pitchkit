@@ -9,6 +9,9 @@ import { loadOwnerPitches } from "@/lib/pitch-page";
 import { markOwnerBrowser } from "@/lib/pitch-owner-mark";
 import { ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
 import { sampleOwnerHistory } from "@/lib/seed-history";
+import { followerHistoryPoints } from "@/lib/kit-layout";
+import { SAMPLE_AUDIENCE, SAMPLE_EXTRAS, SAMPLE_PAST_BRANDS, sampleFollowerMonths } from "@/lib/kit-sample";
+import { DEMO_HANDLE } from "@/lib/seed";
 import { toClientUser } from "@/lib/schema";
 import { hiddenOverlayForHandle, loadOwnerKit } from "@/lib/store";
 
@@ -20,11 +23,12 @@ type InsightsProps = {
     view?: string;
     token?: string;
     history?: string;
+    sample?: string;
   }>;
 };
 
 export default async function InsightsPage({ searchParams }: InsightsProps) {
-  const { grid, refresh, menu, view, token, history: historyParam } = await searchParams;
+  const { grid, refresh, menu, view, token, history: historyParam, sample: sampleParam } = await searchParams;
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
   if (!insightsGate(session)) {
@@ -58,6 +62,18 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   const menuOpenOnLoad = menu === "open" && previewOnly;
   const previewToken = previewOnly && (token === "expiring" || token === "dead") ? token : null;
   const history = previewOnly && historyParam === "sample" ? sampleOwnerHistory(now) : loaded.history;
+  // `?sample=kit`: same gate as `/k/demo?sample=kit` (seed `demo`, no live secrets). Fills the
+  // PitchKit tab with the kit sample (display only: saves still go to the demo's real profile).
+  const sample = previewOnly && session.handle === DEMO_HANDLE && sampleParam === "kit";
+  // The sample is exactly the public `/k/demo?sample=kit` fixture, so the two views compare one to one.
+  const details = sample
+    ? {
+        contact_email: SAMPLE_EXTRAS.contactEmail ?? null,
+        topics: [...(SAMPLE_EXTRAS.topics ?? [])],
+        city: SAMPLE_EXTRAS.city ?? null,
+        reply_note: SAMPLE_EXTRAS.replyNote ?? null,
+      }
+    : ownerKit.details;
   const banner = tokenBanner(
     previewToken ??
       ownerTokenStatus({ stored: loaded.storedTokenStatus, tokenExpiresAt: ownerKit.user.token_expires_at, now }),
@@ -73,13 +89,15 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       typicalSaves={ownerKit.typicalSaves}
       reachSeries={ownerKit.reach_series}
       hasInsights={ownerKit.hasInsights}
-      audience={ownerKit.audience}
+      audience={sample ? SAMPLE_AUDIENCE : ownerKit.audience}
       intro={ownerKit.intro}
-      pastBrands={ownerKit.past_brands}
+      pastBrands={sample ? SAMPLE_PAST_BRANDS : ownerKit.past_brands}
       theme={ownerKit.theme}
-      details={ownerKit.details}
-      nonFollowerReachPercent={ownerKit.nonFollowerReachPercent}
+      details={details}
+      nonFollowerReachPercent={sample ? (SAMPLE_EXTRAS.nonFollowerReachPercent ?? null) : ownerKit.nonFollowerReachPercent}
       rateCard={ownerKit.rate_card}
+      sampleRates={sample ? (SAMPLE_EXTRAS.rates ?? null) : null}
+      kitFollowerHistory={sample ? followerHistoryPoints(sampleFollowerMonths(now)) : undefined}
       gridReady={gridReady}
       retrieving={retrieving}
       history={history}

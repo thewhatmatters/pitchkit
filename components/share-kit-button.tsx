@@ -1,7 +1,7 @@
 "use client";
 
 import { Share2 } from "lucide-react";
-import { Button, toast } from "@/components/wmds";
+import { Button, IconButton, toast } from "@/components/wmds";
 import {
   TOAST_KIT_COPIED_DESCRIPTION,
   TOAST_KIT_COPIED_TITLE,
@@ -13,6 +13,10 @@ import { kitPath } from "@/lib/kit";
 type ShareKitButtonProps = {
   handle: string;
   onCopyFailed?: (url: string) => void;
+  role?: "primary" | "secondary";
+  size?: "sm" | "md" | "lg";
+  /** Phone owner bar: an lg IconButton named "Share kit". */
+  iconOnly?: boolean;
 };
 
 /** Copy `/k/{handle}` — toast title + description. Owner PitchKit + account menu. */
@@ -33,11 +37,23 @@ export async function copyKitLink(handle: string, onCopyFailed?: (url: string) =
   }
 }
 
-export function ShareKitButton({ handle, onCopyFailed }: ShareKitButtonProps) {
+export function ShareKitButton({ handle, onCopyFailed, role = "secondary", size = "sm", iconOnly = false }: ShareKitButtonProps) {
+  if (iconOnly) {
+    return (
+      <IconButton
+        size="lg"
+        icon={<Share2 />}
+        aria-label="Share kit"
+        onClick={() => {
+          void copyKitLink(handle, onCopyFailed);
+        }}
+      />
+    );
+  }
   return (
     <Button
-      role="secondary"
-      size="sm"
+      role={role}
+      size={size}
       icon={<Share2 />}
       onClick={() => {
         void copyKitLink(handle, onCopyFailed);

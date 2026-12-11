@@ -275,6 +275,9 @@ export const PATTERN_THEME_TOOLBAR_CLASS =
 export const PATTERN_THEME_PICKER_ROW_CLASS = "mt-4 flex flex-wrap items-center gap-3";
 
 /** Owner PitchKit "What brands see": a themed 12-column frame the kit layout places into. */
+/** Owner PitchKit bar and the light strips around the kit: the page's columns, full-bleed parent. */
+export const OWNER_BAR_CLASS = "grid-page [--grid-column-gap:8px] [--grid-max:1140px]";
+
 export const OWNER_KIT_PREVIEW_CLASS =
   "col-span-full grid min-w-0 grid-cols-12 gap-x-2 rounded-[var(--radius-surface,16px)] border border-border bg-body p-4 text-fg sm:p-8";
 

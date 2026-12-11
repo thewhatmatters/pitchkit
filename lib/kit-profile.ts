@@ -163,6 +163,23 @@ export function normalizeTopics(value: unknown): string[] {
   return out;
 }
 
+/** Topics as typed (comma-separated) → an error message, or null when they fit (≤5, each ≤24 characters). */
+export function topicsIssue(value: string): string | null {
+  const topics = value
+    .split(",")
+    .map((t) => t.trim())
+    .filter(Boolean);
+  if (topics.length > PITCHKIT_TOPICS_MAX) return `Up to ${PITCHKIT_TOPICS_MAX} topics.`;
+  if (topics.some((t) => t.length > PITCHKIT_TOPIC_MAX)) return `Keep each topic to ${PITCHKIT_TOPIC_MAX} characters.`;
+  return null;
+}
+
+/** Contact email as typed → an error message, or null (empty clears it). */
+export function contactEmailIssue(value: string): string | null {
+  const typed = value.trim();
+  return typed !== "" && normalizeContactEmail(typed) == null ? "Enter an email like name@example.com." : null;
+}
+
 export function normalizeKitDetails(value: unknown): KitDetails {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return { ...EMPTY_KIT_DETAILS, topics: [] };
