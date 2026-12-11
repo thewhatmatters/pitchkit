@@ -1,5 +1,7 @@
 -- pitch_views — one row per visit to a pitch link (V1-PLAN-2026-12 §8).
--- Never a raw IP: visitor_hash = sha256(IP + UA + pitch + daily salt).
+-- Never a raw IP: visitor_hash = sha256(IP + UA + pitch + daily salt), where the
+-- salt is random, lives 48h in KV and is then gone; visitor_hash is nulled once
+-- the visit is past the 30-minute merge window (only needed for merging).
 -- Bot hits are stored with counted = false and filtered_reason so the filter
 -- can be checked; they are never shown as views. user_id is the pitch owner
 -- (so erase and the cascade from users cover it directly).
@@ -15,7 +17,7 @@ CREATE TABLE IF NOT EXISTS pitch_views (
   country text,
   device text,
   referrer_host text,
-  visitor_hash text NOT NULL,
+  visitor_hash text,
   counted boolean NOT NULL DEFAULT true,
   filtered_reason text
 );

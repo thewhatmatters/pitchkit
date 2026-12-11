@@ -33,7 +33,8 @@ export type PitchViewRow = {
   country: string | null;
   device: string | null;
   referrer_host: string | null;
-  visitor_hash: string;
+  /** Null once the visit is past the 30-minute merge window. */
+  visitor_hash: string | null;
   counted: boolean;
   filtered_reason: string | null;
 };
@@ -134,6 +135,8 @@ export type PitchStore = {
   findRecentVisit(pitchId: string, visitorHash: string, since: string): Promise<PitchViewRow | null>;
   insertView(row: NewPitchView): Promise<PitchViewRow>;
   updateView(id: string, patch: { last_seen_at: string; dwell_ms: number; sections: string[] }): Promise<void>;
+  /** Null `visitor_hash` on this pitch's visits idle since before `before`. */
+  scrubVisitorHashes(pitchId: string, before: string): Promise<void>;
   /** Rows (counted or filtered) for this pitch started at or after `since`. */
   countViewsSince(pitchId: string, since: string): Promise<number>;
   /** Every view row for the owner's pitches, newest first. */
@@ -170,6 +173,10 @@ RETURNING ${VIEW_COLUMNS}
 `.trim();
 export const UPDATE_VIEW_SQL = `
 UPDATE pitch_views SET last_seen_at = $2::timestamptz, dwell_ms = $3, sections = $4::jsonb WHERE id = $1
+`.trim();
+export const SCRUB_VISITOR_HASHES_SQL = `
+UPDATE pitch_views SET visitor_hash = NULL
+WHERE pitch_id = $1 AND visitor_hash IS NOT NULL AND last_seen_at < $2::timestamptz
 `.trim();
 export const COUNT_VIEWS_SINCE_SQL = `SELECT count(*)::int AS n FROM pitch_views WHERE pitch_id = $1 AND started_at >= $2::timestamptz`;
 export const VIEWS_FOR_USER_SQL = `SELECT ${VIEW_COLUMNS} FROM pitch_views WHERE user_id = $1 ORDER BY started_at DESC`;
@@ -224,7 +231,7 @@ function mapView(row: SqlQueryRow): PitchViewRow {
     country: row.country == null ? null : String(row.country),
     device: row.device == null ? null : String(row.device),
     referrer_host: row.referrer_host == null ? null : String(row.referrer_host),
-    visitor_hash: String(row.visitor_hash),
+    visitor_hash: row.visitor_hash == null ? null : String(row.visitor_hash),
     counted: row.counted === true,
     filtered_reason: row.filtered_reason == null ? null : String(row.filtered_reason),
   };
@@ -263,6 +270,9 @@ export function createSqlPitchStore(sql: SqlExecutor): PitchStore {
     },
     async updateView(id, patch) {
       await sql.query(UPDATE_VIEW_SQL, [id, patch.last_seen_at, patch.dwell_ms, JSON.stringify(patch.sections)]);
+    },
+    async scrubVisitorHashes(pitchId, before) {
+      await sql.query(SCRUB_VISITOR_HASHES_SQL, [pitchId, before]);
     },
     async countViewsSince(pitchId, since) {
       const rows = await sql.query(COUNT_VIEWS_SINCE_SQL, [pitchId, since]);
@@ -320,6 +330,11 @@ export function createMemoryPitchStore(): MemoryPitchStore {
     async updateView(id, patch) {
       const row = views.get(id);
       if (row) Object.assign(row, { ...patch, sections: [...patch.sections] });
+    },
+    async scrubVisitorHashes(pitchId, before) {
+      for (const v of views.values()) {
+        if (v.pitch_id === pitchId && v.visitor_hash != null && v.last_seen_at < before) v.visitor_hash = null;
+      }
     },
     async countViewsSince(pitchId, since) {
       return [...views.values()].filter((v) => v.pitch_id === pitchId && v.started_at >= since).length;

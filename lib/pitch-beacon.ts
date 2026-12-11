@@ -8,17 +8,18 @@
  *    are stored with `counted = false` + `filtered_reason`, never shown.
  * 3. Not the creator: any `pitchkit_session` cookie → nothing stored.
  * 4. One visit per person: same `visitor_hash` within 30 minutes merges into
- *    one row. Hash = sha256(IP + UA + pitch + daily salt); the salt is an
- *    HMAC of the UTC day under `TOKEN_KEY`, so it cannot follow anyone across
- *    days or pitches. Raw IPs are never stored; visitors never get cookies.
+ *    one row. Hash = sha256(IP + UA + pitch + daily salt); the salt is 32
+ *    random bytes in KV for 48 hours (`lib/pitch-salt.ts`), never derived
+ *    from a long-lived key, and the hash itself is nulled once the visit is
+ *    past the merge window. Raw IPs are never stored; visitors never get cookies.
  *
  * Every outcome answers 204 with no body and no Set-Cookie, so the endpoint
- * does not reveal whether a slug exists. No SQL / no TOKEN_KEY → tracking off.
+ * does not reveal whether a slug exists. No SQL / no KV → tracking off.
  */
 
-import { readSecrets } from "./env";
 import { isPitchSection, PITCH_SECTIONS } from "./pitch-views";
 import { isPitchSlug, resolvePitchStore, type PitchStore, type PitchViewRow } from "./pitches";
+import { kvSaltSource, ipDayHash, utcDay, type SaltSource } from "./pitch-salt";
 import { takeRateToken, type RateRule } from "./rate-limit";
 import { SESSION_COOKIE, readRequestCookie } from "./session";
 
@@ -84,19 +85,6 @@ export function deviceFromUa(userAgent: string | null | undefined): Device {
 
 function hex(buffer: ArrayBuffer): string {
   return Array.from(new Uint8Array(buffer), (b) => b.toString(16).padStart(2, "0")).join("");
-}
-
-/** HMAC-SHA256(secret, "pitch-views:" + UTC day). Rotates daily; never stored. */
-export async function dailySalt(secret: string, now: Date): Promise<string> {
-  const key = await crypto.subtle.importKey(
-    "raw",
-    new TextEncoder().encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign"],
-  );
-  const day = now.toISOString().slice(0, 10);
-  return hex(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`pitch-views:${day}`)));
 }
 
 export async function visitorHash(ip: string, userAgent: string, pitchId: string, salt: string): Promise<string> {
@@ -197,7 +185,7 @@ export async function recordBeacon(
   request: Request,
   slug: string,
   now: Date = new Date(),
-  deps: { store?: PitchStore | null; secret?: string | null; rate?: RateTaker } = {},
+  deps: { store?: PitchStore | null; salt?: SaltSource; rate?: RateTaker } = {},
 ): Promise<BeaconOutcome> {
   if (!isSameSiteBeacon(request)) return "cross_site";
   if (!isPitchSlug(slug)) return "invalid";
@@ -215,20 +203,22 @@ export async function recordBeacon(
 
   const store = deps.store !== undefined ? deps.store : await resolvePitchStore("route");
   if (!store) return "untracked";
-  const secret = deps.secret !== undefined ? deps.secret : (await readSecrets("route")).TOKEN_KEY;
-  if (!secret) return "untracked";
+  const salt = await (deps.salt ?? kvSaltSource("route"))(utcDay(now));
+  if (!salt) return "untracked";
 
   const rate = deps.rate ?? kvRate;
   const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-real-ip") ?? "unknown";
+  // Rate-limit subjects never hold a bare IP: salted, and the salt expires.
+  const ipKey = await ipDayHash(ip, salt);
   try {
     // Before any SQL: one IP cannot hammer slug lookups.
-    if (!(await rate(BEACON_PER_IP, `ip:${ip}`, now))) return "rate_limited";
+    if (!(await rate(BEACON_PER_IP, `ip:${ipKey}`, now))) return "rate_limited";
     const pitch = await store.findBySlug(slug);
     if (!pitch || pitch.archived_at) return "untracked";
     if (!(await rate(BEACON_PER_PITCH, `pitch:${pitch.id}`, now))) return "rate_limited";
 
     const ua = request.headers.get("user-agent") ?? "";
-    const hash = await visitorHash(ip, ua, pitch.id, await dailySalt(secret, now));
+    const hash = await visitorHash(ip, ua, pitch.id, salt);
     const at = now.toISOString();
     const delta = Math.min(body.visible_ms, MAX_DWELL_DELTA_MS);
     if (!(await rate(BEACON_PER_VISITOR, `visitor:${hash}`, now))) return "rate_limited";
@@ -251,9 +241,11 @@ export async function recordBeacon(
     if (body.visible_ms < OPEN_AFTER_MS) return "too_soon";
     // New visits: at most a few per IP per pitch per day (a new UA string is not a new person),
     // and a hard row ceiling per pitch per day.
-    if (!(await rate(NEW_VISITS_PER_IP_PITCH, `new:${ip}:${pitch.id}`, now))) return "rate_limited";
+    if (!(await rate(NEW_VISITS_PER_IP_PITCH, `new:${ipKey}:${pitch.id}`, now))) return "rate_limited";
     const dayStart = `${now.toISOString().slice(0, 10)}T00:00:00.000Z`;
     if ((await store.countViewsSince(pitch.id, dayStart)) >= MAX_VIEWS_PER_PITCH_PER_DAY) return "capped";
+    // Hashes are only for merging: drop them from this pitch's idle visits.
+    await store.scrubVisitorHashes(pitch.id, new Date(now.getTime() - VISIT_MERGE_MS).toISOString());
     const bot = detectBot(ua);
     await store.insertView({
       pitch_id: pitch.id,

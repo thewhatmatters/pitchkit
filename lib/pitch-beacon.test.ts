@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { beforeEach, describe, it } from "node:test";
 import {
-  dailySalt,
   detectBot,
   deviceFromUa,
   handleBeacon,
@@ -12,10 +11,13 @@ import {
   visitorHash,
 } from "./pitch-beacon";
 import { summarizePitches } from "./pitch-views";
+import { kvSaltSource, SALT_TTL_SECONDS } from "./pitch-salt";
+import { setHiddenKitNamespaceForTests } from "./hidden-kit-kv";
 import { createMemoryPitchStore, type MemoryPitchStore, type Pitch } from "./pitches";
 import { SESSION_COOKIE } from "./session";
 
-const SECRET = "test-only-token-key";
+const SALT = "test-only-daily-salt";
+const fixedSalt = async () => SALT;
 const CHROME_MAC =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 const IPHONE =
@@ -86,14 +88,34 @@ describe("bot filter and device", () => {
 });
 
 describe("visitor hash", () => {
-  it("changes with the day and with the pitch; never contains the IP", async () => {
-    const day1 = await dailySalt(SECRET, T0);
-    const day2 = await dailySalt(SECRET, at(T0, 86_400_000));
-    assert.notEqual(day1, day2);
-    const a = await visitorHash("203.0.113.7", CHROME_MAC, "p1", day1);
-    assert.equal(a, await visitorHash("203.0.113.7", CHROME_MAC, "p1", day1));
-    assert.notEqual(a, await visitorHash("203.0.113.7", CHROME_MAC, "p2", day1));
-    assert.notEqual(a, await visitorHash("203.0.113.7", CHROME_MAC, "p1", day2));
+  it("salt: random, stored 48h in KV, stable within the day, never minted for another day, none without KV", async () => {
+    const data = new Map<string, { value: string; ttl?: number }>();
+    setHiddenKitNamespaceForTests({
+      async get(key) { return data.get(key)?.value ?? null; },
+      async put(key, value, options) { data.set(key, { value, ttl: options?.expirationTtl }); },
+    });
+    try {
+      const today = kvSaltSource("route", () => T0);
+      const a = await today("2026-12-08");
+      assert.match(a!, /^[0-9a-f]{64}$/);
+      assert.equal(await today("2026-12-08"), a);
+      assert.equal(data.get("pitch-salt:2026-12-08")?.ttl, SALT_TTL_SECONDS);
+      assert.equal(await today("2026-12-07"), null, "a past day's salt is never recreated");
+      const tomorrow = kvSaltSource("route", () => at(T0, 86_400_000));
+      assert.notEqual(await tomorrow("2026-12-09"), a);
+      assert.equal(await today("2026-12-08"), a);
+      setHiddenKitNamespaceForTests(null);
+      assert.equal(await today("2026-12-08"), null);
+    } finally {
+      setHiddenKitNamespaceForTests(undefined);
+    }
+  });
+
+  it("hash changes with the salt and with the pitch; never contains the IP", async () => {
+    const a = await visitorHash("203.0.113.7", CHROME_MAC, "p1", "s1");
+    assert.equal(a, await visitorHash("203.0.113.7", CHROME_MAC, "p1", "s1"));
+    assert.notEqual(a, await visitorHash("203.0.113.7", CHROME_MAC, "p2", "s1"));
+    assert.notEqual(a, await visitorHash("203.0.113.7", CHROME_MAC, "p1", "s2"));
     assert.match(a, /^[0-9a-f]{64}$/);
   });
 
@@ -112,7 +134,7 @@ describe("POST /api/v/[slug]", () => {
   let store: MemoryPitchStore;
   let pitch: Pitch;
   const allow = async () => true;
-  const deps = () => ({ store, secret: SECRET, rate: allow });
+  const deps = () => ({ store, salt: fixedSalt, rate: allow });
 
   beforeEach(async () => {
     store = createMemoryPitchStore();
@@ -147,6 +169,14 @@ describe("POST /api/v/[slug]", () => {
     assert.equal([...store.views.values()].filter((v) => v.counted).length, 3);
   });
 
+  it("visitor_hash is nulled on visits past the merge window", async () => {
+    await recordBeacon(beacon(open), pitch.slug, T0, deps());
+    await recordBeacon(beacon(open, { ip: "198.51.100.9" }), pitch.slug, at(T0, 31 * 60_000), deps());
+    const rows = [...store.views.values()].sort((a, b) => a.started_at.localeCompare(b.started_at));
+    assert.equal(rows[0]!.visitor_hash, null);
+    assert.match(rows[1]!.visitor_hash!, /^[0-9a-f]{64}$/);
+  });
+
   it("under 3s visible is not a visit", async () => {
     assert.equal(await recordBeacon(beacon({ ...open, visible_ms: 1500 }), pitch.slug, T0, deps()), "too_soon");
     assert.equal(store.views.size, 0);
@@ -168,8 +198,8 @@ describe("POST /api/v/[slug]", () => {
 
   it("archived, unknown, no SQL, no TOKEN_KEY, cross-site: untracked", async () => {
     assert.equal(await recordBeacon(beacon(open), "glossier-zzzzz", T0, deps()), "untracked");
-    assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, { store: null, secret: SECRET, rate: allow }), "untracked");
-    assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, { store, secret: null, rate: allow }), "untracked");
+    assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, { store: null, salt: fixedSalt, rate: allow }), "untracked");
+    assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, { store, salt: async () => null, rate: allow }), "untracked");
     assert.equal(await recordBeacon(beacon(open, { origin: "https://evil.example" }), pitch.slug, T0, deps()), "cross_site");
     await store.archivePitch("u1", pitch.id, T0.toISOString());
     assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, deps()), "untracked");
@@ -197,7 +227,7 @@ describe("POST /api/v/[slug]", () => {
     };
     const outcomes = [];
     for (let i = 0; i < 25; i++) {
-      outcomes.push(await recordBeacon(beacon(open, { ua: `${CHROME_MAC} x${i}` }), pitch.slug, T0, { store, secret: SECRET, rate }));
+      outcomes.push(await recordBeacon(beacon(open, { ua: `${CHROME_MAC} x${i}` }), pitch.slug, T0, { store, salt: fixedSalt, rate }));
     }
     assert.equal(outcomes.filter((o) => o === "counted").length, 10);
     assert.equal(outcomes.filter((o) => o === "rate_limited").length, 15);
@@ -205,7 +235,7 @@ describe("POST /api/v/[slug]", () => {
   });
 
   it("abuse: a refused rate token stores nothing; rows per pitch per day are capped", async () => {
-    assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, { store, secret: SECRET, rate: async () => false }), "rate_limited");
+    assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, { store, salt: fixedSalt, rate: async () => false }), "rate_limited");
     assert.equal(store.views.size, 0);
     for (let i = 0; i < 300; i++) {
       await store.insertView({
