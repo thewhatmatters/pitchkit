@@ -43,8 +43,8 @@ export function EmailCodeForm() {
           required
           autoComplete="one-time-code"
           inputMode="numeric"
-          pattern="[0-9 -]{6,8}"
-          maxLength={8}
+          pattern="[0-9\s\-]{6,12}"
+          maxLength={12}
         />
       </label>
       <span>
