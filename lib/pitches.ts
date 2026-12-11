@@ -9,6 +9,7 @@ import type { HiddenKitAccess } from "./hidden-kit-kv";
 import { readHyperdriveBinding, resolveHasHyperdrive } from "./hyperdrive";
 import { createPostgresExecutor, type SqlExecutor, type SqlQueryRow } from "./postgres";
 import { kitPath } from "./kit";
+import { normalizePitchQuote, parseQuoteInput, type PitchQuote } from "./pitch-quote";
 
 export type Pitch = {
   id: string;
@@ -20,6 +21,8 @@ export type Pitch = {
   valid_until: string | null;
   created_at: string;
   archived_at: string | null;
+  /** Prices for this brand (db/019). Null → the kit's rates. */
+  quote: PitchQuote | null;
 };
 
 export type PitchViewRow = {
@@ -87,9 +90,21 @@ export function isPitchSlug(value: string): boolean {
 
 // ── Create input ─────────────────────────────────────────────────────────
 
-export type PitchInput = { brand_name: string; note: string | null; valid_until: string | null };
+export type PitchInput = {
+  brand_name: string;
+  note: string | null;
+  valid_until: string | null;
+  /** Undefined on update = keep the stored quote; null = clear it. */
+  quote?: PitchQuote | null;
+};
 
-export type PitchInputError = "invalid_body" | "brand_required" | "brand_too_long" | "note_too_long" | "invalid_valid_until";
+export type PitchInputError =
+  | "invalid_body"
+  | "brand_required"
+  | "brand_too_long"
+  | "note_too_long"
+  | "invalid_valid_until"
+  | "invalid_quote";
 
 function isIsoDay(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -119,7 +134,12 @@ export function parsePitchInput(body: unknown): { ok: true; input: PitchInput } 
     }
     validUntil = rec.valid_until;
   }
-  return { ok: true, input: { brand_name: brand, note, valid_until: validUntil } };
+  const quote = parseQuoteInput(rec.quote);
+  if (!quote.ok) return { ok: false, error: quote.error };
+  return {
+    ok: true,
+    input: { brand_name: brand, note, valid_until: validUntil, ...(quote.quote !== undefined ? { quote: quote.quote } : {}) },
+  };
 }
 
 // ── Store ────────────────────────────────────────────────────────────────
@@ -133,6 +153,10 @@ export type PitchStore = {
   findBySlug(slug: string): Promise<Pitch | null>;
   /** Owner-scoped: false when the pitch is not this user's. Idempotent. */
   archivePitch(userId: string, pitchId: string, now: string): Promise<Pitch | null>;
+  /** Owner-scoped undo of archive. Null when not this user's. */
+  unarchivePitch(userId: string, pitchId: string): Promise<Pitch | null>;
+  /** Owner-scoped edit of brand, note, valid-until and (when given) the quote. Slug never changes. */
+  updatePitch(userId: string, pitchId: string, input: PitchInput): Promise<Pitch | null>;
   /** Latest view row for this visitor on this pitch with `last_seen_at >= since`. */
   /** Latest visit with any of `visitorHashes` (today's and, near midnight, yesterday's). */
   findRecentVisit(pitchId: string, visitorHashes: readonly string[], since: string): Promise<PitchViewRow | null>;
@@ -152,13 +176,13 @@ export type PitchStore = {
   viewsForUser(userId: string): Promise<PitchViewRow[]>;
 };
 
-const PITCH_COLUMNS = "id, user_id, brand_name, slug, note, valid_until, created_at, archived_at";
+const PITCH_COLUMNS = "id, user_id, brand_name, slug, note, valid_until, created_at, archived_at, quote";
 const VIEW_COLUMNS =
   "id, pitch_id, user_id, started_at, last_seen_at, dwell_ms, sections, country, device, referrer_host, visitor_hash, counted, filtered_reason";
 
 export const INSERT_PITCH_SQL = `
-INSERT INTO pitches (id, user_id, brand_name, slug, note, valid_until, created_at)
-VALUES ($1, $2, $3, $4, $5, $6::date, $7::timestamptz)
+INSERT INTO pitches (id, user_id, brand_name, slug, note, valid_until, created_at, quote)
+VALUES ($1, $2, $3, $4, $5, $6::date, $7::timestamptz, $8::jsonb)
 ON CONFLICT (slug) DO NOTHING
 RETURNING ${PITCH_COLUMNS}
 `.trim();
@@ -167,6 +191,18 @@ export const LIST_PITCHES_SQL = `SELECT ${PITCH_COLUMNS} FROM pitches WHERE user
 export const FIND_PITCH_SQL = `SELECT ${PITCH_COLUMNS} FROM pitches WHERE slug = $1`;
 export const ARCHIVE_PITCH_SQL = `
 UPDATE pitches SET archived_at = COALESCE(archived_at, $3::timestamptz)
+WHERE id = $2 AND user_id = $1
+RETURNING ${PITCH_COLUMNS}
+`.trim();
+export const UNARCHIVE_PITCH_SQL = `
+UPDATE pitches SET archived_at = NULL
+WHERE id = $2 AND user_id = $1
+RETURNING ${PITCH_COLUMNS}
+`.trim();
+/** $6 = true: replace the quote with $7 (null clears it); false: keep it. */
+export const UPDATE_PITCH_SQL = `
+UPDATE pitches SET brand_name = $3, note = $4, valid_until = $5::date,
+  quote = CASE WHEN $6::boolean THEN $7::jsonb ELSE quote END
 WHERE id = $2 AND user_id = $1
 RETURNING ${PITCH_COLUMNS}
 `.trim();
@@ -226,6 +262,7 @@ function mapPitch(row: SqlQueryRow): Pitch {
     valid_until: day(row.valid_until),
     created_at: iso(row.created_at) ?? "",
     archived_at: iso(row.archived_at),
+    quote: normalizePitchQuote(row.quote),
   };
 }
 
@@ -265,6 +302,7 @@ export function createSqlPitchStore(sql: SqlExecutor): PitchStore {
     async insertPitch(userId, input, slug, now) {
       const rows = await sql.query(INSERT_PITCH_SQL, [
         crypto.randomUUID(), userId, input.brand_name, slug, input.note, input.valid_until, now,
+        input.quote ? JSON.stringify(input.quote) : null,
       ]);
       return rows[0] ? mapPitch(rows[0]) : null;
     },
@@ -277,6 +315,17 @@ export function createSqlPitchStore(sql: SqlExecutor): PitchStore {
     },
     async archivePitch(userId, pitchId, now) {
       const rows = await sql.query(ARCHIVE_PITCH_SQL, [userId, pitchId, now]);
+      return rows[0] ? mapPitch(rows[0]) : null;
+    },
+    async unarchivePitch(userId, pitchId) {
+      const rows = await sql.query(UNARCHIVE_PITCH_SQL, [userId, pitchId]);
+      return rows[0] ? mapPitch(rows[0]) : null;
+    },
+    async updatePitch(userId, pitchId, input) {
+      const rows = await sql.query(UPDATE_PITCH_SQL, [
+        userId, pitchId, input.brand_name, input.note, input.valid_until,
+        input.quote !== undefined, input.quote ? JSON.stringify(input.quote) : null,
+      ]);
       return rows[0] ? mapPitch(rows[0]) : null;
     },
     async findRecentVisit(pitchId, visitorHashes, since) {
@@ -319,7 +368,17 @@ export function createMemoryPitchStore(): MemoryPitchStore {
     views,
     async insertPitch(userId, input, slug, now) {
       if ([...pitches.values()].some((p) => p.slug === slug)) return null;
-      const pitch: Pitch = { id: crypto.randomUUID(), user_id: userId, ...input, slug, created_at: now, archived_at: null };
+      const pitch: Pitch = {
+        id: crypto.randomUUID(),
+        user_id: userId,
+        brand_name: input.brand_name,
+        note: input.note,
+        valid_until: input.valid_until,
+        quote: input.quote ?? null,
+        slug,
+        created_at: now,
+        archived_at: null,
+      };
       pitches.set(pitch.id, pitch);
       return { ...pitch };
     },
@@ -337,6 +396,21 @@ export function createMemoryPitchStore(): MemoryPitchStore {
       const pitch = pitches.get(pitchId);
       if (!pitch || pitch.user_id !== userId) return null;
       pitch.archived_at ??= now;
+      return { ...pitch };
+    },
+    async unarchivePitch(userId, pitchId) {
+      const pitch = pitches.get(pitchId);
+      if (!pitch || pitch.user_id !== userId) return null;
+      pitch.archived_at = null;
+      return { ...pitch };
+    },
+    async updatePitch(userId, pitchId, input) {
+      const pitch = pitches.get(pitchId);
+      if (!pitch || pitch.user_id !== userId) return null;
+      pitch.brand_name = input.brand_name;
+      pitch.note = input.note;
+      pitch.valid_until = input.valid_until;
+      if (input.quote !== undefined) pitch.quote = input.quote;
       return { ...pitch };
     },
     async findRecentVisit(pitchId, visitorHashes, since) {
@@ -396,10 +470,25 @@ export function setPitchStoreForTests(store: PitchStore | null | undefined): voi
   injected = store;
 }
 
+/**
+ * Local development only: `next dev` with PITCHKIT_DEV_MEMORY_PITCHES=1 and no
+ * Hyperdrive gets one in-memory pitch store (lost on restart), so the Pitches
+ * tab and pitch pages can be checked in a browser. Never in a production build.
+ */
+export function devMemoryPitchesEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.NODE_ENV === "development" && env.PITCHKIT_DEV_MEMORY_PITCHES === "1";
+}
+
+function devMemoryPitchStore(): PitchStore {
+  const g = globalThis as { __pitchkitDevPitches?: PitchStore };
+  g.__pitchkitDevPitches ??= createMemoryPitchStore();
+  return g.__pitchkitDevPitches;
+}
+
 /** SQL pitch store when Hyperdrive is bound, else null (pitch links off). */
 export async function resolvePitchStore(access: HiddenKitAccess = "page"): Promise<PitchStore | null> {
   if (injected !== undefined) return injected;
-  if (!(await resolveHasHyperdrive(access))) return null;
+  if (!(await resolveHasHyperdrive(access))) return devMemoryPitchesEnabled() ? devMemoryPitchStore() : null;
   const binding = await readHyperdriveBinding(access);
   return binding ? createSqlPitchStore(createPostgresExecutor(binding.connectionString)) : null;
 }

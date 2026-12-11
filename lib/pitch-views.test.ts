@@ -16,6 +16,7 @@ const pitch: Pitch = {
   valid_until: null,
   created_at: "2026-12-01T00:00:00.000Z",
   archived_at: null,
+  quote: null,
 };
 
 function view(partial: Partial<PitchViewRow>): PitchViewRow {

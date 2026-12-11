@@ -122,7 +122,7 @@ export function OwnerWorkspace({
               )}
             />
           ) : view === "pitches" && pitches != null ? (
-            <OwnerPitches initialPitches={pitches} />
+            <OwnerPitches initialPitches={pitches} rateCard={rateCard} />
           ) : view === "history" ? (
             <OwnerHistoryView history={history} />
           ) : (

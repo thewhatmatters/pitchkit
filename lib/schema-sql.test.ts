@@ -28,6 +28,7 @@ describe("schema SQL one-shot apply", () => {
       "016_pitch_views.sql",
       "017_kit_theme.sql",
       "018_rate_cards.sql",
+      "019_pitch_quote.sql",
     ]);
 
     const texts = Object.fromEntries(

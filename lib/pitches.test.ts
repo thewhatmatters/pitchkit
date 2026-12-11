@@ -14,7 +14,10 @@ import {
   slugBase,
   type MemoryPitchStore,
 } from "./pitches";
-import { archivePitchRoute, createPitchRoute, listPitchesRoute } from "./pitches-route";
+import { archivePitchRoute, createPitchRoute, listPitchesRoute, unarchivePitchRoute, updatePitchRoute } from "./pitches-route";
+import { devMemoryPitchesEnabled } from "./pitches";
+import { parseQuoteInput, quoteFromRateCard, quoteRates } from "./pitch-quote";
+import { normalizeRateCard } from "./rate-card";
 import { DEMO_HANDLE, seedUser } from "./seed";
 import { SESSION_COOKIE } from "./session";
 import { mintSessionToken } from "./session-test-helpers";
@@ -153,6 +156,77 @@ describe("owner pitch routes", () => {
     assert.equal(store.pitches.get(other!.id)?.archived_at, null);
   });
 
+  it("create with a quote, edit it (slug kept), clear it; unarchive restores tracking", async () => {
+    const quote = {
+      items: [
+        { name: "Reel", detail: "Sunday dinner for four", price: "450" },
+        { name: "Story set", detail: "", price: 160 },
+      ],
+      add_ons: [{ name: "Paid usage, 30 days", price: "$150" }],
+      total: "",
+    };
+    const created = await createPitchRoute(
+      req("/api/pitches", { method: "POST", body: JSON.stringify({ brand_name: "Tallow & Thyme", quote }) }),
+      NOW,
+    );
+    assert.equal(created.status, 201);
+    const { pitch } = (await created.json()) as { pitch: { id: string; slug: string; quote: unknown } };
+    assert.deepEqual(pitch.quote, {
+      items: [
+        { name: "Reel", detail: "Sunday dinner for four", price: 450 },
+        { name: "Story set", detail: null, price: 160 },
+      ],
+      add_ons: [{ name: "Paid usage, 30 days", detail: null, price: 150 }],
+      total: null,
+    });
+
+    const edited = await updatePitchRoute(
+      req("/api/pitches/update", {
+        method: "POST",
+        body: JSON.stringify({ pitchId: pitch.id, brand_name: "Tallow and Thyme", note: "Hi", valid_until: "2027-01-09", quote: { items: [{ name: "Reel", price: 500 }], total: 480 } }),
+      }),
+      NOW,
+    );
+    assert.equal(edited.status, 200);
+    const saved = store.pitches.get(pitch.id)!;
+    assert.equal(saved.slug, pitch.slug);
+    assert.equal(saved.brand_name, "Tallow and Thyme");
+    assert.equal(saved.quote?.total, 480);
+
+    // Omitting quote keeps it; null clears it.
+    await updatePitchRoute(req("/api/pitches/update", { method: "POST", body: JSON.stringify({ pitchId: pitch.id, brand_name: "T" }) }), NOW);
+    assert.equal(store.pitches.get(pitch.id)?.quote?.total, 480);
+    await updatePitchRoute(req("/api/pitches/update", { method: "POST", body: JSON.stringify({ pitchId: pitch.id, brand_name: "T", quote: null }) }), NOW);
+    assert.equal(store.pitches.get(pitch.id)?.quote, null);
+
+    // A named line without a valid price is refused.
+    const bad = await updatePitchRoute(
+      req("/api/pitches/update", { method: "POST", body: JSON.stringify({ pitchId: pitch.id, brand_name: "T", quote: { items: [{ name: "Reel", price: "lots" }] } }) }),
+      NOW,
+    );
+    assert.equal(bad.status, 400);
+
+    await archivePitchRoute(req("/api/pitches/archive", { method: "POST", body: JSON.stringify({ pitchId: pitch.id }) }), NOW);
+    assert.notEqual(store.pitches.get(pitch.id)?.archived_at, null);
+    const restored = await unarchivePitchRoute(req("/api/pitches/unarchive", { method: "POST", body: JSON.stringify({ pitchId: pitch.id }) }), NOW);
+    assert.equal(restored.status, 200);
+    assert.equal(store.pitches.get(pitch.id)?.archived_at, null);
+  });
+
+  it("edit / unarchive are owner-only and same-origin", async () => {
+    const other = await store.insertPitch("someone-else", { brand_name: "B", note: null, valid_until: null }, "b-abcdefghijkm", NOW.toISOString());
+    const body = JSON.stringify({ pitchId: other!.id, brand_name: "Mine now" });
+    assert.equal((await updatePitchRoute(req("/api/pitches/update", { method: "POST", body }))).status, 404);
+    assert.equal((await unarchivePitchRoute(req("/api/pitches/unarchive", { method: "POST", body }))).status, 404);
+    assert.equal(store.pitches.get(other!.id)?.brand_name, "B");
+    const cross = new Request("http://localhost/api/pitches/update", {
+      method: "POST",
+      headers: { origin: "https://evil.example", cookie: `${SESSION_COOKIE}=${token}` },
+      body,
+    });
+    assert.equal((await updatePitchRoute(cross)).status, 403);
+  });
+
   it("archive with a non-uuid pitchId → 400, not a Postgres 500", async () => {
     const res = await archivePitchRoute(req("/api/pitches/archive", { method: "POST", body: JSON.stringify({ pitchId: "nope" }) }));
     assert.equal(res.status, 400);
@@ -163,5 +237,32 @@ describe("owner pitch routes", () => {
     const res = await createPitchRoute(req("/api/pitches", { method: "POST", body: JSON.stringify({ brand_name: "X" }) }));
     assert.equal(res.status, 503);
     assert.equal((await listPitchesRoute(req("/api/pitches"))).status, 503);
+  });
+});
+
+describe("pitch quote", () => {
+  it("shows Quote lines with the sum as total unless set; falls back to the kit's priced rows", () => {
+    const parsed = parseQuoteInput({ items: [{ name: "Reel", price: 450 }, { name: "Story set", price: 160 }], add_ons: [{ name: "Usage", price: 150 }] });
+    assert.ok(parsed.ok && parsed.quote);
+    const view = quoteRates(parsed.quote, "Jan 9, 2027");
+    assert.deepEqual(view.items.map((i) => i.price), ["$450", "$160"]);
+    assert.deepEqual(view.addOns.map((i) => i.price), ["+$150"]);
+    assert.equal(view.total, "$610");
+    assert.equal(view.validUntil, "Jan 9, 2027");
+    assert.deepEqual(parseQuoteInput({ items: [] }), { ok: true, quote: null });
+    assert.deepEqual(parseQuoteInput("x"), { ok: false, error: "invalid_quote" });
+    const kit = normalizeRateCard({
+      rows: [
+        { deliverable: "reel", price: 450, visible: true },
+        { deliverable: "feed", price: 250, visible: false },
+      ],
+    });
+    assert.deepEqual(quoteFromRateCard(kit).items, [{ name: "Reel", detail: null, price: 450 }]);
+  });
+
+  it("the in-memory dev pitch store needs next dev AND the explicit flag", () => {
+    assert.equal(devMemoryPitchesEnabled({ NODE_ENV: "development", PITCHKIT_DEV_MEMORY_PITCHES: "1" }), true);
+    assert.equal(devMemoryPitchesEnabled({ NODE_ENV: "production", PITCHKIT_DEV_MEMORY_PITCHES: "1" }), false);
+    assert.equal(devMemoryPitchesEnabled({ NODE_ENV: "development" }), false);
   });
 });

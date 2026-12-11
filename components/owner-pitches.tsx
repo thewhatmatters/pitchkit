@@ -1,15 +1,20 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { PitchQuoteEditor, quoteBody, quoteDraft, type QuoteDraft } from "@/components/pitch-quote-editor";
 import {
+  PATTERN_CARD_WELL_CLASS,
   PATTERN_HEADER_COPY_CLASS,
   PATTERN_HEADER_SECTION_CLASS,
   PATTERN_SUPPORTING_CLASS,
+  PATTERN_THEME_KIT_CLASS,
 } from "@/components/pattern-tokens";
 import {
+  AlertDialog,
   Badge,
   Button,
   Card,
+  Dialog,
   Input,
   PageHeader,
   TextArea,
@@ -18,7 +23,9 @@ import {
   cardTitleClasses,
   toast,
 } from "@/components/wmds";
+import { quoteFromRateCard, quoteTotal } from "@/lib/pitch-quote";
 import { pitchLine, type PitchSummary } from "@/lib/pitch-views";
+import type { RateCard } from "@/lib/rate-card";
 
 const BRAND_MAX = 80;
 const NOTE_MAX = 500;
@@ -50,57 +57,129 @@ async function copyLink(path: string) {
   }
 }
 
+type FormValues = { brand: string; note: string; validUntil: string; quote: QuoteDraft };
+
+function PitchFields({ values, onChange }: { values: FormValues; onChange: (next: FormValues) => void }) {
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <Input
+        label="Brand"
+        value={values.brand}
+        maxLength={BRAND_MAX}
+        onChange={(e) => onChange({ ...values, brand: e.target.value })}
+      />
+      <TextArea
+        label="Note"
+        description="Optional. Shown under “Prepared for” on the link."
+        value={values.note}
+        maxLength={NOTE_MAX}
+        rows={3}
+        onChange={(e) => onChange({ ...values, note: e.target.value })}
+      />
+      <Input
+        label="Valid until"
+        description="Optional. Shown with the prices."
+        type="date"
+        value={values.validUntil}
+        onChange={(e) => onChange({ ...values, validUntil: e.target.value })}
+      />
+      <PitchQuoteEditor value={values.quote} onChange={(quote) => onChange({ ...values, quote })} />
+    </div>
+  );
+}
+
+function body(values: FormValues) {
+  return {
+    brand_name: values.brand,
+    note: values.note || null,
+    valid_until: values.validUntil || null,
+    quote: quoteBody(values.quote),
+  };
+}
+
+const usd = (value: number) => `$${value.toLocaleString("en-US")}`;
+
 /**
- * Owner Pitches tab (V1-PLAN-2026-12 §8): create a link per brand, one row per
- * brand ("Opened 3 times · last Tue 14:02 · US · desktop · looked at Rates and
- * Audience"), archive to stop tracking. Mounted only when SQL is available.
+ * Owner Pitches tab (V1-PLAN-2026-12 §8), in the PitchKit tab's composition:
+ * page header, a "New pitch link" card (brand, note, valid-until and an
+ * optional quote for that brand), then one card per pitch with the opens line,
+ * Preview (opens the link without counting), Copy link, Edit, and Archive
+ * (confirmed) / Restore. Mounted only when pitch storage is available.
  */
-export function OwnerPitches({ initialPitches }: { initialPitches: PitchSummary[] }) {
+export function OwnerPitches({
+  initialPitches,
+  rateCard = null,
+}: {
+  initialPitches: PitchSummary[];
+  rateCard?: RateCard | null;
+}) {
+  const kitQuote = useMemo(() => quoteFromRateCard(rateCard), [rateCard]);
+  const emptyForm = (): FormValues => ({ brand: "", note: "", validUntil: "", quote: quoteDraft(null, kitQuote) });
   const [pitches, setPitches] = useState(initialPitches);
-  const [brand, setBrand] = useState("");
-  const [note, setNote] = useState("");
-  const [validUntil, setValidUntil] = useState("");
+  const [form, setForm] = useState<FormValues>(emptyForm);
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState<{ id: string; values: FormValues } | null>(null);
+  const [archiving, setArchiving] = useState<PitchSummary | null>(null);
   const lines = useLocalLines(pitches);
+
+  const replace = (pitch: PitchSummary) => setPitches((rows) => rows.map((row) => (row.id === pitch.id ? pitch : row)));
 
   async function create(event: FormEvent) {
     event.preventDefault();
-    if (!brand.trim() || busy) return;
+    if (!form.brand.trim() || busy) return;
     setBusy(true);
     try {
-      const res = await postJson("/api/pitches", {
-        brand_name: brand,
-        note: note || null,
-        valid_until: validUntil || null,
-      });
+      const res = await postJson("/api/pitches", body(form));
       if (!res.ok) throw new Error(String(res.status));
       const { pitch } = (await res.json()) as { pitch: PitchSummary };
       setPitches((rows) => [pitch, ...rows]);
-      setBrand("");
-      setNote("");
-      setValidUntil("");
+      setForm(emptyForm());
       await copyLink(pitch.path);
     } catch {
-      toast.add({ title: "Couldn't create the pitch link", description: "Try again in a moment." });
+      toast.add({ title: "Couldn't create the pitch link", description: "Check the prices and try again." });
     } finally {
       setBusy(false);
     }
   }
 
-  async function archive(id: string) {
+  async function saveEdit() {
+    if (!editing || !editing.values.brand.trim() || busy) return;
+    setBusy(true);
     try {
-      const res = await postJson("/api/pitches/archive", { pitchId: id });
+      const res = await postJson("/api/pitches/update", { pitchId: editing.id, ...body(editing.values) });
       if (!res.ok) throw new Error(String(res.status));
       const { pitch } = (await res.json()) as { pitch: PitchSummary };
-      setPitches((rows) => rows.map((row) => (row.id === id ? { ...row, archived_at: pitch.archived_at } : row)));
-      toast.add({ title: "Pitch archived", description: "The link now shows your plain kit and is no longer tracked." });
+      replace(pitch);
+      setEditing(null);
+      toast.add({ title: "Pitch saved", description: "The link shows the new details. Its address didn't change." });
     } catch {
-      toast.add({ title: "Couldn't archive the pitch", description: "Try again in a moment." });
+      toast.add({ title: "Couldn't save the pitch", description: "Check the prices and try again." });
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setArchived(pitch: PitchSummary, archived: boolean) {
+    try {
+      const res = await postJson(archived ? "/api/pitches/archive" : "/api/pitches/unarchive", { pitchId: pitch.id });
+      if (!res.ok) throw new Error(String(res.status));
+      const { pitch: saved } = (await res.json()) as { pitch: PitchSummary };
+      replace({ ...pitch, archived_at: saved.archived_at });
+      toast.add(
+        archived
+          ? { title: "Pitch archived", description: "The link now shows your plain kit and is no longer tracked." }
+          : { title: "Pitch restored", description: "The link shows this pitch again and opens are tracked." },
+      );
+    } catch {
+      toast.add({
+        title: archived ? "Couldn't archive the pitch" : "Couldn't restore the pitch",
+        description: "Try again in a moment.",
+      });
     }
   }
 
   return (
-    <>
+    <div className={PATTERN_THEME_KIT_CLASS}>
       <section className={PATTERN_HEADER_SECTION_CLASS}>
         <PageHeader variant="page" title="Pitches" />
         <div className={PATTERN_HEADER_COPY_CLASS}>
@@ -110,72 +189,150 @@ export function OwnerPitches({ initialPitches }: { initialPitches: PitchSummary[
         </div>
       </section>
 
-      <Card variant="outlined" padding="md" shape="rounded" className="col-span-full">
-        <form className="flex min-w-0 flex-col gap-4" onSubmit={create}>
-          <h2 className={cardTitleClasses}>New pitch link</h2>
-          <Input label="Brand" value={brand} maxLength={BRAND_MAX} onChange={(e) => setBrand(e.target.value)} />
-          <TextArea
-            label="Note"
-            description="Optional. Shown under “Prepared for” on the link."
-            value={note}
-            maxLength={NOTE_MAX}
-            rows={3}
-            onChange={(e) => setNote(e.target.value)}
-          />
-          <Input
-            label="Valid until"
-            description="Optional."
-            type="date"
-            value={validUntil}
-            onChange={(e) => setValidUntil(e.target.value)}
-          />
-          <div>
-            <Button type="submit" role="primary" size="sm" disabled={!brand.trim() || busy}>
-              Create and copy link
-            </Button>
-          </div>
-        </form>
+      <Card as="section" variant="outlined" shape="rounded" aria-labelledby="new-pitch" className="col-span-full min-w-0">
+        <Card.Header
+          start={
+            <>
+              <h2 id="new-pitch" className={cardTitleClasses}>
+                New pitch link
+              </h2>
+              <p className={cardSubtitleClasses}>Your kit, prepared for one brand, with your prices for them.</p>
+            </>
+          }
+        />
+        <Card.Body>
+          <form className={PATTERN_CARD_WELL_CLASS} onSubmit={create}>
+            <PitchFields values={form} onChange={setForm} />
+            <div>
+              <Button type="submit" role="primary" status={busy && !editing ? "loading" : undefined} disabled={!form.brand.trim()}>
+                Create and copy link
+              </Button>
+            </div>
+          </form>
+        </Card.Body>
       </Card>
 
-      <Card variant="outlined" padding="md" shape="rounded" className="col-span-full">
-        <div className="flex min-w-0 flex-col gap-4">
-          <h2 className={cardTitleClasses}>Your pitches</h2>
-          {pitches.length === 0 ? (
-            <p className={cardSubtitleClasses}>No pitch links yet.</p>
-          ) : (
-            <ul className="flex min-w-0 flex-col gap-4">
-              {pitches.map((pitch) => (
-                <li key={pitch.id} className="flex min-w-0 flex-col gap-1" data-pitch-row={pitch.slug}>
-                  <div className="flex min-w-0 flex-wrap items-center gap-2">
-                    <span className="type-body font-medium">{pitch.brand_name}</span>
-                    {pitch.archived_at ? (
-                      <Badge variant="neutral" emphasis="muted" size="sm">
-                        Archived
-                      </Badge>
-                    ) : null}
-                  </div>
-                  <p className={PATTERN_SUPPORTING_CLASS}>{lines.get(pitch.id) ?? pitch.line}</p>
-                  <div className="flex flex-wrap items-center gap-3">
+      <section aria-labelledby="your-pitches" className="col-span-full flex min-w-0 flex-col gap-3">
+        <div>
+          <h2 id="your-pitches" className={cardTitleClasses}>
+            Your pitches
+          </h2>
+          {pitches.length === 0 ? <p className={PATTERN_SUPPORTING_CLASS}>No pitch links yet.</p> : null}
+        </div>
+        <ul className="flex min-w-0 flex-col gap-3">
+          {pitches.map((pitch) => (
+            <li key={pitch.id} data-pitch-row={pitch.slug}>
+              <Card as="article" variant="outlined" shape="rounded" className="min-w-0">
+                <Card.Header
+                  start={
+                    <div className="flex min-w-0 flex-col gap-1">
+                      <div className="flex min-w-0 flex-wrap items-center gap-2">
+                        <h3 className="type-label text-fg">{pitch.brand_name}</h3>
+                        {pitch.archived_at ? (
+                          <Badge variant="neutral" emphasis="muted" size="sm">
+                            Archived
+                          </Badge>
+                        ) : null}
+                        <Badge variant="neutral" emphasis="muted" size="sm">
+                          {pitch.quote ? `Quote ${usd(quoteTotal(pitch.quote))}` : "Kit rates"}
+                        </Badge>
+                      </div>
+                      <p className={cardSubtitleClasses}>{lines.get(pitch.id) ?? pitch.line}</p>
+                    </div>
+                  }
+                />
+                <Card.Body>
+                  <div className={`${PATTERN_CARD_WELL_CLASS} sm:flex-row sm:flex-wrap sm:items-center sm:justify-between`}>
                     <TextLink href={pitch.path} external>
                       {pitch.path}
                     </TextLink>
-                    {pitch.archived_at ? null : (
-                      <>
-                        <Button role="secondary" size="sm" onClick={() => copyLink(pitch.path)}>
-                          Copy link
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        role="secondary"
+                        size="sm"
+                        render={<a href={`${pitch.path}?preview=1`} target="_blank" rel="noopener" />}
+                      >
+                        Preview
+                      </Button>
+                      {pitch.archived_at ? (
+                        <Button role="secondary" size="sm" onClick={() => void setArchived(pitch, false)}>
+                          Restore
                         </Button>
-                        <Button role="ghost" size="sm" onClick={() => archive(pitch.id)}>
-                          Archive
-                        </Button>
-                      </>
-                    )}
+                      ) : (
+                        <>
+                          <Button role="secondary" size="sm" onClick={() => void copyLink(pitch.path)}>
+                            Copy link
+                          </Button>
+                          <Button
+                            role="ghost"
+                            size="sm"
+                            onClick={() =>
+                              setEditing({
+                                id: pitch.id,
+                                values: {
+                                  brand: pitch.brand_name,
+                                  note: pitch.note ?? "",
+                                  validUntil: pitch.valid_until ?? "",
+                                  quote: quoteDraft(pitch.quote, kitQuote),
+                                },
+                              })
+                            }
+                          >
+                            Edit
+                          </Button>
+                          <Button role="ghost" size="sm" onClick={() => setArchiving(pitch)}>
+                            Archive
+                          </Button>
+                        </>
+                      )}
+                    </div>
                   </div>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </Card>
-    </>
+                </Card.Body>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <Dialog open={editing != null} onOpenChange={(open) => (open ? null : setEditing(null))}>
+        <Dialog.Content
+          size="md"
+          title="Edit pitch"
+          description="The link stays the same."
+          footer={
+            <div className="flex w-full flex-wrap justify-end gap-2">
+              <Button role="secondary" onClick={() => setEditing(null)}>
+                Cancel
+              </Button>
+              <Button
+                role="primary"
+                status={busy && editing ? "loading" : undefined}
+                disabled={!editing?.values.brand.trim()}
+                onClick={() => void saveEdit()}
+              >
+                Save
+              </Button>
+            </div>
+          }
+        >
+          {editing ? (
+            <PitchFields values={editing.values} onChange={(values) => setEditing({ ...editing, values })} />
+          ) : null}
+        </Dialog.Content>
+      </Dialog>
+
+      <AlertDialog
+        open={archiving != null}
+        onOpenChange={(open) => (open ? null : setArchiving(null))}
+        title={archiving ? `Archive the ${archiving.brand_name} pitch?` : "Archive this pitch?"}
+        description="The link keeps working but shows your plain kit, and opens stop being tracked. You can restore it later."
+        cancelLabel="Keep pitch"
+        confirmLabel="Archive"
+        onConfirm={() => {
+          if (archiving) void setArchived(archiving, true);
+          setArchiving(null);
+        }}
+      />
+    </div>
   );
 }

@@ -58,6 +58,14 @@ describe("pitch page contract", () => {
     assert.match(page, /<KitProfileLayout/);
     assert.match(page, /pitch=\{\s*pitch\s*\?\s*\{\s*brandName: pitch\.brand_name/);
     assert.match(page, /data-theme=\{PITCHKIT_WMDS_THEME\[kit\.theme\]\}/);
+    // Quote for this brand, else the kit's own rates.
+    assert.match(page, /pitch\?\.quote \? quoteRates\(pitch\.quote, pitchValidUntil\) : publicRates\(kit\.rate_card\)/);
+  });
+
+  it("owner preview (?preview=1 with the owner's session) never mounts the beacon", () => {
+    assert.match(page, /const preview = \(await searchParams\)\?\.preview === "1" && session\?\.userId === kit\.user\.id/);
+    assert.match(page, /pitch && session == null && !preview \? <PitchBeacon/);
+    assert.match(page, /preview \? <PitchPreviewBar \/> : null/);
   });
 });
 
