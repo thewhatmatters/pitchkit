@@ -139,7 +139,7 @@ A rollup **may** contain: a time bucket, a metric name, a hashed or global cohor
 | Thing | v1 |
 |---|---|
 | Supabase | One project. **Region:** choose when we create the database. Point Hyperdrive at the **direct** Postgres URI (port 5432). Do not use the transaction pooler (6543) — Hyperdrive already pools. |
-| Hyperdrive | Prod binding `HYPERDRIVE`. Preview binding `HYPERDRIVE_PREVIEW`. Config `pitchkit` (`bf225442516d44f599e083b72df886cd`) — same id for preview MVP. **Emergency:** those bindings are commented out in `wrangler.jsonc` (TODO) so Graph persist stays KV-only until SQL upsert is fixed. Re-enable with the same id; KV fallback stays. Apply `db/*.sql` with `npm run db:apply`. OpenNext typecheck: postgres.js `sql.unsafe` rows assert through `unknown` onto `SqlQueryRow` (`asQueryRows` in `lib/postgres.ts`) — do not `as T[]`. |
+| Hyperdrive | Prod binding `HYPERDRIVE`. Preview binding `HYPERDRIVE_PREVIEW`. Config `pitchkit` (`bf225442516d44f599e083b72df886cd`) — same id for preview MVP. Bound in `wrangler.jsonc` (live Supabase has `db/001`–`016`). **Emergency:** comment the bindings out for KV-only; KV fallback stays. Apply `db/*.sql` with `npm run db:apply`. OpenNext typecheck: postgres.js `sql.unsafe` rows assert through `unknown` onto `SqlQueryRow` (`asQueryRows` in `lib/postgres.ts`) — do not `as T[]`. |
 | R2 | Bucket `pitchkit-media`; public read for kit objects |
 | Cloudflare | **randy@whatmatters.so**. Domain `pitchkit.app` on the Worker. |
 | Secrets | `IG_APP_ID`, `IG_APP_SECRET`, `TOKEN_KEY`, Hyperdrive. Never commit values |
