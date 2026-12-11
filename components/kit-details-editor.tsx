@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Input } from "@/components/wmds";
 import {
   PITCHKIT_CITY_MAX,
@@ -41,8 +41,12 @@ export function KitDetailsEditor({
 }) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(details));
   const [emailError, setEmailError] = useState(false);
+  // Details this editor just saved: echoing them back must not reset a field being typed.
+  const committed = useRef<KitDetails>(details);
 
   useEffect(() => {
+    if (sameDetails(details, committed.current)) return;
+    committed.current = details;
     setDraft(toDraft(details));
   }, [details]);
 
@@ -51,12 +55,15 @@ export function KitDetailsEditor({
     const emailBad = emailTyped !== "" && normalizeContactEmail(emailTyped) == null;
     setEmailError(emailBad);
     const clean = normalizeKitDetails({
-      contact_email: emailBad ? details.contact_email : emailTyped,
+      contact_email: emailBad ? committed.current.contact_email : emailTyped,
       topics: next.topics.split(","),
       city: next.city,
       reply_note: next.reply_note,
     });
-    if (!sameDetails(clean, details)) onDetailsChange(clean);
+    if (!sameDetails(clean, committed.current)) {
+      committed.current = clean;
+      onDetailsChange(clean);
+    }
   }
 
   const field = (key: keyof Draft) => ({

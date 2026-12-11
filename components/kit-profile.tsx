@@ -294,7 +294,7 @@ function Sentence(props: Parameters<typeof kitSentence>[0]) {
 }
 
 const STAT_GRID: Record<1 | 2 | 3, string> = {
-  1: "grid-cols-2 md:grid-cols-3",
+  1: "grid-cols-1 md:grid-cols-3",
   2: "grid-cols-2",
   3: "grid-cols-2 md:grid-cols-3",
 };
