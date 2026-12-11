@@ -12,6 +12,11 @@ import type { User } from "./schema";
 
 export const OAUTH_STATE_KV_PREFIX = "oauth-state:";
 export const OAUTH_STATE_TTL = 60 * 10;
+/**
+ * A pre-M1 Instagram-login kit session (no email yet) reconnecting the same
+ * Instagram once email sign-in is on: state binds to `legacy:<userId>`.
+ */
+export const LEGACY_STATE_PREFIX = "legacy:";
 
 async function stateKey(state: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(state));

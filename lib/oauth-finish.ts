@@ -26,7 +26,7 @@ import {
   resolveRedirectUri,
 } from "./instagram-oauth";
 import { resolveAccountStore, type Account, type AccountStore } from "./account-store";
-import { consumeOAuthState, resolveConnectTarget } from "./oauth-account";
+import { consumeOAuthState, LEGACY_STATE_PREFIX, resolveConnectTarget } from "./oauth-account";
 import { pollInsights, snapshotFromMe } from "./poll";
 import { encryptTokenIfPossible } from "./token-crypto";
 import {
@@ -34,6 +34,7 @@ import {
   createSessionCookie,
   readRequestCookie,
   resolveAccountSession,
+  resolveSession,
   SESSION_COOKIE,
   sessionClearCookieHeader,
 } from "./session";
@@ -164,19 +165,30 @@ export async function finishLiveOAuth(input: {
 
   let account: Account | null = null;
   let accountStore: AccountStore | null = null;
+  /** Pre-M1 kit session reconnecting its own Instagram (email mode). */
+  let legacyUserId: string | null = null;
   if (input.bindToAccount) {
     const boundId = await consumeOAuthState(state, "route");
-    const session = await resolveAccountSession(readRequestCookie(request, SESSION_COOKIE), "route");
-    accountStore = await resolveAccountStore("route");
-    account = boundId && accountStore ? await accountStore.findById(boundId) : null;
-    if (!boundId || !session || session.userId !== boundId || !account) {
-      // Keep the email session: only the Instagram step failed.
-      return redirectWithCookies(request, oauthLandingPath("oauth_state"), []);
+    const cookie = readRequestCookie(request, SESSION_COOKIE);
+    if (boundId?.startsWith(LEGACY_STATE_PREFIX)) {
+      legacyUserId = boundId.slice(LEGACY_STATE_PREFIX.length);
+      const legacy = await resolveSession(cookie, "route");
+      if (!legacy || legacy.userId !== legacyUserId) {
+        return redirectWithCookies(request, oauthLandingPath("oauth_state"), []);
+      }
+    } else {
+      const session = await resolveAccountSession(cookie, "route");
+      accountStore = await resolveAccountStore("route");
+      account = boundId && accountStore ? await accountStore.findById(boundId) : null;
+      if (!boundId || !session || session.userId !== boundId || !account) {
+        // Keep the email session: only the Instagram step failed.
+        return redirectWithCookies(request, oauthLandingPath("oauth_state"), []);
+      }
     }
   }
-  // Email accounts keep their session when Instagram fails; the legacy
-  // Instagram-login path clears it (leftover seed `demo`).
-  const failCookies = account ? [] : abortCookies;
+  // Signed-in sessions (email account, legacy reconnect) survive a failed
+  // Instagram step; the legacy login path clears it (leftover seed `demo`).
+  const failCookies = account || legacyUserId ? [] : abortCookies;
 
   const redirectUri = resolveRedirectUri(request, secrets);
   const exchanged = await exchangeCodeForTokens({
@@ -210,6 +222,10 @@ export async function finishLiveOAuth(input: {
 
   const existing = await readGraphSnapshotByIgUserId(igUserId, "route");
   let targetUserId = existing?.user.id;
+  if (legacyUserId && existing?.user.id !== legacyUserId) {
+    // Reconnect only re-authorizes the same Instagram on the same kit.
+    return redirectWithCookies(request, oauthLandingPath("oauth_account"), failCookies);
+  }
   if (account && accountStore) {
     const target = await resolveConnectTarget({
       account,

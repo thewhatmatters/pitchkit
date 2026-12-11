@@ -19,11 +19,11 @@ import {
   INSTAGRAM_LONG_LIVED_URL,
   OAUTH_STATE_COOKIE,
 } from "./instagram-oauth";
-import { bindOAuthState, consumeOAuthState } from "./oauth-account";
+import { bindOAuthState, consumeOAuthState, LEGACY_STATE_PREFIX } from "./oauth-account";
 import { finishLiveOAuth } from "./oauth-finish";
 import type { User } from "./schema";
 import { resolveAccountSession, resolveSession, SESSION_COOKIE } from "./session";
-import { sessionTokenFromSetCookie } from "./session-test-helpers";
+import { mintSessionToken, sessionTokenFromSetCookie } from "./session-test-helpers";
 import { createMemorySqlStore, resetSqlStoreForTests, setSqlStoreForTests } from "./sql-store";
 import { normalizeEmail, normalizeOtpCode } from "./supabase-auth";
 
@@ -193,6 +193,26 @@ function graphFetch(): typeof fetch {
   };
 }
 
+function legacyUser(): User {
+  return {
+    id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    ig_user_id: "1784",
+    handle: "creator.one",
+    name: "Creator",
+    avatar_r2_key: null,
+    followers: 150,
+    media_count: 0,
+    token_encrypted: null,
+    refresh_encrypted: null,
+    token_expires_at: null,
+    connected_at: "2026-09-18T00:00:00.000Z",
+    disconnected_at: null,
+    consent_index: false,
+    ig_account_type: "BUSINESS",
+    disclosure_version: 1,
+  };
+}
+
 function oauthFinish(state: string, sessionToken: string) {
   return new Request(`http://localhost/auth/instagram?code=ok&state=${state}`, {
     headers: { cookie: `${SESSION_COOKIE}=${sessionToken}; ${OAUTH_STATE_COOKIE}=${state}` },
@@ -316,9 +336,42 @@ describe("Instagram as a connection (state bound to the account)", () => {
     assert.equal(await readGraphSnapshotByHandle("creator.one", "route"), null);
   });
 
+  it("legacy Instagram-login session can still Reconnect its own Instagram in email mode", async () => {
+    mock.method(globalThis, "fetch", graphFetch());
+    const legacy = legacyUser();
+    await writeGraphSnapshot(
+      { user: legacy, media: [], reach_series: [], audience: EMPTY_AUDIENCE, polled_at: "" },
+      "route",
+    );
+    const token = await mintSessionToken(legacy.handle, legacy.id);
+    assert.equal(await resolveAccountSession(token, "route"), null, "no email yet");
+    await bindOAuthState("st-legacy", `${LEGACY_STATE_PREFIX}${legacy.id}`);
+    const ok = await finishLiveOAuth({
+      request: oauthFinish("st-legacy", token),
+      code: "ok",
+      state: "st-legacy",
+      secrets: secrets(),
+      bindToAccount: true,
+    });
+    assert.equal(ok.headers.get("location"), "http://localhost/insights");
+    assert.equal((await readGraphSnapshotByHandle("creator.one", "route"))?.user.id, legacy.id);
+
+    // A legacy state cannot be used by another session.
+    await bindOAuthState("st-legacy-2", `${LEGACY_STATE_PREFIX}someone-else`);
+    const bad = await finishLiveOAuth({
+      request: oauthFinish("st-legacy-2", token),
+      code: "ok",
+      state: "st-legacy-2",
+      secrets: secrets(),
+      bindToAccount: true,
+    });
+    assert.equal(bad.headers.get("location"), "http://localhost/?error=oauth_state");
+  });
+
   it("adopts a pre-M1 Instagram-login row (no email) so the kit URL stays", async () => {
     mock.method(globalThis, "fetch", graphFetch());
     const legacy: User = {
+      ...legacyUser(),
       id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
       ig_user_id: "1784",
       handle: "creator.one",
