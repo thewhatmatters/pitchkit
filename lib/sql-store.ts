@@ -165,6 +165,7 @@ INSERT INTO users (
 )
 ON CONFLICT (id) DO UPDATE SET
   ig_user_id = EXCLUDED.ig_user_id,
+  connected_at = COALESCE(users.connected_at, EXCLUDED.connected_at),
   handle = EXCLUDED.handle,
   name = EXCLUDED.name,
   avatar_r2_key = EXCLUDED.avatar_r2_key,

@@ -1,0 +1,288 @@
+import assert from "node:assert/strict";
+import { afterEach, beforeEach, describe, it, mock } from "node:test";
+import { createMemoryAccountStore, setAccountStoreForTests } from "./account-store";
+import {
+  EMAIL_PENDING_COOKIE,
+  handleEmailConfirm,
+  handleEmailConfirmGet,
+  handleEmailStart,
+  handleEmailVerify,
+  setEmailFetchForTests,
+} from "./email-signin";
+import { emptySecrets, setSecretsForTests } from "./env";
+import { GRAPH_HOST } from "./graph";
+import { EMPTY_AUDIENCE, readGraphSnapshotByHandle, writeGraphSnapshot } from "./graph-store";
+import { createMemoryHiddenKit, setHiddenKitNamespaceForTests } from "./hidden-kit";
+import { resetHyperdriveForTests, setHasHyperdriveForTests } from "./hyperdrive";
+import {
+  INSTAGRAM_CODE_EXCHANGE_URL,
+  INSTAGRAM_LONG_LIVED_URL,
+  OAUTH_STATE_COOKIE,
+} from "./instagram-oauth";
+import { bindOAuthState, consumeOAuthState } from "./oauth-account";
+import { finishLiveOAuth } from "./oauth-finish";
+import type { User } from "./schema";
+import { resolveAccountSession, resolveSession, SESSION_COOKIE } from "./session";
+import { sessionTokenFromSetCookie } from "./session-test-helpers";
+import { createMemorySqlStore, resetSqlStoreForTests, setSqlStoreForTests } from "./sql-store";
+import { normalizeEmail, normalizeOtpCode } from "./supabase-auth";
+
+const SUPABASE = "https://proj.supabase.co";
+const AUTH_ID = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+
+function secrets() {
+  return {
+    ...emptySecrets(),
+    IG_APP_ID: "id",
+    IG_APP_SECRET: "secret",
+    SUPABASE_URL: SUPABASE,
+    SUPABASE_ANON_KEY: "anon",
+  };
+}
+
+function json(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), { status });
+}
+
+type Call = { url: string; body: Record<string, unknown> };
+
+function supabaseFetch(calls: Call[], verifyOk = true) {
+  return async (url: string, init?: RequestInit) => {
+    calls.push({ url, body: JSON.parse(String(init?.body ?? "{}")) });
+    assert.equal((init?.headers as Record<string, string>).apikey, "anon");
+    if (url.includes("/auth/v1/otp")) return json({});
+    if (url.endsWith("/auth/v1/verify")) {
+      return verifyOk
+        ? json({ access_token: "x", user: { id: AUTH_ID, email: "Creator@Example.com" } })
+        : json({ error: "otp_expired" }, 403);
+    }
+    return json({}, 404);
+  };
+}
+
+function form(path: string, fields: Record<string, string>, cookie?: string) {
+  return new Request(`http://localhost${path}`, {
+    method: "POST",
+    headers: {
+      "content-type": "application/x-www-form-urlencoded",
+      ...(cookie ? { cookie } : {}),
+    },
+    body: new URLSearchParams(fields).toString(),
+  });
+}
+
+let accounts: ReturnType<typeof createMemoryAccountStore>;
+
+beforeEach(() => {
+  setSecretsForTests(secrets());
+  setHiddenKitNamespaceForTests(createMemoryHiddenKit());
+  accounts = createMemoryAccountStore();
+  setAccountStoreForTests(accounts);
+  setSqlStoreForTests(createMemorySqlStore());
+  setHasHyperdriveForTests(true);
+});
+
+afterEach(() => {
+  setSecretsForTests(undefined);
+  setHiddenKitNamespaceForTests(undefined);
+  setAccountStoreForTests(undefined);
+  setEmailFetchForTests(undefined);
+  resetSqlStoreForTests();
+  resetHyperdriveForTests();
+  mock.restoreAll();
+});
+
+async function signInByCode(): Promise<string> {
+  const calls: Call[] = [];
+  setEmailFetchForTests(supabaseFetch(calls));
+  const start = await handleEmailStart(form("/auth/email", { email: " Creator@Example.com " }));
+  assert.equal(start.headers.get("location"), "http://localhost/?step=code");
+  const pending = start.headers.get("set-cookie")!;
+  assert.match(pending, new RegExp(`^${EMAIL_PENDING_COOKIE}=`));
+  assert.match(pending, /HttpOnly/);
+  assert.equal(calls[0]!.url, `${SUPABASE}/auth/v1/otp?redirect_to=${encodeURIComponent("http://localhost/auth/email/confirm")}`);
+  assert.deepEqual(calls[0]!.body, { email: "creator@example.com", create_user: true });
+
+  const verify = await handleEmailVerify(
+    form("/auth/email/verify", { code: "123 456" }, pending.split(";")[0]),
+  );
+  assert.equal(verify.status, 303);
+  assert.equal(verify.headers.get("location"), "http://localhost/");
+  assert.deepEqual(calls[1]!.body, { type: "email", email: "creator@example.com", token: "123456" });
+  const cookies = verify.headers.getSetCookie();
+  assert.equal(cookies.length, 1, "single Set-Cookie on the 303");
+  const token = sessionTokenFromSetCookie(cookies[0]);
+  assert.ok(token);
+  return token!;
+}
+
+describe("email sign-in (Supabase Auth OTP)", () => {
+  it("normalizes email and 6-digit codes", () => {
+    assert.equal(normalizeEmail(" A@B.co "), "a@b.co");
+    assert.equal(normalizeEmail("nope"), null);
+    assert.equal(normalizeOtpCode("123-456"), "123456");
+    assert.equal(normalizeOtpCode("12345"), null);
+  });
+
+  it("is off without Supabase config or SQL", async () => {
+    setSecretsForTests({ ...emptySecrets(), IG_APP_ID: "id", IG_APP_SECRET: "s" });
+    const response = await handleEmailStart(form("/auth/email", { email: "a@b.co" }));
+    assert.equal(response.headers.get("location"), "http://localhost/?error=email_off");
+    setSecretsForTests(secrets());
+    setAccountStoreForTests(null);
+    const again = await handleEmailStart(form("/auth/email", { email: "a@b.co" }));
+    assert.equal(again.headers.get("location"), "http://localhost/?error=email_off");
+  });
+
+  it("code → account + opaque session; not a kit owner until Instagram connects", async () => {
+    const token = await signInByCode();
+    const account = await resolveAccountSession(token, "route");
+    assert.equal(account?.email, "creator@example.com");
+    assert.equal(account?.handle, null);
+    assert.equal(await resolveSession(token, "route"), null, "no kit yet → landing, not /insights");
+    // Same Supabase user signs in again → same account.
+    const again = await signInByCode();
+    assert.equal((await resolveAccountSession(again, "route"))?.userId, account?.userId);
+    assert.equal(accounts.accounts.size, 1);
+  });
+
+  it("a wrong or expired code does not sign in", async () => {
+    setEmailFetchForTests(supabaseFetch([], false));
+    const response = await handleEmailVerify(
+      form("/auth/email/verify", { code: "000000" }, `${EMAIL_PENDING_COOKIE}=a%40b.co`),
+    );
+    assert.equal(response.headers.get("location"), "http://localhost/?error=email_code");
+    assert.equal(response.headers.get("set-cookie"), null);
+  });
+
+  it("backup link: GET never verifies (scanners), POST does", async () => {
+    const calls: Call[] = [];
+    setEmailFetchForTests(supabaseFetch(calls));
+    const get = await handleEmailConfirmGet(
+      new Request("http://localhost/auth/email/confirm?token_hash=abcdef123456&type=email"),
+    );
+    assert.equal(get.headers.get("location"), "http://localhost/?step=confirm&token_hash=abcdef123456");
+    assert.equal(calls.length, 0);
+    const post = await handleEmailConfirm(form("/auth/email/confirm", { token_hash: "abcdef123456" }));
+    assert.equal(post.headers.get("location"), "http://localhost/");
+    assert.deepEqual(calls[0]!.body, { type: "email", token_hash: "abcdef123456" });
+    assert.ok(sessionTokenFromSetCookie(post.headers.get("set-cookie")));
+  });
+});
+
+function graphFetch(): typeof fetch {
+  return async (input) => {
+    const url = String(input);
+    if (url.startsWith(INSTAGRAM_CODE_EXCHANGE_URL)) return json({ access_token: "short", user_id: "1784" });
+    if (url.startsWith(INSTAGRAM_LONG_LIVED_URL)) return json({ access_token: "long", expires_in: 5184000 });
+    if (url.includes(`${GRAPH_HOST}/`) && url.includes("/me?")) {
+      return json({
+        user_id: "1784",
+        username: "creator.one",
+        name: "Creator",
+        account_type: "BUSINESS",
+        followers_count: 200,
+        media_count: 0,
+      });
+    }
+    return json({ data: [] });
+  };
+}
+
+function oauthFinish(state: string, sessionToken: string) {
+  return new Request(`http://localhost/auth/instagram?code=ok&state=${state}`, {
+    headers: { cookie: `${SESSION_COOKIE}=${sessionToken}; ${OAUTH_STATE_COOKIE}=${state}` },
+  });
+}
+
+describe("Instagram as a connection (state bound to the account)", () => {
+  it("state is single use", async () => {
+    assert.equal(await bindOAuthState("s1", "acct"), true);
+    assert.equal(await consumeOAuthState("s1"), "acct");
+    assert.equal(await consumeOAuthState("s1"), null);
+  });
+
+  it("connect lands on the signed-in account and writes a connections row", async () => {
+    mock.method(globalThis, "fetch", graphFetch());
+    const token = await signInByCode();
+    const account = (await resolveAccountSession(token, "route"))!;
+    await bindOAuthState("st-1", account.userId);
+    const response = await finishLiveOAuth({
+      request: oauthFinish("st-1", token),
+      code: "ok",
+      state: "st-1",
+      secrets: secrets(),
+      bindToAccount: true,
+    });
+    assert.equal(response.headers.get("location"), "http://localhost/insights");
+    const snapshot = await readGraphSnapshotByHandle("creator.one", "route");
+    assert.equal(snapshot?.user.id, account.userId, "kit row is the email account row");
+    const connection = accounts.connections.get(`${account.userId}:instagram`);
+    assert.equal(connection?.platformUserId, "1784");
+    // The earlier email-only session now resolves to the kit too.
+    assert.equal((await resolveSession(token, "route"))?.handle, "creator.one");
+  });
+
+  it("refuses a state bound to another account, or a missing state", async () => {
+    mock.method(globalThis, "fetch", graphFetch());
+    const token = await signInByCode();
+    await bindOAuthState("st-other", "someone-else");
+    const wrong = await finishLiveOAuth({
+      request: oauthFinish("st-other", token),
+      code: "ok",
+      state: "st-other",
+      secrets: secrets(),
+      bindToAccount: true,
+    });
+    assert.equal(wrong.headers.get("location"), "http://localhost/?error=oauth_state");
+    assert.equal(wrong.headers.get("set-cookie"), null, "email session kept");
+    const missing = await finishLiveOAuth({
+      request: oauthFinish("", token),
+      code: "ok",
+      state: null,
+      secrets: secrets(),
+      bindToAccount: true,
+    });
+    assert.equal(missing.headers.get("location"), "http://localhost/?error=oauth_state");
+    assert.equal(await readGraphSnapshotByHandle("creator.one", "route"), null);
+  });
+
+  it("adopts a pre-M1 Instagram-login row (no email) so the kit URL stays", async () => {
+    mock.method(globalThis, "fetch", graphFetch());
+    const legacy: User = {
+      id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      ig_user_id: "1784",
+      handle: "creator.one",
+      name: "Creator",
+      avatar_r2_key: null,
+      followers: 150,
+      media_count: 0,
+      token_encrypted: null,
+      refresh_encrypted: null,
+      token_expires_at: null,
+      connected_at: "2026-09-18T00:00:00.000Z",
+      disconnected_at: null,
+      consent_index: false,
+      ig_account_type: "BUSINESS",
+      disclosure_version: 1,
+    };
+    await writeGraphSnapshot(
+      { user: legacy, media: [], reach_series: [], audience: EMPTY_AUDIENCE, polled_at: "" },
+      "route",
+    );
+    const token = await signInByCode();
+    const fresh = (await resolveAccountSession(token, "route"))!;
+    await bindOAuthState("st-2", fresh.userId);
+    const response = await finishLiveOAuth({
+      request: oauthFinish("st-2", token),
+      code: "ok",
+      state: "st-2",
+      secrets: secrets(),
+      bindToAccount: true,
+    });
+    assert.equal(response.headers.get("location"), "http://localhost/insights");
+    assert.equal((await readGraphSnapshotByHandle("creator.one", "route"))?.user.id, legacy.id);
+    assert.equal(accounts.accounts.get(legacy.id)?.email, "creator@example.com");
+    assert.equal(accounts.accounts.has(fresh.userId), false);
+  });
+});

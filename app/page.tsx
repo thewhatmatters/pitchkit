@@ -5,13 +5,102 @@ import { ConnectButton } from "@/components/connect-button";
 import { DeletedToast } from "@/components/deleted-toast";
 import { PageCard, PageCopy } from "@/components/page-card";
 import { SupportFooter } from "@/components/support-footer";
-import { DEMO_SESSION_NOTE, DISCLOSURE, landingErrorCopy, PROFESSIONAL_NOTE } from "@/lib/copy";
-import { hasLiveAuthSecrets, readSecrets } from "@/lib/env";
-import { insightsGate, resolveSession, SESSION_COOKIE } from "@/lib/session";
+import { EmailCodeForm, EmailConfirmForm, EmailStartForm } from "@/components/email-sign-in";
+import { resolveAccountStore } from "@/lib/account-store";
+import {
+  CONNECT_INSTAGRAM_PROMPT,
+  DEMO_SESSION_NOTE,
+  DISCLOSURE,
+  DISCLOSURE_V2,
+  EMAIL_CODE_PROMPT,
+  EMAIL_CONFIRM_PROMPT,
+  EMAIL_SIGNIN_PROMPT,
+  landingErrorCopy,
+  PROFESSIONAL_NOTE,
+} from "@/lib/copy";
+import { hasEmailSignIn, hasLiveAuthSecrets, readSecrets } from "@/lib/env";
+import { EMAIL_PENDING_COOKIE } from "@/lib/email-signin";
+import {
+  AUTH_SIGNOUT_PATH,
+  insightsGate,
+  resolveAccountSession,
+  resolveSession,
+  SESSION_COOKIE,
+} from "@/lib/session";
 
 type LandingProps = {
-  searchParams: Promise<{ error?: string; deleted?: string }>;
+  searchParams: Promise<{ error?: string; deleted?: string; step?: string; token_hash?: string }>;
 };
+
+/** M1 email sign-in landing: email → code (or link) → Connect Instagram. */
+async function EmailLanding({
+  sessionValue,
+  hasPending,
+  step,
+  tokenHash,
+  failCopy,
+}: {
+  sessionValue: string | undefined;
+  hasPending: boolean;
+  step: string | undefined;
+  tokenHash: string | undefined;
+  failCopy: string | null;
+}) {
+  const account = await resolveAccountSession(sessionValue, "page");
+  const alert = failCopy ? (
+    <PageCopy>
+      <span role="alert">{failCopy}</span>
+    </PageCopy>
+  ) : null;
+  if (account) {
+    return (
+      <PageCard title="Pitchkit">
+        <PageCopy>{CONNECT_INSTAGRAM_PROMPT}</PageCopy>
+        <PageCopy>{DISCLOSURE_V2}</PageCopy>
+        {alert ?? <PageCopy>{PROFESSIONAL_NOTE}</PageCopy>}
+        <form action="/auth/instagram" method="post">
+          <ConnectButton />
+        </form>
+        <form action={AUTH_SIGNOUT_PATH} method="post">
+          <button type="submit" className="underline">
+            Sign out{account.email ? ` (${account.email})` : ""}
+          </button>
+        </form>
+      </PageCard>
+    );
+  }
+  if (step === "confirm" && tokenHash) {
+    return (
+      <PageCard title="Pitchkit">
+        <PageCopy>{EMAIL_CONFIRM_PROMPT}</PageCopy>
+        {alert}
+        <EmailConfirmForm tokenHash={tokenHash} />
+      </PageCard>
+    );
+  }
+  if (step === "code" && hasPending) {
+    return (
+      <PageCard title="Pitchkit">
+        <PageCopy>{EMAIL_CODE_PROMPT}</PageCopy>
+        {alert}
+        <EmailCodeForm />
+        <PageCopy>
+          <a href="/" className="underline">
+            Use a different email
+          </a>
+        </PageCopy>
+      </PageCard>
+    );
+  }
+  return (
+    <PageCard title="Pitchkit">
+      <PageCopy>Send brands a live media kit with your real numbers.</PageCopy>
+      <PageCopy>{EMAIL_SIGNIN_PROMPT}</PageCopy>
+      {alert}
+      <EmailStartForm />
+    </PageCard>
+  );
+}
 
 export default async function LandingPage({ searchParams }: LandingProps) {
   const cookieStore = await cookies();
@@ -20,9 +109,26 @@ export default async function LandingPage({ searchParams }: LandingProps) {
     redirect("/insights");
   }
 
-  const { error, deleted } = await searchParams;
+  const { error, deleted, step, token_hash: tokenHash } = await searchParams;
   const failCopy = landingErrorCopy(error);
-  const showDemoNote = !hasLiveAuthSecrets(await readSecrets("page"));
+  const secrets = await readSecrets("page");
+  const showDemoNote = !hasLiveAuthSecrets(secrets);
+
+  if (hasEmailSignIn(secrets) && (await resolveAccountStore("page"))) {
+    return (
+      <AppFrame>
+        {deleted === "1" ? <DeletedToast /> : null}
+        <EmailLanding
+          sessionValue={cookieStore.get(SESSION_COOKIE)?.value}
+          hasPending={cookieStore.get(EMAIL_PENDING_COOKIE) != null}
+          step={step}
+          tokenHash={tokenHash}
+          failCopy={failCopy}
+        />
+        <SupportFooter />
+      </AppFrame>
+    );
+  }
 
   return (
     <AppFrame>

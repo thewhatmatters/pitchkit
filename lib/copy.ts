@@ -23,8 +23,41 @@ export const OAUTH_ME_FAIL =
 export const OAUTH_POLL_FAIL =
   "We could not load Instagram Insights. Try Continue with Instagram again.";
 
+export const OAUTH_ACCOUNT_FAIL =
+  "That Instagram account is already connected to another Pitchkit account.";
+
+export const EMAIL_OFF_FAIL = "Email sign-in is not available yet.";
+export const EMAIL_INVALID_FAIL = "Enter a valid email address.";
+export const EMAIL_RATE_FAIL = "Too many codes sent. Wait a minute, then try again.";
+export const EMAIL_SEND_FAIL = "We could not send your code. Try again.";
+export const EMAIL_CODE_FAIL = "That code didn’t work or has expired. Send a new one.";
+export const EMAIL_ACCOUNT_FAIL = "We could not open your account. Try again.";
+
+export const EMAIL_SIGNIN_PROMPT = "Sign in with your email. We’ll send a 6-digit code and a sign-in link.";
+export const EMAIL_CODE_PROMPT = "Enter the 6-digit code we emailed you, or open the link in that email.";
+export const EMAIL_CONFIRM_PROMPT = "Finish signing in to Pitchkit.";
+export const CONNECT_INSTAGRAM_PROMPT = "Connect Instagram to build your live media kit.";
+
+/** disclosure_version = 2 — email sign-in, Instagram as a connection. */
+export const DISCLOSURE_V2 =
+  "We use your email to sign you in and to send you account and kit alerts. We only use your public posts and Instagram Insights to build your media kit and keep its history. We don’t read DMs, who you follow, or unfollowers. Deleting your account erases your kit and the copies we\u00a0stored.";
+
 export function landingErrorCopy(error: string | undefined): string | null {
   switch (error) {
+    case "oauth_account":
+      return OAUTH_ACCOUNT_FAIL;
+    case "email_off":
+      return EMAIL_OFF_FAIL;
+    case "email_invalid":
+      return EMAIL_INVALID_FAIL;
+    case "email_rate":
+      return EMAIL_RATE_FAIL;
+    case "email_send":
+      return EMAIL_SEND_FAIL;
+    case "email_code":
+      return EMAIL_CODE_FAIL;
+    case "email_account":
+      return EMAIL_ACCOUNT_FAIL;
     case "personal":
       return PERSONAL_FAIL;
     case "persist":

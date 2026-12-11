@@ -2,6 +2,7 @@ import { hasLiveAuthSecrets, readSecrets } from "./env";
 import { eraseCreatorData } from "./creator-erase";
 import { readGraphSnapshotByHandle } from "./graph-store";
 import type { HiddenKitAccess } from "./hidden-kit-kv";
+import { resolveAccountStore } from "./account-store";
 import { DEMO_HANDLE, DEMO_USER_ID, seedUsers } from "./seed";
 import { createServerSession, deleteServerSession, readServerSession } from "./session-store";
 
@@ -143,6 +144,18 @@ export async function resolveSession(
   if (!record) {
     return null;
   }
+  if (record.handle === "") {
+    // Email-signed-in account (M1). It owns a kit once Instagram is connected.
+    const account = await resolveAccountRecord(record.userId, access);
+    if (!account?.handle) {
+      return null;
+    }
+    const snapshot = await readGraphSnapshotByHandle(account.handle, access);
+    if (!snapshot || snapshot.user.disconnected_at || snapshot.user.id !== record.userId) {
+      return null;
+    }
+    return { handle: snapshot.user.handle, userId: snapshot.user.id };
+  }
   const seed = parseSessionValue(record.handle);
   if (seed) {
     if (seed.userId !== record.userId) {
@@ -161,6 +174,42 @@ export async function resolveSession(
     return null;
   }
   return { handle: snapshot.user.handle, userId: snapshot.user.id };
+}
+
+async function resolveAccountRecord(userId: string, access: HiddenKitAccess) {
+  try {
+    const store = await resolveAccountStore(access);
+    return store ? await store.findById(userId) : null;
+  } catch {
+    return null;
+  }
+}
+
+export type AccountSession = {
+  userId: string;
+  email: string | null;
+  /** Null until Instagram is connected. */
+  handle: string | null;
+};
+
+/**
+ * Signed in by email, with or without an Instagram connection. Landing uses
+ * this to show Connect Instagram to a signed-in creator without a kit yet;
+ * `/auth/instagram` uses it to bind OAuth `state` to the account.
+ */
+export async function resolveAccountSession(
+  value: string | undefined | null,
+  access: HiddenKitAccess = "page",
+): Promise<AccountSession | null> {
+  const record = await readServerSession(value, access);
+  if (!record) {
+    return null;
+  }
+  const account = await resolveAccountRecord(record.userId, access);
+  if (!account || account.authUserId == null) {
+    return null;
+  }
+  return { userId: account.id, email: account.email, handle: account.handle };
 }
 
 /** `/insights` without a valid Pitchkit session goes home. */
