@@ -85,7 +85,7 @@ describe("merge safety: main deploys before migrations / Hyperdrive / Supabase",
       }),
     );
     assert.equal(email.headers.get("location"), "http://localhost/?error=email_off");
-    assert.deepEqual(await runSnapshotCron({}, new Date()), { ran: false, selected: 0 });
+    assert.deepEqual(await runSnapshotCron({}, new Date()), { ran: false, selected: 0, outcomes: {} });
   });
 
   it("Hyperdrive on before db/006+ ran: kit reads and writes fall back to KV", async () => {

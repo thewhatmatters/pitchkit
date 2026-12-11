@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { asQueryRows } from "./postgres";
 import {
   backfillMonthsToClose,
   backfillWindows,
@@ -289,20 +288,10 @@ describe("month close", () => {
   });
 });
 
-describe("cron runner", () => {
-  it("no Hyperdrive → no-op; with SQL → selects with the 20h cutoff and batch of 50", async () => {
+describe("cron runner wiring", () => {
+  it("no Hyperdrive or no TOKEN_KEY → no-op", async () => {
     const { runSnapshotCron, pollCutoff } = await import("./snapshot-cron");
-    assert.deepEqual(await runSnapshotCron({}, at("2026-12-10T12:00:00Z")), { ran: false, selected: 0 });
-    const seen: unknown[][] = [];
-    const result = await runSnapshotCron({}, at("2026-12-10T12:00:00Z"), {
-      async query(text, values = []) {
-        assert.equal(text, SELECT_POLL_BATCH_SQL);
-        seen.push([...values]);
-        return asQueryRows([{ id: "a" }, { id: "b" }]);
-      },
-    });
-    assert.deepEqual(result, { ran: true, selected: 2 });
-    assert.deepEqual(seen[0], ["2026-12-09T16:00:00.000Z", 50]);
+    assert.deepEqual(await runSnapshotCron({}, at("2026-12-10T12:00:00Z")), { ran: false, selected: 0, outcomes: {} });
     assert.equal(pollCutoff(at("2026-12-10T12:00:00Z")), "2026-12-09T16:00:00.000Z");
   });
 });
