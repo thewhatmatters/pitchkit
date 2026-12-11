@@ -22,6 +22,8 @@ The December plan ([docs/V1-PLAN-2026-12.md](./docs/V1-PLAN-2026-12.md)) wins wh
 | `media` (changed) | `011_media_history.sql` | + `views`, `insights_final_at` |
 | `account_audience` | `012_account_audience.sql` | PK (`user_id`, `captured_on`); `audience jsonb`, `fetched_at` — weekly + month-end demographics captures |
 | `connections` backfill | `013_connections_from_users.sql` | One-off `INSERT … SELECT FROM users` for pre-M1 creators (idempotent) |
+| `pitches` | `015_pitches.sql` | `id`, `user_id`, `brand_name`, `slug` (unique; brand slug + 5 random chars), `note`, `valid_until`, `created_at`, `archived_at` |
+| `pitch_views` | `016_pitch_views.sql` | `id`, `pitch_id` (cascade from `pitches`), `user_id` (pitch owner, cascade from `users`), `started_at`, `last_seen_at`, `dwell_ms`, `sections jsonb`, `country`, `device`, `referrer_host`, `visitor_hash` (sha256 of IP + UA + pitch + daily salt; never a raw IP), `counted`, `filtered_reason` |
 
 Snapshot rules (pure, `lib/snapshots.ts`): backfill 90 days in ≤30-day windows; hourly cron takes ≤50 creators with `last_snapshot_at` older than 20h, refetches the last 3 days; refresh tokens ≥24h old within 20 days of expiry; close a month on/after the 3rd; partial = first month or any missing day; never fill gaps.
 
