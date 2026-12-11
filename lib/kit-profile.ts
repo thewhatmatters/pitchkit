@@ -1,12 +1,13 @@
 /**
  * Pitchkit-owned kit intro + past brands + theme.
- * Not Instagram biography. Not SQL — staged on the KV Graph snapshot.
+ * Not Instagram biography. Stored in SQL `kit_profile` (db/008) when SQL owns
+ * the creator; KV Graph snapshot only as the pre-Hyperdrive fallback.
  * WMDS tip `3b75f96e1ea78bffb1a533131502e44148a80c89`:
  * `examples-pitchkit--intro-owner` / `--intro-public`
  * `examples-pitchkit--past-brands-owner` / `--past-brands-public`
  * (`--past-brands-owner-empty` / `--past-brands-owner-overflow`
  * / `--past-brands-public-omit` / `--past-brands-public-overflow`)
- * Theme picker chrome is off; `theme` stays on the KV snapshot (default light).
+ * Theme picker chrome is off; `theme` defaults to light.
  */
 
 export const PITCHKIT_INTRO_SOFT_LIMIT = 160;
