@@ -6,6 +6,9 @@
  * Every write path that stores creator data, and where it lives:
  * - Profile, tokens, posts + metrics (incl. per-post Insights), hidden posts:
  *   SQL `users` / `media` (`media.hidden_from_kit_at`) when Hyperdrive owns the user.
+ * - M1 tables, each deleted explicitly by `SqlStore.deleteUser` (and all
+ *   `ON DELETE CASCADE` from `users.id`): `connections`, `kit_profile`,
+ *   `account_daily`, `account_monthly` — see `CREATOR_TABLES` in `sql-store.ts`.
  * - Same, KV fallback: `graph:id:<userId>` snapshot (user + media + reach_series
  *   + audience + intro + past_brands + theme), `graph:handle:<handle>`,
  *   `graph:ig:<igUserId>` (`lib/graph-store.ts` `putSnapshot`).

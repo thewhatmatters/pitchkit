@@ -7,6 +7,7 @@
 import type { HiddenKitAccess } from "./hidden-kit-kv";
 import { readHyperdriveBinding, resolveHasHyperdrive } from "./hyperdrive";
 import { createPostgresExecutor, type SqlExecutor, type SqlQueryRow } from "./postgres";
+import { kitProfileFromUnknown, type KitProfile } from "./kit-profile";
 import type { Media, MediaType, User } from "./schema";
 
 const UUID_RE =
@@ -28,9 +29,32 @@ export type SqlStore = {
   /** Hide: first timestamp wins. Restore: `at` is null. `false` = write failed. */
   setHiddenFromKitAt(mediaId: string, at: string | null): Promise<string | null | false>;
   disconnectUser(userId: string, at: string): Promise<boolean>;
-  /** Hard delete: `users` row; `media` (and `detections`) cascade. Missing row = true (idempotent). */
+  /** Hard delete: every `CREATOR_TABLES` row, then `users`. Missing row = true (idempotent). */
   deleteUser(userId: string): Promise<boolean>;
+  /** `kit_profile` row (intro, past brands, theme). Null when no row yet. */
+  readKitProfile(userId: string): Promise<KitProfile | null>;
+  /** Upsert `kit_profile`. Never throws; `false` = write failed. */
+  upsertKitProfile(userId: string, profile: KitProfile): Promise<boolean>;
 };
+
+/**
+ * Every table keyed by `users.id` (all `ON DELETE CASCADE`). eraseCreatorData
+ * deletes each one explicitly, children first, then `users`. A new creator
+ * table must be added here — `schema-sql.test.ts` fails otherwise.
+ */
+export const CREATOR_TABLES = [
+  "account_monthly",
+  "account_daily",
+  "kit_profile",
+  "connections",
+  "media",
+] as const;
+
+export type CreatorTable = (typeof CREATOR_TABLES)[number];
+
+export function deleteCreatorTableSql(table: CreatorTable): string {
+  return `DELETE FROM ${table} WHERE user_id = $1`;
+}
 
 let injectedStore: SqlStore | null | undefined;
 
@@ -219,9 +243,18 @@ WHERE id = $2
 RETURNING id
 `.trim();
 
-export const DELETE_USER_MEDIA_SQL = `
-DELETE FROM media
-WHERE user_id = $1
+export const DELETE_USER_MEDIA_SQL = deleteCreatorTableSql("media");
+
+export const SELECT_KIT_PROFILE_SQL = `SELECT intro, past_brands, theme FROM kit_profile WHERE user_id = $1 LIMIT 1`;
+
+export const UPSERT_KIT_PROFILE_SQL = `
+INSERT INTO kit_profile (user_id, intro, past_brands, theme, updated_at)
+VALUES ($1, $2, $3::jsonb, $4, now())
+ON CONFLICT (user_id) DO UPDATE SET
+  intro = EXCLUDED.intro,
+  past_brands = EXCLUDED.past_brands,
+  theme = EXCLUDED.theme,
+  updated_at = now()
 `.trim();
 
 export const DELETE_USER_SQL = `
@@ -358,9 +391,37 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
 
     async deleteUser(userId) {
       try {
-        // Explicit media delete first so we do not rely on the FK cascade alone.
-        await executor.query(DELETE_USER_MEDIA_SQL, [userId]);
+        // Explicit per-table deletes so we do not rely on the FK cascade alone.
+        for (const table of CREATOR_TABLES) {
+          await executor.query(deleteCreatorTableSql(table), [userId]);
+        }
         await executor.query(DELETE_USER_SQL, [userId]);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
+    async readKitProfile(userId) {
+      const rows = await executor.query(SELECT_KIT_PROFILE_SQL, [userId]);
+      const row = rows[0];
+      if (!row) {
+        return null;
+      }
+      const brands =
+        typeof row.past_brands === "string" ? safeJson(row.past_brands) : row.past_brands;
+      return kitProfileFromUnknown(row.intro, brands, row.theme);
+    },
+
+    async upsertKitProfile(userId, profile) {
+      try {
+        const clean = kitProfileFromUnknown(profile.intro, profile.past_brands, profile.theme);
+        await executor.query(UPSERT_KIT_PROFILE_SQL, [
+          userId,
+          clean.intro,
+          JSON.stringify(clean.past_brands),
+          clean.theme,
+        ]);
         return true;
       } catch {
         return false;
@@ -369,10 +430,31 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
   };
 }
 
+function safeJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+/** Memory store extras for tests: prove erase leaves zero rows in every table. */
+export type MemorySqlStore = SqlStore & {
+  /** Rows per creator table (plus `users`) for one user id. */
+  countRowsForUser(userId: string): Record<CreatorTable | "users", number>;
+  /** Seed rows into a creator table that the store has no API for yet. */
+  insertCreatorRow(table: CreatorTable, userId: string): void;
+};
+
 /** In-memory SoT for unit tests. Same contract as the Hyperdrive store. */
-export function createMemorySqlStore(seed: { users?: User[]; media?: Media[] } = {}): SqlStore {
+export function createMemorySqlStore(
+  seed: { users?: User[]; media?: Media[] } = {},
+): MemorySqlStore {
   const users = new Map<string, User>();
   const media = new Map<string, Media>();
+  const kitProfiles = new Map<string, KitProfile>();
+  /** Opaque rows for tables without a store API yet (connections, daily, monthly). */
+  const other = new Map<CreatorTable, string[]>();
 
   for (const user of seed.users ?? []) {
     users.set(user.id, { ...user });
@@ -475,7 +557,44 @@ export function createMemorySqlStore(seed: { users?: User[]; media?: Media[] } =
           media.delete(row.id);
         }
       }
+      kitProfiles.delete(userId);
+      for (const [table, ids] of other) {
+        other.set(
+          table,
+          ids.filter((id) => id !== userId),
+        );
+      }
       return true;
+    },
+
+    async readKitProfile(userId) {
+      const row = kitProfiles.get(userId);
+      return row ? { ...row, past_brands: [...row.past_brands] } : null;
+    },
+
+    async upsertKitProfile(userId, profile) {
+      kitProfiles.set(
+        userId,
+        kitProfileFromUnknown(profile.intro, profile.past_brands, profile.theme),
+      );
+      return true;
+    },
+
+    countRowsForUser(userId) {
+      const count = (table: CreatorTable) =>
+        (other.get(table) ?? []).filter((id) => id === userId).length;
+      return {
+        users: users.has(userId) ? 1 : 0,
+        media: [...media.values()].filter((row) => row.user_id === userId).length,
+        kit_profile: kitProfiles.has(userId) ? 1 : 0,
+        connections: count("connections"),
+        account_daily: count("account_daily"),
+        account_monthly: count("account_monthly"),
+      };
+    },
+
+    insertCreatorRow(table, userId) {
+      other.set(table, [...(other.get(table) ?? []), userId]);
     },
   };
 }
