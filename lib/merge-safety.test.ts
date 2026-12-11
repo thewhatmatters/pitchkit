@@ -53,9 +53,10 @@ afterEach(() => {
 });
 
 describe("merge safety: main deploys before migrations / Hyperdrive / Supabase", () => {
-  it("wrangler keeps Hyperdrive commented out", () => {
+  it("wrangler binds Hyperdrive to the pitchkit config only (re-enabled for M1 email sign-in)", () => {
     const wrangler = readFileSync(join(process.cwd(), "wrangler.jsonc"), "utf8");
-    assert.doesNotMatch(wrangler, /^\s+"hyperdrive":/m);
+    assert.match(wrangler, /^\s+"hyperdrive":/m);
+    assert.equal((wrangler.match(/"id": "bf225442516d44f599e083b72df886cd"/g) ?? []).length, 2);
   });
 
   it("today's env (Instagram secrets, no Hyperdrive, no Supabase): KV kit + Instagram session work, email + cron are off", async () => {
