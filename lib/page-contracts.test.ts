@@ -148,9 +148,13 @@ describe("critical page contracts", () => {
     assert.match(ownerKit, /ShareKitButton/);
     assert.match(ownerKit, /PITCHKIT_OWNER_TITLE|Your Pitchkit/);
     assert.match(ownerKit, /PITCHKIT_OWNER_SUPPORTING|Edit what brands see on your public kit/);
-    assert.match(ownerKit, /ShareableKit/);
-    assert.match(ownerKit, /data-theme=\{PITCHKIT_WMDS_THEME\[savedTheme\]\}/);
-    assert.match(ownerKit, /showCreateBand=\{false\}/);
+    // Owner sees what brands see: the public kit's own layout in owner mode, in the chosen theme.
+    assert.match(ownerKit, /<KitProfileLayout\s+mode="owner"/);
+    assert.match(ownerKit, /data-theme=\{previewTheme\}/);
+    assert.match(ownerKit, /const previewTheme = PITCHKIT_WMDS_THEME\[savedTheme\]/);
+    assert.match(ownerKit, /What brands see/);
+    assert.match(ownerKit, /KitDetailsEditor/);
+    assert.doesNotMatch(ownerKit, /ShareableKit/);
     assert.match(ownerKit, /formatPostedAt/);
     assert.match(ownerKit, /PATTERN_THEME_KIT_CLASS/);
     assert.match(ownerKit, /Hidden from kit/);
@@ -166,10 +170,7 @@ describe("critical page contracts", () => {
     assert.doesNotMatch(ownerKit, /PATTERN_TOPBAR_BAND_CLASS|PATTERN_BRAND_CLASS/);
     assert.match(ownerKit, /Manage selected post/);
     assert.match(ownerKit, /Hide from kit/);
-    assert.match(
-      ownerKit,
-      /<Card\.Header\s+start=\{\s*<span className=\{cardSubtitleClasses\}>\{formatPostedAt\(post\.posted_at\)\}<\/span>\s*\}\s+end=\{\s*<MoreMenu/,
-    );
+    assert.match(ownerKit, /renderPostMenu=\{\(post, index\) => \(\s*<MoreMenu/);
     assert.match(ownerKit, /hideFromKit/);
     assert.match(ownerKit, /restoreToKit/);
     assert.doesNotMatch(ownerKit, /Coming soon|label="Edit"|Swap post|bio|rates/);
@@ -352,7 +353,7 @@ describe("critical page contracts", () => {
     const chart = read("components/reach-chart.tsx");
     const audience = read("components/audience-fit.tsx");
     const copy = read("lib/copy.ts");
-    const card = read("components/shareable-kit.tsx");
+    const card = read("components/kit-profile.tsx");
 
     assert.match(chrome, /PageHeader/);
     assert.match(chrome, /title="Insights"/);
@@ -502,9 +503,7 @@ describe("critical page contracts", () => {
     assert.doesNotMatch(read("components/pattern-tokens.ts"), /examples-pitchkit--theme-picker-owner/);
     assert.match(read("components/pattern-tokens.ts"), /PATTERN_PUBLIC_REACH_CARD_CLASS = "col-span-full min-w-0"/);
     assert.match(read("components/pattern-tokens.ts"), /PATTERN_PUBLIC_COUNTRIES_CARD_CLASS = "col-span-full min-w-0"/);
-    assert.match(read("components/shareable-kit.tsx"), /PATTERN_PUBLIC_REACH_CARD_CLASS/);
-    assert.match(read("components/shareable-kit.tsx"), /PATTERN_PUBLIC_STACK_CLASS/);
-    assert.doesNotMatch(read("components/shareable-kit.tsx"), /PATTERN_DASHBOARD_GRID_CLASS|PATTERN_REACH_CARD_CLASS/);
+    assert.doesNotMatch(read("components/kit-profile.tsx"), /PATTERN_DASHBOARD_GRID_CLASS|PATTERN_REACH_CARD_CLASS/);
     assert.match(read("components/pattern-tokens.ts"), /PATTERN_PUBLIC_REACH_CHART_MIN_HEIGHT = 220/);
     assert.match(read("components/pattern-tokens.ts"), /examples-pitchkit--account-settings-owner/);
     assert.match(read("components/pattern-tokens.ts"), /examples-pitchkit--owner-pitch-kit/);

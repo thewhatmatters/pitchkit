@@ -93,17 +93,88 @@ const LEGACY_THEMES: Record<string, PitchKitTheme> = {
   dark: "studio",
 };
 
+/**
+ * Creator-set kit details (V1-PLAN §3/§4): shown on the public kit and pitch page.
+ * SQL: `kit_profile.topics` / `city` / `reply_note`, `users.contact_email`.
+ * KV: the Graph snapshot's `details`.
+ */
+export type KitDetails = {
+  contact_email: string | null;
+  topics: string[];
+  city: string | null;
+  reply_note: string | null;
+};
+
+export const PITCHKIT_TOPICS_MAX = 5;
+export const PITCHKIT_TOPIC_MAX = 24;
+export const PITCHKIT_CITY_MAX = 60;
+export const PITCHKIT_REPLY_NOTE_MAX = 80;
+export const PITCHKIT_CONTACT_EMAIL_MAX = 254;
+
+export const EMPTY_KIT_DETAILS: KitDetails = {
+  contact_email: null,
+  topics: [],
+  city: null,
+  reply_note: null,
+};
+
 export type KitProfile = {
   intro: string | null;
   past_brands: PastBrand[];
   theme: PitchKitTheme;
+  details: KitDetails;
 };
 
 export const EMPTY_KIT_PROFILE: KitProfile = {
   intro: null,
   past_brands: [],
   theme: PITCHKIT_THEME_DEFAULT,
+  details: EMPTY_KIT_DETAILS,
 };
+
+const CONTACT_EMAIL_PATTERN = /^[^\s@<>()[\],;:"]+@[^\s@<>()[\],;:"]+\.[^\s@<>()[\],;:"]{2,}$/;
+
+/** A plain address only (no name part, no spaces). Null when empty or not an email. */
+export function normalizeContactEmail(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (trimmed.length === 0 || trimmed.length > PITCHKIT_CONTACT_EMAIL_MAX) return null;
+  return CONTACT_EMAIL_PATTERN.test(trimmed) ? trimmed : null;
+}
+
+function oneLine(value: unknown, max: number): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.replace(/\s+/g, " ").trim();
+  return trimmed.length === 0 ? null : trimmed.slice(0, max);
+}
+
+/** Up to 5 topics, one line each, 24 chars, no duplicates (case-insensitive). */
+export function normalizeTopics(value: unknown): string[] {
+  const raw = Array.isArray(value) ? value : typeof value === "string" ? value.split(",") : [];
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const topic = oneLine(item, PITCHKIT_TOPIC_MAX);
+    if (!topic || seen.has(topic.toLowerCase())) continue;
+    seen.add(topic.toLowerCase());
+    out.push(topic);
+    if (out.length >= PITCHKIT_TOPICS_MAX) break;
+  }
+  return out;
+}
+
+export function normalizeKitDetails(value: unknown): KitDetails {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return { ...EMPTY_KIT_DETAILS, topics: [] };
+  }
+  const row = value as Partial<Record<keyof KitDetails, unknown>>;
+  return {
+    contact_email: normalizeContactEmail(row.contact_email),
+    topics: normalizeTopics(row.topics),
+    city: oneLine(row.city, PITCHKIT_CITY_MAX),
+    reply_note: oneLine(row.reply_note, PITCHKIT_REPLY_NOTE_MAX),
+  };
+}
 
 /** Seed `/k/demo` frozen display — WMDS Pattern filled examples. Not live Graph. */
 export const SEED_INTRO =
@@ -283,11 +354,12 @@ export function normalizeKitProfile(value: unknown): KitProfile {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     return { ...EMPTY_KIT_PROFILE };
   }
-  const row = value as { intro?: unknown; past_brands?: unknown; theme?: unknown };
+  const row = value as { intro?: unknown; past_brands?: unknown; theme?: unknown; details?: unknown };
   return {
     intro: normalizeIntro(row.intro),
     past_brands: normalizePastBrands(row.past_brands),
     theme: normalizeTheme(row.theme),
+    details: normalizeKitDetails(row.details),
   };
 }
 
@@ -295,11 +367,13 @@ export function kitProfileFromUnknown(
   intro: unknown,
   pastBrands: unknown,
   theme?: unknown,
+  details?: unknown,
 ): KitProfile {
   return {
     intro: normalizeIntro(intro),
     past_brands: normalizePastBrands(pastBrands),
     theme: normalizeTheme(theme),
+    details: normalizeKitDetails(details),
   };
 }
 
@@ -362,7 +436,7 @@ export function pastBrandIdFromName(name: string, usedIds: readonly string[]): s
   return `${base}-${suffix}`;
 }
 
-export type KitProfileBodyError = "invalid_body" | "intro_too_long" | "brands_too_many";
+export type KitProfileBodyError = "invalid_body" | "intro_too_long" | "brands_too_many" | "invalid_email";
 
 export type ParseKitProfileBody =
   | { ok: true; profile: KitProfile }
@@ -373,7 +447,22 @@ export function parseKitProfileBody(body: unknown): ParseKitProfileBody {
   if (!body || typeof body !== "object" || Array.isArray(body)) {
     return { ok: false, error: "invalid_body" };
   }
-  const row = body as { intro?: unknown; past_brands?: unknown; theme?: unknown };
+  const row = body as { intro?: unknown; past_brands?: unknown; theme?: unknown; details?: unknown };
+  if (row.details != null) {
+    if (typeof row.details !== "object" || Array.isArray(row.details)) {
+      return { ok: false, error: "invalid_body" };
+    }
+    const d = row.details as Partial<Record<keyof KitDetails, unknown>>;
+    for (const key of ["contact_email", "city", "reply_note"] as const) {
+      if (d[key] != null && typeof d[key] !== "string") return { ok: false, error: "invalid_body" };
+    }
+    if (d.topics != null && (!Array.isArray(d.topics) || d.topics.some((t) => typeof t !== "string"))) {
+      return { ok: false, error: "invalid_body" };
+    }
+    if (typeof d.contact_email === "string" && d.contact_email.trim() !== "" && !normalizeContactEmail(d.contact_email)) {
+      return { ok: false, error: "invalid_email" };
+    }
+  }
   if (row.intro != null && typeof row.intro !== "string") {
     return { ok: false, error: "invalid_body" };
   }
@@ -426,6 +515,7 @@ export function parseKitProfileBody(body: unknown): ParseKitProfileBody {
       intro: normalizeIntro(row.intro),
       past_brands: normalizePastBrands(row.past_brands ?? []),
       theme: normalizeTheme(row.theme),
+      details: normalizeKitDetails(row.details),
     },
   };
 }
@@ -435,6 +525,7 @@ export type KitProfileError =
   | "invalid_body"
   | "intro_too_long"
   | "brands_too_many"
+  | "invalid_email"
   | "persist_failed";
 
 export const KIT_PROFILE_STATUS: Record<KitProfileError, number> = {
@@ -442,6 +533,7 @@ export const KIT_PROFILE_STATUS: Record<KitProfileError, number> = {
   invalid_body: 400,
   intro_too_long: 400,
   brands_too_many: 400,
+  invalid_email: 400,
   persist_failed: 500,
 };
 
@@ -455,6 +547,8 @@ export function kitProfileErrorMessage(code: KitProfileError): string {
       return "Intro must be 280 characters or fewer.";
     case "brands_too_many":
       return "Past brands are limited to 8.";
+    case "invalid_email":
+      return "Enter a contact email like name@example.com.";
     case "persist_failed":
       return "Kit profile could not be saved.";
   }
@@ -464,6 +558,7 @@ export function profileFromSnapshot(snapshot: {
   intro?: string | null;
   past_brands?: PastBrand[];
   theme?: PitchKitTheme;
+  details?: KitDetails;
 } | null | undefined): KitProfile {
   if (!snapshot) {
     return { ...EMPTY_KIT_PROFILE };
@@ -472,6 +567,7 @@ export function profileFromSnapshot(snapshot: {
     intro: normalizeIntro(snapshot.intro),
     past_brands: normalizePastBrands(snapshot.past_brands),
     theme: normalizeTheme(snapshot.theme),
+    details: normalizeKitDetails(snapshot.details),
   };
 }
 
@@ -484,5 +580,6 @@ export function withKitProfile<T extends object>(
     intro: profile.intro,
     past_brands: profile.past_brands,
     theme: profile.theme,
+    details: profile.details,
   };
 }

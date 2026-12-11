@@ -8,6 +8,7 @@ import { PitchViewsNote } from "@/components/pitch-band";
 import { PitchBeacon } from "@/components/pitch-beacon";
 import { SupportFooter } from "@/components/support-footer";
 import { kitPath } from "@/lib/kit";
+import { kitExtrasFromStored } from "@/lib/kit-layout";
 import { PITCHKIT_WMDS_THEME } from "@/lib/kit-profile";
 import { loadKitFollowerHistory } from "@/lib/owner-history-load";
 import { formatValidUntil, loadPitchPage, pitchTitle } from "@/lib/pitch-page";
@@ -77,6 +78,7 @@ export default async function PitchPage({ params }: PitchPageProps) {
           pastBrands={kit.past_brands}
           theme={kit.theme}
           followerHistory={followerHistory}
+          extras={kitExtrasFromStored(kit)}
           pitch={
             pitch
               ? {

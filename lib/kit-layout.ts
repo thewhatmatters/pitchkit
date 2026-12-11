@@ -8,6 +8,7 @@
 
 import { visibleAudienceMix, type RankedShare } from "./audience";
 import type { KitAudience } from "./kit";
+import type { KitDetails } from "./kit-profile";
 
 export type KitPriceLine = {
   name: string;
@@ -185,4 +186,18 @@ export function formatKitDate(iso: string | null | undefined): string | null {
 /** Rates card has something to show. */
 export function hasRates(rates: KitRates | null | undefined): rates is KitRates {
   return rates != null && rates.items.length > 0;
+}
+
+/** Stored kit details + the stored non-follower share → layout extras (rates come from M3). */
+export function kitExtrasFromStored(input: {
+  details: KitDetails;
+  nonFollowerReachPercent: number | null;
+}): KitExtras {
+  return {
+    contactEmail: input.details.contact_email,
+    topics: input.details.topics,
+    city: input.details.city,
+    replyNote: input.details.reply_note,
+    nonFollowerReachPercent: input.nonFollowerReachPercent,
+  };
 }

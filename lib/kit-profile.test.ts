@@ -1,3 +1,4 @@
+import { EMPTY_KIT_DETAILS } from "./kit-profile";
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import { EMPTY_AUDIENCE, persistOwnerKitProfile, readGraphSnapshot, writeGraphSnapshot } from "./graph-store";
@@ -178,12 +179,13 @@ describe("kit intro + past brands contract", () => {
         intro: "Hello",
         past_brands: [{ id: "acme", name: "Acme" }],
         theme: PITCHKIT_THEME_DEFAULT,
+        details: EMPTY_KIT_DETAILS,
       },
     });
     assert.equal(parseKitProfileBody({ intro: "Hi", theme: "neon" }).ok, false);
     assert.deepEqual(parseKitProfileBody({ intro: "Hi", theme: "studio" }), {
       ok: true,
-      profile: { intro: "Hi", past_brands: [], theme: "studio" },
+      profile: { intro: "Hi", past_brands: [], theme: "studio", details: EMPTY_KIT_DETAILS },
     });
     // Old picker values are no longer accepted on write.
     assert.equal(parseKitProfileBody({ intro: "Hi", theme: "dark" }).ok, false);
@@ -210,6 +212,7 @@ describe("kit intro + past brands contract", () => {
           },
         ],
         theme: PITCHKIT_THEME_DEFAULT,
+        details: EMPTY_KIT_DETAILS,
       },
     });
   });
@@ -256,6 +259,7 @@ describe("kit intro + past brands contract", () => {
         { id: "studio-line", name: "Studio Line", logo_key: "adobe" },
       ],
       theme: "report" as const,
+      details: EMPTY_KIT_DETAILS,
     };
     assert.equal(
       await persistOwnerKitProfile({ handle: user.handle, userId: user.id }, profile),
@@ -318,7 +322,7 @@ describe("kit intro + past brands contract", () => {
     assert.equal(
       await persistOwnerKitProfile(
         { handle: DEMO_HANDLE, userId: DEMO_USER_ID },
-        { intro: null, past_brands: [], theme: "studio" },
+        { intro: null, past_brands: [], theme: "studio", details: EMPTY_KIT_DETAILS },
       ),
       true,
     );

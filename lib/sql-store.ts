@@ -292,17 +292,29 @@ RETURNING id
 
 export const DELETE_USER_MEDIA_SQL = deleteCreatorTableSql("media");
 
-export const SELECT_KIT_PROFILE_SQL = `SELECT intro, past_brands, theme FROM kit_profile WHERE user_id = $1 LIMIT 1`;
+/** Kit profile row plus the contact email, which lives on `users` (db/006). Null when no kit_profile row. */
+export const SELECT_KIT_PROFILE_SQL = `
+SELECT kp.intro, kp.past_brands, kp.theme, kp.topics, kp.city, kp.reply_note, u.contact_email
+FROM kit_profile kp
+JOIN users u ON u.id = kp.user_id
+WHERE kp.user_id = $1
+LIMIT 1
+`.trim();
 
 export const UPSERT_KIT_PROFILE_SQL = `
-INSERT INTO kit_profile (user_id, intro, past_brands, theme, updated_at)
-VALUES ($1, $2, $3::jsonb, $4, now())
+INSERT INTO kit_profile (user_id, intro, past_brands, theme, topics, city, reply_note, updated_at)
+VALUES ($1, $2, $3::jsonb, $4, $5::text[], $6, $7, now())
 ON CONFLICT (user_id) DO UPDATE SET
   intro = EXCLUDED.intro,
   past_brands = EXCLUDED.past_brands,
   theme = EXCLUDED.theme,
+  topics = EXCLUDED.topics,
+  city = EXCLUDED.city,
+  reply_note = EXCLUDED.reply_note,
   updated_at = now()
 `.trim();
+
+export const UPDATE_CONTACT_EMAIL_SQL = `UPDATE users SET contact_email = $2 WHERE id = $1`;
 
 export const DELETE_USER_SQL = `
 DELETE FROM users
@@ -460,7 +472,12 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
       }
       const brands =
         typeof row.past_brands === "string" ? safeJson(row.past_brands) : row.past_brands;
-      return kitProfileFromUnknown(row.intro, brands, row.theme);
+      return kitProfileFromUnknown(row.intro, brands, row.theme, {
+        contact_email: row.contact_email,
+        topics: row.topics,
+        city: row.city,
+        reply_note: row.reply_note,
+      });
     },
 
     async upsertInstagramConnection(user) {
@@ -483,13 +500,17 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
 
     async upsertKitProfile(userId, profile) {
       try {
-        const clean = kitProfileFromUnknown(profile.intro, profile.past_brands, profile.theme);
+        const clean = kitProfileFromUnknown(profile.intro, profile.past_brands, profile.theme, profile.details);
         await executor.query(UPSERT_KIT_PROFILE_SQL, [
           userId,
           clean.intro,
           JSON.stringify(clean.past_brands),
           clean.theme,
+          clean.details.topics,
+          clean.details.city,
+          clean.details.reply_note,
         ]);
+        await executor.query(UPDATE_CONTACT_EMAIL_SQL, [userId, clean.details.contact_email]);
         return true;
       } catch {
         return false;
@@ -646,13 +667,15 @@ export function createMemorySqlStore(
 
     async readKitProfile(userId) {
       const row = kitProfiles.get(userId);
-      return row ? { ...row, past_brands: [...row.past_brands] } : null;
+      return row
+        ? { ...row, past_brands: [...row.past_brands], details: { ...row.details, topics: [...row.details.topics] } }
+        : null;
     },
 
     async upsertKitProfile(userId, profile) {
       kitProfiles.set(
         userId,
-        kitProfileFromUnknown(profile.intro, profile.past_brands, profile.theme),
+        kitProfileFromUnknown(profile.intro, profile.past_brands, profile.theme, profile.details),
       );
       return true;
     },

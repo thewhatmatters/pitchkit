@@ -11,6 +11,7 @@ import {
   fetchMe,
   fetchMediaInsights,
   fetchMediaPage,
+  fetchReachFollowType,
   fetchUserReachSeries,
   igUserIdFromMe,
   isPersonalAccount,
@@ -169,6 +170,7 @@ export function snapshotFromMe(input: {
     intro: input.existing?.intro ?? null,
     past_brands: input.existing?.past_brands ?? [],
     theme: input.existing?.theme,
+    details: input.existing?.details,
   };
 }
 
@@ -311,6 +313,9 @@ export async function pollInsights(options: PollOptions): Promise<PollResult> {
   });
 
   const audience = await pollAudience(client, igUserId, user.followers);
+  // Non-follower share for the kit sentence. A failed call keeps the last stored split.
+  const followType = await fetchReachFollowType(client, igUserId, new Date(fetchedAt));
+  const reachFollowType = followType.ok && followType.data ? followType.data : (existing?.reach_follow_type ?? null);
 
   return {
     ok: true,
@@ -320,9 +325,11 @@ export async function pollInsights(options: PollOptions): Promise<PollResult> {
       reach_series: reachSeries,
       audience,
       polled_at: fetchedAt,
+      ...(reachFollowType ? { reach_follow_type: reachFollowType } : {}),
       intro: existing?.intro ?? null,
       past_brands: existing?.past_brands ?? [],
       theme: existing?.theme,
+      details: existing?.details,
     },
   };
 }

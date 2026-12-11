@@ -79,6 +79,14 @@ export type KitProfileLayoutProps = {
   showCreateBand?: boolean;
   /** Below the contact card (the pitch page's views note). */
   footnote?: ReactNode;
+  /**
+   * `owner`: the PitchKit tab's preview of what brands see. No fixed phone bar,
+   * no sign-up band and no footer line; posts can carry a menu (hide from kit).
+   */
+  mode?: "public" | "owner";
+  renderPostMenu?: (post: Media, index: number) => ReactNode;
+  /** Owner: shown when Recent posts has a change to announce ("Post hidden…"). */
+  postNotice?: string | null;
 };
 
 function mailto(email: string, subject: string) {
@@ -285,6 +293,12 @@ function Sentence(props: Parameters<typeof kitSentence>[0]) {
   );
 }
 
+const STAT_GRID: Record<1 | 2 | 3, string> = {
+  1: "grid-cols-2 md:grid-cols-3",
+  2: "grid-cols-2",
+  3: "grid-cols-2 md:grid-cols-3",
+};
+
 function Numbers({
   followers,
   typicalReach,
@@ -300,11 +314,16 @@ function Numbers({
   postCount: number;
   followerGain: { value: number; since: string } | null;
 }) {
+  const count = (1 + (typicalReach != null ? 1 : 0) + (engagementRate != null ? 1 : 0)) as 1 | 2 | 3;
   return (
     <div className="flex flex-col gap-3" data-pitch-section="Stats">
-      {/* Layout grid, not Stat.Group: the app's own Tailwind build emits `grid-cols-2` after WMDS's `lg:grid-cols-3`. */}
-      <div role="group" aria-label="Instagram summary" className="grid grid-cols-2 gap-3 md:grid-cols-3">
+      {/*
+        Layout grid, not Stat.Group: the app's own Tailwind build emits `grid-cols-2` after WMDS's `lg:grid-cols-3`.
+        Phones: with three figures, Followers takes the full row and the other two share the next, so none sits alone.
+      */}
+      <div role="group" aria-label="Instagram summary" className={`grid gap-3 ${STAT_GRID[count]}`}>
         <Stat
+          className={count === 3 ? "col-span-2 md:col-span-1" : undefined}
           label="Followers"
           value={compactCount(followers)}
           trend={
@@ -363,7 +382,15 @@ function postFormat(post: Media): string {
   return post.product_type === "REELS" ? "Reel" : FORMAT[post.media_type];
 }
 
-function Posts({ posts }: { posts: Media[] }) {
+function Posts({
+  posts,
+  renderPostMenu,
+  notice,
+}: {
+  posts: Media[];
+  renderPostMenu?: (post: Media, index: number) => ReactNode;
+  notice?: string | null;
+}) {
   if (posts.length === 0) return null;
   return (
     <section aria-labelledby="posts" className="flex min-w-0 flex-col gap-4" data-pitch-section="Posts">
@@ -373,8 +400,13 @@ function Posts({ posts }: { posts: Media[] }) {
         </h2>
         <p className={cardSubtitleClasses}>Most saved, last 30 days</p>
       </div>
+      {notice ? (
+        <p className={PATTERN_SUPPORTING_CLASS} role="status">
+          {notice}
+        </p>
+      ) : null}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-        {posts.map((post) => (
+        {posts.map((post, index) => (
           <li key={post.id} className="min-w-0">
             <Card as="article" variant="outlined" shape="rounded" className="h-full">
               <Card.Header
@@ -383,6 +415,7 @@ function Posts({ posts }: { posts: Media[] }) {
                     {postFormat(post)} · {formatPostedAt(post.posted_at).replace(/, \d{4}$/, "")}
                   </p>
                 }
+                end={renderPostMenu ? renderPostMenu(post, index) : undefined}
               />
               <Card.Body>
                 <img className={PATTERN_POST_IMAGE_CLASS} src={publicObjectUrl(post.r2_key)} alt="" />
@@ -576,7 +609,11 @@ export function KitProfileLayout({
   pitch = null,
   showCreateBand = false,
   footnote = null,
+  mode = "public",
+  renderPostMenu,
+  postNotice = null,
 }: KitProfileLayoutProps) {
+  const isOwner = mode === "owner";
   const identity = creatorIdentityFromUser(user);
   const first = firstName(identity.displayName, identity.handle);
   const shownEngagement = hasInsights ? engagementRate : null;
@@ -591,7 +628,7 @@ export function KitProfileLayout({
     firstPoint && lastPoint && followerHistory.length >= 2
       ? { value: lastPoint.followers - firstPoint.followers, since: monthShort(firstPoint.date) }
       : null;
-  const showBar = rates != null || email != null;
+  const showBar = !isOwner && (rates != null || email != null);
 
   return (
     <>
@@ -628,7 +665,7 @@ export function KitProfileLayout({
           </div>
         ) : null}
         {audience ? <Audience audience={audience} asOf={formatKitDate(latestStamp(posts))} /> : null}
-        <Posts posts={posts} />
+        <Posts posts={posts} renderPostMenu={renderPostMenu} notice={postNotice} />
         <FollowerHistory points={followerHistory} />
         <Brands brands={pastBrands} first={first} />
         <Checked
@@ -640,10 +677,12 @@ export function KitProfileLayout({
         />
         {email ? <Contact email={email} first={first} replyNote={extras.replyNote ?? null} subject={subject} /> : null}
         {footnote}
-        {showCreateBand ? <CreateBand /> : null}
-        <p className={PATTERN_SUPPORTING_CLASS}>
-          Media kit by <TextLink href="/">Pitchkit</TextLink>
-        </p>
+        {showCreateBand && !isOwner ? <CreateBand /> : null}
+        {isOwner ? null : (
+          <p className={PATTERN_SUPPORTING_CLASS}>
+            Media kit by <TextLink href="/">Pitchkit</TextLink>
+          </p>
+        )}
       </div>
 
       {showBar ? (

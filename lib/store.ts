@@ -22,6 +22,7 @@ import {
   type GraphSnapshot,
 } from "./graph-store";
 import {
+  EMPTY_KIT_DETAILS,
   PITCHKIT_THEME_DEFAULT,
   SEED_INTRO,
   SEED_PAST_BRANDS,
@@ -85,6 +86,7 @@ async function ownerFromSnapshot(
   const kit = assemblePublicKit(snapshot.user, media, now, {
     reach_series: snapshot.reach_series,
     audience: snapshot.audience,
+    reach_follow_type: snapshot.reach_follow_type,
     ...snapshotKitProfile(snapshot),
   });
   if (!kit) {
@@ -96,7 +98,12 @@ async function ownerFromSnapshot(
 async function resolveDemoKitProfile(access: HiddenKitAccess = "page"): Promise<KitProfile> {
   const snapshot = await readGraphSnapshot(DEMO_USER_ID, access);
   if (!snapshot) {
-    return { intro: SEED_INTRO, past_brands: [...SEED_PAST_BRANDS], theme: PITCHKIT_THEME_DEFAULT };
+    return {
+      intro: SEED_INTRO,
+      past_brands: [...SEED_PAST_BRANDS],
+      theme: PITCHKIT_THEME_DEFAULT,
+      details: { ...EMPTY_KIT_DETAILS, topics: [] },
+    };
   }
   return snapshotKitProfile(snapshot);
 }
@@ -136,6 +143,7 @@ export async function loadPublicKit(
   return assemblePublicKit(snapshot.user, excludeHiddenFromPublicKit(media), now, {
     reach_series: snapshot.reach_series,
     audience: snapshot.audience,
+    reach_follow_type: snapshot.reach_follow_type,
     ...snapshotKitProfile(snapshot),
   });
 }

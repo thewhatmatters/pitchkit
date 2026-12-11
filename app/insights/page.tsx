@@ -76,6 +76,8 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       intro={ownerKit.intro}
       pastBrands={ownerKit.past_brands}
       theme={ownerKit.theme}
+      details={ownerKit.details}
+      nonFollowerReachPercent={ownerKit.nonFollowerReachPercent}
       gridReady={gridReady}
       retrieving={retrieving}
       history={history}

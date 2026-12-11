@@ -23,11 +23,14 @@ import {
   kitProfileFromUnknown,
   normalizeIntro,
   normalizePastBrands,
+  normalizeKitDetails,
   normalizeTheme,
+  type KitDetails,
   type KitProfile,
   type PastBrand,
   type PitchKitTheme,
 } from "./kit-profile";
+import type { ReachFollowType } from "./reach-follow-type";
 import type { ReachPoint } from "./reach-series";
 import type { Media, User } from "./schema";
 import { DEMO_HANDLE, seedOwnerMedia, seedReachSeries, seedUsers } from "./seed";
@@ -64,6 +67,10 @@ export type GraphSnapshot = {
   past_brands?: PastBrand[];
   /** Public kit appearance. Optional on disk — parse stays tolerant. */
   theme?: PitchKitTheme;
+  /** Contact email, topics, city, reply note. Optional on disk — parse stays tolerant. */
+  details?: KitDetails;
+  /** Account reach by follow type (Insights `breakdown=follow_type`). Payload extra. */
+  reach_follow_type?: ReachFollowType | null;
 };
 
 function snapshotKey(userId: string): string {
@@ -89,17 +96,21 @@ export type GraphPayloadExtras = {
   intro?: string | null;
   past_brands?: PastBrand[];
   theme?: PitchKitTheme;
+  details?: KitDetails;
+  reach_follow_type?: ReachFollowType | null;
 };
 
 function extrasFromSnapshot(snapshot: GraphSnapshot): GraphPayloadExtras {
-  const profile = kitProfileFromUnknown(snapshot.intro, snapshot.past_brands, snapshot.theme);
+  const profile = kitProfileFromUnknown(snapshot.intro, snapshot.past_brands, snapshot.theme, snapshot.details);
   return {
     reach_series: snapshot.reach_series,
     audience: snapshot.audience,
     polled_at: snapshot.polled_at,
+    ...(snapshot.reach_follow_type ? { reach_follow_type: snapshot.reach_follow_type } : {}),
     intro: profile.intro,
     past_brands: profile.past_brands,
     theme: profile.theme,
+    details: profile.details,
   };
 }
 
@@ -111,6 +122,7 @@ function emptyExtras(polledAt = ""): GraphPayloadExtras {
     intro: null,
     past_brands: [],
     theme: EMPTY_KIT_PROFILE.theme,
+    details: EMPTY_KIT_PROFILE.details,
   };
 }
 
@@ -174,16 +186,18 @@ function snapshotFromSql(
 ): GraphSnapshot {
   // SQL `kit_profile` is the SoT. KV extras only cover rows written before db/008.
   const profile =
-    sqlProfile ?? kitProfileFromUnknown(extras.intro, extras.past_brands, extras.theme);
+    sqlProfile ?? kitProfileFromUnknown(extras.intro, extras.past_brands, extras.theme, extras.details);
   return {
     user,
     media,
     reach_series: extras.reach_series,
     audience: extras.audience,
     polled_at: extras.polled_at,
+    ...(extras.reach_follow_type ? { reach_follow_type: extras.reach_follow_type } : {}),
     intro: profile.intro,
     past_brands: profile.past_brands,
     theme: profile.theme,
+    details: profile.details,
   };
 }
 
@@ -201,7 +215,7 @@ async function loadSqlSnapshot(
   const extras = await readPayloadExtras(user.id, access, user.connected_at);
   let profile = await sql.readKitProfile(user.id);
   if (!profile && hasProfileFields(extras)) {
-    const fromKv = kitProfileFromUnknown(extras.intro, extras.past_brands, extras.theme);
+    const fromKv = kitProfileFromUnknown(extras.intro, extras.past_brands, extras.theme, extras.details);
     if (await sql.upsertKitProfile(user.id, fromKv)) {
       profile = fromKv;
     }
@@ -213,8 +227,14 @@ function hasProfileFields(value: {
   intro?: unknown;
   past_brands?: unknown;
   theme?: unknown;
+  details?: unknown;
 }): boolean {
-  return value.intro !== undefined || value.past_brands !== undefined || value.theme !== undefined;
+  return (
+    value.intro !== undefined ||
+    value.past_brands !== undefined ||
+    value.theme !== undefined ||
+    value.details !== undefined
+  );
 }
 
 /**
@@ -312,6 +332,7 @@ async function writeSqlSnapshot(
         snapshot.intro !== undefined ? snapshot.intro : previous?.intro,
         snapshot.past_brands !== undefined ? snapshot.past_brands : previous?.past_brands,
         snapshot.theme !== undefined ? snapshot.theme : previous?.theme,
+        snapshot.details !== undefined ? snapshot.details : previous?.details,
       );
       if (!(await sql.upsertKitProfile(snapshot.user.id, profile))) {
         return false;
@@ -321,11 +342,12 @@ async function writeSqlSnapshot(
     // the kit to the KV fallback.
     await sql.upsertInstagramConnection(snapshot.user);
     // KV payload keeps only reach_series / audience / polled_at now.
-    const { intro: _intro, past_brands: _brands, theme: _theme, ...extras } =
+    const { intro: _intro, past_brands: _brands, theme: _theme, details: _details, ...extras } =
       extrasFromSnapshot(snapshot);
     void _intro;
     void _brands;
     void _theme;
+    void _details;
     await writePayloadExtras(snapshot.user.id, extras, access);
     return true;
   } catch {
@@ -377,12 +399,13 @@ function parseSnapshot(raw: string | null): GraphSnapshot | null {
     if (!isSnapshot(parsed)) {
       return null;
     }
-    const profile = kitProfileFromUnknown(parsed.intro, parsed.past_brands, parsed.theme);
+    const profile = kitProfileFromUnknown(parsed.intro, parsed.past_brands, parsed.theme, parsed.details);
     return {
       ...parsed,
       intro: profile.intro,
       past_brands: profile.past_brands,
       theme: profile.theme,
+      details: profile.details,
     };
   } catch {
     return null;
@@ -397,12 +420,14 @@ function mergeKitProfile(
     next.intro !== undefined ? next.intro : previous?.intro,
     next.past_brands !== undefined ? next.past_brands : previous?.past_brands,
     next.theme !== undefined ? next.theme : previous?.theme,
+    next.details !== undefined ? next.details : previous?.details,
   );
   return {
     ...next,
     intro: profile.intro,
     past_brands: profile.past_brands,
     theme: profile.theme,
+    details: profile.details,
   };
 }
 
@@ -567,7 +592,7 @@ export function snapshotKitProfile(snapshot: GraphSnapshot | null | undefined): 
   if (!snapshot) {
     return { ...EMPTY_KIT_PROFILE };
   }
-  return kitProfileFromUnknown(snapshot.intro, snapshot.past_brands, snapshot.theme);
+  return kitProfileFromUnknown(snapshot.intro, snapshot.past_brands, snapshot.theme, snapshot.details);
 }
 
 /**
@@ -583,10 +608,11 @@ export async function persistOwnerKitProfile(
   const intro = normalizeIntro(profile.intro);
   const pastBrands = normalizePastBrands(profile.past_brands);
   const theme = normalizeTheme(profile.theme);
+  const details = normalizeKitDetails(profile.details);
   try {
     const sql = await resolveSqlStore(access);
     if (sql && (await sql.findUserById(session.userId))) {
-      return sql.upsertKitProfile(session.userId, { intro, past_brands: pastBrands, theme });
+      return sql.upsertKitProfile(session.userId, { intro, past_brands: pastBrands, theme, details });
     }
   } catch {
     // SQL threw — fall through to the snapshot path (KV fallback).
@@ -601,6 +627,7 @@ export async function persistOwnerKitProfile(
         intro,
         past_brands: pastBrands,
         theme,
+        details,
       },
       access,
     );
@@ -622,6 +649,7 @@ export async function persistOwnerKitProfile(
       intro,
       past_brands: pastBrands,
       theme,
+      details,
     },
     access,
   );

@@ -6,7 +6,7 @@ import { KIT_PAGE_CLASS, KIT_THEME_GROUND_CLASS } from "@/components/pattern-tok
 import { SupportFooter } from "@/components/support-footer";
 import { hasLiveAuthSecrets, readSecrets } from "@/lib/env";
 import { assemblePublicKit, kitPath } from "@/lib/kit";
-import { followerHistoryPoints } from "@/lib/kit-layout";
+import { followerHistoryPoints, kitExtrasFromStored } from "@/lib/kit-layout";
 import { PITCHKIT_WMDS_THEME } from "@/lib/kit-profile";
 import {
   parseKitSample,
@@ -88,7 +88,9 @@ export default async function KitPage({ params, searchParams }: KitPageProps) {
           theme={theme}
           followerHistory={followerHistory}
           extras={
-            sample ? { ...SAMPLE_EXTRAS, ...(sample.mode === "pitch" ? { rates: SAMPLE_QUOTE } : {}) } : undefined
+            sample
+              ? { ...SAMPLE_EXTRAS, ...(sample.mode === "pitch" ? { rates: SAMPLE_QUOTE } : {}) }
+              : kitExtrasFromStored(kit)
           }
           pitch={sample?.mode === "pitch" ? SAMPLE_PITCH : null}
           showCreateBand={session == null}

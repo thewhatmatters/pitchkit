@@ -1,8 +1,11 @@
 import type { RankedShare } from "./audience";
 import { engagementRate, typicalFromPosts } from "./engagement";
+import { nonFollowerReachPercent } from "./reach-follow-type";
 import {
+  EMPTY_KIT_DETAILS,
   EMPTY_KIT_PROFILE,
   PITCHKIT_THEME_DEFAULT,
+  type KitDetails,
   type KitProfile,
   type PastBrand,
   type PitchKitTheme,
@@ -41,8 +44,12 @@ export type PublicKit = {
   intro: string | null;
   /** Ordered `{ id, name, logo_key?, result_label? }`. Empty → public omit. */
   past_brands: PastBrand[];
-  /** Public kit appearance. Default light. */
+  /** Public kit appearance. Default paper. */
   theme: PitchKitTheme;
+  /** Contact email, topics, city, reply note. Empty → omitted on the kit. */
+  details: KitDetails;
+  /** Percent of reached accounts that don't follow (stored follow-type split), or null. */
+  nonFollowerReachPercent: number | null;
 };
 
 export type AssembleKitOptions = {
@@ -52,6 +59,8 @@ export type AssembleKitOptions = {
   intro?: string | null;
   past_brands?: PastBrand[];
   theme?: PitchKitTheme;
+  details?: KitDetails;
+  reach_follow_type?: unknown;
 };
 
 /** Public kit reach well — always keep the Card. Chart only when plottable. */
@@ -171,6 +180,8 @@ export function assemblePublicKit(
     intro: options.intro ?? EMPTY_KIT_PROFILE.intro,
     past_brands: options.past_brands ?? EMPTY_KIT_PROFILE.past_brands,
     theme: options.theme ?? PITCHKIT_THEME_DEFAULT,
+    details: options.details ?? { ...EMPTY_KIT_DETAILS, topics: [] },
+    nonFollowerReachPercent: hasInsights ? nonFollowerReachPercent(options.reach_follow_type) : null,
   };
 }
 
@@ -180,5 +191,6 @@ export function attachKitProfile<T extends object>(kit: T, profile: KitProfile):
     intro: profile.intro,
     past_brands: profile.past_brands,
     theme: profile.theme,
+    details: profile.details,
   };
 }

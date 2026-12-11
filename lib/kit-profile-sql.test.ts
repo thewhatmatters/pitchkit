@@ -1,3 +1,4 @@
+import { EMPTY_KIT_DETAILS } from "./kit-profile";
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import {
@@ -95,6 +96,7 @@ describe("kit_profile in SQL (moved from KV)", () => {
       intro: "Austin food.",
       past_brands: [{ id: "b1", name: "Topo" }],
       theme: "report",
+      details: EMPTY_KIT_DETAILS,
     });
     const payload = JSON.parse(kv.data.get(`${GRAPH_PAYLOAD_PREFIX}${u.id}`)!);
     assert.equal("intro" in payload, false);
@@ -108,7 +110,7 @@ describe("kit_profile in SQL (moved from KV)", () => {
     assert.equal(
       await persistOwnerKitProfile(
         { handle: u.handle, userId: u.id },
-        { intro: "New intro", past_brands: [], theme: "paper" },
+        { intro: "New intro", past_brands: [], theme: "paper", details: EMPTY_KIT_DETAILS },
       ),
       true,
     );
