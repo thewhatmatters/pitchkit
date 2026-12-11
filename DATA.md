@@ -8,7 +8,7 @@ SQL: `db/001_users.sql`, `db/002_media.sql`, `db/003_detections.sql`, `db/004_we
 
 Photos live in object storage (R2), **publicly readable** for kit objects (already public posts). Do not use expiring signed URLs for the kit. SQL stores keys, not image bytes.
 
-## M1 tables (V1-PLAN-2026-12 §4, db/006–011)
+## M1 tables (V1-PLAN-2026-12 §4, db/006–013)
 
 The December plan ([docs/V1-PLAN-2026-12.md](./docs/V1-PLAN-2026-12.md)) wins where this file disagrees until the docs rewrite. Every table below hangs off `users.id` with `ON DELETE CASCADE` and is deleted explicitly by `eraseCreatorData` (`CREATOR_TABLES` in `lib/sql-store.ts`; `schema-sql.test.ts` fails if a new `user_id` table is missing).
 
@@ -20,6 +20,8 @@ The December plan ([docs/V1-PLAN-2026-12.md](./docs/V1-PLAN-2026-12.md)) wins wh
 | `account_daily` | `009_account_daily.sql` | PK (`user_id`, `day`); `followers`, `reach`, `views`, `accounts_engaged`, `total_interactions`, `likes`, `comments`, `saves`, `shares`, `profile_links_taps`, `source` (`backfill`/`poll`), `fetched_at` |
 | `account_monthly` | `010_account_monthly.sql` | PK (`user_id`, `month`); `followers_start`, `followers_end`, `reach_total`, `views_total`, `posts`, `median_reach_reel/feed/carousel`, `median_story_views`, `engagement_rate`, `audience jsonb`, `days_with_data`, `partial`, `closed_at` |
 | `media` (changed) | `011_media_history.sql` | + `views`, `insights_final_at` |
+| `account_audience` | `012_account_audience.sql` | PK (`user_id`, `captured_on`); `audience jsonb`, `fetched_at` — weekly + month-end demographics captures |
+| `connections` backfill | `013_connections_from_users.sql` | One-off `INSERT … SELECT FROM users` for pre-M1 creators (idempotent) |
 
 Snapshot rules (pure, `lib/snapshots.ts`): backfill 90 days in ≤30-day windows; hourly cron takes ≤50 creators with `last_snapshot_at` older than 20h, refetches the last 3 days; refresh tokens ≥24h old within 20 days of expiry; close a month on/after the 3rd; partial = first month or any missing day; never fill gaps.
 
