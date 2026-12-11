@@ -7,10 +7,10 @@ import {
   buildOwnerHistory,
   EMPTY_OWNER_HISTORY,
   followersSeries,
-  loadOwnerHistory,
   ownerTokenStatus,
   tokenBanner,
 } from "./owner-history";
+import { loadOwnerHistory } from "./owner-history-load";
 import { closeMonth, type AccountDaily } from "./snapshots";
 
 function daily(day: string, followers: number | null, reach: number | null = 100): AccountDaily {

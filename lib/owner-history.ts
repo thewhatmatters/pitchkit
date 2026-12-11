@@ -5,11 +5,11 @@
  */
 
 import type { TokenStatus } from "./history-store";
-import { resolveHistoryStore } from "./history-store";
-import type { HiddenKitAccess } from "./hidden-kit-kv";
 import { daysInMonth, tokenDecision, type AccountDaily, type AccountMonthly } from "./snapshots";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+// Client-safe: no SQL imports here (owner components import this module).
+// The server loader lives in `owner-history-load.ts`.
 /** Followers chart window. */
 export const HISTORY_FOLLOWERS_DAYS = 365;
 
@@ -51,7 +51,7 @@ export const EMPTY_OWNER_HISTORY: OwnerHistory = {
   historyStartedAt: null,
 };
 
-function addDay(day: string, n: number): string {
+export function addDay(day: string, n: number): string {
   return new Date(Date.parse(`${day}T00:00:00.000Z`) + n * DAY_MS).toISOString().slice(0, 10);
 }
 
@@ -163,28 +163,3 @@ export function tokenBanner(status: TokenStatus): TokenBanner | null {
   return null;
 }
 
-/** Server loader. No SQL → empty history (the view shows its empty state). */
-export async function loadOwnerHistory(
-  userId: string,
-  now: Date,
-  access: HiddenKitAccess = "page",
-): Promise<{ history: OwnerHistory; storedTokenStatus: TokenStatus | null }> {
-  try {
-    const store = await resolveHistoryStore(access);
-    if (!store) return { history: EMPTY_OWNER_HISTORY, storedTokenStatus: null };
-    const state = await store.ownerState(userId);
-    const today = now.toISOString().slice(0, 10);
-    const from = addDay(today, -HISTORY_FOLLOWERS_DAYS);
-    const [daily, monthly] = await Promise.all([
-      store.dailyRows(userId, from, addDay(today, 1)),
-      store.monthlyRows(userId),
-    ]);
-    return {
-      history: buildOwnerHistory({ daily, monthly, historyStartedAt: state?.history_started_at ?? null }),
-      storedTokenStatus: state?.token_status ?? null,
-    };
-  } catch {
-    // Tables missing (pre-db/009) or SQL down: History shows its empty state.
-    return { history: EMPTY_OWNER_HISTORY, storedTokenStatus: null };
-  }
-}

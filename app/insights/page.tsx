@@ -4,7 +4,8 @@ import { OwnerWorkspace } from "@/components/owner-workspace";
 import { hasLiveAuthSecrets, readSecrets } from "@/lib/env";
 import { HIDDEN_COOKIE, parseHiddenOverlay } from "@/lib/hidden-kit";
 import { insightsGate, resolveSession, SESSION_COOKIE } from "@/lib/session";
-import { loadOwnerHistory, ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
+import { loadOwnerHistory } from "@/lib/owner-history-load";
+import { ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
 import { hiddenOverlayForHandle, loadOwnerKit } from "@/lib/store";
 
 type InsightsProps = {
