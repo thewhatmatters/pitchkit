@@ -17,7 +17,17 @@ import {
 } from "@/lib/copy";
 
 /** Text-style action in the account row (Sign out, Delete account…): 44px hit area. */
-const ACCOUNT_ACTION_CLASS = "inline-flex min-h-11 cursor-pointer items-center type-supporting";
+const ACCOUNT_ACTION_CLASS =
+  "inline-flex min-h-11 cursor-pointer items-center type-supporting decoration-current! hover:decoration-2!";
+
+/**
+ * Dialog title at heading size (mock ~20px: `type-heading-2`). WMDS `Dialog.Content` / `AlertDialog` have no
+ * `titleClassName`, so the size rides on a span inside their title `<h2>` (WMDS gap).
+ */
+const TITLE_CLASS = "type-heading-2 text-fg";
+
+/** Mock panel width (~440px): between WMDS `sm` (384px) and `md` (512px). Layout-only. */
+const PANEL_WIDTH_CLASS = "max-w-[440px]!";
 
 /**
  * Connect step for a creator signed in by email with no Instagram yet, over `OwnerAdminSkeleton`.
@@ -76,7 +86,13 @@ export function ConnectInstagramDialog({
   return (
     <>
       <Dialog open={!deleting} onOpenChange={() => {}} dismissOnBackdrop={false} dismissOnEscape={false}>
-        <Dialog.Content size="sm" showClose={false} title={CONNECT_INSTAGRAM_TITLE} description={CONNECT_INSTAGRAM_PROMPT}>
+        <Dialog.Content
+          size="sm"
+          className={PANEL_WIDTH_CLASS}
+          showClose={false}
+          title={<span className={TITLE_CLASS}>{CONNECT_INSTAGRAM_TITLE}</span>}
+          description={<span className="mt-1.5 block type-body text-fg">{CONNECT_INSTAGRAM_PROMPT}</span>}
+        >
           <div className="flex flex-col gap-4" data-connect-dialog="">
             <p className="text-muted">{DISCLOSURE_V2}</p>
             {failCopy ? (
@@ -125,7 +141,7 @@ export function ConnectInstagramDialog({
             setDeleting(false);
           }
         }}
-        title={DELETE_ACCOUNT_TITLE}
+        title={<span className={TITLE_CLASS}>{DELETE_ACCOUNT_TITLE}</span>}
         description={
           <span className="flex flex-col gap-2">
             <span>{EMAIL_ACCOUNT_DELETE_LINE}</span>

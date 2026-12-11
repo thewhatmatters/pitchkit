@@ -808,7 +808,11 @@ describe("signed in by email, Instagram not connected: skeleton + Connect Instag
 
   it("connect Dialog can't be dismissed; delete is a destructive AlertDialog posting confirm=delete", () => {
     assert.match(dialog, /dismissOnBackdrop=\{false\} dismissOnEscape=\{false\}/);
-    assert.match(dialog, /size="sm" showClose=\{false\} title=\{CONNECT_INSTAGRAM_TITLE\} description=\{CONNECT_INSTAGRAM_PROMPT\}/);
+    assert.match(dialog, /size="sm"\s+className=\{PANEL_WIDTH_CLASS\}\s+showClose=\{false\}/);
+    assert.match(dialog, /title=\{<span className=\{TITLE_CLASS\}>\{CONNECT_INSTAGRAM_TITLE\}<\/span>\}/);
+    assert.match(dialog, /title=\{<span className=\{TITLE_CLASS\}>\{DELETE_ACCOUNT_TITLE\}<\/span>\}/);
+    assert.match(dialog, /const TITLE_CLASS = "type-heading-2 text-fg";/);
+    assert.match(dialog, /const PANEL_WIDTH_CLASS = "max-w-\[440px\]!";/);
     assert.match(dialog, /<Dialog open=\{!deleting\}/);
     assert.match(dialog, /<AlertDialog\s+open=\{deleting\}/);
     assert.match(dialog, /confirmRole="destructive"/);
