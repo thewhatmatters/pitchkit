@@ -81,8 +81,8 @@ describe("backfill on connect", () => {
     assert.deepEqual(
       rows.map((r) => [r.day, r.reach, r.followers, r.source]),
       [
-        ["2026-12-02", 120, 990, "backfill"],
-        ["2026-12-03", null, null, "backfill"],
+        ["2026-12-01", 120, 990, "backfill"],
+        ["2026-12-02", null, null, "backfill"],
       ],
     );
   });

@@ -159,8 +159,9 @@ const GRAPH_METRIC_ALIASES: Record<string, DailyMetric> = {
 };
 
 /**
- * Graph `end_time` is the end of the measured day (next midnight, Pacific per
- * Meta docs; we key by the UTC day before `end_time`). Values that are not a
+ * Graph `end_time` is the end of the measured day (next midnight Pacific,
+ * i.e. 07:00/08:00Z). We key the row by the UTC date 24h before `end_time`,
+ * which is the measured day. Values that are not a
  * finite number stay null — never zero-filled.
  */
 export function dailyRowsFromGraph(input: {
@@ -176,7 +177,8 @@ export function dailyRowsFromGraph(input: {
     for (const point of series.values ?? []) {
       const end = new Date(point.end_time);
       if (Number.isNaN(end.getTime())) continue;
-      const day = utcDay(new Date(end.getTime() - 1));
+      // The value covers the day that ends at `end_time`.
+      const day = utcDay(new Date(end.getTime() - DAY_MS));
       const row = byDay.get(day) ?? emptyDaily(input.userId, day, input.source, input.fetchedAt);
       const value = typeof point.value === "number" ? point.value : Number(point.value);
       row[column] = typeof point.value !== "object" && Number.isFinite(value) ? value : null;

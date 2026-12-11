@@ -294,7 +294,7 @@ export async function finishLiveOAuth(input: {
   const persisted = await writeGraphSnapshot(snapshot, "route");
   if (persisted && accountStore && account) {
     // The connection row; users keeps its token columns until the poll moves over.
-    await accountStore.upsertConnection({
+    const connected = await accountStore.upsertConnection({
       userId: snapshot.user.id,
       platform: "instagram",
       platformUserId: snapshot.user.ig_user_id,
@@ -303,6 +303,10 @@ export async function finishLiveOAuth(input: {
       tokenExpiresAt: exchanged.tokens.expiresAt,
       connectedAt: new Date().toISOString(),
     });
+    if (!connected) {
+      // No token or email in the log. The cron skips creators without a connection row.
+      console.warn("pitchkit.connection_write_failed");
+    }
   }
   const after = await sessionCookieAfterPersist({
     persisted,
