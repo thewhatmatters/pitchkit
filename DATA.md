@@ -8,6 +8,21 @@ SQL: `db/001_users.sql`, `db/002_media.sql`, `db/003_detections.sql`, `db/004_we
 
 Photos live in object storage (R2), **publicly readable** for kit objects (already public posts). Do not use expiring signed URLs for the kit. SQL stores keys, not image bytes.
 
+## M1 tables (V1-PLAN-2026-12 §4, db/006–011)
+
+The December plan ([docs/V1-PLAN-2026-12.md](./docs/V1-PLAN-2026-12.md)) wins where this file disagrees until the docs rewrite. Every table below hangs off `users.id` with `ON DELETE CASCADE` and is deleted explicitly by `eraseCreatorData` (`CREATOR_TABLES` in `lib/sql-store.ts`; `schema-sql.test.ts` fails if a new `user_id` table is missing).
+
+| Table / change | File | Columns |
+|---|---|---|
+| `users` (changed) | `006_users_email_plan.sql` | + `email` (sign-in, unique lower), `auth_user_id` (Supabase Auth user, unique), `contact_email`, `plan` (`free`/`paid`), `stripe_customer_id`, `token_status` (`ok`/`expiring`/`dead`), `last_snapshot_at`, `history_started_at`, `created_at`. `ig_user_id`, `handle`, `name`, `connected_at` become nullable (an email account exists before Instagram is connected). |
+| `connections` | `007_connections.sql` | `id`, `user_id`, `platform` (`instagram`/`tiktok`/`youtube`), `platform_user_id`, `handle`, `token_encrypted`, `token_expires_at`, `token_refreshed_at`, `status`, `connected_at`; unique (`platform`, `platform_user_id`) and (`user_id`, `platform`) |
+| `kit_profile` | `008_kit_profile.sql` | `user_id` PK, `intro`, `topics[]`, `city`, `reply_note`, `past_brands jsonb` (max 8), `theme`, `updated_at`. Moved from the KV payload; KV-only creators move on first read (`migrateKvSnapshotToSql`). Hidden posts stay on `media.hidden_from_kit_at`. |
+| `account_daily` | `009_account_daily.sql` | PK (`user_id`, `day`); `followers`, `reach`, `views`, `accounts_engaged`, `total_interactions`, `likes`, `comments`, `saves`, `shares`, `profile_links_taps`, `source` (`backfill`/`poll`), `fetched_at` |
+| `account_monthly` | `010_account_monthly.sql` | PK (`user_id`, `month`); `followers_start`, `followers_end`, `reach_total`, `views_total`, `posts`, `median_reach_reel/feed/carousel`, `median_story_views`, `engagement_rate`, `audience jsonb`, `days_with_data`, `partial`, `closed_at` |
+| `media` (changed) | `011_media_history.sql` | + `views`, `insights_final_at` |
+
+Snapshot rules (pure, `lib/snapshots.ts`): backfill 90 days in ≤30-day windows; hourly cron takes ≤50 creators with `last_snapshot_at` older than 20h, refetches the last 3 days; refresh tokens ≥24h old within 20 days of expiry; close a month on/after the 3rd; partial = first month or any missing day; never fill gaps.
+
 **Rule:** only Instagram Login + Insights. If Graph does not send it under public posts + Insights, do not add a column.
 
 ---
