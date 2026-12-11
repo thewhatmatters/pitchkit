@@ -11,6 +11,7 @@ import {
   resolveMediaVisibility,
   type MediaVisibilityFailure,
 } from "@/lib/media-visibility";
+import { isSameOriginPost } from "@/lib/request-guard";
 import { loadMediaCatalog } from "@/lib/store";
 import { resolveSession, SESSION_COOKIE, SESSION_MAX_AGE } from "@/lib/session";
 
@@ -20,6 +21,12 @@ export async function mediaVisibilityPost(
   request: Request,
   action: MediaVisibilityAction,
 ): Promise<NextResponse> {
+  if (!isSameOriginPost(request)) {
+    return NextResponse.json(
+      { error: "forbidden" } satisfies MediaVisibilityFailure,
+      { status: mediaVisibilityStatus("forbidden") },
+    );
+  }
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "route");
 

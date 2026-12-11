@@ -3,6 +3,7 @@ import {
   type HiddenKitAccess,
   type HiddenKitStore,
 } from "./hidden-kit-kv";
+import { isSameOriginPost } from "./request-guard";
 import { resolveHasHyperdrive } from "./hyperdrive";
 import type { Media } from "./schema";
 import { seedMedia } from "./seed";
@@ -410,6 +411,11 @@ export async function mediaVisibilityResponse(
   request: Request,
   action: "hide" | "restore",
 ): Promise<Response> {
+  // Same-origin POSTs only (as /api/kit/* and /api/pitches/*): a sibling or
+  // foreign origin can't hide a creator's posts.
+  if (!isSameOriginPost(request)) {
+    return Response.json({ error: "forbidden" }, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
   const session = await resolveSession(cookieValue(request, SESSION_COOKIE), "route");
   const overlay = parseHiddenOverlay(cookieValue(request, HIDDEN_COOKIE));
   const mediaId = parseMediaId(await readJsonBody(request));
