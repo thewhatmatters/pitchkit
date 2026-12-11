@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
+import { cache } from "react";
 import { notFound } from "next/navigation";
 import {
   CREATOR_INSIGHTS_BODY_BAND_CLASS,
@@ -26,9 +27,15 @@ type PitchPageProps = {
 
 const NOINDEX = { index: false, follow: false, nocache: true } as const;
 
+/** One lookup (and one rate token) per request: metadata and page share it. */
+const loadForRequest = cache(async (handle: string, slug: string) => {
+  const ip = (await headers()).get("cf-connecting-ip");
+  return loadPitchPage(handle, slug, new Date(), { ip: ip ?? "unknown" });
+});
+
 export async function generateMetadata({ params }: PitchPageProps): Promise<Metadata> {
   const { handle, slug } = await params;
-  const page = await loadPitchPage(handle, slug);
+  const page = await loadForRequest(handle, slug);
   if (!page) {
     return { title: "Not found", robots: NOINDEX };
   }
@@ -50,7 +57,7 @@ export async function generateMetadata({ params }: PitchPageProps): Promise<Meta
 
 export default async function PitchPage({ params }: PitchPageProps) {
   const { handle, slug } = await params;
-  const page = await loadPitchPage(handle, slug);
+  const page = await loadForRequest(handle, slug);
   if (!page) {
     notFound();
   }

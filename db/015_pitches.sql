@@ -1,5 +1,5 @@
 -- pitches — one per brand pitch (V1-PLAN-2026-12 §4, §8).
--- URL /k/[handle]/[slug]; slug = brand name + 5 random chars (unique, unguessable).
+-- URL /k/[handle]/[slug]; slug = brand name + 13 random base32 chars, 65 bits (unique, unguessable).
 -- Archived pitches fall back to the plain kit, untracked (DECISIONS #22).
 
 CREATE TABLE IF NOT EXISTS pitches (

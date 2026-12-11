@@ -33,7 +33,7 @@ function beacon(
   opts: { ua?: string; ip?: string; cookie?: string; origin?: string; country?: string; bare?: boolean } = {},
 ): Request {
   if (opts.bare) {
-    return new Request("https://pitchkit.app/api/v/glossier-7fk2q", {
+    return new Request("https://pitchkit.app/api/v/glossier-7fk2qm9xt4hab", {
       method: "POST",
       headers: { "user-agent": opts.ua ?? CHROME_MAC, "cf-connecting-ip": opts.ip ?? "203.0.113.7" },
       body: JSON.stringify(body),
@@ -48,7 +48,7 @@ function beacon(
     "sec-fetch-site": opts.origin && opts.origin !== "https://pitchkit.app" ? "cross-site" : "same-origin",
   });
   if (opts.cookie) headers.set("cookie", opts.cookie);
-  return new Request("https://pitchkit.app/api/v/glossier-7fk2q", { method: "POST", headers, body: JSON.stringify(body) });
+  return new Request("https://pitchkit.app/api/v/glossier-7fk2qm9xt4hab", { method: "POST", headers, body: JSON.stringify(body) });
 }
 
 const open = { event: "open", visible_ms: 3200, sections: [], referrer: "https://mail.google.com/mail/u/0/" };
@@ -138,7 +138,7 @@ describe("POST /api/v/[slug]", () => {
 
   beforeEach(async () => {
     store = createMemoryPitchStore();
-    pitch = (await store.insertPitch("u1", { brand_name: "Glossier", note: null, valid_until: null }, "glossier-7fk2q", T0.toISOString()))!;
+    pitch = (await store.insertPitch("u1", { brand_name: "Glossier", note: null, valid_until: null }, "glossier-7fk2qm9xt4hab", T0.toISOString()))!;
   });
 
   it("counts an open after 3s, merges heartbeats within 30 minutes, adds dwell + sections", async () => {
@@ -197,7 +197,7 @@ describe("POST /api/v/[slug]", () => {
   });
 
   it("archived, unknown, no SQL, no TOKEN_KEY, cross-site: untracked", async () => {
-    assert.equal(await recordBeacon(beacon(open), "glossier-zzzzz", T0, deps()), "untracked");
+    assert.equal(await recordBeacon(beacon(open), "glossier-zzzzzzzzzzzzz", T0, deps()), "untracked");
     assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, { store: null, salt: fixedSalt, rate: allow }), "untracked");
     assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, { store, salt: async () => null, rate: allow }), "untracked");
     assert.equal(await recordBeacon(beacon(open, { origin: "https://evil.example" }), pitch.slug, T0, deps()), "cross_site");
@@ -208,9 +208,9 @@ describe("POST /api/v/[slug]", () => {
 
   it("abuse: no Origin/Sec-Fetch-Site/Referer is rejected; Referer of our origin is enough", async () => {
     assert.equal(await recordBeacon(beacon(open, { bare: true }), pitch.slug, T0, deps()), "cross_site");
-    const withReferer = new Request("https://pitchkit.app/api/v/glossier-7fk2q", {
+    const withReferer = new Request("https://pitchkit.app/api/v/glossier-7fk2qm9xt4hab", {
       method: "POST",
-      headers: { "user-agent": CHROME_MAC, referer: "https://pitchkit.app/k/m/glossier-7fk2q" },
+      headers: { "user-agent": CHROME_MAC, referer: "https://pitchkit.app/k/m/glossier-7fk2qm9xt4hab" },
       body: JSON.stringify(open),
     });
     assert.equal(await recordBeacon(withReferer, pitch.slug, T0, deps()), "counted");

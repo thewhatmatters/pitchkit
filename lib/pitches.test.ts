@@ -31,32 +31,33 @@ function memoryKv(): HiddenKitNamespace {
 const NOW = new Date("2026-12-10T20:00:00.000Z");
 
 describe("pitch slugs", () => {
-  it("brand name + 5 random chars, URL-safe", () => {
+  it("brand name + 13 random base32 chars (65 bits), URL-safe", () => {
     assert.equal(slugBase("Glossier & Co."), "glossier-co");
     assert.equal(slugBase("Café Mädchen"), "cafe-madchen");
-    assert.equal(makePitchSlug("Glossier", "7fk2q"), "glossier-7fk2q");
-    assert.equal(makePitchSlug("!!!", "abcde"), "pitch-abcde");
+    assert.equal(makePitchSlug("Glossier", "7fk2qm9xt4hab"), "glossier-7fk2qm9xt4hab");
+    assert.equal(makePitchSlug("!!!", "abcdefghijkm"), "pitch-abcdefghijkm");
     assert.ok(slugBase("x".repeat(200)).length <= 40);
-    for (let i = 0; i < 200; i++) assert.match(randomSuffix(), /^[a-z0-9]{5}$/);
-    assert.ok(isPitchSlug("glossier-7fk2q"));
+    for (let i = 0; i < 200; i++) assert.match(randomSuffix(), /^[a-km-np-z2-9]{13}$/);
+    assert.ok(!isPitchSlug("glossier-7fk2q"), "old 5-char suffix is not a pitch slug");
+    assert.ok(isPitchSlug("glossier-7fk2qm9xt4hab"));
     assert.ok(!isPitchSlug("glossier"));
     assert.ok(!isPitchSlug("../etc-abcde/"));
   });
 
   it("suffixes are not predictable (no repeats in 2000 draws)", () => {
     const seen = new Set(Array.from({ length: 2000 }, () => randomSuffix()));
-    assert.ok(seen.size > 1990);
+    assert.equal(seen.size, 2000);
   });
 
   it("retries on a slug collision and gives up after 5", async () => {
     const store = createMemoryPitchStore();
     const input = { brand_name: "Glossier", note: null, valid_until: null };
-    const a = await createPitch(store, "u1", input, NOW, () => "aaaaa");
-    assert.equal(a?.slug, "glossier-aaaaa");
-    const suffixes = ["aaaaa", "bbbbb"];
+    const a = await createPitch(store, "u1", input, NOW, () => "aaaaaaaaaaaaa");
+    assert.equal(a?.slug, "glossier-aaaaaaaaaaaaa");
+    const suffixes = ["aaaaaaaaaaaaa", "bbbbbbbbbbbbb"];
     const b = await createPitch(store, "u2", input, NOW, () => suffixes.shift()!);
-    assert.equal(b?.slug, "glossier-bbbbb");
-    assert.equal(await createPitch(store, "u3", input, NOW, () => "aaaaa"), null);
+    assert.equal(b?.slug, "glossier-bbbbbbbbbbbbb");
+    assert.equal(await createPitch(store, "u3", input, NOW, () => "aaaaaaaaaaaaa"), null);
   });
 });
 
@@ -83,7 +84,7 @@ describe("SQL pitch store", () => {
         return [];
       },
     });
-    assert.equal(await store.insertPitch("u1", { brand_name: "A", note: null, valid_until: null }, "a-abcde", NOW.toISOString()), null);
+    assert.equal(await store.insertPitch("u1", { brand_name: "A", note: null, valid_until: null }, "a-abcdefghijkm", NOW.toISOString()), null);
     assert.match(seen[0]!.text, /ON CONFLICT \(slug\) DO NOTHING/);
     assert.equal(await store.archivePitch("u1", "p1", NOW.toISOString()), null);
     assert.match(seen[1]!.text, /WHERE id = \$2 AND user_id = \$1/);
@@ -122,7 +123,7 @@ describe("owner pitch routes", () => {
     );
     assert.equal(created.status, 201);
     const { pitch } = (await created.json()) as { pitch: { id: string; slug: string; path: string; line: string } };
-    assert.match(pitch.slug, /^glossier-[a-z0-9]{5}$/);
+    assert.match(pitch.slug, /^glossier-[a-km-np-z2-9]{13}$/);
     assert.equal(pitch.path, `/k/demo/${pitch.slug}`);
     assert.equal(pitch.line, "Not opened yet");
 
@@ -146,7 +147,7 @@ describe("owner pitch routes", () => {
       body: JSON.stringify({ brand_name: "X" }),
     });
     assert.equal((await createPitchRoute(cross)).status, 403);
-    const other = await store.insertPitch("someone-else", { brand_name: "B", note: null, valid_until: null }, "b-abcde", NOW.toISOString());
+    const other = await store.insertPitch("someone-else", { brand_name: "B", note: null, valid_until: null }, "b-abcdefghijkm", NOW.toISOString());
     const res = await archivePitchRoute(req("/api/pitches/archive", { method: "POST", body: JSON.stringify({ pitchId: other!.id }) }));
     assert.equal(res.status, 404);
     assert.equal(store.pitches.get(other!.id)?.archived_at, null);

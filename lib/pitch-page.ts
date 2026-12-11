@@ -9,6 +9,8 @@ import type { PublicKit } from "./kit";
 import type { HiddenKitAccess } from "./hidden-kit-kv";
 import { summarizePitches, type PitchSummary } from "./pitch-views";
 import { isPitchSlug, resolvePitchStore, type Pitch } from "./pitches";
+import { ipDayHash, kvSaltSource, utcDay, type SaltSource } from "./pitch-salt";
+import { takeRateToken, type RateRule } from "./rate-limit";
 import { hiddenOverlayForHandle, loadPublicKit } from "./store";
 
 export type PitchPage = {
@@ -17,10 +19,32 @@ export type PitchPage = {
   pitch: Pitch | null;
 };
 
-export async function loadPitchPage(handle: string, slug: string, now: Date = new Date()): Promise<PitchPage | null> {
+/** Slug guessing brake: pitch page lookups per IP (salted) per 10 minutes. */
+export const PITCH_PAGE_PER_IP: RateRule = { name: "pitch-page-ip", limit: 60, windowSeconds: 10 * 60 };
+
+export type PitchPageGuard = {
+  /** Visitor IP (`cf-connecting-ip`). When set, the lookup is rate-limited before any SQL. */
+  ip?: string | null;
+  salt?: SaltSource;
+  rate?: (rule: RateRule, subject: string, now: Date) => Promise<boolean>;
+};
+
+export async function loadPitchPage(
+  handle: string,
+  slug: string,
+  now: Date = new Date(),
+  guard: PitchPageGuard = {},
+): Promise<PitchPage | null> {
   if (!isPitchSlug(slug)) return null;
   const store = await resolvePitchStore("page");
   if (!store) return null;
+  if (guard.ip !== undefined) {
+    // Fail closed: no KV (no salt or no rate token) → 404, same as a wrong slug.
+    const salt = await (guard.salt ?? kvSaltSource("page"))(utcDay(now));
+    if (!salt) return null;
+    const take = guard.rate ?? ((rule, subject, at) => takeRateToken(rule, subject, at, "page"));
+    if (!(await take(PITCH_PAGE_PER_IP, `ip:${await ipDayHash(guard.ip ?? "unknown", salt)}`, now))) return null;
+  }
   let pitch: Pitch | null;
   try {
     pitch = await store.findBySlug(slug);

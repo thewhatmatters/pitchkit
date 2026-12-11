@@ -1,6 +1,6 @@
 /**
  * Pitch links (V1-PLAN-2026-12 §8): one link per brand pitch at
- * `/k/[handle]/[slug]`. Slug = brand name + 5 random characters, unique and
+ * `/k/[handle]/[slug]`. Slug = brand name + 13 random base32 characters (65 bits), unique and
  * unguessable. SQL only (postgres.js over Hyperdrive) — with no Hyperdrive
  * binding `resolvePitchStore` is null and every pitch surface stays off.
  */
@@ -41,9 +41,11 @@ export type PitchViewRow = {
 
 export const BRAND_NAME_MAX = 80;
 export const NOTE_MAX = 500;
-export const SLUG_SUFFIX_LENGTH = 5;
+/** 13 base32 chars = 65 bits: not guessable even with the brand name known. */
+export const SLUG_SUFFIX_LENGTH = 13;
 const SLUG_BASE_MAX = 40;
-const SLUG_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
+/** Base32 without look-alikes (no l, o, 0, 1). 32 symbols → 5 bits each, no bias. */
+const SLUG_ALPHABET = "abcdefghijkmnpqrstuvwxyz23456789";
 
 // ── Slugs ────────────────────────────────────────────────────────────────
 
@@ -77,7 +79,7 @@ export function makePitchSlug(brandName: string, suffix: string = randomSuffix()
   return `${base}-${suffix}`;
 }
 
-export const PITCH_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*-[a-z0-9]{5}$/;
+export const PITCH_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*-[a-km-np-z2-9]{13}$/;
 
 export function isPitchSlug(value: string): boolean {
   return value.length <= SLUG_BASE_MAX + 1 + SLUG_SUFFIX_LENGTH && PITCH_SLUG_PATTERN.test(value);

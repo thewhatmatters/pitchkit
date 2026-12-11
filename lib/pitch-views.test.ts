@@ -11,7 +11,7 @@ const pitch: Pitch = {
   id: "p1",
   user_id: "u1",
   brand_name: "Glossier",
-  slug: "glossier-7fk2q",
+  slug: "glossier-7fk2qm9xt4hab",
   note: null,
   valid_until: null,
   created_at: "2026-12-01T00:00:00.000Z",
@@ -55,7 +55,7 @@ describe("owner pitch rows", () => {
     );
     assert.equal(row!.line, "Opened 3 times · last Tue 14:02 · US · desktop · looked at Rates and Audience");
     assert.equal(row!.opens, 3);
-    assert.equal(row!.path, "/k/maya.eats/glossier-7fk2q");
+    assert.equal(row!.path, "/k/maya.eats/glossier-7fk2qm9xt4hab");
     assert.equal(row!.visits.length, 3, "tap a row → each counted visit");
     assert.ok(!("visitor_hash" in row!.visits[0]!), "visitor hash never leaves the server");
   });
@@ -70,7 +70,7 @@ describe("owner pitch rows", () => {
     setPitchStoreForTests(null);
     assert.equal(await loadOwnerPitches("u1", "m", NOW), null);
     const store = createMemoryPitchStore();
-    await store.insertPitch("u1", { brand_name: "A", note: null, valid_until: null }, "a-abcde", NOW.toISOString());
+    await store.insertPitch("u1", { brand_name: "A", note: null, valid_until: null }, "a-abcdefghijkm", NOW.toISOString());
     setPitchStoreForTests(store);
     assert.equal((await loadOwnerPitches("u1", "m", NOW))?.length, 1);
   });
