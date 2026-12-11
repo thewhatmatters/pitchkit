@@ -1,0 +1,362 @@
+/**
+ * Pitch links (V1-PLAN-2026-12 §8): one link per brand pitch at
+ * `/k/[handle]/[slug]`. Slug = brand name + 5 random characters, unique and
+ * unguessable. SQL only (postgres.js over Hyperdrive) — with no Hyperdrive
+ * binding `resolvePitchStore` is null and every pitch surface stays off.
+ */
+
+import type { HiddenKitAccess } from "./hidden-kit-kv";
+import { readHyperdriveBinding, resolveHasHyperdrive } from "./hyperdrive";
+import { createPostgresExecutor, type SqlExecutor, type SqlQueryRow } from "./postgres";
+import { kitPath } from "./kit";
+
+export type Pitch = {
+  id: string;
+  user_id: string;
+  brand_name: string;
+  slug: string;
+  note: string | null;
+  /** `YYYY-MM-DD` or null. */
+  valid_until: string | null;
+  created_at: string;
+  archived_at: string | null;
+};
+
+export type PitchViewRow = {
+  id: string;
+  pitch_id: string;
+  user_id: string;
+  started_at: string;
+  last_seen_at: string;
+  dwell_ms: number;
+  sections: string[];
+  country: string | null;
+  device: string | null;
+  referrer_host: string | null;
+  visitor_hash: string;
+  counted: boolean;
+  filtered_reason: string | null;
+};
+
+export const BRAND_NAME_MAX = 80;
+export const NOTE_MAX = 500;
+export const SLUG_SUFFIX_LENGTH = 5;
+const SLUG_BASE_MAX = 40;
+const SLUG_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
+
+// ── Slugs ────────────────────────────────────────────────────────────────
+
+/** `Glossier & Co.` → `glossier-co`. Empty when nothing usable is left. */
+export function slugBase(brandName: string): string {
+  return brandName
+    .normalize("NFKD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, SLUG_BASE_MAX)
+    .replace(/-+$/g, "");
+}
+
+/** Uniform random `[a-z0-9]{n}` from crypto.getRandomValues (rejection sampling, no modulo bias). */
+export function randomSuffix(n: number = SLUG_SUFFIX_LENGTH): string {
+  const out: string[] = [];
+  const limit = 256 - (256 % SLUG_ALPHABET.length);
+  while (out.length < n) {
+    const bytes = crypto.getRandomValues(new Uint8Array(n * 2));
+    for (const b of bytes) {
+      if (b < limit && out.length < n) out.push(SLUG_ALPHABET[b % SLUG_ALPHABET.length]!);
+    }
+  }
+  return out.join("");
+}
+
+export function makePitchSlug(brandName: string, suffix: string = randomSuffix()): string {
+  const base = slugBase(brandName) || "pitch";
+  return `${base}-${suffix}`;
+}
+
+export const PITCH_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*-[a-z0-9]{5}$/;
+
+export function isPitchSlug(value: string): boolean {
+  return value.length <= SLUG_BASE_MAX + 1 + SLUG_SUFFIX_LENGTH && PITCH_SLUG_PATTERN.test(value);
+}
+
+// ── Create input ─────────────────────────────────────────────────────────
+
+export type PitchInput = { brand_name: string; note: string | null; valid_until: string | null };
+
+export type PitchInputError = "invalid_body" | "brand_required" | "brand_too_long" | "note_too_long" | "invalid_valid_until";
+
+function isIsoDay(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+
+export function parsePitchInput(body: unknown): { ok: true; input: PitchInput } | { ok: false; error: PitchInputError } {
+  if (!body || typeof body !== "object" || Array.isArray(body)) return { ok: false, error: "invalid_body" };
+  const rec = body as Record<string, unknown>;
+  if (typeof rec.brand_name !== "string") return { ok: false, error: "brand_required" };
+  const brand = rec.brand_name.replace(/\s+/g, " ").trim();
+  if (!brand) return { ok: false, error: "brand_required" };
+  if (brand.length > BRAND_NAME_MAX) return { ok: false, error: "brand_too_long" };
+
+  let note: string | null = null;
+  if (rec.note != null) {
+    if (typeof rec.note !== "string") return { ok: false, error: "invalid_body" };
+    note = rec.note.trim() || null;
+    if (note && note.length > NOTE_MAX) return { ok: false, error: "note_too_long" };
+  }
+
+  let validUntil: string | null = null;
+  if (rec.valid_until != null && rec.valid_until !== "") {
+    if (typeof rec.valid_until !== "string" || !isIsoDay(rec.valid_until)) {
+      return { ok: false, error: "invalid_valid_until" };
+    }
+    validUntil = rec.valid_until;
+  }
+  return { ok: true, input: { brand_name: brand, note, valid_until: validUntil } };
+}
+
+// ── Store ────────────────────────────────────────────────────────────────
+
+export type NewPitchView = Omit<PitchViewRow, "id">;
+
+export type PitchStore = {
+  /** Inserts with a fresh slug; null when `slug` is already taken (caller retries). */
+  insertPitch(userId: string, input: PitchInput, slug: string, now: string): Promise<Pitch | null>;
+  listPitches(userId: string): Promise<Pitch[]>;
+  findBySlug(slug: string): Promise<Pitch | null>;
+  /** Owner-scoped: false when the pitch is not this user's. Idempotent. */
+  archivePitch(userId: string, pitchId: string, now: string): Promise<Pitch | null>;
+  /** Latest view row for this visitor on this pitch with `last_seen_at >= since`. */
+  findRecentVisit(pitchId: string, visitorHash: string, since: string): Promise<PitchViewRow | null>;
+  insertView(row: NewPitchView): Promise<PitchViewRow>;
+  updateView(id: string, patch: { last_seen_at: string; dwell_ms: number; sections: string[] }): Promise<void>;
+  /** Every view row for the owner's pitches, newest first. */
+  viewsForUser(userId: string): Promise<PitchViewRow[]>;
+};
+
+const PITCH_COLUMNS = "id, user_id, brand_name, slug, note, valid_until, created_at, archived_at";
+const VIEW_COLUMNS =
+  "id, pitch_id, user_id, started_at, last_seen_at, dwell_ms, sections, country, device, referrer_host, visitor_hash, counted, filtered_reason";
+
+export const INSERT_PITCH_SQL = `
+INSERT INTO pitches (id, user_id, brand_name, slug, note, valid_until, created_at)
+VALUES ($1, $2, $3, $4, $5, $6::date, $7::timestamptz)
+ON CONFLICT (slug) DO NOTHING
+RETURNING ${PITCH_COLUMNS}
+`.trim();
+
+export const LIST_PITCHES_SQL = `SELECT ${PITCH_COLUMNS} FROM pitches WHERE user_id = $1 ORDER BY created_at DESC`;
+export const FIND_PITCH_SQL = `SELECT ${PITCH_COLUMNS} FROM pitches WHERE slug = $1`;
+export const ARCHIVE_PITCH_SQL = `
+UPDATE pitches SET archived_at = COALESCE(archived_at, $3::timestamptz)
+WHERE id = $2 AND user_id = $1
+RETURNING ${PITCH_COLUMNS}
+`.trim();
+export const FIND_RECENT_VISIT_SQL = `
+SELECT ${VIEW_COLUMNS} FROM pitch_views
+WHERE pitch_id = $1 AND visitor_hash = $2 AND last_seen_at >= $3::timestamptz
+ORDER BY last_seen_at DESC LIMIT 1
+`.trim();
+export const INSERT_VIEW_SQL = `
+INSERT INTO pitch_views (id, pitch_id, user_id, started_at, last_seen_at, dwell_ms, sections, country, device, referrer_host, visitor_hash, counted, filtered_reason)
+VALUES ($1, $2, $3, $4::timestamptz, $5::timestamptz, $6, $7::jsonb, $8, $9, $10, $11, $12, $13)
+RETURNING ${VIEW_COLUMNS}
+`.trim();
+export const UPDATE_VIEW_SQL = `
+UPDATE pitch_views SET last_seen_at = $2::timestamptz, dwell_ms = $3, sections = $4::jsonb WHERE id = $1
+`.trim();
+export const VIEWS_FOR_USER_SQL = `SELECT ${VIEW_COLUMNS} FROM pitch_views WHERE user_id = $1 ORDER BY started_at DESC`;
+
+function iso(value: unknown): string | null {
+  if (value == null) return null;
+  if (value instanceof Date) return value.toISOString();
+  return String(value);
+}
+
+function day(value: unknown): string | null {
+  if (value == null) return null;
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return String(value).slice(0, 10);
+}
+
+function mapPitch(row: SqlQueryRow): Pitch {
+  return {
+    id: String(row.id),
+    user_id: String(row.user_id),
+    brand_name: String(row.brand_name),
+    slug: String(row.slug),
+    note: row.note == null ? null : String(row.note),
+    valid_until: day(row.valid_until),
+    created_at: iso(row.created_at) ?? "",
+    archived_at: iso(row.archived_at),
+  };
+}
+
+function sectionsFrom(value: unknown): string[] {
+  const parsed = typeof value === "string" ? safeJson(value) : value;
+  return Array.isArray(parsed) ? parsed.filter((s): s is string => typeof s === "string") : [];
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function mapView(row: SqlQueryRow): PitchViewRow {
+  return {
+    id: String(row.id),
+    pitch_id: String(row.pitch_id),
+    user_id: String(row.user_id),
+    started_at: iso(row.started_at) ?? "",
+    last_seen_at: iso(row.last_seen_at) ?? "",
+    dwell_ms: Number(row.dwell_ms) || 0,
+    sections: sectionsFrom(row.sections),
+    country: row.country == null ? null : String(row.country),
+    device: row.device == null ? null : String(row.device),
+    referrer_host: row.referrer_host == null ? null : String(row.referrer_host),
+    visitor_hash: String(row.visitor_hash),
+    counted: row.counted === true,
+    filtered_reason: row.filtered_reason == null ? null : String(row.filtered_reason),
+  };
+}
+
+export function createSqlPitchStore(sql: SqlExecutor): PitchStore {
+  return {
+    async insertPitch(userId, input, slug, now) {
+      const rows = await sql.query(INSERT_PITCH_SQL, [
+        crypto.randomUUID(), userId, input.brand_name, slug, input.note, input.valid_until, now,
+      ]);
+      return rows[0] ? mapPitch(rows[0]) : null;
+    },
+    async listPitches(userId) {
+      return (await sql.query(LIST_PITCHES_SQL, [userId])).map(mapPitch);
+    },
+    async findBySlug(slug) {
+      const rows = await sql.query(FIND_PITCH_SQL, [slug]);
+      return rows[0] ? mapPitch(rows[0]) : null;
+    },
+    async archivePitch(userId, pitchId, now) {
+      const rows = await sql.query(ARCHIVE_PITCH_SQL, [userId, pitchId, now]);
+      return rows[0] ? mapPitch(rows[0]) : null;
+    },
+    async findRecentVisit(pitchId, visitorHash, since) {
+      const rows = await sql.query(FIND_RECENT_VISIT_SQL, [pitchId, visitorHash, since]);
+      return rows[0] ? mapView(rows[0]) : null;
+    },
+    async insertView(row) {
+      const rows = await sql.query(INSERT_VIEW_SQL, [
+        crypto.randomUUID(), row.pitch_id, row.user_id, row.started_at, row.last_seen_at, row.dwell_ms,
+        JSON.stringify(row.sections), row.country, row.device, row.referrer_host, row.visitor_hash,
+        row.counted, row.filtered_reason,
+      ]);
+      return mapView(rows[0]!);
+    },
+    async updateView(id, patch) {
+      await sql.query(UPDATE_VIEW_SQL, [id, patch.last_seen_at, patch.dwell_ms, JSON.stringify(patch.sections)]);
+    },
+    async viewsForUser(userId) {
+      return (await sql.query(VIEWS_FOR_USER_SQL, [userId])).map(mapView);
+    },
+  };
+}
+
+// ── Memory twin (tests) ──────────────────────────────────────────────────
+
+export type MemoryPitchStore = PitchStore & { pitches: Map<string, Pitch>; views: Map<string, PitchViewRow> };
+
+export function createMemoryPitchStore(): MemoryPitchStore {
+  const pitches = new Map<string, Pitch>();
+  const views = new Map<string, PitchViewRow>();
+  return {
+    pitches,
+    views,
+    async insertPitch(userId, input, slug, now) {
+      if ([...pitches.values()].some((p) => p.slug === slug)) return null;
+      const pitch: Pitch = { id: crypto.randomUUID(), user_id: userId, ...input, slug, created_at: now, archived_at: null };
+      pitches.set(pitch.id, pitch);
+      return { ...pitch };
+    },
+    async listPitches(userId) {
+      return [...pitches.values()]
+        .filter((p) => p.user_id === userId)
+        .sort((a, b) => b.created_at.localeCompare(a.created_at))
+        .map((p) => ({ ...p }));
+    },
+    async findBySlug(slug) {
+      const found = [...pitches.values()].find((p) => p.slug === slug);
+      return found ? { ...found } : null;
+    },
+    async archivePitch(userId, pitchId, now) {
+      const pitch = pitches.get(pitchId);
+      if (!pitch || pitch.user_id !== userId) return null;
+      pitch.archived_at ??= now;
+      return { ...pitch };
+    },
+    async findRecentVisit(pitchId, visitorHash, since) {
+      const rows = [...views.values()]
+        .filter((v) => v.pitch_id === pitchId && v.visitor_hash === visitorHash && v.last_seen_at >= since)
+        .sort((a, b) => b.last_seen_at.localeCompare(a.last_seen_at));
+      return rows[0] ? { ...rows[0], sections: [...rows[0].sections] } : null;
+    },
+    async insertView(row) {
+      const saved = { ...row, id: crypto.randomUUID(), sections: [...row.sections] };
+      views.set(saved.id, saved);
+      return { ...saved };
+    },
+    async updateView(id, patch) {
+      const row = views.get(id);
+      if (row) Object.assign(row, { ...patch, sections: [...patch.sections] });
+    },
+    async viewsForUser(userId) {
+      return [...views.values()]
+        .filter((v) => v.user_id === userId)
+        .sort((a, b) => b.started_at.localeCompare(a.started_at))
+        .map((v) => ({ ...v }));
+    },
+  };
+}
+
+let injected: PitchStore | null | undefined;
+
+export function setPitchStoreForTests(store: PitchStore | null | undefined): void {
+  injected = store;
+}
+
+/** SQL pitch store when Hyperdrive is bound, else null (pitch links off). */
+export async function resolvePitchStore(access: HiddenKitAccess = "page"): Promise<PitchStore | null> {
+  if (injected !== undefined) return injected;
+  if (!(await resolveHasHyperdrive(access))) return null;
+  const binding = await readHyperdriveBinding(access);
+  return binding ? createSqlPitchStore(createPostgresExecutor(binding.connectionString)) : null;
+}
+
+// ── Owner actions ────────────────────────────────────────────────────────
+
+const SLUG_ATTEMPTS = 5;
+
+/** Creates a pitch with a fresh unguessable slug; retries on the (rare) collision. */
+export async function createPitch(
+  store: PitchStore,
+  userId: string,
+  input: PitchInput,
+  now: Date = new Date(),
+  suffix: () => string = randomSuffix,
+): Promise<Pitch | null> {
+  for (let i = 0; i < SLUG_ATTEMPTS; i++) {
+    const pitch = await store.insertPitch(userId, input, makePitchSlug(input.brand_name, suffix()), now.toISOString());
+    if (pitch) return pitch;
+  }
+  return null;
+}
+
+/** Public path for a pitch link. */
+export function pitchPath(handle: string, slug: string): string {
+  return `${kitPath(handle)}/${slug}`;
+}
