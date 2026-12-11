@@ -82,6 +82,7 @@ export const SAMPLE_QUOTE: KitRates = {
   ],
   addOns: [{ name: "Paid usage, 30 days", price: "+$150" }],
   total: "$610",
+  quote: true,
 };
 
 export const SAMPLE_EXTRAS: KitExtras = {

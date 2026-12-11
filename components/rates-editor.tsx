@@ -215,7 +215,12 @@ export function RatesEditor({
         </div>
       </Card.Body>
       <Card.Footer>
-        <Button role="primary" status={saving ? "loading" : undefined} onClick={() => void save()}>
+        <Button
+          role="primary"
+          status={saving ? "loading" : undefined}
+          statusLabels={{ loading: "Saving…" }}
+          onClick={() => void save()}
+        >
           Save rates
         </Button>
       </Card.Footer>

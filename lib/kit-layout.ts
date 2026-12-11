@@ -27,6 +27,8 @@ export type KitRates = {
   note?: string | null;
   /** Bottom bar on phones: "Rates from $150" / "Quote $610". */
   from?: string | null;
+  /** True for a pitch's own quote ("Quote for {brand}"); kit rates leave it unset. */
+  quote?: boolean;
 };
 
 /** Creator-set fields not wired from storage yet (rates M3; contact, topics, city later). */

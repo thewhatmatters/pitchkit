@@ -190,6 +190,8 @@ function RatesCard({
 }) {
   const validUntil = pitch?.validUntil ?? rates.validUntil;
   const subtitle = [rates.currency, validUntil ? `valid until ${validUntil}` : null].filter(Boolean).join(" · ");
+  // A quote is this brand's own prices; on a pitch without one, the kit rates keep their title.
+  const quote = pitch != null && rates.quote === true;
   const action = pitch ? `Reply to ${first}` : `Work with ${first}`;
   const card = (
     <Card
@@ -204,7 +206,7 @@ function RatesCard({
         start={
           <>
             <h2 id={id} className={cardTitleClasses}>
-              {pitch ? `Quote for ${pitch.brandName}` : "Rates"}
+              {quote ? `Quote for ${pitch!.brandName}` : "Rates"}
             </h2>
             <p className={cardSubtitleClasses}>{subtitle}</p>
           </>
@@ -225,7 +227,7 @@ function RatesCard({
       <Card.Footer>
         <div className="flex w-full flex-col gap-3">
           <p className={PATTERN_SUPPORTING_CLASS}>
-            {rates.note ?? (pitch ? `Prices set by ${first} for this pitch.` : `Set by ${first}. Confirmed per project.`)}
+            {rates.note ?? (quote ? `Prices set by ${first} for this pitch.` : `Set by ${first}. Confirmed per project.`)}
           </p>
           {contactEmail ? (
             <Button
@@ -691,7 +693,7 @@ export function KitProfileLayout({
           <div className="mx-auto flex max-w-xl items-center justify-between gap-4 px-4 pt-3">
             {rates ? (
               <TextLink href="#rates-phone">
-                {pitch ? `Quote ${rates.total ?? ""}`.trim() : rates.from ? `Rates from ${rates.from}` : "Rates"}
+                {pitch && rates.quote && rates.total ? `Quote ${rates.total}` : rates.from ? `Rates from ${rates.from}` : "Rates"}
               </TextLink>
             ) : (
               <span />

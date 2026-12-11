@@ -14,7 +14,6 @@ import {
   Badge,
   Button,
   Card,
-  Dialog,
   Input,
   PageHeader,
   TextArea,
@@ -103,8 +102,8 @@ const usd = (value: number) => `$${value.toLocaleString("en-US")}`;
  * Owner Pitches tab (V1-PLAN-2026-12 §8), in the PitchKit tab's composition:
  * page header, a "New pitch link" card (brand, note, valid-until and an
  * optional quote for that brand), then one card per pitch with the opens line,
- * Preview (opens the link without counting), Copy link, Edit, and Archive
- * (confirmed) / Restore. Mounted only when pitch storage is available.
+ * Preview (opens the link without counting), Copy link, Edit (inline in the
+ * card), and Archive (confirmed) / Restore. Mounted only when pitch storage is available.
  */
 export function OwnerPitches({
   initialPitches,
@@ -134,7 +133,8 @@ export function OwnerPitches({
       const { pitch } = (await res.json()) as { pitch: PitchSummary };
       setPitches((rows) => [pitch, ...rows]);
       setForm(emptyForm());
-      await copyLink(pitch.path);
+      // Not awaited: a clipboard write can hang (permission prompt) and must not keep the form busy.
+      void copyLink(pitch.path);
     } catch {
       toast.add({ title: "Couldn't create the pitch link", description: "Check the prices and try again." });
     } finally {
@@ -204,7 +204,13 @@ export function OwnerPitches({
           <form className={PATTERN_CARD_WELL_CLASS} onSubmit={create}>
             <PitchFields values={form} onChange={setForm} />
             <div>
-              <Button type="submit" role="primary" status={busy && !editing ? "loading" : undefined} disabled={!form.brand.trim()}>
+              <Button
+                type="submit"
+                role="primary"
+                status={busy && !editing ? "loading" : undefined}
+                statusLabels={{ loading: "Creating…" }}
+                disabled={!form.brand.trim()}
+              >
                 Create and copy link
               </Button>
             </div>
@@ -242,6 +248,33 @@ export function OwnerPitches({
                   }
                 />
                 <Card.Body>
+                  {editing?.id === pitch.id ? (
+                    <form
+                      className={PATTERN_CARD_WELL_CLASS}
+                      aria-label={`Edit the ${pitch.brand_name} pitch`}
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void saveEdit();
+                      }}
+                    >
+                      <p className={PATTERN_SUPPORTING_CLASS}>Editing. The link stays the same.</p>
+                      <PitchFields values={editing.values} onChange={(values) => setEditing({ ...editing, values })} />
+                      <div className="flex flex-wrap gap-2">
+                        <Button
+                          type="submit"
+                          role="primary"
+                          status={busy ? "loading" : undefined}
+                          statusLabels={{ loading: "Saving…" }}
+                          disabled={!editing.values.brand.trim()}
+                        >
+                          Save
+                        </Button>
+                        <Button role="secondary" onClick={() => setEditing(null)}>
+                          Cancel
+                        </Button>
+                      </div>
+                    </form>
+                  ) : (
                   <div className={`${PATTERN_CARD_WELL_CLASS} sm:flex-row sm:flex-wrap sm:items-center sm:justify-between`}>
                     <TextLink href={pitch.path} external>
                       {pitch.path}
@@ -287,39 +320,13 @@ export function OwnerPitches({
                       )}
                     </div>
                   </div>
+                  )}
                 </Card.Body>
               </Card>
             </li>
           ))}
         </ul>
       </section>
-
-      <Dialog open={editing != null} onOpenChange={(open) => (open ? null : setEditing(null))}>
-        <Dialog.Content
-          size="md"
-          title="Edit pitch"
-          description="The link stays the same."
-          footer={
-            <div className="flex w-full flex-wrap justify-end gap-2">
-              <Button role="secondary" onClick={() => setEditing(null)}>
-                Cancel
-              </Button>
-              <Button
-                role="primary"
-                status={busy && editing ? "loading" : undefined}
-                disabled={!editing?.values.brand.trim()}
-                onClick={() => void saveEdit()}
-              >
-                Save
-              </Button>
-            </div>
-          }
-        >
-          {editing ? (
-            <PitchFields values={editing.values} onChange={(values) => setEditing({ ...editing, values })} />
-          ) : null}
-        </Dialog.Content>
-      </Dialog>
 
       <AlertDialog
         open={archiving != null}

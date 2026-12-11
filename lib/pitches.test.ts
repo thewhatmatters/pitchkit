@@ -249,6 +249,7 @@ describe("pitch quote", () => {
     assert.deepEqual(view.addOns.map((i) => i.price), ["+$150"]);
     assert.equal(view.total, "$610");
     assert.equal(view.validUntil, "Jan 9, 2027");
+    assert.equal(view.quote, true);
     assert.deepEqual(parseQuoteInput({ items: [] }), { ok: true, quote: null });
     assert.deepEqual(parseQuoteInput("x"), { ok: false, error: "invalid_quote" });
     const kit = normalizeRateCard({

@@ -122,7 +122,9 @@ describe("critical page contracts", () => {
     assert.match(kit, /Engagement rate/);
     assert.doesNotMatch(kit, />ER<|"ER"/);
     assert.match(kit, /How these numbers were checked/);
-    assert.match(kit, /Quote for \$\{pitch\.brandName\}/);
+    assert.match(kit, /Quote for \$\{pitch!\.brandName\}/);
+    // Only a pitch quote is "Quote for {brand}"; kit rates on a pitch keep "Rates".
+    assert.match(kit, /const quote = pitch != null && rates.quote === true/);
     assert.match(kit, /Prepared for \{pitch\.brandName\}/);
     assert.match(kit, /tone=\{RATES_TONE\[theme\]\}/);
     assert.match(kit, /border-brand/);

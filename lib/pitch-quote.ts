@@ -115,6 +115,7 @@ export function quoteRates(quote: PitchQuote, validUntil: string | null): KitRat
     total,
     note: null,
     from: total,
+    quote: true,
   };
 }
 
