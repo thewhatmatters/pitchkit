@@ -26,6 +26,8 @@ export type PitchkitSecrets = {
   SUPABASE_URL: string | null;
   /** Supabase anon (publishable) key — Auth REST only, never a service role key. */
   SUPABASE_ANON_KEY: string | null;
+  /** Workers secret, server only: deletes the Supabase Auth user on Delete account. */
+  SUPABASE_SERVICE_ROLE_KEY: string | null;
 };
 
 export type SecretsAccess = "route" | "page";
@@ -42,6 +44,7 @@ export function emptySecrets(): PitchkitSecrets {
     IG_REDIRECT_URI: null,
     SUPABASE_URL: null,
     SUPABASE_ANON_KEY: null,
+    SUPABASE_SERVICE_ROLE_KEY: null,
   };
 }
 
@@ -77,6 +80,7 @@ export function secretsFromRecord(record: Record<string, unknown> | undefined): 
     IG_REDIRECT_URI: nonEmpty(env.IG_REDIRECT_URI),
     SUPABASE_URL: nonEmpty(env.SUPABASE_URL),
     SUPABASE_ANON_KEY: nonEmpty(env.SUPABASE_ANON_KEY),
+    SUPABASE_SERVICE_ROLE_KEY: nonEmpty(env.SUPABASE_SERVICE_ROLE_KEY),
   };
 }
 
@@ -156,6 +160,8 @@ export async function readSecrets(access: SecretsAccess = "page"): Promise<Pitch
       IG_REDIRECT_URI: fromWorker?.IG_REDIRECT_URI ?? processSecrets.IG_REDIRECT_URI,
       SUPABASE_URL: fromWorker?.SUPABASE_URL ?? processSecrets.SUPABASE_URL,
       SUPABASE_ANON_KEY: fromWorker?.SUPABASE_ANON_KEY ?? processSecrets.SUPABASE_ANON_KEY,
+      SUPABASE_SERVICE_ROLE_KEY:
+        fromWorker?.SUPABASE_SERVICE_ROLE_KEY ?? processSecrets.SUPABASE_SERVICE_ROLE_KEY,
     };
   } catch {
     return secretsFromRecord(processEnvRecord());

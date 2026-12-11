@@ -3,6 +3,7 @@ import { eraseCreatorData } from "./creator-erase";
 import { readGraphSnapshotByHandle } from "./graph-store";
 import type { HiddenKitAccess } from "./hidden-kit-kv";
 import { resolveAccountStore } from "./account-store";
+import { isCrossSiteRequest } from "./request-guard";
 import { DEMO_HANDLE, DEMO_USER_ID, seedUsers } from "./seed";
 import { createServerSession, deleteServerSession, readServerSession } from "./session-store";
 
@@ -270,10 +271,20 @@ export async function stubSignOut(request: Request): Promise<Response> {
  * Idempotent; reconnecting starts from an empty kit.
  */
 export async function disconnectOwner(request: Request): Promise<Response> {
+  if (isCrossSiteRequest(request)) {
+    // A foreign page cannot delete a signed-in creator's account.
+    return signOutResponse(request, "/");
+  }
   const value = readRequestCookie(request, SESSION_COOKIE);
   const session = await resolveSession(value, "route");
   if (session) {
     await eraseCreatorData({ userId: session.userId, handle: session.handle }, "route");
+  } else {
+    // Email-only account (no Instagram yet): still deletable.
+    const account = await resolveAccountSession(value, "route");
+    if (account) {
+      await eraseCreatorData({ userId: account.userId, handle: account.handle }, "route");
+    }
   }
   await deleteServerSession(value, "route");
   return signOutResponse(request, "/?deleted=1");

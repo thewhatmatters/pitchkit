@@ -129,3 +129,29 @@ export async function verifyEmailTokenHash(
   if (!TOKEN_HASH_RE.test(tokenHash)) return { ok: false, error: "invalid_code" };
   return verify(config, { token_hash: tokenHash }, fetchImpl);
 }
+
+/**
+ * Delete the Supabase Auth user (Delete account / Meta deletion). Needs the
+ * service-role key (Workers secret). 404 counts as done (idempotent).
+ */
+export async function deleteAuthUser(
+  config: { url: string; serviceRoleKey: string },
+  authUserId: string,
+  fetchImpl: FetchLike = fetch,
+): Promise<boolean> {
+  try {
+    const response = await fetchImpl(
+      `${config.url.replace(/\/+$/, "")}/auth/v1/admin/users/${encodeURIComponent(authUserId)}`,
+      {
+        method: "DELETE",
+        headers: {
+          apikey: config.serviceRoleKey,
+          authorization: `Bearer ${config.serviceRoleKey}`,
+        },
+      },
+    );
+    return response.ok || response.status === 404;
+  } catch {
+    return false;
+  }
+}

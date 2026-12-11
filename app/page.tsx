@@ -9,6 +9,9 @@ import { EmailCodeForm, EmailConfirmForm, EmailStartForm } from "@/components/em
 import { resolveAccountStore } from "@/lib/account-store";
 import {
   CONNECT_INSTAGRAM_PROMPT,
+  DELETE_ACCOUNT_ACTION,
+  DELETE_ACCOUNT_TRIGGER,
+  EMAIL_ACCOUNT_DELETE_LINE,
   DEMO_SESSION_NOTE,
   DISCLOSURE,
   DISCLOSURE_V2,
@@ -21,6 +24,7 @@ import {
 import { hasEmailSignIn, hasLiveAuthSecrets, readSecrets } from "@/lib/env";
 import { EMAIL_PENDING_COOKIE } from "@/lib/email-signin";
 import {
+  AUTH_DISCONNECT_PATH,
   AUTH_SIGNOUT_PATH,
   insightsGate,
   resolveAccountSession,
@@ -66,6 +70,21 @@ async function EmailLanding({
             Sign out{account.email ? ` (${account.email})` : ""}
           </button>
         </form>
+        <details>
+          <summary className="cursor-pointer">{DELETE_ACCOUNT_TRIGGER}</summary>
+          <form action={AUTH_DISCONNECT_PATH} method="post" className="mt-3 flex flex-col gap-3">
+            <PageCopy>{EMAIL_ACCOUNT_DELETE_LINE}</PageCopy>
+            <label className="flex items-center gap-2">
+              <input type="checkbox" name="confirm" required />
+              <span>I understand this can’t be undone.</span>
+            </label>
+            <span>
+              <button type="submit" className="underline">
+                {DELETE_ACCOUNT_ACTION}
+              </button>
+            </span>
+          </form>
+        </details>
       </PageCard>
     );
   }

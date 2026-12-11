@@ -18,6 +18,9 @@
  * - Sessions: `session:<sha256(token)>` via `session-index:<userId>`
  *   (`lib/session-store.ts`). Cookies (`pitchkit_session`, `pitchkit_hidden`)
  *   are cleared by the route.
+ * - Email sign-in: our `users` row (email, auth_user_id) goes with the SQL
+ *   delete; the Supabase Auth user is deleted through the admin API when
+ *   SUPABASE_SERVICE_ROLE_KEY is set.
  * R2: no creator objects are written yet (`r2_key` holds Instagram CDN URLs),
  * so there is no bucket prefix to purge. Add it here when R2 copies land.
  *
@@ -35,7 +38,51 @@ import {
 } from "./graph-store";
 import { hiddenKitKey, readHiddenKitBinding, type HiddenKitAccess, type HiddenKitNamespace } from "./hidden-kit-kv";
 import { deleteAllServerSessionsForUser } from "./session-store";
+import { resolveAccountStore } from "./account-store";
+import { readSecrets } from "./env";
 import { resolveSqlStore } from "./sql-store";
+import { deleteAuthUser, type FetchLike } from "./supabase-auth";
+
+let authFetchForTests: FetchLike | undefined;
+export function setEraseAuthFetchForTests(impl: FetchLike | undefined): void {
+  authFetchForTests = impl;
+}
+
+/**
+ * Supabase Auth users for these accounts (email sign-in). Deleted after our
+ * rows when SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY are set; without the key
+ * the auth user stays (ok stays true — nothing of ours remains).
+ */
+async function authUserIds(userIds: Set<string>, access: HiddenKitAccess): Promise<string[]> {
+  try {
+    const store = await resolveAccountStore(access);
+    if (!store) return [];
+    const ids: string[] = [];
+    for (const userId of userIds) {
+      const account = await store.findById(userId);
+      if (account?.authUserId) ids.push(account.authUserId);
+    }
+    return ids;
+  } catch {
+    return [];
+  }
+}
+
+async function deleteAuthUsers(ids: string[], access: HiddenKitAccess): Promise<boolean> {
+  if (ids.length === 0) return true;
+  const secrets = await readSecrets(access);
+  if (!secrets.SUPABASE_URL || !secrets.SUPABASE_SERVICE_ROLE_KEY) return true;
+  let ok = true;
+  for (const id of ids) {
+    const done = await deleteAuthUser(
+      { url: secrets.SUPABASE_URL, serviceRoleKey: secrets.SUPABASE_SERVICE_ROLE_KEY },
+      id,
+      authFetchForTests,
+    );
+    if (!done) ok = false;
+  }
+  return ok;
+}
 
 export type EraseTarget = {
   userId?: string | null;
@@ -104,6 +151,8 @@ export async function eraseCreatorData(
   let ok = true;
   let found = false;
 
+  const authIds = await authUserIds(userIds, access);
+  if (authIds.length > 0) found = true;
   try {
     const sql = await resolveSqlStore(access);
     if (sql) {
@@ -115,6 +164,8 @@ export async function eraseCreatorData(
   } catch {
     ok = false;
   }
+
+  if (!(await deleteAuthUsers(authIds, access))) ok = false;
 
   const ns = await readHiddenKitBinding(access);
   if (!ns) {

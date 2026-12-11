@@ -22,7 +22,8 @@ import {
 import { bindOAuthState, consumeOAuthState, LEGACY_STATE_PREFIX } from "./oauth-account";
 import { finishLiveOAuth } from "./oauth-finish";
 import type { User } from "./schema";
-import { resolveAccountSession, resolveSession, SESSION_COOKIE } from "./session";
+import { setEraseAuthFetchForTests } from "./creator-erase";
+import { disconnectOwner, resolveAccountSession, resolveSession, SESSION_COOKIE } from "./session";
 import { mintSessionToken, sessionTokenFromSetCookie } from "./session-test-helpers";
 import { createMemorySqlStore, resetSqlStoreForTests, setSqlStoreForTests } from "./sql-store";
 import { normalizeEmail, normalizeOtpCode } from "./supabase-auth";
@@ -263,6 +264,42 @@ describe("email sign-in abuse guards", () => {
       handleEmailVerify(form("/auth/email/verify", { code: "000000" }, `${EMAIL_PENDING_COOKIE}=victim%40example.com`));
     for (let i = 0; i < 8; i++) assert.equal((await guess()).headers.get("location"), "http://localhost/?error=email_code");
     assert.equal((await guess()).headers.get("location"), "http://localhost/?error=email_rate");
+  });
+});
+
+describe("Delete account for an email-only account", () => {
+  it("erases our row and the Supabase auth user; a cross-site POST deletes nothing", async () => {
+    setSecretsForTests({ ...secrets(), SUPABASE_SERVICE_ROLE_KEY: "service" });
+    const deleted: string[] = [];
+    setEraseAuthFetchForTests(async (url, init) => {
+      assert.equal((init?.headers as Record<string, string>).authorization, "Bearer service");
+      deleted.push(`${init?.method} ${url}`);
+      return new Response(null, { status: 200 });
+    });
+    try {
+      const token = await signInByCode();
+      const account = (await resolveAccountSession(token, "route"))!;
+      const cross = await disconnectOwner(
+        new Request("http://localhost/auth/disconnect", {
+          method: "POST",
+          headers: { cookie: `${SESSION_COOKIE}=${token}`, origin: "https://evil.example" },
+        }),
+      );
+      assert.equal(cross.status, 303);
+      assert.ok(accounts.accounts.has(account.userId), "cross-site delete refused");
+
+      const response = await disconnectOwner(
+        new Request("http://localhost/auth/disconnect", {
+          method: "POST",
+          headers: { cookie: `${SESSION_COOKIE}=${token}`, origin: "http://localhost" },
+        }),
+      );
+      assert.equal(response.headers.get("location"), "http://localhost/?deleted=1");
+      assert.deepEqual(deleted, [`DELETE ${SUPABASE}/auth/v1/admin/users/${AUTH_ID}`]);
+      assert.equal(await resolveAccountSession(token, "route"), null);
+    } finally {
+      setEraseAuthFetchForTests(undefined);
+    }
   });
 });
 
