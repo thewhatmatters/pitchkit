@@ -306,3 +306,11 @@ describe("history store SQL", () => {
     assert.ok(seen.every((q) => !q.text.includes("u1")));
   });
 });
+
+describe("reconnect revives a dead token", () => {
+  it("users upsert resets token_status to ok when a new token arrives", async () => {
+    const { UPSERT_USER_SQL, UPSERT_INSTAGRAM_CONNECTION_SQL } = await import("./sql-store");
+    assert.match(UPSERT_USER_SQL, /IS DISTINCT FROM users\.token_encrypted THEN 'ok'/);
+    assert.match(UPSERT_INSTAGRAM_CONNECTION_SQL, /IS DISTINCT FROM connections\.token_encrypted THEN 'ok'/);
+  });
+});

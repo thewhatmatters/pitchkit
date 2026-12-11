@@ -176,6 +176,12 @@ INSERT INTO users (
   $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15
 )
 ON CONFLICT (id) DO UPDATE SET
+  -- A reconnect (new token) revives a dead token for the hourly cron.
+  token_status = CASE
+    WHEN EXCLUDED.token_encrypted IS NOT NULL
+     AND EXCLUDED.token_encrypted IS DISTINCT FROM users.token_encrypted THEN 'ok'
+    ELSE users.token_status
+  END,
   ig_user_id = EXCLUDED.ig_user_id,
   connected_at = COALESCE(users.connected_at, EXCLUDED.connected_at),
   handle = EXCLUDED.handle,
