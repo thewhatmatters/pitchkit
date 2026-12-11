@@ -9,7 +9,7 @@ import {
 } from "@/components/pattern-tokens";
 import type { Media, User } from "@/lib/schema";
 
-export type OwnerView = "insights" | "pitchkit";
+export type OwnerView = "insights" | "pitchkit" | "history";
 
 type OwnerNavProps = {
   user: User;
@@ -29,13 +29,14 @@ export function OwnerNav({ user, posts, view, onViewChange, defaultMenuOpen = fa
         size="sm"
         value={view}
         onValueChange={(value) => {
-          if (value === "insights" || value === "pitchkit") {
+          if (value === "insights" || value === "pitchkit" || value === "history") {
             onViewChange(value);
           }
         }}
       >
         <SegmentedControl.Item value="insights">Insights</SegmentedControl.Item>
         <SegmentedControl.Item value="pitchkit">Pitchkit</SegmentedControl.Item>
+        <SegmentedControl.Item value="history">History</SegmentedControl.Item>
       </SegmentedControl>
       <span className={PATTERN_TOPBAR_END_CLASS}>
         <AccountMenu user={user} posts={posts} defaultMenuOpen={defaultMenuOpen} />

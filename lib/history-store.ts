@@ -4,7 +4,9 @@
  * SQL (postgres.js over Hyperdrive) + an in-memory twin for tests.
  */
 
-import type { SqlExecutor, SqlQueryRow } from "./postgres";
+import type { HiddenKitAccess } from "./hidden-kit-kv";
+import { readHyperdriveBinding, resolveHasHyperdrive } from "./hyperdrive";
+import { createPostgresExecutor, type SqlExecutor, type SqlQueryRow } from "./postgres";
 import type { Media } from "./schema";
 import { DAILY_METRICS, type AccountDaily, type AccountMonthly } from "./snapshots";
 
@@ -46,6 +48,10 @@ export type HistoryStore = {
   ): Promise<void>;
   setTokenStatus(userId: string, status: TokenStatus): Promise<void>;
   markSnapshot(userId: string, at: string, historyStartedAt: string | null): Promise<void>;
+  /** Owner History view: every closed month, oldest first. */
+  monthlyRows(userId: string): Promise<AccountMonthly[]>;
+  /** `users.token_status` (+ last snapshot clock) for the owner banner. Null when no row. */
+  ownerState(userId: string): Promise<{ token_status: TokenStatus; last_snapshot_at: string | null; history_started_at: string | null } | null>;
 };
 
 // ── SQL ──────────────────────────────────────────────────────────────────
@@ -170,6 +176,11 @@ export const SET_CONNECTION_STATUS_SQL = `
 UPDATE connections SET status = $2 WHERE user_id = $1 AND platform = 'instagram'
 `.trim();
 
+export const SELECT_MONTHLY_SQL = `SELECT * FROM account_monthly WHERE user_id = $1 ORDER BY month`;
+export const SELECT_OWNER_STATE_SQL = `
+SELECT token_status, last_snapshot_at, history_started_at FROM users WHERE id = $1 LIMIT 1
+`.trim();
+
 export const MARK_SNAPSHOT_SQL = `
 UPDATE users
 SET last_snapshot_at = $2::timestamptz,
@@ -203,6 +214,31 @@ function mapDaily(row: SqlQueryRow): AccountDaily {
   } as AccountDaily;
   for (const metric of DAILY_METRICS) out[metric] = num(row[metric]);
   return out;
+}
+
+function mapMonthly(row: SqlQueryRow): AccountMonthly {
+  return {
+    user_id: String(row.user_id),
+    month: day(row.month),
+    followers_start: num(row.followers_start),
+    followers_end: num(row.followers_end),
+    reach_total: num(row.reach_total),
+    views_total: num(row.views_total),
+    posts: num(row.posts) ?? 0,
+    median_reach_reel: num(row.median_reach_reel),
+    median_reach_feed: num(row.median_reach_feed),
+    median_reach_carousel: num(row.median_reach_carousel),
+    median_story_views: num(row.median_story_views),
+    engagement_rate: num(row.engagement_rate),
+    audience: row.audience ?? null,
+    days_with_data: num(row.days_with_data) ?? 0,
+    partial: row.partial === true || row.partial === "t",
+    closed_at: iso(row.closed_at) ?? "",
+  };
+}
+
+function tokenStatusOf(value: unknown): TokenStatus {
+  return value === "expiring" || value === "dead" ? value : "ok";
 }
 
 function mapHistoryMedia(row: SqlQueryRow): HistoryMedia {
@@ -322,6 +358,19 @@ export function createSqlHistoryStore(sql: SqlExecutor): HistoryStore {
     async markSnapshot(userId, at, historyStartedAt) {
       await sql.query(MARK_SNAPSHOT_SQL, [userId, at, historyStartedAt]);
     },
+    async monthlyRows(userId) {
+      return (await sql.query(SELECT_MONTHLY_SQL, [userId])).map(mapMonthly);
+    },
+    async ownerState(userId) {
+      const row = (await sql.query(SELECT_OWNER_STATE_SQL, [userId]))[0];
+      return row
+        ? {
+            token_status: tokenStatusOf(row.token_status),
+            last_snapshot_at: iso(row.last_snapshot_at),
+            history_started_at: iso(row.history_started_at),
+          }
+        : null;
+    },
   };
 }
 
@@ -424,6 +473,31 @@ export function createMemoryHistoryStore(creators: HistoryCreator[] = []): Memor
         c.history_started_at = c.history_started_at ?? historyStartedAt;
       }
     },
+    async monthlyRows(userId) {
+      return [...store.monthly.values()]
+        .filter((m) => m.user_id === userId)
+        .sort((a, b) => a.month.localeCompare(b.month));
+    },
+    async ownerState(userId) {
+      const c = store.creators.get(userId);
+      return c
+        ? { token_status: c.token_status, last_snapshot_at: c.last_snapshot_at, history_started_at: c.history_started_at }
+        : null;
+    },
   };
   return store;
+}
+
+let injectedHistory: HistoryStore | null | undefined;
+
+export function setHistoryStoreForTests(store: HistoryStore | null | undefined): void {
+  injectedHistory = store;
+}
+
+/** Pages / routes: SQL history store when Hyperdrive is bound, else null. */
+export async function resolveHistoryStore(access: HiddenKitAccess = "page"): Promise<HistoryStore | null> {
+  if (injectedHistory !== undefined) return injectedHistory;
+  if (!(await resolveHasHyperdrive(access))) return null;
+  const binding = await readHyperdriveBinding(access);
+  return binding ? createSqlHistoryStore(createPostgresExecutor(binding.connectionString)) : null;
 }

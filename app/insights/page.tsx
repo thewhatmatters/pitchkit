@@ -4,6 +4,7 @@ import { OwnerWorkspace } from "@/components/owner-workspace";
 import { hasLiveAuthSecrets, readSecrets } from "@/lib/env";
 import { HIDDEN_COOKIE, parseHiddenOverlay } from "@/lib/hidden-kit";
 import { insightsGate, resolveSession, SESSION_COOKIE } from "@/lib/session";
+import { loadOwnerHistory, ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
 import { hiddenOverlayForHandle, loadOwnerKit } from "@/lib/store";
 
 type InsightsProps = {
@@ -32,6 +33,12 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
     redirect("/");
   }
 
+  const now = new Date();
+  const { history, storedTokenStatus } = await loadOwnerHistory(session.userId, now, "page");
+  const banner = tokenBanner(
+    ownerTokenStatus({ stored: storedTokenStatus, tokenExpiresAt: ownerKit.user.token_expires_at, now }),
+  );
+
   // Preview/demo builds only: production has live Instagram secrets, so this stays false there.
   const menuOpenOnLoad = menu === "open" && !hasLiveAuthSecrets(await readSecrets("page"));
 
@@ -51,6 +58,8 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       theme={ownerKit.theme}
       gridReady={gridReady}
       retrieving={retrieving}
+      history={history}
+      tokenBanner={banner}
     />
   );
 }
