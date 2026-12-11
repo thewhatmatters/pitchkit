@@ -5,6 +5,13 @@
  *
  * Workers: `env.HYPERDRIVE.connectionString` (prod) or `HYPERDRIVE_PREVIEW`.
  * Local Next without a Worker binding: optional `HYPERDRIVE_LOCAL_CONNECTION_STRING`.
+ *
+ * `wrangler.jsonc` carries a loopback `localConnectionString` placeholder so
+ * `opennextjs-cloudflare deploy` (getPlatformProxy) runs in CI. `next dev`
+ * gets that binding too; with no Postgres on 127.0.0.1:5432 every SQL read
+ * would ECONNREFUSED. Treat the placeholder as no binding (deployed Workers
+ * never see it) so local dev stays on KV + seed. To use a real local
+ * Postgres, set `HYPERDRIVE_LOCAL_CONNECTION_STRING`.
  */
 
 import { getCloudflareContext } from "@opennextjs/cloudflare";
@@ -13,6 +20,10 @@ import type { HiddenKitAccess } from "./hidden-kit-kv";
 export const HYPERDRIVE_BINDING = "HYPERDRIVE";
 export const HYPERDRIVE_PREVIEW_BINDING = "HYPERDRIVE_PREVIEW";
 export const LOCAL_CONNECTION_ENV = "HYPERDRIVE_LOCAL_CONNECTION_STRING";
+
+/** Must match `localConnectionString` in `wrangler.jsonc`. */
+export const PLACEHOLDER_LOCAL_CONNECTION_STRING =
+  "postgres://postgres:postgres@127.0.0.1:5432/postgres";
 
 export type HyperdriveBinding = {
   connectionString: string;
@@ -60,7 +71,7 @@ export function bindingFromUnknown(value: unknown): HyperdriveBinding | null {
   const connectionString = nonEmptyConnectionString(
     (value as { connectionString?: unknown }).connectionString,
   );
-  if (!connectionString) {
+  if (!connectionString || connectionString === PLACEHOLDER_LOCAL_CONNECTION_STRING) {
     return null;
   }
   return { connectionString };

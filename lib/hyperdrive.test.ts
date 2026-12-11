@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import {
   LOCAL_CONNECTION_ENV,
+  PLACEHOLDER_LOCAL_CONNECTION_STRING,
   bindingFromUnknown,
   hasHyperdrive,
   hyperdriveFromEnv,
@@ -43,6 +44,30 @@ describe("Hyperdrive binding detection", () => {
     );
     assert.deepEqual(
       hyperdriveFromEnv({
+        HYPERDRIVE_PREVIEW: { connectionString: "postgresql://preview" },
+      }),
+      { connectionString: "postgresql://preview" },
+    );
+  });
+
+  it("treats the wrangler.jsonc loopback placeholder as no binding", async () => {
+    const wrangler = await import("node:fs").then((fs) =>
+      fs.readFileSync(new URL("../wrangler.jsonc", import.meta.url), "utf8"),
+    );
+    const placeholders = [...wrangler.matchAll(/"localConnectionString":\s*"([^"]+)"/g)].map(
+      (m) => m[1],
+    );
+    assert.equal(placeholders.length > 0, true);
+    for (const value of placeholders) {
+      assert.equal(value, PLACEHOLDER_LOCAL_CONNECTION_STRING);
+    }
+    const placeholder = { connectionString: PLACEHOLDER_LOCAL_CONNECTION_STRING };
+    assert.equal(bindingFromUnknown(placeholder), null);
+    assert.equal(bindingFromUnknown({ connectionString: ` ${PLACEHOLDER_LOCAL_CONNECTION_STRING} ` }), null);
+    assert.equal(hyperdriveFromEnv({ HYPERDRIVE: placeholder, HYPERDRIVE_PREVIEW: placeholder }), null);
+    assert.deepEqual(
+      hyperdriveFromEnv({
+        HYPERDRIVE: placeholder,
         HYPERDRIVE_PREVIEW: { connectionString: "postgresql://preview" },
       }),
       { connectionString: "postgresql://preview" },
