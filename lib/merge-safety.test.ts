@@ -56,8 +56,24 @@ describe("merge safety: main deploys before migrations / Hyperdrive / Supabase",
   it("wrangler binds Hyperdrive to the one pitchkit config id (no invented ids)", () => {
     const wrangler = readFileSync(join(process.cwd(), "wrangler.jsonc"), "utf8");
     assert.match(wrangler, /^\s+"hyperdrive":/m);
-    const ids = [...wrangler.matchAll(/"binding": "HYPERDRIVE(?:_PREVIEW)?", "id": "([0-9a-f]+)"/g)].map((m) => m[1]);
-    assert.deepEqual(ids, ["bf225442516d44f599e083b72df886cd", "bf225442516d44f599e083b72df886cd"]);
+    const entries = [
+      ...wrangler.matchAll(
+        /"binding": "(HYPERDRIVE(?:_PREVIEW)?)",\s*"id": "([0-9a-f]+)",\s*"localConnectionString": "([^"]+)"/g,
+      ),
+    ].map((m) => [m[1], m[2], m[3]]);
+    const local = "postgres://postgres:postgres@127.0.0.1:5432/postgres";
+    assert.deepEqual(entries, [
+      ["HYPERDRIVE", "bf225442516d44f599e083b72df886cd", local],
+      ["HYPERDRIVE_PREVIEW", "bf225442516d44f599e083b72df886cd", local],
+    ]);
+  });
+
+  it("wrangler Hyperdrive localConnectionString is a loopback placeholder so `opennextjs-cloudflare deploy` (getPlatformProxy) runs in CI", () => {
+    const wrangler = readFileSync(join(process.cwd(), "wrangler.jsonc"), "utf8");
+    const locals = [...wrangler.matchAll(/"localConnectionString": "([^"]+)"/g)].map((m) => m[1]);
+    assert.equal(locals.length, 2);
+    for (const uri of locals) assert.match(uri, /^postgres:\/\/postgres:postgres@127\.0\.0\.1:5432\/postgres$/);
+    assert.doesNotMatch(wrangler, /supabase\.(co|com)|pooler\.supabase/);
   });
 
   it("today's env (Instagram secrets, no Hyperdrive, no Supabase): KV kit + Instagram session work, email + cron are off", async () => {
