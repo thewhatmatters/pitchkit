@@ -11,10 +11,12 @@ import { OwnerChrome } from "@/components/owner-chrome";
 import { OwnerNav, type OwnerView } from "@/components/owner-nav";
 import { OwnerHistoryView } from "@/components/owner-history";
 import { OwnerPitchKit } from "@/components/owner-pitchkit";
+import { OwnerPitches } from "@/components/owner-pitches";
 import { TokenStatusBanner } from "@/components/token-status-banner";
 import { EMPTY_OWNER_HISTORY, type OwnerHistory, type TokenBanner } from "@/lib/owner-history";
 import { SupportFooter } from "@/components/support-footer";
 import type { KitAudience } from "@/lib/kit";
+import type { PitchSummary } from "@/lib/pitch-views";
 import type { PastBrand, PitchKitTheme } from "@/lib/kit-profile";
 import type { ReachPoint } from "@/lib/reach-series";
 import type { Media, User } from "@/lib/schema";
@@ -36,8 +38,10 @@ type OwnerWorkspaceProps = {
   retrieving?: boolean;
   history?: OwnerHistory;
   tokenBanner?: TokenBanner | null;
-  /** `?view=history|pitchkit` deep link; default Insights. */
+  /** `?view=history|pitchkit|pitches` deep link; default Insights. */
   defaultView?: OwnerView;
+  /** Pitch rows when SQL is available; null hides the Pitches tab. */
+  pitches?: PitchSummary[] | null;
 };
 
 /**
@@ -64,7 +68,9 @@ export function OwnerWorkspace({
   history = EMPTY_OWNER_HISTORY,
   tokenBanner = null,
   defaultView = "insights",
+  pitches = null,
 }: OwnerWorkspaceProps) {
+  // The page only deep-links `pitches` when rows loaded (SQL available).
   const [view, setView] = useState<OwnerView>(defaultView);
   const [posts, setPosts] = useState(ownerPosts);
 
@@ -75,7 +81,14 @@ export function OwnerWorkspace({
   return (
     <main className={CREATOR_INSIGHTS_PAGE_CLASS}>
       <div className={CREATOR_INSIGHTS_HEADER_BAND_CLASS}>
-        <OwnerNav user={user} posts={posts} view={view} onViewChange={setView} defaultMenuOpen={defaultMenuOpen} />
+        <OwnerNav
+          user={user}
+          posts={posts}
+          view={view}
+          onViewChange={setView}
+          defaultMenuOpen={defaultMenuOpen}
+          showPitches={pitches != null}
+        />
       </div>
       <div className={CREATOR_INSIGHTS_BODY_BAND_CLASS}>
         <div className={CREATOR_INSIGHTS_BODY_INNER_CLASS}>
@@ -95,6 +108,8 @@ export function OwnerWorkspace({
               pastBrands={pastBrands}
               theme={theme}
             />
+          ) : view === "pitches" && pitches != null ? (
+            <OwnerPitches initialPitches={pitches} />
           ) : view === "history" ? (
             <OwnerHistoryView history={history} />
           ) : (

@@ -9,7 +9,7 @@ import {
 } from "@/components/pattern-tokens";
 import type { Media, User } from "@/lib/schema";
 
-export type OwnerView = "insights" | "pitchkit" | "history";
+export type OwnerView = "insights" | "pitchkit" | "history" | "pitches";
 
 type OwnerNavProps = {
   user: User;
@@ -17,10 +17,19 @@ type OwnerNavProps = {
   view: OwnerView;
   onViewChange: (view: OwnerView) => void;
   defaultMenuOpen?: boolean;
+  /** Pitches segment only when pitch links are available (SQL). */
+  showPitches?: boolean;
 };
 
 /** WMDS Pattern — creator Insights three-column header. Hug control. In-page view. */
-export function OwnerNav({ user, posts, view, onViewChange, defaultMenuOpen = false }: OwnerNavProps) {
+export function OwnerNav({
+  user,
+  posts,
+  view,
+  onViewChange,
+  defaultMenuOpen = false,
+  showPitches = false,
+}: OwnerNavProps) {
   return (
     <header className={PATTERN_TOPBAR_CLASS}>
       <span className={PATTERN_BRAND_CLASS}>Pitchkit</span>
@@ -29,7 +38,12 @@ export function OwnerNav({ user, posts, view, onViewChange, defaultMenuOpen = fa
         size="sm"
         value={view}
         onValueChange={(value) => {
-          if (value === "insights" || value === "pitchkit" || value === "history") {
+          if (
+            value === "insights" ||
+            value === "pitchkit" ||
+            value === "history" ||
+            (value === "pitches" && showPitches)
+          ) {
             onViewChange(value);
           }
         }}
@@ -37,6 +51,7 @@ export function OwnerNav({ user, posts, view, onViewChange, defaultMenuOpen = fa
         <SegmentedControl.Item value="insights">Insights</SegmentedControl.Item>
         <SegmentedControl.Item value="pitchkit">Pitchkit</SegmentedControl.Item>
         <SegmentedControl.Item value="history">History</SegmentedControl.Item>
+        {showPitches ? <SegmentedControl.Item value="pitches">Pitches</SegmentedControl.Item> : null}
       </SegmentedControl>
       <span className={PATTERN_TOPBAR_END_CLASS}>
         <AccountMenu user={user} posts={posts} defaultMenuOpen={defaultMenuOpen} />

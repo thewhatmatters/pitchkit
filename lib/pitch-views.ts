@@ -5,10 +5,11 @@
  * never show).
  */
 
-import { pitchPath, type Pitch, type PitchViewRow } from "./pitches";
+import { kitPath } from "./kit";
+import type { Pitch, PitchViewRow } from "./pitches";
 
-/** Kit sections a pitch page reports (`data-pitch-section`). Rates lands with rate cards. */
-export const PITCH_SECTIONS = ["Stats", "Reach", "Audience", "Posts", "Contact", "Brands", "Rates"] as const;
+/** Kit sections a pitch page reports (`data-pitch-section`), in the order the owner reads them. Rates lands with rate cards. */
+export const PITCH_SECTIONS = ["Rates", "Audience", "Reach", "Stats", "Posts", "Brands", "Contact"] as const;
 export type PitchSection = (typeof PITCH_SECTIONS)[number];
 
 export function isPitchSection(value: unknown): value is PitchSection {
@@ -36,7 +37,7 @@ export type PitchSummary = {
   archived_at: string | null;
   opens: number;
   last_opened_at: string | null;
-  /** Union of sections seen across counted visits, in kit order. */
+  /** Union of sections seen across counted visits, in `PITCH_SECTIONS` order. */
   sections: PitchSection[];
   /** Plain-language row; times in UTC (the client may re-render in local time). */
   line: string;
@@ -44,25 +45,41 @@ export type PitchSummary = {
   visits: PitchVisit[];
 };
 
-const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-
-/** `Tue 14:02` within the last 6 days, else `Dec 3` (UTC). */
-export function formatLastOpened(at: string, now: Date): string {
+/**
+ * `Tue 14:02` within the last 6 days, else `Dec 3`. `timeZone` defaults to
+ * UTC on the server; the owner page re-renders in the browser's zone.
+ */
+export function formatLastOpened(at: string, now: Date, timeZone: string | undefined = "UTC"): string {
   const d = new Date(at);
-  const hhmm = `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`;
   const ageDays = (now.getTime() - d.getTime()) / 86_400_000;
-  if (ageDays < 6) return `${WEEKDAYS[d.getUTCDay()]} ${hhmm}`;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  if (ageDays < 6) {
+    const parts = new Intl.DateTimeFormat("en-US", {
+      weekday: "short",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+      timeZone,
+    }).formatToParts(d);
+    const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+    return `${get("weekday")} ${get("hour")}:${get("minute")}`;
+  }
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone });
 }
 
-function listJoin(items: string[]): string {
+function listJoin(items: readonly string[]): string {
   if (items.length <= 1) return items.join("");
   return `${items.slice(0, -1).join(", ")} and ${items[items.length - 1]}`;
 }
 
-export function pitchLine(opens: number, last: PitchVisit | null, sections: string[], now: Date): string {
+export function pitchLine(
+  opens: number,
+  last: PitchVisit | null,
+  sections: readonly string[],
+  now: Date,
+  timeZone: string | undefined = "UTC",
+): string {
   if (opens === 0 || !last) return "Not opened yet";
-  const parts = [opens === 1 ? "Opened once" : `Opened ${opens} times`, `last ${formatLastOpened(last.started_at, now)}`];
+  const parts = [opens === 1 ? "Opened once" : `Opened ${opens} times`, `last ${formatLastOpened(last.started_at, now, timeZone)}`];
   if (last.country) parts.push(last.country);
   if (last.device) parts.push(last.device);
   if (sections.length > 0) parts.push(`looked at ${listJoin(sections)}`);
@@ -89,7 +106,7 @@ export function summarizePitches(
       id: pitch.id,
       brand_name: pitch.brand_name,
       slug: pitch.slug,
-      path: pitchPath(handle, pitch.slug),
+      path: `${kitPath(handle)}/${pitch.slug}`,
       note: pitch.note,
       valid_until: pitch.valid_until,
       created_at: pitch.created_at,

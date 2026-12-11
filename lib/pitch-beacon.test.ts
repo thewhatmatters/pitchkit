@@ -124,7 +124,7 @@ describe("POST /api/v/[slug]", () => {
     const rows = [...store.views.values()];
     assert.equal(rows.length, 1);
     assert.equal(rows[0]!.dwell_ms, 3200 + 15000 + 4000);
-    assert.deepEqual(rows[0]!.sections, ["Audience", "Rates"]);
+    assert.deepEqual(rows[0]!.sections, ["Rates", "Audience"]);
     assert.equal(rows[0]!.country, "US");
     assert.equal(rows[0]!.device, "desktop");
     assert.equal(rows[0]!.referrer_host, "mail.google.com");

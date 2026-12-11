@@ -5,6 +5,7 @@ import { hasLiveAuthSecrets, readSecrets } from "@/lib/env";
 import { HIDDEN_COOKIE, parseHiddenOverlay } from "@/lib/hidden-kit";
 import { insightsGate, resolveSession, SESSION_COOKIE } from "@/lib/session";
 import { loadOwnerHistory } from "@/lib/owner-history-load";
+import { loadOwnerPitches } from "@/lib/pitch-page";
 import { ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
 import { sampleOwnerHistory } from "@/lib/seed-history";
 import { hiddenOverlayForHandle, loadOwnerKit } from "@/lib/store";
@@ -44,6 +45,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
 
   const now = new Date();
   const loaded = await loadOwnerHistory(session.userId, now, "page");
+  const pitches = await loadOwnerPitches(session.userId, session.handle, now, "page");
 
   // Preview/demo builds only: production has live Instagram secrets, so these stay off there.
   const previewOnly = !hasLiveAuthSecrets(await readSecrets("page"));
@@ -73,7 +75,10 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       retrieving={retrieving}
       history={history}
       tokenBanner={banner}
-      defaultView={view === "history" || view === "pitchkit" ? view : "insights"}
+      defaultView={
+        view === "history" || view === "pitchkit" || (view === "pitches" && pitches != null) ? view : "insights"
+      }
+      pitches={pitches}
     />
   );
 }

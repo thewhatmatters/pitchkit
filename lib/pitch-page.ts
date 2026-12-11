@@ -6,6 +6,8 @@
  */
 
 import type { PublicKit } from "./kit";
+import type { HiddenKitAccess } from "./hidden-kit-kv";
+import { summarizePitches, type PitchSummary } from "./pitch-views";
 import { isPitchSlug, resolvePitchStore, type Pitch } from "./pitches";
 import { hiddenOverlayForHandle, loadPublicKit } from "./store";
 
@@ -45,4 +47,21 @@ export function formatValidUntil(day: string): string {
 export function pitchTitle(kit: PublicKit, pitch: Pitch | null): string {
   const base = `${kit.user.name} (@${kit.user.handle})`;
   return pitch ? `${base} for ${pitch.brand_name}` : base;
+}
+
+/** Owner Insights: pitch rows when SQL is available, else null (the Pitches tab stays hidden). */
+export async function loadOwnerPitches(
+  userId: string,
+  handle: string,
+  now: Date = new Date(),
+  access: HiddenKitAccess = "page",
+): Promise<PitchSummary[] | null> {
+  const store = await resolvePitchStore(access);
+  if (!store) return null;
+  try {
+    const [pitches, views] = await Promise.all([store.listPitches(userId), store.viewsForUser(userId)]);
+    return summarizePitches(handle, pitches, views, now);
+  } catch {
+    return null;
+  }
 }

@@ -24,9 +24,16 @@ export default function PrivacyPage() {
           token. The sign-in lasts up to 30 days and ends when you sign out.
         </PageCopy>
         <PageCopy>
+          Pitch links: when a brand opens a link a creator made for them, we count the
+          open for that creator: when, rough location (country), device type and which
+          sections were viewed. We never store the visitor&apos;s IP address or set
+          cookies on them, filter link previews and bots, and never sell this. It is
+          erased with the creator&apos;s account.
+        </PageCopy>
+        <PageCopy>
           Deleting your account erases everything we stored right away: profile, posts and
           metrics, Insights, audience breakdowns, intro, past brands, hidden&#8209;post
-          settings, tokens and sign-ins. Removing Pitchkit on Instagram does the
+          settings, pitch links and their opens, tokens and sign-ins. Removing Pitchkit on Instagram does the
           same. See{" "}
           <TextLink href="/data-deletion">data deletion</TextLink>
           .
