@@ -1,6 +1,7 @@
 /** Server-only loader for the owner History tab + token banner. */
 
 import type { HiddenKitAccess } from "./hidden-kit-kv";
+import { followerHistoryPoints, type FollowerHistoryPoint } from "./kit-layout";
 import { resolveHistoryStore, type TokenStatus } from "./history-store";
 import { addDay, buildOwnerHistory, EMPTY_OWNER_HISTORY, HISTORY_FOLLOWERS_DAYS, type OwnerHistory } from "./owner-history";
 
@@ -27,5 +28,25 @@ export async function loadOwnerHistory(
   } catch {
     // Tables missing (pre-db/009) or SQL down: History shows its empty state.
     return { history: EMPTY_OWNER_HISTORY, storedTokenStatus: null };
+  }
+}
+
+/**
+ * Public kit follower history: closed month rows → points (≥2 full months, else []).
+ * No SQL (KV-only) or an error → [] and the section is omitted.
+ */
+export async function loadKitFollowerHistory(
+  userId: string,
+  access: HiddenKitAccess = "page",
+): Promise<FollowerHistoryPoint[]> {
+  try {
+    const store = await resolveHistoryStore(access);
+    if (!store) return [];
+    const monthly = await store.monthlyRows(userId);
+    return followerHistoryPoints(
+      monthly.map((row) => ({ month: row.month, followersEnd: row.followers_end, partial: row.partial })),
+    );
+  } catch {
+    return [];
   }
 }

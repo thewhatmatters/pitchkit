@@ -16,6 +16,7 @@ export {
   Input,
   MoreMenu,
   PageHeader,
+  PriceList,
   SegmentedControl,
   Select,
   Skeleton,

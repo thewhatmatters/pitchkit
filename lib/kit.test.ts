@@ -159,7 +159,7 @@ describe("ER hide-insights", () => {
     const kit = assemblePublicKit(user({ followers: 10_000 }), posts, NOW);
     assert.ok(kit);
     assert.equal(kit.hasInsights, false);
-    assert.equal(kit.theme, "light");
+    assert.equal(kit.theme, "paper");
     assert.equal(kit.engagementRate, null);
     assert.equal("reach_series" in kit, false);
     assert.equal(kit.reach_series, undefined);
@@ -248,7 +248,7 @@ describe("seed schema", () => {
     assert.equal(demo.typicalSaves, null);
     assert.equal(typeof demo.intro, "string");
     assert.ok(demo.past_brands.length > 0);
-    assert.equal(demo.theme, "light");
+    assert.equal(demo.theme, "paper");
     assert.equal(await loadPublicKit("nope", NOW), null);
     assert.equal(assemblePublicKit(user({ disconnected_at: NOW.toISOString() }), seedMedia, NOW), null);
   });

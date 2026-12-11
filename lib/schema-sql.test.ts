@@ -26,6 +26,7 @@ describe("schema SQL one-shot apply", () => {
       "014_drop_detections.sql",
       "015_pitches.sql",
       "016_pitch_views.sql",
+      "017_kit_theme.sql",
     ]);
 
     const texts = Object.fromEntries(
@@ -39,6 +40,8 @@ describe("schema SQL one-shot apply", () => {
     assert.match(texts["014_drop_detections.sql"]!, /DROP TABLE IF EXISTS detections;/);
     assert.match(texts["004_weekly_counts.sql"]!, /CREATE TABLE IF NOT EXISTS weekly_counts/);
     assert.match(texts["005_media_hidden_from_kit.sql"]!, /ADD COLUMN IF NOT EXISTS hidden_from_kit_at/);
+    assert.match(texts["017_kit_theme.sql"]!, /SET DEFAULT 'paper'/);
+    assert.match(texts["017_kit_theme.sql"]!, /CHECK \(theme IN \('paper', 'studio', 'report'\)\)/);
 
     for (const [name, text] of Object.entries(texts)) {
       // No seed rows. 013 copies existing users into connections (INSERT … SELECT).

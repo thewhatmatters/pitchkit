@@ -227,7 +227,9 @@ describe("fail-closed: Delete account AlertDialog initial focus lands on Cancel"
     assertFocusOnCancel("type-to-confirm");
     const confirm = () =>
       [...document.querySelectorAll("button")].find((el) => el.textContent?.trim() === "Delete account") as HTMLButtonElement;
-    assert.equal(confirm().disabled, true, "disabled at first");
+    // WMDS 0.5 Buttons stay focusable when disabled: `aria-disabled`, not native `disabled`.
+    const disabled = () => confirm().disabled || confirm().getAttribute("aria-disabled") === "true";
+    assert.equal(disabled(), true, "disabled at first");
     const input = document.querySelector('input[aria-label="confirm"]') as HTMLInputElement;
     const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, "value")!.set!;
     const type = async (v: string) =>
@@ -236,9 +238,9 @@ describe("fail-closed: Delete account AlertDialog initial focus lands on Cancel"
         input.dispatchEvent(new window.Event("input", { bubbles: true }));
       });
     await type("someone.else");
-    assert.equal(confirm().disabled, true, "wrong username stays disabled");
+    assert.equal(disabled(), true, "wrong username stays disabled");
     await type("  @demo.creator ");
-    assert.equal(confirm().disabled, false, "right username enables");
+    assert.equal(disabled(), false, "right username enables");
     await act(async () => root.unmount());
     host.remove();
   });

@@ -15,6 +15,7 @@ import {
   PATTERN_POSTS_SECTION_CLASS,
   PATTERN_SUPPORTING_CLASS,
   PATTERN_THEME_KIT_CLASS,
+  PATTERN_THEME_PICKER_ROW_CLASS,
 } from "@/components/pattern-tokens";
 import { ShareableKit } from "@/components/shareable-kit";
 import { ShareKitButton } from "@/components/share-kit-button";
@@ -24,6 +25,7 @@ import {
   Card,
   MoreMenu,
   PageHeader,
+  SegmentedControl,
   cardSubtitleClasses,
   cardTitleClasses,
   toast,
@@ -40,10 +42,16 @@ import {
   TOAST_POST_RESTORED_DESCRIPTION,
   TOAST_POST_RESTORED_TITLE,
   TOAST_RESTORE_FAILED_TITLE,
+  TOAST_THEME_SAVED_TITLE,
+  toastThemeSavedDescription,
 } from "@/lib/copy";
 import { saveKitProfile } from "@/lib/kit-profile-client";
 import {
   PITCHKIT_THEME_DEFAULT,
+  PITCHKIT_THEME_LABELS,
+  PITCHKIT_THEMES,
+  PITCHKIT_WMDS_THEME,
+  isPitchKitTheme,
   normalizeIntro,
   type KitProfile,
   type PastBrand,
@@ -84,7 +92,8 @@ type OwnerPitchKitProps = {
  * Pattern — owner PitchKit (`examples-pitchkit--owner-pitch-kit`)
  * plus Pattern — intro (owner) (`examples-pitchkit--intro-owner`)
  * plus Pattern — past brands (owner) (`examples-pitchkit--past-brands-owner`).
- * Theme picker chrome is off; stored theme (default light) still paints `data-theme`.
+ * Theme picker: Paper / Studio / Report (`SegmentedControl`), saved with the profile;
+ * the preview paints the theme's WMDS `data-theme` like the public kit.
  * Kit body is the same shareable composition as `/k/[handle]` — 4 KPIs, full-width
  * reach + countries — plus hide/restore and intro/brands editors.
  */
@@ -165,6 +174,22 @@ export function OwnerPitchKit({
     introSaveTimer.current = setTimeout(() => {
       void persistProfile(currentProfile({ intro: normalizeIntro(value) }));
     }, 400);
+  }
+
+  async function handleThemeChange(value: string) {
+    if (!isPitchKitTheme(value) || value === savedTheme) {
+      return;
+    }
+    const previous = savedTheme;
+    setSavedTheme(value);
+    if (await persistProfile(currentProfile({ theme: value }))) {
+      toast.add({
+        title: TOAST_THEME_SAVED_TITLE,
+        description: toastThemeSavedDescription(PITCHKIT_THEME_LABELS[value]),
+      });
+    } else {
+      setSavedTheme(previous);
+    }
   }
 
   function handleBrandsChange(next: PastBrand[]) {
@@ -260,7 +285,7 @@ export function OwnerPitchKit({
   }
 
   return (
-    <div data-theme={savedTheme} className={PATTERN_THEME_KIT_CLASS}>
+    <div data-theme={PITCHKIT_WMDS_THEME[savedTheme]} className={PATTERN_THEME_KIT_CLASS}>
       <section className={PATTERN_HEADER_SECTION_CLASS}>
         <PageHeader
           variant="page"
@@ -269,6 +294,25 @@ export function OwnerPitchKit({
         />
         <div className={PATTERN_HEADER_COPY_CLASS}>
           <p className={PATTERN_SUPPORTING_CLASS}>{PITCHKIT_OWNER_SUPPORTING}</p>
+        </div>
+        <div className={PATTERN_THEME_PICKER_ROW_CLASS}>
+          <span className={PATTERN_SUPPORTING_CLASS}>
+            Kit theme
+          </span>
+          <SegmentedControl
+            aria-label="Kit theme"
+            size="sm"
+            value={savedTheme}
+            onValueChange={(value) => {
+              void handleThemeChange(value);
+            }}
+          >
+            {PITCHKIT_THEMES.map((theme) => (
+              <SegmentedControl.Item key={theme} value={theme}>
+                {PITCHKIT_THEME_LABELS[theme]}
+              </SegmentedControl.Item>
+            ))}
+          </SegmentedControl>
         </div>
       </section>
 

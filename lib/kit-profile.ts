@@ -7,7 +7,8 @@
  * `examples-pitchkit--past-brands-owner` / `--past-brands-public`
  * (`--past-brands-owner-empty` / `--past-brands-owner-overflow`
  * / `--past-brands-public-omit` / `--past-brands-public-overflow`)
- * Theme picker chrome is off; `theme` defaults to light.
+ * Theme: `paper` | `studio` | `report` (default `paper`), picked on the owner
+ * PitchKit tab. Legacy `light` / `soft` → paper, `dark` → studio (db/017).
  */
 
 export const PITCHKIT_INTRO_SOFT_LIMIT = 160;
@@ -68,9 +69,29 @@ export type PastBrand = {
   result_label?: string | null;
 };
 
-export const PITCHKIT_THEMES = ["light", "dark", "soft"] as const;
+export const PITCHKIT_THEMES = ["paper", "studio", "report"] as const;
 export type PitchKitTheme = (typeof PITCHKIT_THEMES)[number];
-export const PITCHKIT_THEME_DEFAULT: PitchKitTheme = "light";
+export const PITCHKIT_THEME_DEFAULT: PitchKitTheme = "paper";
+
+export const PITCHKIT_THEME_LABELS: Record<PitchKitTheme, string> = {
+  paper: "Paper",
+  studio: "Studio",
+  report: "Report",
+};
+
+/** WMDS kit theme painted as `data-theme` (CONSUMING → Kit themes). Paper is WMDS `soft`. */
+export const PITCHKIT_WMDS_THEME: Record<PitchKitTheme, "soft" | "studio" | "report"> = {
+  paper: "soft",
+  studio: "studio",
+  report: "report",
+};
+
+/** Values stored before db/017 (`light` | `soft` | `dark`). */
+const LEGACY_THEMES: Record<string, PitchKitTheme> = {
+  light: "paper",
+  soft: "paper",
+  dark: "studio",
+};
 
 export type KitProfile = {
   intro: string | null;
@@ -248,11 +269,14 @@ export function normalizePastBrands(value: unknown): PastBrand[] {
 }
 
 export function isPitchKitTheme(value: unknown): value is PitchKitTheme {
-  return value === "light" || value === "dark" || value === "soft";
+  return value === "paper" || value === "studio" || value === "report";
 }
 
+/** Current values pass; legacy KV / pre-017 SQL values map; anything else → paper. */
 export function normalizeTheme(value: unknown): PitchKitTheme {
-  return isPitchKitTheme(value) ? value : PITCHKIT_THEME_DEFAULT;
+  if (isPitchKitTheme(value)) return value;
+  if (typeof value === "string" && Object.hasOwn(LEGACY_THEMES, value)) return LEGACY_THEMES[value];
+  return PITCHKIT_THEME_DEFAULT;
 }
 
 export function normalizeKitProfile(value: unknown): KitProfile {

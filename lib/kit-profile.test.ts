@@ -181,10 +181,12 @@ describe("kit intro + past brands contract", () => {
       },
     });
     assert.equal(parseKitProfileBody({ intro: "Hi", theme: "neon" }).ok, false);
-    assert.deepEqual(parseKitProfileBody({ intro: "Hi", theme: "dark" }), {
+    assert.deepEqual(parseKitProfileBody({ intro: "Hi", theme: "studio" }), {
       ok: true,
-      profile: { intro: "Hi", past_brands: [], theme: "dark" },
+      profile: { intro: "Hi", past_brands: [], theme: "studio" },
     });
+    // Old picker values are no longer accepted on write.
+    assert.equal(parseKitProfileBody({ intro: "Hi", theme: "dark" }).ok, false);
     const v2 = parseKitProfileBody({
       intro: "Hi",
       past_brands: [
@@ -253,7 +255,7 @@ describe("kit intro + past brands contract", () => {
         { id: "hearth-home", name: "Hearth & Home", result_label: "3.2x ROAS" },
         { id: "studio-line", name: "Studio Line", logo_key: "adobe" },
       ],
-      theme: "soft" as const,
+      theme: "report" as const,
     };
     assert.equal(
       await persistOwnerKitProfile({ handle: user.handle, userId: user.id }, profile),
@@ -262,12 +264,12 @@ describe("kit intro + past brands contract", () => {
     const stored = await readGraphSnapshot(user.id);
     assert.deepEqual(stored?.intro, profile.intro);
     assert.deepEqual(stored?.past_brands, profile.past_brands);
-    assert.equal(stored?.theme, "soft");
+    assert.equal(stored?.theme, "report");
 
     const kit = await loadPublicKit(user.handle, NOW);
     assert.equal(kit?.intro, profile.intro);
     assert.deepEqual(kit?.past_brands, profile.past_brands);
-    assert.equal(kit?.theme, "soft");
+    assert.equal(kit?.theme, "report");
   });
 
   it("keeps intro/past_brands when a later snapshot omits them", async () => {
@@ -282,7 +284,7 @@ describe("kit intro + past brands contract", () => {
         polled_at: NOW.toISOString(),
         intro: "Keep me",
         past_brands: [{ id: "acme", name: "Acme" }],
-        theme: "dark",
+        theme: "studio",
       }),
       true,
     );
@@ -299,7 +301,7 @@ describe("kit intro + past brands contract", () => {
     const stored = await readGraphSnapshot(user.id);
     assert.equal(stored?.intro, "Keep me");
     assert.deepEqual(stored?.past_brands, [{ id: "acme", name: "Acme" }]);
-    assert.equal(stored?.theme, "dark");
+    assert.equal(stored?.theme, "studio");
   });
 
   it("seed /k/demo uses frozen Pattern display until a demo snapshot exists", async () => {
@@ -316,7 +318,7 @@ describe("kit intro + past brands contract", () => {
     assert.equal(
       await persistOwnerKitProfile(
         { handle: DEMO_HANDLE, userId: DEMO_USER_ID },
-        { intro: null, past_brands: [], theme: "dark" },
+        { intro: null, past_brands: [], theme: "studio" },
       ),
       true,
     );
@@ -325,7 +327,7 @@ describe("kit intro + past brands contract", () => {
     assert.deepEqual(omitted?.past_brands, []);
     assert.equal(shouldShowPublicIntro(omitted?.intro), false);
     assert.equal(shouldShowPastBrands(omitted?.past_brands), false);
-    assert.equal(omitted?.theme, "dark");
+    assert.equal(omitted?.theme, "studio");
   });
 
   it("live public kit includes Graph KPIs from the snapshot", async () => {
@@ -348,7 +350,7 @@ describe("kit intro + past brands contract", () => {
           gender: [],
         },
         polled_at: NOW.toISOString(),
-        theme: "dark",
+        theme: "studio",
       }),
       true,
     );
@@ -357,18 +359,24 @@ describe("kit intro + past brands contract", () => {
     assert.equal(kit.hasInsights, true);
     assert.ok(kit.reach_series);
     assert.equal(kit.reach_series.length, seedReachSeries.length);
-    assert.equal(kit.theme, "dark");
+    assert.equal(kit.theme, "studio");
     assert.equal(kit.audience?.country.length, 4);
     assert.notEqual(kit.typicalReach, null);
   });
 
-  it("defaults theme to light and rejects unknown values", () => {
-    assert.equal(isPitchKitTheme("light"), true);
-    assert.equal(isPitchKitTheme("dark"), true);
-    assert.equal(isPitchKitTheme("soft"), true);
+  it("defaults theme to paper, maps legacy values and rejects unknown ones", () => {
+    assert.equal(PITCHKIT_THEME_DEFAULT, "paper");
+    assert.equal(isPitchKitTheme("paper"), true);
+    assert.equal(isPitchKitTheme("studio"), true);
+    assert.equal(isPitchKitTheme("report"), true);
+    assert.equal(isPitchKitTheme("light"), false);
     assert.equal(isPitchKitTheme("neon"), false);
-    assert.equal(normalizeTheme(undefined), PITCHKIT_THEME_DEFAULT);
-    assert.equal(normalizeTheme("soft"), "soft");
-    assert.equal(normalizeTheme("neon"), PITCHKIT_THEME_DEFAULT);
+    assert.equal(normalizeTheme(undefined), "paper");
+    assert.equal(normalizeTheme("light"), "paper");
+    assert.equal(normalizeTheme("soft"), "paper");
+    assert.equal(normalizeTheme("dark"), "studio");
+    assert.equal(normalizeTheme("report"), "report");
+    assert.equal(normalizeTheme("toString"), "paper");
+    assert.equal(normalizeTheme("neon"), "paper");
   });
 });
