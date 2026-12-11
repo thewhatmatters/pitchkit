@@ -132,6 +132,11 @@ function mapUser(row: SqlQueryRow): User {
   };
 }
 
+/** Email-only accounts (no Instagram yet, db/006) are not kit users. */
+function kitUser(row: SqlQueryRow | undefined): User | null {
+  return row && row.handle != null && row.ig_user_id != null ? mapUser(row) : null;
+}
+
 function mapMedia(row: SqlQueryRow): Media {
   return {
     id: String(row.id),
@@ -183,7 +188,7 @@ ON CONFLICT (id) DO UPDATE SET
 export const SELECT_USER_BY_ID_SQL = `SELECT * FROM users WHERE id = $1 LIMIT 1`;
 export const SELECT_USER_BY_HANDLE_SQL = `SELECT * FROM users WHERE handle = $1 LIMIT 1`;
 export const SELECT_USER_BY_IG_SQL = `SELECT * FROM users WHERE ig_user_id = $1 LIMIT 1`;
-export const SELECT_HANDLES_SQL = `SELECT handle FROM users WHERE disconnected_at IS NULL`;
+export const SELECT_HANDLES_SQL = `SELECT handle FROM users WHERE disconnected_at IS NULL AND handle IS NOT NULL`;
 export const SELECT_MEDIA_BY_USER_SQL = `SELECT * FROM media WHERE user_id = $1`;
 export const SELECT_MEDIA_BY_ID_SQL = `SELECT * FROM media WHERE id = $1 LIMIT 1`;
 export const SELECT_MEDIA_KEYS_SQL = `SELECT id, ig_media_id, hidden_from_kit_at FROM media WHERE user_id = $1`;
@@ -320,17 +325,17 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
 
     async findUserById(id) {
       const rows = await executor.query(SELECT_USER_BY_ID_SQL, [id]);
-      return rows[0] ? mapUser(rows[0]) : null;
+      return kitUser(rows[0]);
     },
 
     async findUserByHandle(handle) {
       const rows = await executor.query(SELECT_USER_BY_HANDLE_SQL, [handle]);
-      return rows[0] ? mapUser(rows[0]) : null;
+      return kitUser(rows[0]);
     },
 
     async findUserByIgUserId(igUserId) {
       const rows = await executor.query(SELECT_USER_BY_IG_SQL, [igUserId]);
-      return rows[0] ? mapUser(rows[0]) : null;
+      return kitUser(rows[0]);
     },
 
     async listHandles() {

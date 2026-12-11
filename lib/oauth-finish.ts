@@ -265,6 +265,8 @@ export async function finishLiveOAuth(input: {
     user: {
       ...baseSnapshot.user,
       handle,
+      // Email-account connects saw the v2 disclosure (email + history).
+      disclosure_version: account ? 2 : baseSnapshot.user.disclosure_version,
       token_encrypted: tokenEncrypted,
       token_expires_at: exchanged.tokens.expiresAt,
     },
