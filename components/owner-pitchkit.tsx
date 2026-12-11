@@ -1,11 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { EyeOff, Undo2 } from "lucide-react";
-import { KitEditDialog } from "@/components/kit-edit-dialog";
-import { KitProfileLayout, type KitEditSection } from "@/components/kit-profile";
+import { Eye, EyeOff, Pencil, Undo2 } from "lucide-react";
+import { KitEditSheet, type KitSheet } from "@/components/kit-edit-sheet";
+import { KitProfileLayout } from "@/components/kit-profile";
+import type { ReactNode } from "react";
 import {
-  OWNER_KIT_PREVIEW_CLASS,
+  KIT_PAGE_CLASS,
+  KIT_THEME_GROUND_CLASS,
+  OWNER_BAR_CLASS,
   PATTERN_HEADER_COPY_CLASS,
   PATTERN_HEADER_SECTION_CLASS,
   PATTERN_POST_CARD_CLASS,
@@ -24,7 +27,9 @@ import {
   Badge,
   Button,
   Card,
+  IconButton,
   MoreMenu,
+  Notice,
   PageHeader,
   SegmentedControl,
   cardSubtitleClasses,
@@ -96,18 +101,21 @@ type OwnerPitchKitProps = {
   rateCard?: RateCard | null;
   /** Demo preview only (`?sample=kit`): rates shown until the demo owner saves some. */
   sampleRates?: KitRates | null;
+  /** Token status banner (expiring / dead), shown under the owner bar. */
+  tokenBanner?: ReactNode;
 };
 
 /**
- * Pattern — owner PitchKit (`examples-pitchkit--owner-pitch-kit`).
- * Header (Share kit, Open public kit, Paper / Studio / Report theme picker),
- * then the public kit's own `KitProfileLayout` in edit mode, painted in the
- * chosen theme: what the owner sees is what visitors see, plus an edit control
- * where each owner-set element sits (bio, topics, city, rates, contact, past
- * brands — `KitEditDialog`, intro owner `examples-pitchkit--intro-owner`, past
- * brands owner `examples-pitchkit--past-brands-owner`), "From Instagram" on
- * synced numbers, and empty states for sections visitors don't see yet.
- * Hide-from-kit sits on each post; hidden posts restore below.
+ * Pattern — owner PitchKit (`examples-pitchkit--owner-pitch-kit`), built to
+ * Product Designer's owner edit-mode spec (2026-12-11): the owner sees the
+ * public kit exactly — the same `KitProfileLayout`, full bleed in their theme —
+ * plus three owner marks: Edit buttons (each opens `KitEditSheet`; intro owner
+ * `examples-pitchkit--intro-owner`, past brands owner
+ * `examples-pitchkit--past-brands-owner`), "From Instagram" badges, and
+ * "Only you see this" empty cards. Owner bar (WMDS light, sticky on desktop):
+ * theme, Preview, Share kit; phones get a bottom bar (Theme, Preview). Preview
+ * shows the visitor page with the real visitor bar. Hide from kit sits on each
+ * post; hidden posts restore below the kit.
  */
 export function OwnerPitchKit({
   user,
@@ -126,6 +134,7 @@ export function OwnerPitchKit({
   followerHistory = [],
   rateCard: rateCardProp = null,
   sampleRates = null,
+  tokenBanner = null,
 }: OwnerPitchKitProps) {
   const [rateCard, setRateCard] = useState<RateCard | null>(rateCardProp);
   const [postNotice, setPostNotice] = useState<string | null>(null);
@@ -134,7 +143,8 @@ export function OwnerPitchKit({
   const [brands, setBrands] = useState<PastBrand[]>(() => [...pastBrands]);
   const [savedTheme, setSavedTheme] = useState<PitchKitTheme>(themeProp);
   const [details, setDetails] = useState<KitDetails>(detailsProp);
-  const [editing, setEditing] = useState<KitEditSection | null>(null);
+  const [sheet, setSheet] = useState<KitSheet | null>(null);
+  const [preview, setPreview] = useState(false);
 
   useEffect(() => {
     setDetails(detailsProp);
@@ -176,16 +186,10 @@ export function OwnerPitchKit({
     toast.add({ title: TOAST_KIT_SAVED_TITLE, description: TOAST_KIT_SAVED_DESCRIPTION });
   }
 
-  async function handleDetailsSave(next: KitDetails) {
-    if (!(await persistProfile({ details: next }))) return false;
-    setDetails(next);
-    savedToast();
-    return true;
-  }
-
-  async function handleIntroSave(next: string | null) {
-    if (!(await persistProfile({ intro: next }))) return false;
-    setIntro(next);
+  async function handleProfileSave(patch: Pick<KitProfilePatch, "intro" | "details">) {
+    if (!(await persistProfile(patch))) return false;
+    if (patch.intro !== undefined) setIntro(patch.intro);
+    if (patch.details !== undefined) setDetails({ ...details, ...patch.details });
     savedToast();
     return true;
   }
@@ -302,53 +306,94 @@ export function OwnerPitchKit({
   }
 
   const previewTheme = PITCHKIT_WMDS_THEME[savedTheme];
+  const extras = kitExtrasFromStored({ details, nonFollowerReachPercent, rates: publicRates(rateCard) ?? sampleRates });
+  const kitHost = `pitchkit.app${kitPath(user.handle)}`;
+  const themeLabel = PITCHKIT_THEME_LABELS[savedTheme];
 
   return (
-    <div className={PATTERN_THEME_KIT_CLASS}>
-      <section className={PATTERN_HEADER_SECTION_CLASS}>
-        <PageHeader
-          variant="page"
-          title={PITCHKIT_OWNER_TITLE}
-          end={
-            <div className="flex flex-wrap items-center justify-end gap-2">
-              <Button role="secondary" size="sm" render={<a href={kitPath(user.handle)} target="_blank" rel="noopener" />}>
-                Open public kit
-              </Button>
-              <ShareKitButton handle={user.handle} />
+    <div className="min-w-0" data-owner-kit={preview ? "preview" : "edit"}>
+      {/* Owner bar: app chrome in WMDS light, outside the kit's theme. Sticky on desktop. */}
+      <div
+        data-theme="light"
+        className="border-b border-border bg-surface pt-[env(safe-area-inset-top,0px)] lg:sticky lg:top-0 lg:z-20"
+      >
+        <div className={OWNER_BAR_CLASS}>
+          <div className="col-span-full flex min-w-0 items-center justify-between gap-4 py-3">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <h2 className="type-heading-4 text-fg">{preview ? "Brand preview" : PITCHKIT_OWNER_TITLE}</h2>
+              {preview ? (
+                <p className={PATTERN_SUPPORTING_CLASS}>Exactly what brands see.</p>
+              ) : (
+                <p className={`${PATTERN_SUPPORTING_CLASS} truncate`}>
+                  <span className="hidden lg:inline">Brands see this at </span>
+                  <span className="text-fg">{kitHost}</span>
+                  <span className="hidden lg:inline">. Changes save as you go.</span>
+                </p>
+              )}
             </div>
-          }
-        />
-        <div className={PATTERN_HEADER_COPY_CLASS}>
-          <p className={PATTERN_SUPPORTING_CLASS}>{PITCHKIT_OWNER_SUPPORTING}</p>
+            {preview ? (
+              <Button role="secondary" size="lg" icon={<Pencil />} onClick={() => setPreview(false)}>
+                Back to editing
+              </Button>
+            ) : (
+              <div className="flex shrink-0 items-center gap-2">
+                <div className="hidden items-center gap-2 lg:flex">
+                  <SegmentedControl
+                    aria-label="Kit theme"
+                    size="lg"
+                    value={savedTheme}
+                    onValueChange={(value) => {
+                      void handleThemeChange(value);
+                    }}
+                  >
+                    {PITCHKIT_THEMES.map((theme) => (
+                      <SegmentedControl.Item key={theme} value={theme}>
+                        {PITCHKIT_THEME_LABELS[theme]}
+                      </SegmentedControl.Item>
+                    ))}
+                  </SegmentedControl>
+                  <Button role="secondary" size="lg" icon={<Eye />} onClick={() => setPreview(true)}>
+                    Preview
+                  </Button>
+                  <ShareKitButton handle={user.handle} role="primary" size="lg" />
+                </div>
+                <div className="lg:hidden">
+                  <ShareKitButton handle={user.handle} iconOnly />
+                </div>
+              </div>
+            )}
+          </div>
         </div>
-        <div className={PATTERN_THEME_PICKER_ROW_CLASS}>
-          <span className={PATTERN_SUPPORTING_CLASS}>Kit theme</span>
-          <SegmentedControl
-            aria-label="Kit theme"
-            size="sm"
-            value={savedTheme}
-            onValueChange={(value) => {
-              void handleThemeChange(value);
-            }}
-          >
-            {PITCHKIT_THEMES.map((theme) => (
-              <SegmentedControl.Item key={theme} value={theme}>
-                {PITCHKIT_THEME_LABELS[theme]}
-              </SegmentedControl.Item>
-            ))}
-          </SegmentedControl>
-        </div>
-      </section>
+      </div>
 
-      <section aria-label="Your kit, as visitors see it, with edit controls" className="col-span-full flex min-w-0 flex-col gap-3">
-        <p className={PATTERN_SUPPORTING_CLASS}>
-          This is your public kit in {PITCHKIT_THEME_LABELS[savedTheme]}, exactly as brands see it. Edit what you set; numbers from
-          Instagram update on their own. Sections marked &ldquo;Hidden from visitors&rdquo; show once they have something in them.
-        </p>
-        <div data-theme={previewTheme} className={OWNER_KIT_PREVIEW_CLASS}>
+      {!preview && (details.contact_email == null || tokenBanner != null) ? (
+        <div data-theme="light" className="bg-body">
+          <div className={`${OWNER_BAR_CLASS} gap-y-3 py-3`}>
+            {tokenBanner}
+            {details.contact_email == null ? (
+              <div className="col-span-full">
+                <Notice
+                  tone="warning"
+                  title="Brands can’t reach you yet"
+                  action={
+                    <Button role="secondary" size="md" onClick={() => setSheet("contact")}>
+                      Add your email
+                    </Button>
+                  }
+                >
+                  Add a contact email so your kit gets a Work with button. Rates, brands and your growth chart are optional.
+                </Notice>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      ) : null}
+
+      <div data-theme={previewTheme} data-kit="" className={KIT_THEME_GROUND_CLASS}>
+        <section aria-label={preview ? "Brand preview of your kit" : "Your kit, with edit buttons"} className={KIT_PAGE_CLASS}>
           <KitProfileLayout
-            mode="owner"
-            edit={{ onEdit: setEditing }}
+            mode={preview ? "public" : "owner"}
+            edit={preview ? null : { onEdit: setSheet }}
             user={user}
             posts={visiblePosts}
             engagementRate={engagementRate}
@@ -360,27 +405,44 @@ export function OwnerPitchKit({
             pastBrands={brands}
             theme={savedTheme}
             followerHistory={followerHistory}
-            extras={kitExtrasFromStored({ details, nonFollowerReachPercent, rates: publicRates(rateCard) ?? sampleRates })}
-            postNotice={postNotice}
-            renderPostMenu={(post, index) => (
-              <MoreMenu
-                aria-label={`Manage selected post ${index + 1}, ${formatPostedAt(post.posted_at)}`}
-                size="xs"
-                items={[
-                  {
-                    id: "hide",
-                    label: "Hide from kit",
-                    start: <EyeOff />,
-                  },
-                ]}
-                onAction={(actionId) => handlePostAction(post.id, actionId)}
-              />
-            )}
+            extras={extras}
+            postNotice={preview ? null : postNotice}
+            renderPostMenu={
+              preview
+                ? undefined
+                : (post, index) => (
+                    <IconButton
+                      size="md"
+                      icon={<EyeOff />}
+                      aria-label={`Hide from kit: selected post ${index + 1}, ${formatPostedAt(post.posted_at)}`}
+                      title="Hide from kit"
+                      onClick={() => handlePostAction(post.id, "hide")}
+                    />
+                  )
+            }
           />
-        </div>
-      </section>
+        </section>
+      </div>
 
-      {hidden.length > 0 ? (
+      {preview ? null : (
+        // Phone owner bar: replaces the visitor's fixed bar in edit mode.
+        <div
+          data-theme="light"
+          className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-surface pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] lg:hidden"
+        >
+          <div className="mx-auto grid max-w-xl grid-cols-2 gap-3 px-4 pt-3">
+            <Button role="secondary" size="lg" onClick={() => setSheet("theme")}>
+              Theme: {themeLabel}
+            </Button>
+            <Button role="primary" size="lg" icon={<Eye />} onClick={() => setPreview(true)}>
+              Preview
+            </Button>
+          </div>
+        </div>
+      )}
+
+      <div className={`${OWNER_BAR_CLASS} pb-28 lg:pb-0`}>
+      {!preview && hidden.length > 0 ? (
         <section className={PATTERN_POSTS_SECTION_CLASS}>
           <div className={PATTERN_POSTS_HEADER_CLASS}>
             <div>
@@ -435,16 +497,21 @@ export function OwnerPitchKit({
         </section>
       ) : null}
 
-      <KitEditDialog
-        section={editing}
-        onClose={() => setEditing(null)}
+      </div>
+
+      <KitEditSheet
+        sheet={sheet}
+        onClose={() => setSheet(null)}
+        handle={user.handle}
+        displayName={user.name ?? null}
         intro={intro}
         details={details}
         brands={brands}
         rateCard={rateCard}
         posts={posts}
-        onSaveIntro={handleIntroSave}
-        onSaveDetails={handleDetailsSave}
+        theme={savedTheme}
+        onThemeChange={(value) => void handleThemeChange(value)}
+        onSaveProfile={handleProfileSave}
         onBrandsChange={handleBrandsChange}
         onRatesSaved={setRateCard}
       />

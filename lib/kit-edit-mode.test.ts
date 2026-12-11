@@ -22,20 +22,21 @@ describe("kit edit mode (one layout, owner edit controls)", () => {
 
   it("the owner tab renders the same layout in edit mode, not a second copy", () => {
     const owner = read("components/owner-pitchkit.tsx");
-    assert.match(owner, /<KitProfileLayout\s+mode="owner"\s+edit=\{\{ onEdit: setEditing \}\}/);
-    assert.match(owner, /<KitEditDialog/);
-    assert.match(owner, /Open public kit/);
+    assert.match(owner, /edit=\{preview \? null : \{ onEdit: setSheet \}\}/);
+    assert.match(owner, /<KitEditSheet/);
+    assert.match(owner, /Back to editing/);
     assert.doesNotMatch(owner, /KitDetailsEditor|OwnerIntroEditor|<RatesEditor|<OwnerPastBrands/);
   });
 
   it("edit mode names each control and says what fills an empty section", () => {
     const kit = read("components/kit-profile.tsx");
     assert.match(kit, /const isOwner = mode === "owner" \|\| edit != null/);
-    for (const label of ["Edit bio", "Edit topics", "Edit city", "Edit rates", "Edit contact", "Edit brands"]) {
-      assert.ok(kit.includes(label), label);
+    for (const label of ["Edit profile", "Edit rates", "Edit contact", "Edit brands"]) {
+      assert.ok(kit.includes(`label="${label}"`), label);
     }
-    assert.match(kit, /Shows after two full months of history/);
-    assert.match(kit, /Add your city/);
+    for (const text of ["Only you see this", "From Instagram", "No rates yet", "No brands yet", "No contact email", "Your growth chart starts"]) {
+      assert.ok(kit.includes(text), text);
+    }
   });
 
   it("validates contact email and topics before saving", () => {

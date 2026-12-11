@@ -6,6 +6,7 @@ import {
   CREATOR_INSIGHTS_BODY_INNER_CLASS,
   CREATOR_INSIGHTS_HEADER_BAND_CLASS,
   CREATOR_INSIGHTS_PAGE_CLASS,
+  OWNER_BAR_CLASS,
 } from "@/components/pattern-tokens";
 import { OwnerChrome } from "@/components/owner-chrome";
 import { OwnerNav, type OwnerView } from "@/components/owner-nav";
@@ -92,43 +93,60 @@ export function OwnerWorkspace({
     setPosts(ownerPosts);
   }, [ownerPosts]);
 
-  return (
-    <main className={CREATOR_INSIGHTS_PAGE_CLASS}>
-      <div className={CREATOR_INSIGHTS_HEADER_BAND_CLASS}>
-        <OwnerNav
+  const nav = (
+    <div className={CREATOR_INSIGHTS_HEADER_BAND_CLASS}>
+      <OwnerNav
+        user={user}
+        posts={posts}
+        view={view}
+        onViewChange={setView}
+        defaultMenuOpen={defaultMenuOpen}
+        showPitches={pitches != null}
+      />
+    </div>
+  );
+
+  if (view === "pitchkit") {
+    // The kit is full bleed in its own theme (owner edit-mode spec): the nav stays on the page grid above it.
+    return (
+      <div className="min-h-screen bg-body">
+        <header className={OWNER_BAR_CLASS}>{nav}</header>
+        <OwnerPitchKit
           user={user}
           posts={posts}
-          view={view}
-          onViewChange={setView}
-          defaultMenuOpen={defaultMenuOpen}
-          showPitches={pitches != null}
+          onPostsChange={setPosts}
+          engagementRate={engagementRate}
+          typicalReach={typicalReach}
+          typicalSaves={typicalSaves}
+          hasInsights={hasInsights}
+          audience={audience}
+          intro={intro}
+          pastBrands={pastBrands}
+          theme={theme}
+          details={details}
+          rateCard={rateCard}
+          sampleRates={sampleRates}
+          nonFollowerReachPercent={nonFollowerReachPercent}
+          followerHistory={
+            kitFollowerHistory ??
+            followerHistoryPoints(
+              history.months.map((m) => ({ month: m.month, followersEnd: m.followersEnd, partial: m.partial })),
+            )
+          }
+          tokenBanner={tokenBanner ? <TokenStatusBanner banner={tokenBanner} /> : null}
         />
+        <SupportFooter />
       </div>
+    );
+  }
+
+  return (
+    <main className={CREATOR_INSIGHTS_PAGE_CLASS}>
+      {nav}
       <div className={CREATOR_INSIGHTS_BODY_BAND_CLASS}>
         <div className={CREATOR_INSIGHTS_BODY_INNER_CLASS}>
           <TokenStatusBanner banner={tokenBanner} />
-          {view === "pitchkit" ? (
-            <OwnerPitchKit
-              user={user}
-              posts={posts}
-              onPostsChange={setPosts}
-              engagementRate={engagementRate}
-              typicalReach={typicalReach}
-              typicalSaves={typicalSaves}
-              hasInsights={hasInsights}
-              audience={audience}
-              intro={intro}
-              pastBrands={pastBrands}
-              theme={theme}
-              details={details}
-              rateCard={rateCard}
-              sampleRates={sampleRates}
-              nonFollowerReachPercent={nonFollowerReachPercent}
-              followerHistory={kitFollowerHistory ?? followerHistoryPoints(
-                history.months.map((m) => ({ month: m.month, followersEnd: m.followersEnd, partial: m.partial })),
-              )}
-            />
-          ) : view === "pitches" && pitches != null ? (
+          {view === "pitches" && pitches != null ? (
             <OwnerPitches initialPitches={pitches} rateCard={rateCard} />
           ) : view === "history" ? (
             <OwnerHistoryView history={history} />
