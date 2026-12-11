@@ -84,7 +84,7 @@ Delete account (Danger zone in Account settings; route `/auth/disconnect`) delet
 Install WMDS pinned to a main SHA:
 
 ```bash
-npm install github:thewhatmatters/wmds#f6a532f42d7f6764164bd5b3aa835733f75bd07a
+npm install github:thewhatmatters/wmds#8c249d48c656c7553f4006a3aeb1ee3e7579aea2
 ```
 
 `prepare` builds `dist/`. Local `npm install ../wmds` still works after `npm run build` there. `postinstall` / `predev` / `prebuild` copy Geist font files into the WMDS `dist/files` path that `styles.css` expects (otherwise Next 500s on the font URLs). Chart needs the `@visx/visx` peer. Details: [PLAN.md](./PLAN.md#stack-locked), [ARCHITECTURE.md](./ARCHITECTURE.md), WMDS [`CONSUMING.md`](https://github.com/thewhatmatters/wmds/blob/main/CONSUMING.md).
