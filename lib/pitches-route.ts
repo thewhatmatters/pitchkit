@@ -11,6 +11,8 @@ import { summarizePitches } from "./pitch-views";
 import { markOwnerBrowser } from "./pitch-owner-mark";
 
 const NO_STORE = { "Cache-Control": "no-store" };
+/** Postgres throws on a non-uuid literal; reject it here as a 400, not a 500. */
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: NO_STORE });
@@ -68,7 +70,7 @@ export async function archivePitchRoute(request: Request, now: Date = new Date()
     return json({ error: "invalid_body" }, 400);
   }
   const pitchId = (body as { pitchId?: unknown } | null)?.pitchId;
-  if (typeof pitchId !== "string" || !pitchId) return json({ error: "invalid_body" }, 400);
+  if (typeof pitchId !== "string" || !UUID_PATTERN.test(pitchId)) return json({ error: "invalid_body" }, 400);
   try {
     const pitch = await ctx.store.archivePitch(ctx.userId, pitchId, now.toISOString());
     if (!pitch) return json({ error: "not_found" }, 404);

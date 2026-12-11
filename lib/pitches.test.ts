@@ -153,6 +153,11 @@ describe("owner pitch routes", () => {
     assert.equal(store.pitches.get(other!.id)?.archived_at, null);
   });
 
+  it("archive with a non-uuid pitchId → 400, not a Postgres 500", async () => {
+    const res = await archivePitchRoute(req("/api/pitches/archive", { method: "POST", body: JSON.stringify({ pitchId: "nope" }) }));
+    assert.equal(res.status, 400);
+  });
+
   it("no SQL (no Hyperdrive) → 503 unavailable, nothing written", async () => {
     setPitchStoreForTests(null);
     const res = await createPitchRoute(req("/api/pitches", { method: "POST", body: JSON.stringify({ brand_name: "X" }) }));
