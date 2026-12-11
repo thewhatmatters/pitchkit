@@ -674,7 +674,10 @@ describe("critical page contracts", () => {
   it("Workers Builds wrangler upload generates the OpenNext worker first", () => {
     const wrangler = read("wrangler.jsonc");
     const pkg = read("package.json");
-    assert.match(wrangler, /"main": "\.open-next\/worker\.js"/);
+    assert.match(wrangler, /"main": "worker\.ts"/);
+    assert.match(read("worker.ts"), /from "\.\/\.open-next\/worker\.js"/);
+    assert.match(read("worker.ts"), /async scheduled\(/);
+    assert.match(wrangler, /"crons": \["0 \* \* \* \*"\]/);
     assert.match(wrangler, /opennextjs-cloudflare build/);
     assert.match(pkg, /opennextjs-cloudflare build && opennextjs-cloudflare deploy/);
   });
