@@ -162,4 +162,19 @@ describe("kit_profile in SQL (moved from KV)", () => {
     assert.equal((await sql.listMediaByUserId(u.id)).length, 2);
     assert.equal((await sql.readKitProfile(u.id))?.intro, "From KV");
   });
+
+  it("a one-page poll keeps older (backfilled) posts and writes a connections row", async () => {
+    setHiddenKitNamespaceForTests(mapKv());
+    const sql = createMemorySqlStore();
+    setSqlStoreForTests(sql);
+    setHasHyperdriveForTests(true);
+    const u = user();
+    const base = snapshot(u);
+    const old = { ...base.media[0]!, id: "00000000-0000-4000-8000-0000000000b0", ig_media_id: "old-1", posted_at: "2024-01-01T00:00:00.000Z" };
+    assert.equal(await writeGraphSnapshot({ ...base, media: [...base.media, old] }, "route"), true);
+    assert.equal(await writeGraphSnapshot(base, "route"), true);
+    const ids = (await sql.listMediaByUserId(u.id)).map((m) => m.ig_media_id).sort();
+    assert.deepEqual(ids, ["kp-0", "kp-1", "old-1"]);
+    assert.equal(sql.countRowsForUser(u.id).connections, 1);
+  });
 });

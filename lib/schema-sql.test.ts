@@ -21,6 +21,8 @@ describe("schema SQL one-shot apply", () => {
       "009_account_daily.sql",
       "010_account_monthly.sql",
       "011_media_history.sql",
+      "012_account_audience.sql",
+      "013_connections_from_users.sql",
     ]);
 
     const texts = Object.fromEntries(
@@ -34,7 +36,14 @@ describe("schema SQL one-shot apply", () => {
     assert.match(texts["004_weekly_counts.sql"]!, /CREATE TABLE IF NOT EXISTS weekly_counts/);
     assert.match(texts["005_media_hidden_from_kit.sql"]!, /ADD COLUMN IF NOT EXISTS hidden_from_kit_at/);
 
-    for (const text of Object.values(texts)) {
+    for (const [name, text] of Object.entries(texts)) {
+      // No seed rows. 013 copies existing users into connections (INSERT … SELECT).
+      if (name === "013_connections_from_users.sql") {
+        assert.match(text, /INSERT INTO connections[\s\S]*SELECT[\s\S]*FROM users u/);
+        assert.match(text, /ON CONFLICT DO NOTHING/);
+        assert.doesNotMatch(text, /VALUES/);
+        continue;
+      }
       assert.doesNotMatch(text, /INSERT INTO/i);
     }
   });

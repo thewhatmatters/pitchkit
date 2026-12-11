@@ -96,8 +96,8 @@ describe("merge safety: main deploys before migrations / Hyperdrive / Supabase",
       ...base,
       readKitProfile: missing,
       upsertKitProfile: async () => false,
-      upsertConnection: async () => false,
-    } as SqlStore;
+      upsertInstagramConnection: async () => false,
+    };
     setSqlStoreForTests(preMigration);
     setHasHyperdriveForTests(true);
     assert.equal(

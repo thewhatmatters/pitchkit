@@ -301,6 +301,9 @@ async function writeSqlSnapshot(
         return false;
       }
     }
+    // Best effort: a missing `connections` table (pre-db/007) must not push
+    // the kit to the KV fallback.
+    await sql.upsertInstagramConnection(snapshot.user);
     // KV payload keeps only reach_series / audience / polled_at now.
     const { intro: _intro, past_brands: _brands, theme: _theme, ...extras } =
       extrasFromSnapshot(snapshot);

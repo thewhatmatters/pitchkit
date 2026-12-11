@@ -35,6 +35,12 @@ export type SqlStore = {
   readKitProfile(userId: string): Promise<KitProfile | null>;
   /** Upsert `kit_profile`. Never throws; `false` = write failed. */
   upsertKitProfile(userId: string, profile: KitProfile): Promise<boolean>;
+  /**
+   * Instagram `connections` row from the user's Instagram columns, so every
+   * creator written through writeGraphSnapshot (legacy login, KV move,
+   * email connect) is visible to the hourly cron. Never throws.
+   */
+  upsertInstagramConnection(user: User): Promise<boolean>;
 };
 
 /**
@@ -43,6 +49,7 @@ export type SqlStore = {
  * table must be added here — `schema-sql.test.ts` fails otherwise.
  */
 export const CREATOR_TABLES = [
+  "account_audience",
   "account_monthly",
   "account_daily",
   "kit_profile",
@@ -219,10 +226,36 @@ ON CONFLICT (ig_media_id) DO UPDATE SET
   hidden_from_kit_at = media.hidden_from_kit_at
 `.trim();
 
+/**
+ * Posts gone from Instagram inside the fetched window. Older posts (from the
+ * M1 backfill, beyond the one page the Insights-load poll reads) stay.
+ */
 export const DELETE_STALE_MEDIA_SQL = `
 DELETE FROM media
 WHERE user_id = $1
   AND NOT (ig_media_id = ANY($2::text[]))
+  AND posted_at >= $3::timestamptz
+`.trim();
+
+export const UPSERT_INSTAGRAM_CONNECTION_SQL = `
+INSERT INTO connections (
+  id, user_id, platform, platform_user_id, handle,
+  token_encrypted, token_expires_at, token_refreshed_at, status, connected_at
+) VALUES ($1, $2, 'instagram', $3, $4, $5, $6, NULL, $7, $8)
+ON CONFLICT (user_id, platform) DO UPDATE SET
+  platform_user_id = EXCLUDED.platform_user_id,
+  handle = EXCLUDED.handle,
+  status = CASE
+    WHEN EXCLUDED.status = 'disconnected' THEN 'disconnected'
+    WHEN EXCLUDED.token_encrypted IS DISTINCT FROM connections.token_encrypted THEN 'ok'
+    ELSE connections.status
+  END,
+  token_refreshed_at = CASE
+    WHEN EXCLUDED.token_encrypted IS DISTINCT FROM connections.token_encrypted THEN now()
+    ELSE connections.token_refreshed_at
+  END,
+  token_encrypted = EXCLUDED.token_encrypted,
+  token_expires_at = EXCLUDED.token_expires_at
 `.trim();
 
 export const HIDE_MEDIA_SQL = `
@@ -355,7 +388,10 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
           keepIg.push(row.ig_media_id);
           await executor.query(UPSERT_MEDIA_SQL, mediaValues(row, id));
         }
-        await executor.query(DELETE_STALE_MEDIA_SQL, [userId, keepIg]);
+        const oldest = oldestPostedAt(media);
+        if (oldest) {
+          await executor.query(DELETE_STALE_MEDIA_SQL, [userId, keepIg, oldest]);
+        }
         return true;
       } catch {
         // Never throw — writeGraphSnapshot falls back to KV on false.
@@ -419,6 +455,24 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
       return kitProfileFromUnknown(row.intro, brands, row.theme);
     },
 
+    async upsertInstagramConnection(user) {
+      try {
+        await executor.query(UPSERT_INSTAGRAM_CONNECTION_SQL, [
+          crypto.randomUUID(),
+          user.id,
+          user.ig_user_id,
+          user.handle,
+          user.token_encrypted,
+          user.token_expires_at,
+          user.disconnected_at ? "disconnected" : "ok",
+          user.connected_at,
+        ]);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
     async upsertKitProfile(userId, profile) {
       try {
         const clean = kitProfileFromUnknown(profile.intro, profile.past_brands, profile.theme);
@@ -434,6 +488,14 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
       }
     },
   };
+}
+
+function oldestPostedAt(rows: readonly Media[]): string | null {
+  let oldest: string | null = null;
+  for (const row of rows) {
+    if (oldest == null || row.posted_at < oldest) oldest = row.posted_at;
+  }
+  return oldest;
 }
 
 function safeJson(raw: string): unknown {
@@ -511,8 +573,9 @@ export function createMemorySqlStore(
           hidden_from_kit_at: previous?.hidden_from_kit_at ?? row.hidden_from_kit_at ?? null,
         });
       }
+      const oldest = oldestPostedAt(rows);
       for (const row of existing) {
-        if (!keep.has(row.id)) {
+        if (!keep.has(row.id) && oldest != null && row.posted_at >= oldest) {
           media.delete(row.id);
         }
       }
@@ -586,6 +649,12 @@ export function createMemorySqlStore(
       return true;
     },
 
+    async upsertInstagramConnection(user) {
+      const rows = (other.get("connections") ?? []).filter((id) => id !== user.id);
+      other.set("connections", [...rows, user.id]);
+      return true;
+    },
+
     countRowsForUser(userId) {
       const count = (table: CreatorTable) =>
         (other.get(table) ?? []).filter((id) => id === userId).length;
@@ -594,6 +663,7 @@ export function createMemorySqlStore(
         media: [...media.values()].filter((row) => row.user_id === userId).length,
         kit_profile: kitProfiles.has(userId) ? 1 : 0,
         connections: count("connections"),
+        account_audience: count("account_audience"),
         account_daily: count("account_daily"),
         account_monthly: count("account_monthly"),
       };
