@@ -71,13 +71,13 @@ afterEach(() => {
   setHiddenKitNamespaceForTests(undefined);
 });
 
-describe("rate model (draft, pending sign-off)", () => {
-  it("is one versioned draft table", () => {
+describe("rate model (signed off 2026-12-11)", () => {
+  it("is one versioned, signed-off table", () => {
     assert.equal(RATE_MODEL_VERSION, "draft-2026-12-10");
-    assert.equal(RATE_MODEL_PENDING_SIGNOFF, true);
+    assert.equal(RATE_MODEL_PENDING_SIGNOFF, false);
     assert.deepEqual([CPM_BANDS.reel.low, CPM_BANDS.reel.mid, CPM_BANDS.reel.high], [15, 22, 56]);
     const source = readFileSync(join(process.cwd(), "lib/rate-model.ts"), "utf8");
-    assert.match(source, /PENDING RANDY'S SIGN-OFF/);
+    assert.match(source, /SIGNED OFF by Randy 2026-12-11/);
   });
 
   it("median reach ÷ 1,000 × CPM, low at Low, top at Mid moved by Engagement rate", () => {

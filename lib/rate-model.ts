@@ -2,12 +2,11 @@
  * Suggested rates (V1-PLAN-2026-12 §7). ONE config file for the model.
  *
  * ┌──────────────────────────────────────────────────────────────────────────┐
- * │ DRAFT — PENDING RANDY'S SIGN-OFF (§10 question 3).                       │
+ * │ SIGNED OFF by Randy 2026-12-11, as drafted (§10 question 3).             │
  * │ Numbers come from Researcher's CPM table, 2026-12-10:                    │
  * │ ~/.orca/bots/researcher/files/pitchkit-cpm-table-2026-12-10.md           │
- * │ Open for sign-off: Reel mid $22 (Kolect accepted fees) vs anchoring to   │
- * │ asking rates (Aspire); perpetual +60% (Aspire micro) vs §7's "up to      │
- * │ +50%"; whitelisting 25%/month; whether the engagement adjustment ships.  │
+ * │ Approved as is: Reel mid $22 (Kolect accepted fees), perpetual +60%      │
+ * │ (Aspire micro), whitelisting 25%/month, engagement adjustment ships.     │
  * │ Change a number → bump RATE_MODEL_VERSION (old cards keep theirs).       │
  * └──────────────────────────────────────────────────────────────────────────┘
  *
@@ -19,7 +18,7 @@ import { engagementRate, median } from "./engagement";
 import type { Media } from "./schema";
 
 export const RATE_MODEL_VERSION = "draft-2026-12-10";
-export const RATE_MODEL_PENDING_SIGNOFF = true;
+export const RATE_MODEL_PENDING_SIGNOFF = false;
 
 export const RATE_DELIVERABLES = ["reel", "feed", "carousel", "story"] as const;
 export type RateDeliverable = (typeof RATE_DELIVERABLES)[number];
