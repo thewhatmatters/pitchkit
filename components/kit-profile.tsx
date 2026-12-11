@@ -46,9 +46,9 @@ import { formatPostedAt } from "@/lib/posted-at";
 import { publicObjectUrl } from "@/lib/r2";
 import type { Media, User } from "@/lib/schema";
 
-/** Each kit theme's rates card: Paper flips to the inverse (dark) pair, Studio is the amber field, Report keeps the page and takes the red rule. */
-const RATES_TONE: Record<PitchKitTheme, "field" | "default"> = {
-  paper: "default",
+/** Each kit theme's rates card: Paper's inverse is the warm-ink dark card, Studio's field is amber, Report keeps the page and takes the red rule. */
+const RATES_TONE: Record<PitchKitTheme, "inverse" | "field" | "default"> = {
+  paper: "inverse",
   studio: "field",
   report: "default",
 };
@@ -241,8 +241,6 @@ function RatesCard({
       </Card.Footer>
     </Card>
   );
-  // Paper: the card flips to WMDS dark (soft's inverse tone is the navy brand surface, not ink).
-  if (theme === "paper") return <div data-theme="dark">{card}</div>;
   // Report: the one red rule over the card (WMDS CONSUMING → Kit themes, `border-brand`).
   return theme === "report" ? <div className="border-t-[3px] border-brand">{card}</div> : card;
 }
@@ -277,7 +275,7 @@ function PitchNote({ pitch, first }: { pitch: KitPitch; first: string }) {
 function Sentence(props: Parameters<typeof kitSentence>[0]) {
   return (
     <p
-      className="type-display-3 sm:type-display-2 text-pretty text-muted [--font-display-weight:400] in-data-[theme=soft]:[--font-display:var(--font-serif)]"
+      className="type-display-3 sm:type-display-2 text-pretty text-muted [--font-display-weight:400]"
       data-pitch-section="Reach"
     >
       {kitSentence(props).map((part, index) =>

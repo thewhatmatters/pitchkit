@@ -79,9 +79,9 @@ export const PITCHKIT_THEME_LABELS: Record<PitchKitTheme, string> = {
   report: "Report",
 };
 
-/** WMDS kit theme painted as `data-theme` (CONSUMING → Kit themes). Paper is WMDS `soft`. */
-export const PITCHKIT_WMDS_THEME: Record<PitchKitTheme, "soft" | "studio" | "report"> = {
-  paper: "soft",
+/** WMDS kit theme painted as `data-theme` (CONSUMING → Kit themes). */
+export const PITCHKIT_WMDS_THEME: Record<PitchKitTheme, "paper" | "studio" | "report"> = {
+  paper: "paper",
   studio: "studio",
   report: "report",
 };
