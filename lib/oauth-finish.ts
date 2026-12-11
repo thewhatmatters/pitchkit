@@ -215,6 +215,7 @@ export async function finishLiveOAuth(input: {
       account,
       existingUser: existing?.user,
       store: accountStore,
+      incomingIgUserId: igUserId,
     });
     if (!target.ok) {
       return redirectWithCookies(request, oauthLandingPath(target.error), failCookies);

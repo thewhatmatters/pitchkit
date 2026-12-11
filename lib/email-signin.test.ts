@@ -274,6 +274,24 @@ describe("Instagram as a connection (state bound to the account)", () => {
     assert.equal((await resolveSession(token, "route"))?.handle, "creator.one");
   });
 
+  it("refuses connecting a second, different Instagram to the same account", async () => {
+    mock.method(globalThis, "fetch", graphFetch());
+    const token = await signInByCode();
+    const account = (await resolveAccountSession(token, "route"))!;
+    accounts.accounts.get(account.userId)!.igUserId = "other-ig";
+    accounts.accounts.get(account.userId)!.handle = "alice";
+    await bindOAuthState("st-3", account.userId);
+    const response = await finishLiveOAuth({
+      request: oauthFinish("st-3", token),
+      code: "ok",
+      state: "st-3",
+      secrets: secrets(),
+      bindToAccount: true,
+    });
+    assert.equal(response.headers.get("location"), "http://localhost/?error=oauth_account");
+    assert.equal(await readGraphSnapshotByHandle("creator.one", "route"), null);
+  });
+
   it("refuses a state bound to another account, or a missing state", async () => {
     mock.method(globalThis, "fetch", graphFetch());
     const token = await signInByCode();

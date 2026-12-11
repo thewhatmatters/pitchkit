@@ -24,7 +24,7 @@ export const OAUTH_POLL_FAIL =
   "We could not load Instagram Insights. Try Continue with Instagram again.";
 
 export const OAUTH_ACCOUNT_FAIL =
-  "That Instagram account is already connected to another Pitchkit account.";
+  "That Instagram account can’t be connected here. It is already on another Pitchkit account, or this account already has a different Instagram.";
 
 export const EMAIL_OFF_FAIL = "Email sign-in is not available yet.";
 export const EMAIL_INVALID_FAIL = "Enter a valid email address.";

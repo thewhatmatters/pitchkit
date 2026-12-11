@@ -64,13 +64,21 @@ export type ConnectTarget =
  * - On a pre-M1 Instagram-login row with no email → adopt it (email moves
  *   onto that row, the empty fresh row goes), so the kit URL and history stay.
  * - On another email account → refuse.
+ * - This account already has a different Instagram → refuse.
  */
 export async function resolveConnectTarget(input: {
   account: Account;
   existingUser: Pick<User, "id"> | null | undefined;
   store: AccountStore;
+  /** Instagram user id coming back from this OAuth. */
+  incomingIgUserId: string;
 }): Promise<ConnectTarget> {
   const { account, existingUser, store } = input;
+  // One Instagram per account: a different one would swap the frozen kit URL
+  // and mix two accounts' history under one user id. Refuse.
+  if (account.igUserId && account.igUserId !== input.incomingIgUserId) {
+    return { ok: false, error: "oauth_account" };
+  }
   if (!existingUser || existingUser.id === account.id) {
     return { ok: true, userId: account.id };
   }
