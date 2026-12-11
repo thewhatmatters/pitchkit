@@ -239,7 +239,7 @@ export function PublicPastBrands({ brands }: PublicPastBrandsProps) {
   }
 
   return (
-    <section className={PATTERN_POSTS_SECTION_CLASS}>
+    <section className={PATTERN_POSTS_SECTION_CLASS} data-pitch-section="Brands">
       <div className={PATTERN_POSTS_HEADER_CLASS}>
         <h2 className={cardTitleClasses}>Past brands</h2>
       </div>

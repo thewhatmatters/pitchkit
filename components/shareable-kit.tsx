@@ -159,6 +159,7 @@ function PublicReachCard({
       shape="rounded"
       bodyTerminal
       className={PATTERN_PUBLIC_REACH_CARD_CLASS}
+      data-pitch-section="Reach"
       data-chart-slot={showChart ? "reach" : "empty"}
     >
       <Card.Header
@@ -224,6 +225,7 @@ function PublicCountries({
       shape="rounded"
       bodyTerminal
       className={PATTERN_PUBLIC_COUNTRIES_CARD_CLASS}
+      data-pitch-section="Audience"
     >
       <Card.Header
         start={
@@ -292,6 +294,7 @@ export function ShareableKit({
         role="group"
         aria-label="Instagram performance summary"
         className={PATTERN_STATS_BAND_CLASS}
+        data-pitch-section="Stats"
       >
         <Stat
           className={PATTERN_PUBLIC_STAT_CLASS}
@@ -326,7 +329,7 @@ export function ShareableKit({
         <PublicCountries countries={countries} />
       </div>
 
-      <section className={PATTERN_POSTS_SECTION_CLASS}>
+      <section className={PATTERN_POSTS_SECTION_CLASS} data-pitch-section="Posts">
         <div className={PATTERN_POSTS_HEADER_CLASS}>
           <div>
             <h2 className={cardTitleClasses}>Selected posts</h2>
@@ -374,7 +377,7 @@ export function ShareableKit({
       </section>
 
       {contactDetail ? (
-        <section className={PATTERN_POSTS_SECTION_CLASS}>
+        <section className={PATTERN_POSTS_SECTION_CLASS} data-pitch-section="Contact">
           <div className={PATTERN_POSTS_HEADER_CLASS}>
             <div>
               <h2 className={cardTitleClasses}>Contact</h2>

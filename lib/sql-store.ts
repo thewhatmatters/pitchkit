@@ -49,6 +49,8 @@ export type SqlStore = {
  * table must be added here — `schema-sql.test.ts` fails otherwise.
  */
 export const CREATOR_TABLES = [
+  "pitch_views",
+  "pitches",
   "account_audience",
   "account_monthly",
   "account_daily",
@@ -672,6 +674,8 @@ export function createMemorySqlStore(
         account_audience: count("account_audience"),
         account_daily: count("account_daily"),
         account_monthly: count("account_monthly"),
+        pitches: count("pitches"),
+        pitch_views: count("pitch_views"),
       };
     },
 

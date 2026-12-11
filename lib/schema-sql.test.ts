@@ -24,6 +24,8 @@ describe("schema SQL one-shot apply", () => {
       "012_account_audience.sql",
       "013_connections_from_users.sql",
       "014_drop_detections.sql",
+      "015_pitches.sql",
+      "016_pitch_views.sql",
     ]);
 
     const texts = Object.fromEntries(
@@ -106,5 +108,23 @@ describe("schema SQL one-shot apply", () => {
     assert.match(monthly, /PRIMARY KEY \(user_id, month\)/);
     const daily = readFileSync(join(DB_DIR, "009_account_daily.sql"), "utf8");
     assert.match(daily, /PRIMARY KEY \(user_id, day\)/);
+  });
+
+  it("pitches: unique slug, archived_at; pitch_views cascade from pitches and never store a raw IP", () => {
+    const pitches = readFileSync(join(DB_DIR, "015_pitches.sql"), "utf8");
+    for (const column of ["brand_name", "slug", "note", "valid_until", "created_at", "archived_at"]) {
+      assert.match(pitches, new RegExp(`\\n  ${column} `));
+    }
+    assert.match(pitches, /slug text NOT NULL UNIQUE/);
+    const views = readFileSync(join(DB_DIR, "016_pitch_views.sql"), "utf8");
+    assert.match(views, /pitch_id uuid NOT NULL REFERENCES pitches \(id\) ON DELETE CASCADE/);
+    for (const column of [
+      "started_at", "last_seen_at", "dwell_ms", "sections", "country", "device",
+      "referrer_host", "visitor_hash", "counted", "filtered_reason",
+    ]) {
+      assert.match(views, new RegExp(`\\n  ${column} `));
+    }
+    assert.doesNotMatch(views.replace(/--.*$/gm, ""), /\bip\b|ip_address/i);
+    assert.ok(CREATOR_TABLES.indexOf("pitch_views") < CREATOR_TABLES.indexOf("pitches"), "views deleted before pitches");
   });
 });
