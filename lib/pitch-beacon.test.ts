@@ -1,0 +1,189 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { beforeEach, describe, it } from "node:test";
+import {
+  dailySalt,
+  detectBot,
+  deviceFromUa,
+  handleBeacon,
+  parseBeaconBody,
+  recordBeacon,
+  visitorHash,
+} from "./pitch-beacon";
+import { summarizePitches } from "./pitch-views";
+import { createMemoryPitchStore, type MemoryPitchStore, type Pitch } from "./pitches";
+import { SESSION_COOKIE } from "./session";
+
+const SECRET = "test-only-token-key";
+const CHROME_MAC =
+  "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const IPHONE =
+  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
+const T0 = new Date("2026-12-08T14:02:00.000Z");
+
+function at(base: Date, ms: number): Date {
+  return new Date(base.getTime() + ms);
+}
+
+function beacon(
+  body: object,
+  opts: { ua?: string; ip?: string; cookie?: string; origin?: string; country?: string } = {},
+): Request {
+  const headers = new Headers({
+    "user-agent": opts.ua ?? CHROME_MAC,
+    "cf-connecting-ip": opts.ip ?? "203.0.113.7",
+    "cf-ipcountry": opts.country ?? "US",
+    "content-type": "text/plain",
+    origin: opts.origin ?? "https://pitchkit.app",
+    "sec-fetch-site": opts.origin && opts.origin !== "https://pitchkit.app" ? "cross-site" : "same-origin",
+  });
+  if (opts.cookie) headers.set("cookie", opts.cookie);
+  return new Request("https://pitchkit.app/api/v/glossier-7fk2q", { method: "POST", headers, body: JSON.stringify(body) });
+}
+
+const open = { event: "open", visible_ms: 3200, sections: [], referrer: "https://mail.google.com/mail/u/0/" };
+
+describe("bot filter and device", () => {
+  it("flags link previews, email scanners, crawlers, headless, HTTP clients, empty UA", () => {
+    for (const ua of [
+      "Slackbot-LinkExpanding 1.0 (+https://api.slack.com/robots)",
+      "WhatsApp/2.23.20.0",
+      "facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)",
+      "Mozilla/5.0 (compatible; Discordbot/2.0; +https://discordapp.com)",
+      "LinkedInBot/1.0 (compatible; Mozilla/5.0; Apache-HttpClient +http://www.linkedin.com)",
+      "Twitterbot/1.0",
+      "TelegramBot (like TwitterBot)",
+      "Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)",
+      "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/120.0.0.0 Safari/537.36",
+      "curl/8.4.0",
+      "python-requests/2.31.0",
+      "Mozilla/4.0 (compatible; ms-office; MSOffice 16)",
+      "Proofpoint URL Defense",
+      "Mimecast Safe Links",
+      "",
+    ]) {
+      assert.ok(detectBot(ua), `bot: ${ua}`);
+    }
+    assert.equal(detectBot(CHROME_MAC), null);
+    assert.equal(detectBot(IPHONE), null);
+    assert.equal(detectBot("Mozilla/5.0 (Linux; Android 9; CUBOT X19) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36"), null);
+    assert.equal(detectBot("Slackbot 1.0"), "bot:slack");
+  });
+
+  it("device type", () => {
+    assert.equal(deviceFromUa(CHROME_MAC), "desktop");
+    assert.equal(deviceFromUa(IPHONE), "mobile");
+    assert.equal(deviceFromUa("Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X)"), "tablet");
+  });
+});
+
+describe("visitor hash", () => {
+  it("changes with the day and with the pitch; never contains the IP", async () => {
+    const day1 = await dailySalt(SECRET, T0);
+    const day2 = await dailySalt(SECRET, at(T0, 86_400_000));
+    assert.notEqual(day1, day2);
+    const a = await visitorHash("203.0.113.7", CHROME_MAC, "p1", day1);
+    assert.equal(a, await visitorHash("203.0.113.7", CHROME_MAC, "p1", day1));
+    assert.notEqual(a, await visitorHash("203.0.113.7", CHROME_MAC, "p2", day1));
+    assert.notEqual(a, await visitorHash("203.0.113.7", CHROME_MAC, "p1", day2));
+    assert.match(a, /^[0-9a-f]{64}$/);
+  });
+
+  it("body: known sections only; referrer host, not our own host", () => {
+    const parsed = parseBeaconBody(
+      JSON.stringify({ event: "heartbeat", visible_ms: 15000, sections: ["Audience", "Audience", "<script>"], referrer: "https://pitchkit.app/x" }),
+      "pitchkit.app",
+    );
+    assert.deepEqual(parsed, { event: "heartbeat", visible_ms: 15000, sections: ["Audience"], referrer_host: null });
+    assert.equal(parseBeaconBody("{", "pitchkit.app"), null);
+    assert.equal(parseBeaconBody(JSON.stringify({ event: "x" }), "pitchkit.app"), null);
+  });
+});
+
+describe("POST /api/v/[slug]", () => {
+  let store: MemoryPitchStore;
+  let pitch: Pitch;
+  const deps = () => ({ store, secret: SECRET });
+
+  beforeEach(async () => {
+    store = createMemoryPitchStore();
+    pitch = (await store.insertPitch("u1", { brand_name: "Glossier", note: null, valid_until: null }, "glossier-7fk2q", T0.toISOString()))!;
+  });
+
+  it("counts an open after 3s, merges heartbeats within 30 minutes, adds dwell + sections", async () => {
+    assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, deps()), "counted");
+    assert.equal(
+      await recordBeacon(beacon({ event: "heartbeat", visible_ms: 15000, sections: ["Audience"] }), pitch.slug, at(T0, 15_000), deps()),
+      "merged",
+    );
+    assert.equal(
+      await recordBeacon(beacon({ event: "leave", visible_ms: 4000, sections: ["Rates"] }), pitch.slug, at(T0, 19_000), deps()),
+      "merged",
+    );
+    const rows = [...store.views.values()];
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]!.dwell_ms, 3200 + 15000 + 4000);
+    assert.deepEqual(rows[0]!.sections, ["Audience", "Rates"]);
+    assert.equal(rows[0]!.country, "US");
+    assert.equal(rows[0]!.device, "desktop");
+    assert.equal(rows[0]!.referrer_host, "mail.google.com");
+    assert.equal(rows[0]!.counted, true);
+    assert.doesNotMatch(JSON.stringify(rows), /203\.0\.113\.7/, "no raw IP stored");
+  });
+
+  it("same visitor after 30 minutes idle is a new visit; a different visitor is a new visit", async () => {
+    await recordBeacon(beacon(open), pitch.slug, T0, deps());
+    assert.equal(await recordBeacon(beacon(open), pitch.slug, at(T0, 31 * 60_000), deps()), "counted");
+    assert.equal(await recordBeacon(beacon(open, { ip: "198.51.100.9", ua: IPHONE }), pitch.slug, at(T0, 32 * 60_000), deps()), "counted");
+    assert.equal([...store.views.values()].filter((v) => v.counted).length, 3);
+  });
+
+  it("under 3s visible is not a visit", async () => {
+    assert.equal(await recordBeacon(beacon({ ...open, visible_ms: 1500 }), pitch.slug, T0, deps()), "too_soon");
+    assert.equal(store.views.size, 0);
+  });
+
+  it("bots are stored with filtered_reason and counted = false", async () => {
+    assert.equal(await recordBeacon(beacon(open, { ua: "Slackbot 1.0 (+https://api.slack.com/robots)" }), pitch.slug, T0, deps()), "filtered");
+    const [row] = [...store.views.values()];
+    assert.equal(row!.counted, false);
+    assert.equal(row!.filtered_reason, "bot:slack");
+    const [summary] = summarizePitches("maya.eats", [pitch], [...store.views.values()], T0);
+    assert.equal(summary!.opens, 0, "never shown as a view");
+  });
+
+  it("owner session cookie: nothing stored", async () => {
+    assert.equal(await recordBeacon(beacon(open, { cookie: `${SESSION_COOKIE}=abc` }), pitch.slug, T0, deps()), "owner");
+    assert.equal(store.views.size, 0);
+  });
+
+  it("archived, unknown, no SQL, no TOKEN_KEY, cross-site: untracked", async () => {
+    assert.equal(await recordBeacon(beacon(open), "glossier-zzzzz", T0, deps()), "untracked");
+    assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, { store: null, secret: SECRET }), "untracked");
+    assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, { store, secret: null }), "untracked");
+    assert.equal(await recordBeacon(beacon(open, { origin: "https://evil.example" }), pitch.slug, T0, deps()), "cross_site");
+    await store.archivePitch("u1", pitch.id, T0.toISOString());
+    assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, deps()), "untracked");
+    assert.equal(store.views.size, 0);
+  });
+
+  it("the route answers 204 with no cookie and no body", async () => {
+    const res = await handleBeacon(beacon(open), pitch.slug);
+    assert.equal(res.status, 204);
+    assert.equal(res.headers.get("set-cookie"), null);
+    assert.equal(await res.text(), "");
+  });
+});
+
+describe("beacon client contract", () => {
+  const client = readFileSync(join(process.cwd(), "components/pitch-beacon.tsx"), "utf8");
+  it("3s visible, 15s heartbeat, sections at 50% for 1s, sendBeacon on leave; no storage or cookies", () => {
+    assert.match(client, /OPEN_AFTER_MS = 3000/);
+    assert.match(client, /HEARTBEAT_MS = 15000/);
+    assert.match(client, /SECTION_DWELL_MS = 1000/);
+    assert.match(client, /intersectionRatio >= 0\.5/);
+    assert.match(client, /navigator\.sendBeacon/);
+    assert.doesNotMatch(client, /localStorage|sessionStorage|document\.cookie/);
+  });
+});

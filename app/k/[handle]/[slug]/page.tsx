@@ -10,6 +10,7 @@ import {
   PATTERN_TOPBAR_CLASS,
 } from "@/components/pattern-tokens";
 import { PitchBand, PitchViewsNote } from "@/components/pitch-band";
+import { PitchBeacon } from "@/components/pitch-beacon";
 import { ShareableKit } from "@/components/shareable-kit";
 import { SupportFooter } from "@/components/support-footer";
 import { kitPath } from "@/lib/kit";
@@ -91,6 +92,8 @@ export default async function PitchPage({ params }: PitchPageProps) {
         </div>
       </div>
       <SupportFooter />
+      {/* Tracked only on a live pitch, never for a signed-in Pitchkit user (owner views are not counted). */}
+      {pitch && session == null ? <PitchBeacon slug={pitch.slug} /> : null}
     </main>
   );
 }
