@@ -134,6 +134,8 @@ export type PitchStore = {
   findRecentVisit(pitchId: string, visitorHash: string, since: string): Promise<PitchViewRow | null>;
   insertView(row: NewPitchView): Promise<PitchViewRow>;
   updateView(id: string, patch: { last_seen_at: string; dwell_ms: number; sections: string[] }): Promise<void>;
+  /** Rows (counted or filtered) for this pitch started at or after `since`. */
+  countViewsSince(pitchId: string, since: string): Promise<number>;
   /** Every view row for the owner's pitches, newest first. */
   viewsForUser(userId: string): Promise<PitchViewRow[]>;
 };
@@ -169,6 +171,7 @@ RETURNING ${VIEW_COLUMNS}
 export const UPDATE_VIEW_SQL = `
 UPDATE pitch_views SET last_seen_at = $2::timestamptz, dwell_ms = $3, sections = $4::jsonb WHERE id = $1
 `.trim();
+export const COUNT_VIEWS_SINCE_SQL = `SELECT count(*)::int AS n FROM pitch_views WHERE pitch_id = $1 AND started_at >= $2::timestamptz`;
 export const VIEWS_FOR_USER_SQL = `SELECT ${VIEW_COLUMNS} FROM pitch_views WHERE user_id = $1 ORDER BY started_at DESC`;
 
 function iso(value: unknown): string | null {
@@ -261,6 +264,10 @@ export function createSqlPitchStore(sql: SqlExecutor): PitchStore {
     async updateView(id, patch) {
       await sql.query(UPDATE_VIEW_SQL, [id, patch.last_seen_at, patch.dwell_ms, JSON.stringify(patch.sections)]);
     },
+    async countViewsSince(pitchId, since) {
+      const rows = await sql.query(COUNT_VIEWS_SINCE_SQL, [pitchId, since]);
+      return Number(rows[0]?.n ?? 0) || 0;
+    },
     async viewsForUser(userId) {
       return (await sql.query(VIEWS_FOR_USER_SQL, [userId])).map(mapView);
     },
@@ -313,6 +320,9 @@ export function createMemoryPitchStore(): MemoryPitchStore {
     async updateView(id, patch) {
       const row = views.get(id);
       if (row) Object.assign(row, { ...patch, sections: [...patch.sections] });
+    },
+    async countViewsSince(pitchId, since) {
+      return [...views.values()].filter((v) => v.pitch_id === pitchId && v.started_at >= since).length;
     },
     async viewsForUser(userId) {
       return [...views.values()]

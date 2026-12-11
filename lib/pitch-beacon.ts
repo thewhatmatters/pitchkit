@@ -19,10 +19,17 @@
 import { readSecrets } from "./env";
 import { isPitchSection, PITCH_SECTIONS } from "./pitch-views";
 import { isPitchSlug, resolvePitchStore, type PitchStore, type PitchViewRow } from "./pitches";
-import { isCrossSiteRequest } from "./request-guard";
+import { takeRateToken, type RateRule } from "./rate-limit";
 import { SESSION_COOKIE, readRequestCookie } from "./session";
 
 export const OPEN_AFTER_MS = 3000;
+/** Abuse brakes (KV fixed windows; no KV → nothing is recorded). */
+export const BEACON_PER_IP: RateRule = { name: "pv-ip", limit: 300, windowSeconds: 10 * 60 };
+export const BEACON_PER_PITCH: RateRule = { name: "pv-pitch", limit: 2000, windowSeconds: 60 * 60 };
+export const BEACON_PER_VISITOR: RateRule = { name: "pv-visitor", limit: 60, windowSeconds: 10 * 60 };
+export const NEW_VISITS_PER_IP_PITCH: RateRule = { name: "pv-new", limit: 10, windowSeconds: 24 * 60 * 60 };
+/** Hard ceiling on stored rows (counted or filtered) per pitch per UTC day. */
+export const MAX_VIEWS_PER_PITCH_PER_DAY = 300;
 export const VISIT_MERGE_MS = 30 * 60 * 1000;
 /** Upper bound on visible time one beacon can add (heartbeat is every 15s). */
 export const MAX_DWELL_DELTA_MS = 60 * 1000;
@@ -150,7 +157,34 @@ export type BeaconOutcome =
   | "too_soon"
   | "untracked"
   | "invalid"
+  | "rate_limited"
+  | "capped"
   | "cross_site";
+
+/**
+ * Same-site proof. Browsers send `Sec-Fetch-Site` and/or `Origin` on every
+ * fetch/sendBeacon POST; a bare curl sends neither. Referer is the fallback.
+ * Missing all three → reject (fail closed).
+ */
+export function isSameSiteBeacon(request: Request): boolean {
+  const ours = new URL(request.url).origin;
+  const site = request.headers.get("sec-fetch-site");
+  if (site != null) return site === "same-origin";
+  for (const header of ["origin", "referer"]) {
+    const value = request.headers.get(header);
+    if (value == null || value === "null") continue;
+    try {
+      return new URL(value).origin === ours;
+    } catch {
+      return false;
+    }
+  }
+  return false;
+}
+
+export type RateTaker = (rule: RateRule, subject: string, now: Date) => Promise<boolean>;
+
+const kvRate: RateTaker = (rule, subject, now) => takeRateToken(rule, subject, now, "route");
 
 const NO_CONTENT_HEADERS = { "Cache-Control": "no-store" };
 
@@ -163,9 +197,9 @@ export async function recordBeacon(
   request: Request,
   slug: string,
   now: Date = new Date(),
-  deps: { store?: PitchStore | null; secret?: string | null } = {},
+  deps: { store?: PitchStore | null; secret?: string | null; rate?: RateTaker } = {},
 ): Promise<BeaconOutcome> {
-  if (isCrossSiteRequest(request)) return "cross_site";
+  if (!isSameSiteBeacon(request)) return "cross_site";
   if (!isPitchSlug(slug)) return "invalid";
   // Creator's own views: any Pitchkit session cookie → not counted, not stored.
   if (readRequestCookie(request, SESSION_COOKIE)) return "owner";
@@ -184,15 +218,20 @@ export async function recordBeacon(
   const secret = deps.secret !== undefined ? deps.secret : (await readSecrets("route")).TOKEN_KEY;
   if (!secret) return "untracked";
 
+  const rate = deps.rate ?? kvRate;
+  const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-real-ip") ?? "unknown";
   try {
+    // Before any SQL: one IP cannot hammer slug lookups.
+    if (!(await rate(BEACON_PER_IP, `ip:${ip}`, now))) return "rate_limited";
     const pitch = await store.findBySlug(slug);
     if (!pitch || pitch.archived_at) return "untracked";
+    if (!(await rate(BEACON_PER_PITCH, `pitch:${pitch.id}`, now))) return "rate_limited";
 
     const ua = request.headers.get("user-agent") ?? "";
-    const ip = request.headers.get("cf-connecting-ip") ?? request.headers.get("x-real-ip") ?? "unknown";
     const hash = await visitorHash(ip, ua, pitch.id, await dailySalt(secret, now));
     const at = now.toISOString();
     const delta = Math.min(body.visible_ms, MAX_DWELL_DELTA_MS);
+    if (!(await rate(BEACON_PER_VISITOR, `visitor:${hash}`, now))) return "rate_limited";
 
     const existing: PitchViewRow | null = await store.findRecentVisit(
       pitch.id,
@@ -210,6 +249,11 @@ export async function recordBeacon(
 
     // A new visit needs 3s visible in this beacon (the page only sends `open` after that).
     if (body.visible_ms < OPEN_AFTER_MS) return "too_soon";
+    // New visits: at most a few per IP per pitch per day (a new UA string is not a new person),
+    // and a hard row ceiling per pitch per day.
+    if (!(await rate(NEW_VISITS_PER_IP_PITCH, `new:${ip}:${pitch.id}`, now))) return "rate_limited";
+    const dayStart = `${now.toISOString().slice(0, 10)}T00:00:00.000Z`;
+    if ((await store.countViewsSince(pitch.id, dayStart)) >= MAX_VIEWS_PER_PITCH_PER_DAY) return "capped";
     const bot = detectBot(ua);
     await store.insertView({
       pitch_id: pitch.id,

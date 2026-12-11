@@ -28,8 +28,15 @@ function at(base: Date, ms: number): Date {
 
 function beacon(
   body: object,
-  opts: { ua?: string; ip?: string; cookie?: string; origin?: string; country?: string } = {},
+  opts: { ua?: string; ip?: string; cookie?: string; origin?: string; country?: string; bare?: boolean } = {},
 ): Request {
+  if (opts.bare) {
+    return new Request("https://pitchkit.app/api/v/glossier-7fk2q", {
+      method: "POST",
+      headers: { "user-agent": opts.ua ?? CHROME_MAC, "cf-connecting-ip": opts.ip ?? "203.0.113.7" },
+      body: JSON.stringify(body),
+    });
+  }
   const headers = new Headers({
     "user-agent": opts.ua ?? CHROME_MAC,
     "cf-connecting-ip": opts.ip ?? "203.0.113.7",
@@ -104,7 +111,8 @@ describe("visitor hash", () => {
 describe("POST /api/v/[slug]", () => {
   let store: MemoryPitchStore;
   let pitch: Pitch;
-  const deps = () => ({ store, secret: SECRET });
+  const allow = async () => true;
+  const deps = () => ({ store, secret: SECRET, rate: allow });
 
   beforeEach(async () => {
     store = createMemoryPitchStore();
@@ -160,12 +168,52 @@ describe("POST /api/v/[slug]", () => {
 
   it("archived, unknown, no SQL, no TOKEN_KEY, cross-site: untracked", async () => {
     assert.equal(await recordBeacon(beacon(open), "glossier-zzzzz", T0, deps()), "untracked");
-    assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, { store: null, secret: SECRET }), "untracked");
-    assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, { store, secret: null }), "untracked");
+    assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, { store: null, secret: SECRET, rate: allow }), "untracked");
+    assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, { store, secret: null, rate: allow }), "untracked");
     assert.equal(await recordBeacon(beacon(open, { origin: "https://evil.example" }), pitch.slug, T0, deps()), "cross_site");
     await store.archivePitch("u1", pitch.id, T0.toISOString());
     assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, deps()), "untracked");
     assert.equal(store.views.size, 0);
+  });
+
+  it("abuse: no Origin/Sec-Fetch-Site/Referer is rejected; Referer of our origin is enough", async () => {
+    assert.equal(await recordBeacon(beacon(open, { bare: true }), pitch.slug, T0, deps()), "cross_site");
+    const withReferer = new Request("https://pitchkit.app/api/v/glossier-7fk2q", {
+      method: "POST",
+      headers: { "user-agent": CHROME_MAC, referer: "https://pitchkit.app/k/m/glossier-7fk2q" },
+      body: JSON.stringify(open),
+    });
+    assert.equal(await recordBeacon(withReferer, pitch.slug, T0, deps()), "counted");
+  });
+
+  it("abuse: rotating user agents from one IP add at most 10 new visits per pitch per day", async () => {
+    const counts = new Map<string, number>();
+    const rate = async (rule: { name: string; limit: number }, subject: string) => {
+      const key = `${rule.name}:${subject}`;
+      const n = counts.get(key) ?? 0;
+      if (n >= rule.limit) return false;
+      counts.set(key, n + 1);
+      return true;
+    };
+    const outcomes = [];
+    for (let i = 0; i < 25; i++) {
+      outcomes.push(await recordBeacon(beacon(open, { ua: `${CHROME_MAC} x${i}` }), pitch.slug, T0, { store, secret: SECRET, rate }));
+    }
+    assert.equal(outcomes.filter((o) => o === "counted").length, 10);
+    assert.equal(outcomes.filter((o) => o === "rate_limited").length, 15);
+    assert.equal(store.views.size, 10);
+  });
+
+  it("abuse: a refused rate token stores nothing; rows per pitch per day are capped", async () => {
+    assert.equal(await recordBeacon(beacon(open), pitch.slug, T0, { store, secret: SECRET, rate: async () => false }), "rate_limited");
+    assert.equal(store.views.size, 0);
+    for (let i = 0; i < 300; i++) {
+      await store.insertView({
+        pitch_id: pitch.id, user_id: "u1", started_at: T0.toISOString(), last_seen_at: T0.toISOString(), dwell_ms: 0,
+        sections: [], country: null, device: null, referrer_host: null, visitor_hash: `h${i}`, counted: false, filtered_reason: "bot:x",
+      });
+    }
+    assert.equal(await recordBeacon(beacon(open, { ip: "198.51.100.1" }), pitch.slug, at(T0, 60_000), deps()), "capped");
   });
 
   it("the route answers 204 with no cookie and no body", async () => {
