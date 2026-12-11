@@ -305,6 +305,13 @@ export const CREATOR_INSIGHTS_PAGE_CLASS = PATTERN_PAGE_CLASS;
 export const KIT_PAGE_CLASS =
   "grid-page content-start [--grid-column-gap:8px] [--grid-max:1140px] pt-8 pb-28 lg:pt-12 lg:pb-16";
 
+/** Kit Numbers stat grid by figure count (shared by `KitProfileLayout` and the connect skeleton). */
+export const KIT_STAT_GRID_CLASS: Record<1 | 2 | 3, string> = {
+  1: "grid-cols-1 md:grid-cols-3",
+  2: "grid-cols-2",
+  3: "grid-cols-2 md:grid-cols-3",
+};
+
 /** Full-bleed themed ground around the kit grid (carries `data-theme`). */
 export const KIT_THEME_GROUND_CLASS = "min-h-screen bg-body text-fg";
 

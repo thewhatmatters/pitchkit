@@ -42,6 +42,10 @@ export const EMAIL_SIGNING_IN = "Signing you in…";
 export const EMAIL_ACCOUNT_DELETE_LINE =
   "Deletes your Pitchkit account and the email we keep for sign-in.";
 export const CONNECT_INSTAGRAM_PROMPT = "Connect Instagram to build your live media kit.";
+/** Connect step Dialog title (signed in by email, Instagram not connected). */
+export const CONNECT_INSTAGRAM_TITLE = "Connect Instagram";
+/** Continue with Instagram while the form posts. */
+export const CONNECT_INSTAGRAM_PENDING = "Opening Instagram…";
 
 /** disclosure_version = 2 — email sign-in, Instagram as a connection. */
 export const DISCLOSURE_V2 =

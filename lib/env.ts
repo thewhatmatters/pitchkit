@@ -93,6 +93,17 @@ export function hasEmailSignIn(secrets: PitchkitSecrets): boolean {
   return secrets.SUPABASE_URL != null && secrets.SUPABASE_ANON_KEY != null;
 }
 
+/**
+ * Local development only: `next dev` with PITCHKIT_DEV_CONNECT_PREVIEW=1 shows the email-signed-in
+ * Connect Instagram screen at `/?preview=connect` (add `&error=oauth_exchange` for the error state)
+ * without Supabase or Hyperdrive. Display only; never in a production build.
+ */
+export function devConnectPreviewEnabled(env: Record<string, string | undefined> = process.env): boolean {
+  return env.NODE_ENV === "development" && env.PITCHKIT_DEV_CONNECT_PREVIEW === "1";
+}
+
+export const DEV_CONNECT_PREVIEW_EMAIL = "noor@example.com";
+
 export function hasOperatorToken(secrets: PitchkitSecrets): boolean {
   return secrets.IG_USER_TOKEN != null;
 }
