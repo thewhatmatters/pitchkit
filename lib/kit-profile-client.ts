@@ -10,6 +10,7 @@ import {
   normalizeKitProfile,
   type KitProfile,
   type KitProfileError,
+  type KitProfilePatch,
 } from "./kit-profile";
 
 export type SaveKitProfileResult =
@@ -43,7 +44,8 @@ function errorFromResponse(status: number, payload: unknown): KitProfileError {
   return STATUS_ERROR[status] ?? "persist_failed";
 }
 
-export async function saveKitProfile(profile: KitProfile): Promise<SaveKitProfileResult> {
+/** Send only the fields that changed (the route merges a patch onto the stored profile). */
+export async function saveKitProfile(profile: KitProfilePatch): Promise<SaveKitProfileResult> {
   try {
     const response = await fetch(KIT_PROFILE_PATH, {
       method: "POST",

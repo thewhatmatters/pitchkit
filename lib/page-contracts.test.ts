@@ -151,11 +151,11 @@ describe("critical page contracts", () => {
     assert.match(ownerKit, /PITCHKIT_OWNER_TITLE|Your Pitchkit/);
     assert.match(ownerKit, /PITCHKIT_OWNER_SUPPORTING|Edit what brands see on your public kit/);
     // Owner sees what brands see: the public kit's own layout in owner mode, in the chosen theme.
-    assert.match(ownerKit, /<KitProfileLayout\s+mode="owner"/);
+    assert.match(ownerKit, /<KitProfileLayout\s+mode="owner"\s+edit=\{\{ onEdit: setEditing \}\}/);
     assert.match(ownerKit, /data-theme=\{previewTheme\}/);
     assert.match(ownerKit, /const previewTheme = PITCHKIT_WMDS_THEME\[savedTheme\]/);
-    assert.match(ownerKit, /What brands see/);
-    assert.match(ownerKit, /KitDetailsEditor/);
+    assert.match(ownerKit, /exactly as brands see it/);
+    assert.match(ownerKit, /<KitEditDialog/);
     assert.doesNotMatch(ownerKit, /ShareableKit/);
     assert.match(ownerKit, /formatPostedAt/);
     assert.match(ownerKit, /PATTERN_THEME_KIT_CLASS/);
@@ -175,12 +175,13 @@ describe("critical page contracts", () => {
     assert.match(ownerKit, /renderPostMenu=\{\(post, index\) => \(\s*<MoreMenu/);
     assert.match(ownerKit, /hideFromKit/);
     assert.match(ownerKit, /restoreToKit/);
-    assert.doesNotMatch(ownerKit, /Coming soon|label="Edit"|Swap post|bio/);
-    // Rates: the owner editor (suggestions owner-only); the preview gets only publicRates().
-    assert.match(ownerKit, /<RatesEditor/);
-    // A delayed intro save reads the latest profile (theme, details) when it fires.
-    assert.match(ownerKit, /latestProfile\.current = \{ intro: normalizeIntro\(intro\), past_brands: brands, theme: savedTheme, details \}/);
-    assert.match(ownerKit, /return \{ \.\.\.latestProfile\.current, \.\.\.overrides \}/);
+    assert.doesNotMatch(ownerKit, /Coming soon|label="Edit"|Swap post|biography/);
+    // Rates: the owner editor (suggestions owner-only) opens from the kit's rates card; the kit gets only publicRates().
+    assert.match(read("components/kit-edit-dialog.tsx"), /<RatesEditor/);
+    // Every save is a patch of its own field, never a whole profile from an older render.
+    assert.match(ownerKit, /persistProfile\(\{ theme: value \}\)/);
+    assert.match(ownerKit, /persistProfile\(\{ details: next \}\)/);
+    assert.doesNotMatch(ownerKit, /latestProfile|currentProfile/);
     assert.match(read("components/rates-editor.tsx"), /label=\{`Show \$\{label\} on kit`\}/);
     assert.match(read("db/017_kit_theme.sql"), /Run AFTER the app/);
     assert.match(ownerKit, /rates: publicRates\(rateCard\)/);
@@ -317,7 +318,7 @@ describe("critical page contracts", () => {
     const sources = [share, proof, ownerKit];
     const blocks = sources.flatMap(toastAddBlocks);
 
-    assert.equal(blocks.length, 8);
+    assert.equal(blocks.length, 9);
     for (const block of blocks) {
       assert.match(block, /\btitle:/);
       assert.match(block, /\bdescription:/);
@@ -344,8 +345,8 @@ describe("critical page contracts", () => {
     assert.match(ownerKit, /TOAST_KIT_PROFILE_FAILED_TITLE/);
     assert.match(ownerKit, /TOAST_THEME_SAVED_TITLE/);
     assert.match(ownerKit, /saveKitProfile/);
-    assert.match(ownerKit, /OwnerIntroEditor/);
-    assert.match(ownerKit, /OwnerPastBrands/);
+    assert.match(ownerKit, /TOAST_KIT_SAVED_TITLE/);
+    assert.match(read("components/kit-edit-dialog.tsx"), /OwnerPastBrands/);
     assert.match(ownerKit, /examples-pitchkit--intro-owner/);
     assert.match(ownerKit, /examples-pitchkit--past-brands-owner/);
     assert.match(read("components/past-brands.tsx"), /past-brands-owner-empty/);

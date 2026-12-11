@@ -59,6 +59,69 @@ export type KitPitch = {
   validUntil: string | null;
 };
 
+/** Owner-controlled parts of the kit; each gets an edit control where it sits (edit mode only). */
+export type KitEditSection = "bio" | "topics" | "city" | "rates" | "contact" | "brands";
+
+/** Edit mode (owner PitchKit tab only). The public page never passes this. */
+export type KitEdit = {
+  onEdit: (section: KitEditSection) => void;
+};
+
+const EDIT_LABEL: Record<KitEditSection, { edit: string; add: string }> = {
+  bio: { edit: "Edit bio", add: "Add a one-line bio" },
+  topics: { edit: "Edit topics", add: "Add topics" },
+  city: { edit: "Edit city", add: "Add your city" },
+  rates: { edit: "Edit rates", add: "Set your rates" },
+  contact: { edit: "Edit contact", add: "Add your contact email" },
+  brands: { edit: "Edit brands", add: "Add brands you've worked with" },
+};
+
+/** Placeholder edit control (Product Designer is specifying the final one). */
+function EditControl({ edit, section, empty = false }: { edit: KitEdit; section: KitEditSection; empty?: boolean }) {
+  const label = EDIT_LABEL[section][empty ? "add" : "edit"];
+  return (
+    <Button role={empty ? "secondary" : "ghost"} size="sm" data-kit-edit={section} onClick={() => edit.onEdit(section)}>
+      {label}
+    </Button>
+  );
+}
+
+/** Edit mode: marks numbers that come from Instagram (no edit control). */
+function FromInstagram() {
+  return (
+    <Badge variant="neutral" emphasis="muted" size="sm" data-kit-source="instagram">
+      From Instagram
+    </Badge>
+  );
+}
+
+/** Edit mode: a section visitors don't see yet, with what fills it. */
+function OwnerEmpty({
+  id,
+  title,
+  body,
+  action,
+  instagram = false,
+}: {
+  id: string;
+  title: string;
+  body: string;
+  action?: ReactNode;
+  instagram?: boolean;
+}) {
+  return (
+    <SectionCard id={id} title={title} end={instagram ? <FromInstagram /> : undefined}>
+      <div className={PATTERN_CARD_WELL_CLASS} data-kit-owner-empty={id}>
+        <Badge variant="neutral" emphasis="muted">
+          Hidden from visitors
+        </Badge>
+        <p className={PATTERN_SUPPORTING_CLASS}>{body}</p>
+        {action}
+      </div>
+    </SectionCard>
+  );
+}
+
 export type KitProfileLayoutProps = {
   user: ClientUser;
   posts: Media[];
@@ -87,6 +150,12 @@ export type KitProfileLayoutProps = {
   renderPostMenu?: (post: Media, index: number) => ReactNode;
   /** Owner: shown when Recent posts has a change to announce ("Post hidden…"). */
   postNotice?: string | null;
+  /**
+   * Edit mode (owner PitchKit tab): edit controls where each owner-set element
+   * sits, "From Instagram" on synced numbers, and empty states for sections
+   * visitors don't see yet. Implies `mode="owner"`. Never set on the public page.
+   */
+  edit?: KitEdit | null;
 };
 
 function mailto(email: string, subject: string) {
@@ -100,6 +169,7 @@ function SectionCard({
   section,
   children,
   footer,
+  end,
 }: {
   id: string;
   title: string;
@@ -107,6 +177,7 @@ function SectionCard({
   section?: string;
   children: ReactNode;
   footer?: ReactNode;
+  end?: ReactNode;
 }) {
   return (
     <Card
@@ -126,6 +197,7 @@ function SectionCard({
             {subtitle ? <p className={cardSubtitleClasses}>{subtitle}</p> : null}
           </>
         }
+        end={end}
       />
       <Card.Body>{children}</Card.Body>
       {footer ? <Card.Footer>{footer}</Card.Footer> : null}
@@ -133,13 +205,24 @@ function SectionCard({
   );
 }
 
-function Identity({ user, intro, extras }: { user: ClientUser; intro: string | null; extras: KitExtras }) {
+function Identity({
+  user,
+  intro,
+  extras,
+  edit,
+}: {
+  user: ClientUser;
+  intro: string | null;
+  extras: KitExtras;
+  edit: KitEdit | null;
+}) {
   const identity = creatorIdentityFromUser(user);
   const name = identity.displayName ?? `@${identity.handle}`;
   const meta = [`@${identity.handle}`, extras.city].filter(Boolean).join(" · ");
   const topics = extras.topics?.filter((t) => t.trim().length > 0) ?? [];
+  const bio = intro?.trim() ?? "";
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-4" data-kit-identity="">
       <div className="flex items-center gap-4">
         <Avatar name={name} src={identity.profilePictureUrl} size="lg" />
         <div className="flex min-w-0 flex-col gap-1">
@@ -147,7 +230,29 @@ function Identity({ user, intro, extras }: { user: ClientUser; intro: string | n
           <p className={PATTERN_SUPPORTING_CLASS}>{meta}</p>
         </div>
       </div>
-      {topics.length > 0 ? (
+      {edit ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <FromInstagram />
+          <span className={PATTERN_SUPPORTING_CLASS}>Photo, name and @handle</span>
+          <EditControl edit={edit} section="city" empty={!extras.city} />
+        </div>
+      ) : null}
+      {edit ? (
+        <div className="flex flex-wrap items-center gap-2">
+          {topics.length > 0 ? (
+            <ul className="flex flex-wrap gap-1.5" aria-label="Topics">
+              {topics.map((topic) => (
+                <li key={topic}>
+                  <Badge variant="neutral" emphasis="muted">
+                    {topic}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          <EditControl edit={edit} section="topics" empty={topics.length === 0} />
+        </div>
+      ) : topics.length > 0 ? (
         <ul className="flex flex-wrap gap-1.5" aria-label="Topics">
           {topics.map((topic) => (
             <li key={topic}>
@@ -158,7 +263,8 @@ function Identity({ user, intro, extras }: { user: ClientUser; intro: string | n
           ))}
         </ul>
       ) : null}
-      {intro?.trim() ? <p className="type-body whitespace-pre-line text-fg">{intro.trim()}</p> : null}
+      {bio ? <p className="type-body whitespace-pre-line text-fg">{bio}</p> : null}
+      {edit ? <EditControl edit={edit} section="bio" empty={!bio} /> : null}
     </div>
   );
 }
@@ -180,6 +286,7 @@ function RatesCard({
   pitch,
   first,
   contactEmail,
+  edit,
 }: {
   id: string;
   rates: KitRates;
@@ -187,6 +294,7 @@ function RatesCard({
   pitch: KitPitch | null;
   first: string;
   contactEmail: string | null;
+  edit: KitEdit | null;
 }) {
   const validUntil = pitch?.validUntil ?? rates.validUntil;
   const subtitle = [rates.currency, validUntil ? `valid until ${validUntil}` : null].filter(Boolean).join(" · ");
@@ -211,6 +319,7 @@ function RatesCard({
             <p className={cardSubtitleClasses}>{subtitle}</p>
           </>
         }
+        end={edit ? <EditControl edit={edit} section="rates" /> : undefined}
       />
       <Card.Body>
         <div className={PATTERN_CARD_WELL_CLASS}>
@@ -245,6 +354,17 @@ function RatesCard({
   );
   // Report: the one red rule over the card (WMDS CONSUMING → Kit themes, `border-brand`).
   return theme === "report" ? <div className="border-t-[3px] border-brand">{card}</div> : card;
+}
+
+function RatesEmpty({ id, edit }: { id: string; edit: KitEdit }) {
+  return (
+    <OwnerEmpty
+      id={id}
+      title="Rates"
+      body="Set a price per deliverable. Brands see only the prices you set; the rates card and the Rates from bar appear once you do."
+      action={<EditControl edit={edit} section="rates" empty />}
+    />
+  );
 }
 
 function PitchNote({ pitch, first }: { pitch: KitPitch; first: string }) {
@@ -306,7 +426,9 @@ function Numbers({
   typicalSaves,
   postCount,
   followerGain,
+  edit,
 }: {
+  edit: KitEdit | null;
   followers: number;
   typicalReach: number | null;
   engagementRate: number | null;
@@ -317,6 +439,11 @@ function Numbers({
   const count = (1 + (typicalReach != null ? 1 : 0) + (engagementRate != null ? 1 : 0)) as 1 | 2 | 3;
   return (
     <div className="flex flex-col gap-3" data-pitch-section="Stats">
+      {edit ? (
+        <div>
+          <FromInstagram />
+        </div>
+      ) : null}
       {/*
         Layout grid, not Stat.Group (always 2-up on phones): with three figures, Followers takes the
         full phone row and the other two share the next, so none sits alone; one figure is full width.
@@ -352,17 +479,35 @@ function Numbers({
   );
 }
 
-function Audience({ audience, asOf }: { audience: Partial<KitAudience>; asOf: string | null }) {
-  const parts = AUDIENCE_SECTIONS.map((s) => ({ ...s, items: audienceBars(audience[s.kind], s.kind) })).filter(
+function Audience({
+  audience,
+  asOf,
+  edit,
+}: {
+  audience: Partial<KitAudience> | null;
+  asOf: string | null;
+  edit: KitEdit | null;
+}) {
+  const parts = AUDIENCE_SECTIONS.map((s) => ({ ...s, items: audienceBars(audience?.[s.kind], s.kind) })).filter(
     (s) => s.items.length > 0,
   );
-  if (parts.length === 0) return null;
+  if (parts.length === 0) {
+    return edit ? (
+      <OwnerEmpty
+        id="audience"
+        title="Audience"
+        instagram
+        body="Shows when Instagram shares your follower demographics (cities, age, countries, gender). Instagram needs 100 or more followers for this."
+      />
+    ) : null;
+  }
   return (
     <SectionCard
       id="audience"
       title="Audience"
       subtitle={asOf ? `Followers, as of ${asOf}` : "Followers"}
       section="Audience"
+      end={edit ? <FromInstagram /> : undefined}
     >
       <div className={PATTERN_AUDIENCE_WELL_CLASS}>
         {parts.map((part) => (
@@ -386,19 +531,33 @@ function Posts({
   posts,
   renderPostMenu,
   notice,
+  edit,
 }: {
   posts: Media[];
   renderPostMenu?: (post: Media, index: number) => ReactNode;
   notice?: string | null;
+  edit: KitEdit | null;
 }) {
-  if (posts.length === 0) return null;
+  if (posts.length === 0) {
+    return edit ? (
+      <OwnerEmpty
+        id="posts"
+        title="Recent posts"
+        instagram
+        body="Shows your six most-saved posts from the last 30 days. Post on Instagram, or restore a hidden post below."
+      />
+    ) : null;
+  }
   return (
     <section aria-labelledby="posts" className="flex min-w-0 flex-col gap-4" data-pitch-section="Posts">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h2 id="posts" className={cardTitleClasses}>
           Recent posts
         </h2>
-        <p className={cardSubtitleClasses}>Most saved, last 30 days</p>
+        <div className="flex items-center gap-2">
+          {edit ? <FromInstagram /> : null}
+          <p className={cardSubtitleClasses}>Most saved, last 30 days</p>
+        </div>
       </div>
       {notice ? (
         <p className={PATTERN_SUPPORTING_CLASS} role="status">
@@ -436,8 +595,17 @@ function Posts({
 
 const monthShort = (d: Date) => d.toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
 
-function FollowerHistory({ points }: { points: readonly FollowerHistoryPoint[] }) {
-  if (points.length < 2) return null;
+function FollowerHistory({ points, edit }: { points: readonly FollowerHistoryPoint[]; edit: KitEdit | null }) {
+  if (points.length < 2) {
+    return edit ? (
+      <OwnerEmpty
+        id="growth"
+        title="Follower history"
+        instagram
+        body="Shows after two full months of history. Pitchkit saves your numbers at the end of every month."
+      />
+    ) : null;
+  }
   const config = chartSeriesConfigFromKeys([{ key: "followers", label: "Followers" }]);
   const first = points[0]!;
   const last = points[points.length - 1]!;
@@ -446,7 +614,12 @@ function FollowerHistory({ points }: { points: readonly FollowerHistoryPoint[] }
     .map((p) => compactCount(p.followers))
     .join(", ")}`;
   return (
-    <SectionCard id="growth" title="Follower history" subtitle="Followers on the 1st of each month">
+    <SectionCard
+      id="growth"
+      title="Follower history"
+      subtitle="Followers on the 1st of each month"
+      end={edit ? <FromInstagram /> : undefined}
+    >
       <div className={PATTERN_CARD_WELL_CLASS}>
         <Chart.Cartesian
           data={points.map((p) => ({ date: p.date, followers: p.followers }))}
@@ -470,13 +643,25 @@ function FollowerHistory({ points }: { points: readonly FollowerHistoryPoint[] }
   );
 }
 
-function Brands({ brands, first }: { brands: readonly PastBrand[]; first: string }) {
-  if (!shouldShowPastBrands(brands)) return null;
+function Brands({ brands, first, edit }: { brands: readonly PastBrand[]; first: string; edit: KitEdit | null }) {
+  if (!shouldShowPastBrands(brands)) {
+    return edit ? (
+      <OwnerEmpty
+        id="brands"
+        title={`Brands ${first} has worked with`}
+        body="Add brands you've worked with, and a short result for each if you have one."
+        action={<EditControl edit={edit} section="brands" empty />}
+      />
+    ) : null;
+  }
   return (
     <section aria-labelledby="brands" className="flex min-w-0 flex-col gap-4" data-pitch-section="Brands">
-      <h2 id="brands" className={cardTitleClasses}>
-        Brands {first} has worked with
-      </h2>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 id="brands" className={cardTitleClasses}>
+          Brands {first} has worked with
+        </h2>
+        {edit ? <EditControl edit={edit} section="brands" /> : null}
+      </div>
       <ul className="flex flex-col gap-3">
         {brands.map((brand) => (
           <li key={brand.id}>
@@ -541,13 +726,26 @@ function Checked({
   );
 }
 
-function Contact({ email, first, replyNote, subject }: { email: string; first: string; replyNote: string | null; subject: string }) {
+function Contact({
+  email,
+  first,
+  replyNote,
+  subject,
+  edit,
+}: {
+  email: string;
+  first: string;
+  replyNote: string | null;
+  subject: string;
+  edit: KitEdit | null;
+}) {
   return (
     <SectionCard
       id="contact"
       title={`Work with ${first}`}
       subtitle={replyNote}
       section="Contact"
+      end={edit ? <EditControl edit={edit} section="contact" /> : undefined}
       footer={
         <Button role="secondary" size="lg" render={<a href={mailto(email, subject)} />}>
           Email {first}
@@ -615,8 +813,9 @@ export function KitProfileLayout({
   mode = "public",
   renderPostMenu,
   postNotice = null,
+  edit = null,
 }: KitProfileLayoutProps) {
-  const isOwner = mode === "owner";
+  const isOwner = mode === "owner" || edit != null;
   const identity = creatorIdentityFromUser(user);
   const first = firstName(identity.displayName, identity.handle);
   const shownEngagement = hasInsights ? engagementRate : null;
@@ -636,11 +835,15 @@ export function KitProfileLayout({
   return (
     <>
       <aside className="col-span-full flex min-w-0 flex-col gap-6 lg:col-span-4">
-        <Identity user={user} intro={intro} extras={extras} />
+        <Identity user={user} intro={intro} extras={extras} edit={edit} />
         {rates ? (
           // Only the rates card sticks, and only when the window is tall enough to show all of it.
           <div className="hidden lg:block lg:top-6 lg:[@media(min-height:740px)]:sticky">
-            <RatesCard id="rates" rates={rates} theme={theme} pitch={pitch} first={first} contactEmail={email} />
+            <RatesCard id="rates" rates={rates} theme={theme} pitch={pitch} first={first} contactEmail={email} edit={edit} />
+          </div>
+        ) : edit ? (
+          <div className="hidden lg:block">
+            <RatesEmpty id="rates" edit={edit} />
           </div>
         ) : null}
       </aside>
@@ -661,16 +864,29 @@ export function KitProfileLayout({
           typicalSaves={shownSaves}
           postCount={posts.filter((p) => p.reach != null).length}
           followerGain={followerGain}
+          edit={edit}
         />
         {rates ? (
           <div className="lg:hidden">
-            <RatesCard id="rates-phone" rates={rates} theme={theme} pitch={pitch} first={first} contactEmail={email} />
+            <RatesCard
+              id="rates-phone"
+              rates={rates}
+              theme={theme}
+              pitch={pitch}
+              first={first}
+              contactEmail={email}
+              edit={edit}
+            />
+          </div>
+        ) : edit ? (
+          <div className="lg:hidden">
+            <RatesEmpty id="rates-phone" edit={edit} />
           </div>
         ) : null}
-        {audience ? <Audience audience={audience} asOf={formatKitDate(latestStamp(posts))} /> : null}
-        <Posts posts={posts} renderPostMenu={renderPostMenu} notice={postNotice} />
-        <FollowerHistory points={followerHistory} />
-        <Brands brands={pastBrands} first={first} />
+        <Audience audience={audience} asOf={formatKitDate(latestStamp(posts))} edit={edit} />
+        <Posts posts={posts} renderPostMenu={renderPostMenu} notice={postNotice} edit={edit} />
+        <FollowerHistory points={followerHistory} edit={edit} />
+        <Brands brands={pastBrands} first={first} edit={edit} />
         <Checked
           connectedAt={formatKitDate(user.connected_at)}
           refreshedAt={formatKitDate(latestStamp(posts))}
@@ -678,7 +894,16 @@ export function KitProfileLayout({
           hasEngagement={shownEngagement != null}
           ratesBy={rates ? first : null}
         />
-        {email ? <Contact email={email} first={first} replyNote={extras.replyNote ?? null} subject={subject} /> : null}
+        {email ? (
+          <Contact email={email} first={first} replyNote={extras.replyNote ?? null} subject={subject} edit={edit} />
+        ) : edit ? (
+          <OwnerEmpty
+            id="contact"
+            title={`Work with ${first}`}
+            body="Add the email brands should write to. It shows here and on the Email button."
+            action={<EditControl edit={edit} section="contact" empty />}
+          />
+        ) : null}
         {footnote}
         {showCreateBand && !isOwner ? <CreateBand /> : null}
         {isOwner ? null : (

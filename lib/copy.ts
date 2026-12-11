@@ -138,6 +138,8 @@ export const TOAST_KIT_PROFILE_FAILED_TITLE = "Could not save kit profile";
 export const TOAST_KIT_PROFILE_FAILED_DESCRIPTION =
   "Intro, past brands, or theme could not be stored. Try again.";
 export const TOAST_THEME_SAVED_TITLE = "Theme saved";
+export const TOAST_KIT_SAVED_TITLE = "Saved";
+export const TOAST_KIT_SAVED_DESCRIPTION = "Brands see the change on your public kit and pitch links.";
 export function toastThemeSavedDescription(theme: string): string {
   return `Your public kit and pitch links now use ${theme}.`;
 }

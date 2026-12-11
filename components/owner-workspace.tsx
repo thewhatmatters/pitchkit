@@ -17,7 +17,7 @@ import { EMPTY_OWNER_HISTORY, type OwnerHistory, type TokenBanner } from "@/lib/
 import { SupportFooter } from "@/components/support-footer";
 import type { KitAudience } from "@/lib/kit";
 import type { PitchSummary } from "@/lib/pitch-views";
-import { followerHistoryPoints } from "@/lib/kit-layout";
+import { followerHistoryPoints, type FollowerHistoryPoint, type KitRates } from "@/lib/kit-layout";
 import type { KitDetails, PastBrand, PitchKitTheme } from "@/lib/kit-profile";
 import type { RateCard } from "@/lib/rate-card";
 import type { ReachPoint } from "@/lib/reach-series";
@@ -38,6 +38,10 @@ type OwnerWorkspaceProps = {
   details?: KitDetails;
   nonFollowerReachPercent?: number | null;
   rateCard?: RateCard | null;
+  /** Demo preview only (`?sample=kit`): rates the PitchKit tab shows until real ones are saved. */
+  sampleRates?: KitRates | null;
+  /** Demo preview only: the kit's follower history (otherwise from `history.months`). */
+  kitFollowerHistory?: FollowerHistoryPoint[];
   theme?: PitchKitTheme;
   gridReady: boolean;
   retrieving?: boolean;
@@ -70,6 +74,8 @@ export function OwnerWorkspace({
   details,
   nonFollowerReachPercent = null,
   rateCard = null,
+  sampleRates = null,
+  kitFollowerHistory,
   gridReady,
   retrieving = false,
   defaultMenuOpen = false,
@@ -116,8 +122,9 @@ export function OwnerWorkspace({
               theme={theme}
               details={details}
               rateCard={rateCard}
+              sampleRates={sampleRates}
               nonFollowerReachPercent={nonFollowerReachPercent}
-              followerHistory={followerHistoryPoints(
+              followerHistory={kitFollowerHistory ?? followerHistoryPoints(
                 history.months.map((m) => ({ month: m.month, followersEnd: m.followersEnd, partial: m.partial })),
               )}
             />
