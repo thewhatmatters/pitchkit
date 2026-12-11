@@ -103,6 +103,8 @@ cp .dev.vars.example .dev.vars
 npm run dev
 ```
 
+Local dev with no database stays on KV + `lib/seed.ts`: the `wrangler.jsonc` Hyperdrive `localConnectionString` is a loopback placeholder that `lib/hyperdrive.ts` treats as no binding. For a real local Postgres, set `HYPERDRIVE_LOCAL_CONNECTION_STRING`.
+
 Open [http://localhost:3000](http://localhost:3000). Routes: `/`, `/?error=personal`, `/?error=persist`, `/?error=oauth_state`, `/?error=oauth_exchange`, `/?error=oauth_me`, `/?error=oauth_poll`, `/auth/instagram` (stub or live OAuth), `/auth/sign-out`, `/auth/disconnect`, `/insights`, `/insights?refresh=1`, `/insights?grid=pulling`, `/insights?grid=retrieving`, `/settings`, `/k/demo`, `/k/nope` (404), `POST /api/media/hide`, `POST /api/media/restore`, `POST /api/kit/profile`, `/privacy`, `/delete`, `/data-deletion`, `/data-deletion/status?code=`, `POST /api/meta/data-deletion`.
 
 ```bash
