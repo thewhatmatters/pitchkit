@@ -120,7 +120,7 @@ function deletionRequest(signed: string): Request {
 
 function disconnectRequest(token: string): Request {
   return new Request(`http://localhost${AUTH_DISCONNECT_PATH}`, {
-    method: "POST",
+    method: "POST", body: new URLSearchParams({ confirm: "delete" }),
     headers: { cookie: `${SESSION_COOKIE}=${token}` },
   });
 }
@@ -154,6 +154,25 @@ describe("disconnect = real data delete (KV path)", () => {
     assert.equal(await readServerSession(tokenB, "route"), null, "other device signed out too");
     assert.equal(await resolveSession(tokenB, "route"), null);
     assert.equal(await loadPublicKit(user.handle, new Date(NOW)), null);
+  });
+
+  it("GET or a POST without the confirm step deletes nothing", async () => {
+    const { user, tokenA } = await seedCreator(kv);
+    const before = kv.keys().length;
+    const get = await disconnectOwner(
+      new Request(`http://localhost${AUTH_DISCONNECT_PATH}`, { headers: { cookie: `${SESSION_COOKIE}=${tokenA}` } }),
+    );
+    assert.equal(get.headers.get("location"), "http://localhost/settings#danger-zone");
+    const bare = await disconnectOwner(
+      new Request(`http://localhost${AUTH_DISCONNECT_PATH}`, {
+        method: "POST",
+        headers: { cookie: `${SESSION_COOKIE}=${tokenA}` },
+      }),
+    );
+    assert.equal(bare.headers.get("location"), "http://localhost/settings#danger-zone");
+    assert.equal(kv.keys().length, before);
+    assert.ok(await readGraphSnapshot(user.id, "route"));
+    assert.equal(get.headers.get("set-cookie"), null, "still signed in");
   });
 
   it("is idempotent", async () => {

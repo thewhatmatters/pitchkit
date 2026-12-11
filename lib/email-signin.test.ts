@@ -281,7 +281,7 @@ describe("Delete account for an email-only account", () => {
       const account = (await resolveAccountSession(token, "route"))!;
       const cross = await disconnectOwner(
         new Request("http://localhost/auth/disconnect", {
-          method: "POST",
+          method: "POST", body: new URLSearchParams({ confirm: "delete" }),
           headers: { cookie: `${SESSION_COOKIE}=${token}`, origin: "https://evil.example" },
         }),
       );
@@ -290,7 +290,7 @@ describe("Delete account for an email-only account", () => {
 
       const response = await disconnectOwner(
         new Request("http://localhost/auth/disconnect", {
-          method: "POST",
+          method: "POST", body: new URLSearchParams({ confirm: "delete" }),
           headers: { cookie: `${SESSION_COOKIE}=${token}`, origin: "http://localhost" },
         }),
       );

@@ -741,6 +741,7 @@ describe("critical page contracts", () => {
     assert.match(disconnect, /confirmLabel=\{DELETE_ACCOUNT_ACTION\}/);
     assert.match(disconnect, /confirmRole="destructive"/);
     assert.match(read("app/auth/disconnect/route.ts"), /disconnectOwner/);
+    assert.match(disconnect, /name="confirm" value="delete"/);
     assert.doesNotMatch(chrome, /Reconnect Instagram/);
     assert.doesNotMatch(chrome, /DisconnectControl/);
     assert.match(settings, /RECONNECT_INSTAGRAM_ACTION/);

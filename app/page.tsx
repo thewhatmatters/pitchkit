@@ -75,7 +75,7 @@ async function EmailLanding({
           <form action={AUTH_DISCONNECT_PATH} method="post" className="mt-3 flex flex-col gap-3">
             <PageCopy>{EMAIL_ACCOUNT_DELETE_LINE}</PageCopy>
             <label className="flex items-center gap-2">
-              <input type="checkbox" name="confirm" required />
+              <input type="checkbox" name="confirm" value="delete" required />
               <span>I understand this can’t be undone.</span>
             </label>
             <span>

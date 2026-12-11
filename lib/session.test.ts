@@ -244,7 +244,7 @@ describe("disconnect vs sign out", () => {
 
     const response = await disconnectOwner(
       new Request(`http://localhost${AUTH_DISCONNECT_PATH}`, {
-        method: "POST",
+        method: "POST", body: new URLSearchParams({ confirm: "delete" }),
         headers: { cookie: `${SESSION_COOKIE}=${token}` },
       }),
     );
@@ -317,7 +317,7 @@ describe("session forgery (opaque server-side sessions)", () => {
     assert.equal(await liveSnapshot(user), true);
     const response = await disconnectOwner(
       new Request(`http://localhost${AUTH_DISCONNECT_PATH}`, {
-        method: "POST",
+        method: "POST", body: new URLSearchParams({ confirm: "delete" }),
         headers: { cookie: `${SESSION_COOKIE}=${user.handle}` },
       }),
     );

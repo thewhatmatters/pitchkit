@@ -29,6 +29,19 @@ export const AUTH_SIGNOUT_PATH = "/auth/sign-out";
 /** FE posts here; persist disconnect + cookie clear stay here. */
 export const AUTH_DISCONNECT_PATH = "/auth/disconnect";
 
+/** Form field the delete confirm step sets. Without it, POST deletes nothing. */
+export const DELETE_CONFIRM_FIELD = "confirm";
+export const DELETE_CONFIRM_VALUE = "delete";
+
+async function hasDeleteConfirm(request: Request): Promise<boolean> {
+  try {
+    const form = await request.formData();
+    return form.get(DELETE_CONFIRM_FIELD) === DELETE_CONFIRM_VALUE;
+  } catch {
+    return false;
+  }
+}
+
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 
 export type Session = {
@@ -271,6 +284,14 @@ export async function stubSignOut(request: Request): Promise<Response> {
  * Idempotent; reconnecting starts from an empty kit.
  */
 export async function disconnectOwner(request: Request): Promise<Response> {
+  // Delete is a POST with an explicit confirm field (set by the AlertDialog /
+  // checkbox confirm step). A GET (link prefetch, crawler) never deletes.
+  if (request.method !== "POST" || !(await hasDeleteConfirm(request))) {
+    return new Response(null, {
+      status: 303,
+      headers: { Location: new URL("/settings#danger-zone", request.url).toString(), "Cache-Control": "no-store" },
+    });
+  }
   if (isCrossSiteRequest(request)) {
     // A foreign page cannot delete a signed-in creator's account.
     return signOutResponse(request, "/");

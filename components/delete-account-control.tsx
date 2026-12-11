@@ -101,7 +101,10 @@ export function DeleteAccountControl({
           formRef.current?.requestSubmit();
         }}
       />
-      <form ref={formRef} action="/auth/disconnect" method="post" hidden />
+      <form ref={formRef} action="/auth/disconnect" method="post" hidden>
+        {/* Set only by this confirm step; the route refuses deletes without it. */}
+        <input type="hidden" name="confirm" value="delete" />
+      </form>
     </section>
   );
 }
