@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
 
 const nextConfig: NextConfig = {
@@ -7,6 +8,9 @@ const nextConfig: NextConfig = {
   agentRules: false,
 };
 
-export default nextConfig;
-
-initOpenNextCloudflareForDev();
+// Dev-only: the platform proxy needs a local Postgres for the bound Hyperdrive
+// (CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE). `next build` must not start it.
+export default function config(phase: string): NextConfig {
+  if (phase === PHASE_DEVELOPMENT_SERVER) initOpenNextCloudflareForDev();
+  return nextConfig;
+}
