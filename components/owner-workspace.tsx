@@ -17,13 +17,15 @@ import { EMPTY_OWNER_HISTORY, type OwnerHistory, type TokenBanner } from "@/lib/
 import { SupportFooter } from "@/components/support-footer";
 import type { KitAudience } from "@/lib/kit";
 import type { PitchSummary } from "@/lib/pitch-views";
-import type { PastBrand, PitchKitTheme } from "@/lib/kit-profile";
+import { followerHistoryPoints } from "@/lib/kit-layout";
+import type { KitDetails, PastBrand, PitchKitTheme } from "@/lib/kit-profile";
+import type { RateCard } from "@/lib/rate-card";
 import type { ReachPoint } from "@/lib/reach-series";
-import type { Media, User } from "@/lib/schema";
+import type { ClientUser, Media } from "@/lib/schema";
 
 type OwnerWorkspaceProps = {
   defaultMenuOpen?: boolean;
-  user: User;
+  user: ClientUser;
   ownerPosts: Media[];
   engagementRate: number | null;
   typicalReach: number | null;
@@ -33,6 +35,9 @@ type OwnerWorkspaceProps = {
   audience?: KitAudience | null;
   intro?: string | null;
   pastBrands?: readonly PastBrand[];
+  details?: KitDetails;
+  nonFollowerReachPercent?: number | null;
+  rateCard?: RateCard | null;
   theme?: PitchKitTheme;
   gridReady: boolean;
   retrieving?: boolean;
@@ -62,6 +67,9 @@ export function OwnerWorkspace({
   intro = null,
   pastBrands = [],
   theme,
+  details,
+  nonFollowerReachPercent = null,
+  rateCard = null,
   gridReady,
   retrieving = false,
   defaultMenuOpen = false,
@@ -101,15 +109,20 @@ export function OwnerWorkspace({
               engagementRate={engagementRate}
               typicalReach={typicalReach}
               typicalSaves={typicalSaves}
-              reachSeries={reachSeries}
               hasInsights={hasInsights}
-              countries={audience?.country}
+              audience={audience}
               intro={intro}
               pastBrands={pastBrands}
               theme={theme}
+              details={details}
+              rateCard={rateCard}
+              nonFollowerReachPercent={nonFollowerReachPercent}
+              followerHistory={followerHistoryPoints(
+                history.months.map((m) => ({ month: m.month, followersEnd: m.followersEnd, partial: m.partial })),
+              )}
             />
           ) : view === "pitches" && pitches != null ? (
-            <OwnerPitches initialPitches={pitches} />
+            <OwnerPitches initialPitches={pitches} rateCard={rateCard} />
           ) : view === "history" ? (
             <OwnerHistoryView history={history} />
           ) : (

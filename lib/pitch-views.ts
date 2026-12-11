@@ -5,6 +5,7 @@
  * never show).
  */
 
+import type { PitchQuote } from "./pitch-quote";
 import { kitPath } from "./kit";
 import type { Pitch, PitchViewRow } from "./pitches";
 
@@ -35,6 +36,8 @@ export type PitchSummary = {
   valid_until: string | null;
   created_at: string;
   archived_at: string | null;
+  /** Prices for this brand; null → the kit's rates. */
+  quote: PitchQuote | null;
   opens: number;
   last_opened_at: string | null;
   /** Union of sections seen across counted visits, in `PITCH_SECTIONS` order. */
@@ -111,6 +114,7 @@ export function summarizePitches(
       valid_until: pitch.valid_until,
       created_at: pitch.created_at,
       archived_at: pitch.archived_at,
+      quote: pitch.quote,
       opens: visits.length,
       last_opened_at: last?.started_at ?? null,
       sections,

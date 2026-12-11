@@ -22,6 +22,7 @@ function isKitProfileError(value: unknown): value is KitProfileError {
     value === "invalid_body" ||
     value === "intro_too_long" ||
     value === "brands_too_many" ||
+    value === "invalid_email" ||
     value === "persist_failed"
   );
 }

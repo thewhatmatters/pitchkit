@@ -4,6 +4,7 @@
  */
 
 import { DEFAULT_GRAPH_API_VERSION } from "./env";
+import { parseReachFollowType, REACH_FOLLOW_TYPE_DAYS, type ReachFollowType } from "./reach-follow-type";
 import { isUtcDay, utcDayFromGraphEndTime, type ReachPoint } from "./reach-series";
 import type { MediaType } from "./schema";
 
@@ -317,6 +318,32 @@ export async function fetchUserReachSeries(
     return result;
   }
   return { ok: true, data: parseReachTimeSeries(result.data) };
+}
+
+/**
+ * Account reach split into followers / non-followers over the last 28 days
+ * (`metric_type=total_value`, `breakdown=follow_type`).
+ */
+export async function fetchReachFollowType(
+  client: GraphClient,
+  igUserId: string,
+  now: Date,
+): Promise<GraphResult<ReachFollowType | null>> {
+  const untilMs = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  const sinceMs = untilMs - REACH_FOLLOW_TYPE_DAYS * 24 * 60 * 60 * 1000;
+  const result = await graphGet<Parameters<typeof parseReachFollowType>[0]>(client, `/${igUserId}/insights`, {
+    metric: "reach",
+    period: "day",
+    metric_type: "total_value",
+    breakdown: "follow_type",
+    since: String(Math.floor(sinceMs / 1000)),
+    until: String(Math.floor(untilMs / 1000)),
+  });
+  if (!result.ok) {
+    return result;
+  }
+  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  return { ok: true, data: parseReachFollowType(result.data, day(sinceMs), day(untilMs - 24 * 60 * 60 * 1000)) };
 }
 
 export async function fetchFollowerDemographics(

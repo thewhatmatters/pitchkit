@@ -93,9 +93,10 @@ function BrandResultChip({ label }: { label?: string | null }) {
   );
 }
 
-function BrandLockup({ brand }: { brand: PastBrand }) {
+/** Brand mark + name + result Chip (public kit list rows and the rail). */
+export function BrandLockup({ brand }: { brand: PastBrand }) {
   return (
-    <div className={PATTERN_BRAND_ROW_START_CLASS}>
+    <div className={`${PATTERN_BRAND_ROW_START_CLASS} flex-wrap`}>
       <BrandMark name={brand.name} logoKey={brand.logo_key} />
       <h3 className={PATTERN_BRAND_NAME_CLASS}>{brand.name}</h3>
       <BrandResultChip label={brand.result_label} />

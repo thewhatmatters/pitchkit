@@ -72,6 +72,7 @@ function postVisibility(
       method: "POST",
       headers: {
         "content-type": "application/json",
+        origin: "http://localhost",
         ...(cookies ? { cookie: cookies } : {}),
       },
       body: JSON.stringify(body),
@@ -389,6 +390,7 @@ describe("POST /api/media/hide and /restore", () => {
         method: "POST",
         headers: {
           "content-type": "application/json",
+          origin: "http://localhost",
           cookie: await cookieHeader(DEMO_HANDLE),
         },
         body: JSON.stringify({ mediaId: TOP_ID }),
@@ -397,6 +399,28 @@ describe("POST /api/media/hide and /restore", () => {
     );
     assert.equal(response.status, 200);
     assert.doesNotMatch(await response.text(), /localStorage/);
+  });
+
+  it("refuses a cross-origin, sibling-origin or origin-less POST with 403 and changes nothing", async () => {
+    const cookie = await cookieHeader(DEMO_HANDLE);
+    for (const [action, origin] of [
+      ["hide", "https://evil.example"],
+      ["restore", "https://evil.example"],
+      ["hide", "http://sub.localhost"],
+      ["hide", null],
+    ] as const) {
+      const response = await mediaVisibilityResponse(
+        new Request(`http://localhost/api/media/${action}`, {
+          method: "POST",
+          headers: { "content-type": "application/json", cookie, ...(origin ? { origin } : {}) },
+          body: JSON.stringify({ mediaId: TOP_ID }),
+        }),
+        action,
+      );
+      assert.equal(response.status, 403, `${action} from ${origin}`);
+      assert.deepEqual(await response.json(), { error: "forbidden" });
+      assert.equal(response.headers.get("set-cookie"), null);
+    }
   });
 });
 

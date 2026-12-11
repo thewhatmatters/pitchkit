@@ -1,3 +1,5 @@
+import { normalizeRateCard } from "./rate-card";
+import { EMPTY_KIT_DETAILS } from "./kit-profile";
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
 import { afterEach, beforeEach, describe, it } from "node:test";
@@ -207,7 +209,7 @@ describe("disconnect = real data delete (KV path)", () => {
     assert.equal(await kv.get(hiddenKitKey(user.id)), null);
     // Kit profile edits after reconnect do not resurrect old values either.
     assert.equal(
-      await persistOwnerKitProfile({ handle: user.handle, userId: user.id }, { intro: "New", past_brands: [], theme: "light" }),
+      await persistOwnerKitProfile({ handle: user.handle, userId: user.id }, { intro: "New", past_brands: [], theme: "paper", details: EMPTY_KIT_DETAILS }),
       true,
     );
     assert.deepEqual((await readGraphSnapshot(user.id, "route"))?.past_brands, []);
@@ -234,10 +236,11 @@ describe("disconnect = real data delete (SQL path)", () => {
     setSqlStoreForTests(sql);
     const { user, tokenA } = await seedCreator(kv);
     for (const table of CREATOR_TABLES) {
-      if (table !== "media" && table !== "kit_profile") sql.insertCreatorRow(table, user.id);
+      if (table !== "media" && table !== "kit_profile" && table !== "rate_cards") sql.insertCreatorRow(table, user.id);
     }
     sql.insertCreatorRow("account_daily", "someone-else");
-    await sql.upsertKitProfile(user.id, { intro: "Hi", past_brands: [], theme: "light" });
+    await sql.upsertKitProfile(user.id, { intro: "Hi", past_brands: [], theme: "paper", details: EMPTY_KIT_DETAILS });
+    await sql.replaceRateCard(user.id, normalizeRateCard({ rows: [{ deliverable: "reel", price: 450 }] }));
     const before = sql.countRowsForUser(user.id);
     for (const [table, n] of Object.entries(before)) assert.ok(n > 0, `${table} seeded`);
 

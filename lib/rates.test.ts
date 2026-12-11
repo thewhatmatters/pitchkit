@@ -1,0 +1,241 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, it } from "node:test";
+import { EMPTY_AUDIENCE, persistOwnerRateCard, readGraphSnapshot, writeGraphSnapshot } from "./graph-store";
+import { createMemoryHiddenKit, setHiddenKitNamespaceForTests } from "./hidden-kit";
+import { resetHyperdriveForTests, setHasHyperdriveForTests } from "./hyperdrive";
+import { normalizeRateCard, parseRatesBody, publicRates, type RateCard } from "./rate-card";
+import {
+  CPM_BANDS,
+  RATE_MODEL_PENDING_SIGNOFF,
+  RATE_MODEL_VERSION,
+  suggestRate,
+  suggestRates,
+} from "./rate-model";
+import { buildRateCard, saveOwnerRates } from "./rates-route";
+import type { Media, User } from "./schema";
+import { seedOwnerMedia } from "./seed";
+import { createMemorySqlStore, resetSqlStoreForTests, setSqlStoreForTests } from "./sql-store";
+import { loadPublicKit } from "./store";
+
+const NOW = new Date("2026-12-11T12:00:00.000Z");
+
+function post(id: number, partial: Partial<Media>): Media {
+  return {
+    id: `m${id}`,
+    user_id: "u1",
+    ig_media_id: `ig${id}`,
+    permalink: "",
+    posted_at: "2026-12-01T00:00:00.000Z",
+    media_type: "VIDEO",
+    product_type: "REELS",
+    caption: null,
+    r2_key: "k",
+    like_count: 100,
+    comments_count: 10,
+    reach: 10_000,
+    saves: 50,
+    shares: 10,
+    impressions: null,
+    fetched_at: "2026-12-11T00:00:00.000Z",
+    insights_fetched_at: "2026-12-11T00:00:00.000Z",
+    hidden_from_kit_at: null,
+    ...partial,
+  };
+}
+
+function liveUser(): User {
+  return {
+    id: "11111111-2222-4333-8444-555555555555",
+    ig_user_id: "1789",
+    handle: "noor.eats",
+    name: "Noor Haddad",
+    avatar_r2_key: null,
+    followers: 18_400,
+    media_count: 120,
+    token_encrypted: null,
+    refresh_encrypted: null,
+    token_expires_at: null,
+    connected_at: "2026-09-14T00:00:00.000Z",
+    disconnected_at: null,
+    consent_index: false,
+    ig_account_type: "MEDIA_CREATOR",
+    disclosure_version: 1,
+  };
+}
+
+afterEach(() => {
+  resetSqlStoreForTests();
+  resetHyperdriveForTests();
+  setHiddenKitNamespaceForTests(undefined);
+});
+
+describe("rate model (draft, pending sign-off)", () => {
+  it("is one versioned draft table", () => {
+    assert.equal(RATE_MODEL_VERSION, "draft-2026-12-10");
+    assert.equal(RATE_MODEL_PENDING_SIGNOFF, true);
+    assert.deepEqual([CPM_BANDS.reel.low, CPM_BANDS.reel.mid, CPM_BANDS.reel.high], [15, 22, 56]);
+    const source = readFileSync(join(process.cwd(), "lib/rate-model.ts"), "utf8");
+    assert.match(source, /PENDING RANDY'S SIGN-OFF/);
+  });
+
+  it("median reach ÷ 1,000 × CPM, low at Low, top at Mid moved by Engagement rate", () => {
+    // Engagement (100 + 10 + 50 + 10) / 10,000 = 1.7% → top stays at Mid.
+    const reels = [post(1, { reach: 9_000 }), post(2, { reach: 10_000 }), post(3, { reach: 11_000 })];
+    const s = suggestRate("reel", reels, NOW);
+    assert.equal(s.status, "ok");
+    assert.ok(s.status === "ok");
+    assert.equal(s.low, 150); // 10 × $15
+    assert.equal(s.high, 220); // 10 × $22
+    assert.match(s.reasoning, /median Reel reach of 10,000 people over the last 90 days \(3 Reels\)/);
+
+    // 6% engagement → Mid × 1.5 = $33 (under High $56).
+    const engaged = reels.map((p) => ({ ...p, saves: 450 }));
+    const e = suggestRate("reel", engaged, NOW);
+    assert.ok(e.status === "ok");
+    assert.equal(e.high, 330);
+    assert.match(e.reasoning, /lifts the top to \$33 per 1,000/);
+  });
+
+  it("needs 3 posts of the format in the 90 days before the newest fetch", () => {
+    const old = [1, 2, 3].map((i) => post(i, { posted_at: "2026-08-01T00:00:00.000Z" }));
+    assert.equal(suggestRate("reel", old, NOW).status, "insufficient");
+    assert.equal(suggestRate("carousel", [post(1, {})], NOW).status, "insufficient");
+  });
+
+  it("story waits for 2 weeks of captured Stories", () => {
+    const s = suggestRate("story", [1, 2, 3].map((i) => post(i, {})), NOW);
+    assert.equal(s.status, "insufficient");
+    assert.match(s.reasoning, /14 days of captured Stories/);
+  });
+
+  it("prices the demo's feed posts and explains the rest", () => {
+    const all = suggestRates(seedOwnerMedia, NOW);
+    assert.equal(all.feed.status, "ok");
+    assert.equal(all.reel.status, "insufficient");
+  });
+});
+
+describe("rate card", () => {
+  const body = {
+    rows: [
+      { deliverable: "reel", price: 450, visible: true },
+      { deliverable: "feed", price: "$250", visible: true },
+      { deliverable: "carousel", price: null, visible: true },
+      { deliverable: "story", price: 160, visible: true },
+    ],
+    usage_lines: [
+      { kind: "one_month", percent: 25 },
+      { kind: "perpetual", percent: 60 },
+    ],
+    whitelisting_monthly: 150,
+    valid_days: 30,
+  };
+
+  it("parses the owner POST; story price is dropped while locked; bad prices are refused", () => {
+    const parsed = parseRatesBody(body);
+    assert.ok(parsed.ok);
+    assert.deepEqual(
+      parsed.value.rows.map((r) => [r.deliverable, r.price]),
+      [
+        ["reel", 450],
+        ["feed", 250],
+        ["carousel", null],
+        ["story", null],
+      ],
+    );
+    assert.deepEqual(parseRatesBody({ rows: [{ deliverable: "reel", price: "abc" }] }), { ok: false, error: "invalid_price" });
+    assert.equal(parseRatesBody({ rows: [{ deliverable: "tiktok", price: 1 }] }).ok, false);
+    assert.equal(parseRatesBody({ rows: "x" }).ok, false);
+  });
+
+  it("brands see only creator prices, add-on lines and valid-until", () => {
+    const parsed = parseRatesBody(body);
+    assert.ok(parsed.ok);
+    const card = buildRateCard(parsed.value, seedOwnerMedia, NOW);
+    const feed = card.rows.find((r) => r.deliverable === "feed")!;
+    assert.equal(feed.model_version, RATE_MODEL_VERSION);
+    assert.ok(feed.suggested_low != null && feed.inputs != null);
+    const view = publicRates(card, NOW)!;
+    assert.deepEqual(
+      view.items.map((i) => [i.name, i.price]),
+      [
+        ["Reel", "$450"],
+        ["Feed post", "$250"],
+      ],
+    );
+    assert.deepEqual(
+      view.addOns.map((a) => a.price),
+      ["+25% of the price", "+60% of the price", "$150 a month"],
+    );
+    assert.equal(view.validUntil, "Jan 10, 2027");
+    assert.equal(view.from, "$250");
+    // Nothing about suggestions reaches brands.
+    assert.doesNotMatch(JSON.stringify(view), /suggest|cpm|median|draft/i);
+    // Expired → no valid-until; hidden rows → omitted; nothing priced → null.
+    assert.equal(publicRates(card, new Date("2027-02-01T00:00:00.000Z"))!.validUntil, null);
+    assert.equal(publicRates({ ...card, rows: card.rows.map((r) => ({ ...r, visible: false })) }, NOW), null);
+  });
+
+  it("normalizes stored garbage to an empty card", () => {
+    assert.deepEqual(normalizeRateCard("x").rows, []);
+    assert.equal(normalizeRateCard({ rows: [{ deliverable: "reel", price: -5 }] }).rows[0]!.price, null);
+  });
+});
+
+describe("rate storage", () => {
+  const card: RateCard = normalizeRateCard({
+    rows: [{ deliverable: "reel", price: 450, visible: true }],
+    usage_lines: [{ kind: "one_month", percent: 25 }],
+    whitelisting_monthly: 150,
+    valid_days: 30,
+    updated_at: NOW.toISOString(),
+  });
+
+  it("KV: on the Graph snapshot, kept through a poll write, read by the public kit", async () => {
+    setHiddenKitNamespaceForTests(createMemoryHiddenKit());
+    const user = liveUser();
+    const snapshot = { user, media: [], reach_series: [], audience: EMPTY_AUDIENCE, polled_at: NOW.toISOString() };
+    await writeGraphSnapshot(snapshot);
+    assert.equal(await persistOwnerRateCard({ handle: user.handle, userId: user.id }, card), true);
+    await writeGraphSnapshot(snapshot);
+    assert.deepEqual((await readGraphSnapshot(user.id))?.rate_card, card);
+    assert.equal(publicRates((await loadPublicKit(user.handle, NOW))?.rate_card, NOW)?.items[0]?.price, "$450");
+  });
+
+  it("SQL: rate_cards rows", async () => {
+    setHiddenKitNamespaceForTests(createMemoryHiddenKit());
+    const sql = createMemorySqlStore();
+    setSqlStoreForTests(sql);
+    setHasHyperdriveForTests(true);
+    const user = liveUser();
+    await sql.upsertUser(user);
+    assert.equal(await persistOwnerRateCard({ handle: user.handle, userId: user.id }, card), true);
+    assert.deepEqual(await sql.readRateCard(user.id), card);
+    assert.equal(sql.countRowsForUser(user.id).rate_cards, 1);
+    assert.deepEqual((await readGraphSnapshot(user.id, "route"))?.rate_card, card);
+    await sql.deleteUser(user.id);
+    assert.equal(sql.countRowsForUser(user.id).rate_cards, 0);
+  });
+
+  it("owner save: 401 without a session, computes suggestions server-side", async () => {
+    assert.deepEqual(await saveOwnerRates(null, {}, async () => []), { ok: false, error: "unauthenticated" });
+    let saved: RateCard | null = null;
+    const result = await saveOwnerRates(
+      { handle: "demo", userId: "u" },
+      { rows: [{ deliverable: "feed", price: 300, visible: true, suggested_low: 1 }], usage_lines: [], valid_days: 30 },
+      async () => seedOwnerMedia,
+      NOW,
+      async (_s, c) => {
+        saved = c;
+        return true;
+      },
+    );
+    assert.ok(result.ok);
+    assert.ok(saved);
+    const row = (saved as RateCard).rows[0]!;
+    assert.notEqual(row.suggested_low, 1);
+    assert.equal(row.price, 300);
+  });
+});

@@ -1,6 +1,7 @@
 /**
- * Interpolated Show code class strings from WMDS Examples/PitchKit at
- * `3b75f96e1ea78bffb1a533131502e44148a80c89`.
+ * Interpolated Show code class strings from WMDS Examples/PitchKit, first at
+ * `3b75f96e1ea78bffb1a533131502e44148a80c89`; pin now
+ * `8c249d48c656c7553f4006a3aeb1ee3e7579aea2` (WMDS main, PR #150 merged: kit themes, Chip wrap).
  *
  * Stories:
  * - `examples-pitchkit--account-settings-owner` (Pattern — account settings (owner))
@@ -270,6 +271,13 @@ export const PATTERN_THEME_TOOLBAR_CLASS =
  * In-page owner PitchKit surface. Stored `theme` still paints `data-theme`
  * here (default light). Theme picker chrome is off.
  */
+/** Owner PitchKit: "Kit theme" label + Paper / Studio / Report SegmentedControl. */
+export const PATTERN_THEME_PICKER_ROW_CLASS = "mt-4 flex flex-wrap items-center gap-3";
+
+/** Owner PitchKit "What brands see": a themed 12-column frame the kit layout places into. */
+export const OWNER_KIT_PREVIEW_CLASS =
+  "col-span-full grid min-w-0 grid-cols-12 gap-x-2 rounded-[var(--radius-surface,16px)] border border-border bg-body p-4 text-fg sm:p-8";
+
 export const PATTERN_THEME_KIT_CLASS = `col-span-full min-w-0 bg-body ${PATTERN_CONTENT_CLASS}`;
 
 /**
@@ -285,6 +293,17 @@ export const PATTERN_PLACEHOLDER_BODY_CLASS = "type-body text-fg max-w-md text-m
 
 /** Owner Insights / owner workspace `<main>` — same as shareable Pattern page. */
 export const CREATOR_INSIGHTS_PAGE_CLASS = PATTERN_PAGE_CLASS;
+
+/**
+ * Public kit and pitch page (Product Designer's profile layout): the same page grid,
+ * left 4 / right 8 columns as direct children, rows packed to the top. Bottom room on
+ * phones for the fixed rates / email bar.
+ */
+export const KIT_PAGE_CLASS =
+  "grid-page content-start [--grid-column-gap:8px] [--grid-max:1140px] pt-8 pb-28 lg:pt-12 lg:pb-16";
+
+/** Full-bleed themed ground around the kit grid (carries `data-theme`). */
+export const KIT_THEME_GROUND_CLASS = "min-h-screen bg-body text-fg";
 
 export const CREATOR_INSIGHTS_HEADER_BAND_CLASS = PATTERN_TOPBAR_BAND_CLASS;
 

@@ -8,6 +8,7 @@ import type { HiddenKitAccess } from "./hidden-kit-kv";
 import { readHyperdriveBinding, resolveHasHyperdrive } from "./hyperdrive";
 import { createPostgresExecutor, type SqlExecutor, type SqlQueryRow } from "./postgres";
 import { kitProfileFromUnknown, type KitProfile } from "./kit-profile";
+import { normalizeRateCard, type RateCard } from "./rate-card";
 import type { Media, MediaType, User } from "./schema";
 
 const UUID_RE =
@@ -35,6 +36,10 @@ export type SqlStore = {
   readKitProfile(userId: string): Promise<KitProfile | null>;
   /** Upsert `kit_profile`. Never throws; `false` = write failed. */
   upsertKitProfile(userId: string, profile: KitProfile): Promise<boolean>;
+  /** `rate_cards` rows as one card. Null when the creator has none. */
+  readRateCard(userId: string): Promise<RateCard | null>;
+  /** Replace the creator's `rate_cards` rows. Never throws; `false` = write failed. */
+  replaceRateCard(userId: string, card: RateCard): Promise<boolean>;
   /**
    * Instagram `connections` row from the user's Instagram columns, so every
    * creator written through writeGraphSnapshot (legacy login, KV move,
@@ -49,6 +54,7 @@ export type SqlStore = {
  * table must be added here — `schema-sql.test.ts` fails otherwise.
  */
 export const CREATOR_TABLES = [
+  "rate_cards",
   "pitch_views",
   "pitches",
   "account_audience",
@@ -292,17 +298,70 @@ RETURNING id
 
 export const DELETE_USER_MEDIA_SQL = deleteCreatorTableSql("media");
 
-export const SELECT_KIT_PROFILE_SQL = `SELECT intro, past_brands, theme FROM kit_profile WHERE user_id = $1 LIMIT 1`;
+/** Kit profile row plus the contact email, which lives on `users` (db/006). Null when no kit_profile row. */
+export const SELECT_KIT_PROFILE_SQL = `
+SELECT kp.intro, kp.past_brands, kp.theme, kp.topics, kp.city, kp.reply_note, u.contact_email
+FROM kit_profile kp
+JOIN users u ON u.id = kp.user_id
+WHERE kp.user_id = $1
+LIMIT 1
+`.trim();
 
 export const UPSERT_KIT_PROFILE_SQL = `
-INSERT INTO kit_profile (user_id, intro, past_brands, theme, updated_at)
-VALUES ($1, $2, $3::jsonb, $4, now())
+INSERT INTO kit_profile (user_id, intro, past_brands, theme, topics, city, reply_note, updated_at)
+VALUES ($1, $2, $3::jsonb, $4, $5::text[], $6, $7, now())
 ON CONFLICT (user_id) DO UPDATE SET
   intro = EXCLUDED.intro,
   past_brands = EXCLUDED.past_brands,
   theme = EXCLUDED.theme,
+  topics = EXCLUDED.topics,
+  city = EXCLUDED.city,
+  reply_note = EXCLUDED.reply_note,
   updated_at = now()
 `.trim();
+
+export const SELECT_RATE_CARDS_SQL = `
+SELECT deliverable, suggested_low, suggested_high, model_version, inputs, price, currency,
+  usage_lines, whitelisting_monthly, valid_days, visible, updated_at
+FROM rate_cards
+WHERE user_id = $1
+`.trim();
+
+/**
+ * Replace a creator's rates in ONE statement (atomic): rows not in the new card
+ * are deleted by a CTE and the rest are upserted, so a failure (a timeout, a
+ * CHECK) leaves the old rates exactly as they were. $2 = rows as a JSON array.
+ */
+export const REPLACE_RATE_CARD_SQL = `
+WITH input AS (
+  SELECT * FROM jsonb_to_recordset($2::jsonb) AS r(
+    deliverable text, suggested_low integer, suggested_high integer, model_version text,
+    inputs jsonb, price integer, visible boolean
+  )
+), removed AS (
+  DELETE FROM rate_cards
+  WHERE user_id = $1 AND deliverable <> ALL (ARRAY(SELECT deliverable FROM input))
+)
+INSERT INTO rate_cards (user_id, deliverable, suggested_low, suggested_high, model_version, inputs, price,
+  currency, usage_lines, whitelisting_monthly, valid_days, visible, updated_at)
+SELECT $1, deliverable, suggested_low, suggested_high, model_version, inputs, price,
+  $3, $4::jsonb, $5, $6, visible, $7::timestamptz
+FROM input
+ON CONFLICT (user_id, deliverable) DO UPDATE SET
+  suggested_low = EXCLUDED.suggested_low,
+  suggested_high = EXCLUDED.suggested_high,
+  model_version = EXCLUDED.model_version,
+  inputs = EXCLUDED.inputs,
+  price = EXCLUDED.price,
+  currency = EXCLUDED.currency,
+  usage_lines = EXCLUDED.usage_lines,
+  whitelisting_monthly = EXCLUDED.whitelisting_monthly,
+  valid_days = EXCLUDED.valid_days,
+  visible = EXCLUDED.visible,
+  updated_at = EXCLUDED.updated_at
+`.trim();
+
+export const UPDATE_CONTACT_EMAIL_SQL = `UPDATE users SET contact_email = $2 WHERE id = $1`;
 
 export const DELETE_USER_SQL = `
 DELETE FROM users
@@ -460,7 +519,56 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
       }
       const brands =
         typeof row.past_brands === "string" ? safeJson(row.past_brands) : row.past_brands;
-      return kitProfileFromUnknown(row.intro, brands, row.theme);
+      return kitProfileFromUnknown(row.intro, brands, row.theme, {
+        contact_email: row.contact_email,
+        topics: row.topics,
+        city: row.city,
+        reply_note: row.reply_note,
+      });
+    },
+
+    async readRateCard(userId) {
+      const rows = await executor.query(SELECT_RATE_CARDS_SQL, [userId]);
+      if (rows.length === 0) {
+        return null;
+      }
+      const parse = (v: unknown) => (typeof v === "string" ? safeJson(v) : v);
+      const first = rows[0]!;
+      const stamp = (v: unknown) => (v instanceof Date ? v.toISOString() : typeof v === "string" ? v : null);
+      return normalizeRateCard({
+        rows: rows.map((row) => ({ ...row, inputs: parse(row.inputs) })),
+        usage_lines: parse(first.usage_lines),
+        whitelisting_monthly: first.whitelisting_monthly,
+        valid_days: first.valid_days,
+        updated_at: rows.map((row) => stamp(row.updated_at)).filter(Boolean).sort().pop() ?? null,
+      });
+    },
+
+    async replaceRateCard(userId, card) {
+      try {
+        const clean = normalizeRateCard(card);
+        const rows = clean.rows.map((row) => ({
+          deliverable: row.deliverable,
+          suggested_low: row.suggested_low,
+          suggested_high: row.suggested_high,
+          model_version: row.model_version,
+          inputs: row.inputs,
+          price: row.price,
+          visible: row.visible,
+        }));
+        await executor.query(REPLACE_RATE_CARD_SQL, [
+          userId,
+          JSON.stringify(rows),
+          clean.currency,
+          JSON.stringify(clean.usage_lines),
+          clean.whitelisting_monthly,
+          clean.valid_days,
+          clean.updated_at ?? new Date().toISOString(),
+        ]);
+        return true;
+      } catch {
+        return false;
+      }
     },
 
     async upsertInstagramConnection(user) {
@@ -483,13 +591,17 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
 
     async upsertKitProfile(userId, profile) {
       try {
-        const clean = kitProfileFromUnknown(profile.intro, profile.past_brands, profile.theme);
+        const clean = kitProfileFromUnknown(profile.intro, profile.past_brands, profile.theme, profile.details);
         await executor.query(UPSERT_KIT_PROFILE_SQL, [
           userId,
           clean.intro,
           JSON.stringify(clean.past_brands),
           clean.theme,
+          clean.details.topics,
+          clean.details.city,
+          clean.details.reply_note,
         ]);
+        await executor.query(UPDATE_CONTACT_EMAIL_SQL, [userId, clean.details.contact_email]);
         return true;
       } catch {
         return false;
@@ -529,6 +641,7 @@ export function createMemorySqlStore(
   const users = new Map<string, User>();
   const media = new Map<string, Media>();
   const kitProfiles = new Map<string, KitProfile>();
+  const rateCards = new Map<string, RateCard>();
   /** Opaque rows for tables without a store API yet (connections, daily, monthly). */
   const other = new Map<CreatorTable, string[]>();
 
@@ -635,6 +748,7 @@ export function createMemorySqlStore(
         }
       }
       kitProfiles.delete(userId);
+      rateCards.delete(userId);
       for (const [table, ids] of other) {
         other.set(
           table,
@@ -646,14 +760,26 @@ export function createMemorySqlStore(
 
     async readKitProfile(userId) {
       const row = kitProfiles.get(userId);
-      return row ? { ...row, past_brands: [...row.past_brands] } : null;
+      return row
+        ? { ...row, past_brands: [...row.past_brands], details: { ...row.details, topics: [...row.details.topics] } }
+        : null;
     },
 
     async upsertKitProfile(userId, profile) {
       kitProfiles.set(
         userId,
-        kitProfileFromUnknown(profile.intro, profile.past_brands, profile.theme),
+        kitProfileFromUnknown(profile.intro, profile.past_brands, profile.theme, profile.details),
       );
+      return true;
+    },
+
+    async readRateCard(userId) {
+      const card = rateCards.get(userId);
+      return card && card.rows.length > 0 ? normalizeRateCard(JSON.parse(JSON.stringify(card))) : null;
+    },
+
+    async replaceRateCard(userId, card) {
+      rateCards.set(userId, normalizeRateCard(JSON.parse(JSON.stringify(card))));
       return true;
     },
 
@@ -670,6 +796,7 @@ export function createMemorySqlStore(
         users: users.has(userId) ? 1 : 0,
         media: [...media.values()].filter((row) => row.user_id === userId).length,
         kit_profile: kitProfiles.has(userId) ? 1 : 0,
+        rate_cards: rateCards.get(userId)?.rows.length ?? 0,
         connections: count("connections"),
         account_audience: count("account_audience"),
         account_daily: count("account_daily"),

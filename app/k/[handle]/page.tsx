@@ -1,22 +1,32 @@
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
-import {
-  CREATOR_INSIGHTS_BODY_BAND_CLASS,
-  CREATOR_INSIGHTS_BODY_INNER_CLASS,
-  CREATOR_INSIGHTS_HEADER_BAND_CLASS,
-  CREATOR_INSIGHTS_PAGE_CLASS,
-  PATTERN_BRAND_CLASS,
-  PATTERN_TOPBAR_CLASS,
-} from "@/components/pattern-tokens";
-import { ShareableKit } from "@/components/shareable-kit";
+import { KitProfileLayout } from "@/components/kit-profile";
+import { KIT_PAGE_CLASS, KIT_THEME_GROUND_CLASS } from "@/components/pattern-tokens";
 import { SupportFooter } from "@/components/support-footer";
-import { kitPath } from "@/lib/kit";
+import { hasLiveAuthSecrets, readSecrets } from "@/lib/env";
+import { assemblePublicKit, kitPath } from "@/lib/kit";
+import { followerHistoryPoints, kitExtrasFromStored } from "@/lib/kit-layout";
+import { PITCHKIT_WMDS_THEME } from "@/lib/kit-profile";
+import { publicRates } from "@/lib/rate-card";
+import {
+  parseKitSample,
+  SAMPLE_AUDIENCE,
+  SAMPLE_EXTRAS,
+  SAMPLE_PAST_BRANDS,
+  SAMPLE_PITCH,
+  SAMPLE_QUOTE,
+  sampleFollowerMonths,
+} from "@/lib/kit-sample";
+import { loadKitFollowerHistory } from "@/lib/owner-history-load";
+import { DEMO_HANDLE, seedOwnerMedia } from "@/lib/seed";
 import { resolveSession, SESSION_COOKIE } from "@/lib/session";
+import { toClientUser } from "@/lib/schema";
 import { hiddenOverlayForHandle, loadPublicKit } from "@/lib/store";
 
 type KitPageProps = {
   params: Promise<{ handle: string }>;
+  searchParams: Promise<{ sample?: string; theme?: string }>;
 };
 
 export async function generateMetadata({ params }: KitPageProps): Promise<Metadata> {
@@ -37,42 +47,63 @@ export async function generateMetadata({ params }: KitPageProps): Promise<Metada
   };
 }
 
-export default async function KitPage({ params }: KitPageProps) {
+export default async function KitPage({ params, searchParams }: KitPageProps) {
   const { handle } = await params;
+  const now = new Date();
   const overlay = await hiddenOverlayForHandle(handle);
-  const kit = await loadPublicKit(handle, new Date(), overlay);
-  if (!kit) {
+  const loaded = await loadPublicKit(handle, now, overlay);
+  if (!loaded) {
     notFound();
   }
 
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
 
+  // Preview-only sample (seed `demo`, no live Instagram secrets): every section, any theme.
+  const query = await searchParams;
+  const sample =
+    handle === DEMO_HANDLE && !hasLiveAuthSecrets(await readSecrets("page"))
+      ? parseKitSample(query.sample, query.theme)
+      : null;
+  // The sample uses the owner seed rows, which carry example Insights (reach, saves).
+  const kit = sample
+    ? (assemblePublicKit(loaded.user, seedOwnerMedia, now, { intro: loaded.intro, theme: loaded.theme }) ?? loaded)
+    : loaded;
+  const theme = sample?.theme ?? kit.theme;
+  const storedRates = publicRates(loaded.rate_card, now);
+  const followerHistory = sample
+    ? followerHistoryPoints(sampleFollowerMonths(now))
+    : await loadKitFollowerHistory(kit.user.id);
+
   return (
-    <main data-theme={kit.theme} className={CREATOR_INSIGHTS_PAGE_CLASS}>
-      <div className={CREATOR_INSIGHTS_HEADER_BAND_CLASS}>
-        <header className={PATTERN_TOPBAR_CLASS}>
-          <span className={PATTERN_BRAND_CLASS}>Pitchkit</span>
-        </header>
-      </div>
-      <div className={CREATOR_INSIGHTS_BODY_BAND_CLASS}>
-        <div className={CREATOR_INSIGHTS_BODY_INNER_CLASS}>
-          <ShareableKit
-            user={kit.user}
-            posts={kit.posts}
-            engagementRate={kit.engagementRate}
-            typicalReach={kit.typicalReach}
-            typicalSaves={kit.typicalSaves}
-            reachSeries={kit.reach_series}
-            hasInsights={kit.hasInsights}
-            countries={kit.audience?.country}
-            intro={kit.intro}
-            pastBrands={kit.past_brands}
-            showCreateBand={session == null}
-          />
-        </div>
-      </div>
-      <SupportFooter />
-    </main>
+    <div data-theme={PITCHKIT_WMDS_THEME[theme]} className={KIT_THEME_GROUND_CLASS}>
+      <main className={KIT_PAGE_CLASS}>
+        <KitProfileLayout
+          user={toClientUser(kit.user)}
+          posts={kit.posts}
+          engagementRate={kit.engagementRate}
+          typicalReach={kit.typicalReach}
+          typicalSaves={kit.typicalSaves}
+          hasInsights={kit.hasInsights}
+          audience={sample ? SAMPLE_AUDIENCE : kit.audience}
+          intro={kit.intro}
+          pastBrands={sample ? SAMPLE_PAST_BRANDS : kit.past_brands}
+          theme={theme}
+          followerHistory={followerHistory}
+          extras={
+            sample
+              ? {
+                  ...SAMPLE_EXTRAS,
+                  // Stored rates win over the sample ones once the demo owner saves some.
+                  rates: storedRates ?? (sample.mode === "pitch" ? SAMPLE_QUOTE : SAMPLE_EXTRAS.rates),
+                }
+              : kitExtrasFromStored({ ...kit, rates: storedRates })
+          }
+          pitch={sample?.mode === "pitch" ? SAMPLE_PITCH : null}
+          showCreateBand={session == null}
+        />
+        <SupportFooter />
+      </main>
+    </div>
   );
 }

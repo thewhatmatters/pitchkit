@@ -22,6 +22,7 @@ import {
   type GraphSnapshot,
 } from "./graph-store";
 import {
+  EMPTY_KIT_DETAILS,
   PITCHKIT_THEME_DEFAULT,
   SEED_INTRO,
   SEED_PAST_BRANDS,
@@ -85,6 +86,8 @@ async function ownerFromSnapshot(
   const kit = assemblePublicKit(snapshot.user, media, now, {
     reach_series: snapshot.reach_series,
     audience: snapshot.audience,
+    reach_follow_type: snapshot.reach_follow_type,
+    rate_card: snapshot.rate_card ?? null,
     ...snapshotKitProfile(snapshot),
   });
   if (!kit) {
@@ -96,7 +99,12 @@ async function ownerFromSnapshot(
 async function resolveDemoKitProfile(access: HiddenKitAccess = "page"): Promise<KitProfile> {
   const snapshot = await readGraphSnapshot(DEMO_USER_ID, access);
   if (!snapshot) {
-    return { intro: SEED_INTRO, past_brands: [...SEED_PAST_BRANDS], theme: PITCHKIT_THEME_DEFAULT };
+    return {
+      intro: SEED_INTRO,
+      past_brands: [...SEED_PAST_BRANDS],
+      theme: PITCHKIT_THEME_DEFAULT,
+      details: { ...EMPTY_KIT_DETAILS, topics: [] },
+    };
   }
   return snapshotKitProfile(snapshot);
 }
@@ -119,6 +127,7 @@ export async function loadPublicKit(
     );
     return assemblePublicKit(user, excludeHiddenFromPublicKit(media), now, {
       ...(await resolveDemoKitProfile()),
+      rate_card: (await readGraphSnapshot(DEMO_USER_ID))?.rate_card ?? null,
     });
   }
 
@@ -136,6 +145,8 @@ export async function loadPublicKit(
   return assemblePublicKit(snapshot.user, excludeHiddenFromPublicKit(media), now, {
     reach_series: snapshot.reach_series,
     audience: snapshot.audience,
+    reach_follow_type: snapshot.reach_follow_type,
+    rate_card: snapshot.rate_card ?? null,
     ...snapshotKitProfile(snapshot),
   });
 }
@@ -168,6 +179,7 @@ export async function loadOwnerKit(
       reach_series: seedReachSeries,
       audience: EMPTY_AUDIENCE,
       ...(await resolveDemoKitProfile(access)),
+      rate_card: (await readGraphSnapshot(DEMO_USER_ID, access))?.rate_card ?? null,
     });
     if (!kit) {
       return null;

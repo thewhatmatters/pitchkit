@@ -1,3 +1,4 @@
+import { EMPTY_KIT_DETAILS } from "./kit-profile";
 import assert from "node:assert/strict";
 import { afterEach, describe, it } from "node:test";
 import {
@@ -86,7 +87,7 @@ describe("kit_profile in SQL (moved from KV)", () => {
     const u = user();
     assert.equal(
       await writeGraphSnapshot(
-        snapshot(u, { intro: "Austin food.", past_brands: [{ id: "b1", name: "Topo" }], theme: "soft" }),
+        snapshot(u, { intro: "Austin food.", past_brands: [{ id: "b1", name: "Topo" }], theme: "report" }),
         "route",
       ),
       true,
@@ -94,7 +95,8 @@ describe("kit_profile in SQL (moved from KV)", () => {
     assert.deepEqual(await sql.readKitProfile(u.id), {
       intro: "Austin food.",
       past_brands: [{ id: "b1", name: "Topo" }],
-      theme: "soft",
+      theme: "report",
+      details: EMPTY_KIT_DETAILS,
     });
     const payload = JSON.parse(kv.data.get(`${GRAPH_PAYLOAD_PREFIX}${u.id}`)!);
     assert.equal("intro" in payload, false);
@@ -108,7 +110,7 @@ describe("kit_profile in SQL (moved from KV)", () => {
     assert.equal(
       await persistOwnerKitProfile(
         { handle: u.handle, userId: u.id },
-        { intro: "New intro", past_brands: [], theme: "light" },
+        { intro: "New intro", past_brands: [], theme: "paper", details: EMPTY_KIT_DETAILS },
       ),
       true,
     );
@@ -139,7 +141,8 @@ describe("kit_profile in SQL (moved from KV)", () => {
     assert.equal(await sql.readKitProfile(u.id), null);
     const read = await readGraphSnapshot(u.id, "route");
     assert.equal(read?.intro, "Legacy intro");
-    assert.equal((await sql.readKitProfile(u.id))?.theme, "dark");
+    // Legacy `dark` maps to studio on the way into SQL.
+    assert.equal((await sql.readKitProfile(u.id))?.theme, "studio");
   });
 
   it("moves a KV-only creator (Hyperdrive was parked) into SQL on first read", async () => {

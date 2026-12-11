@@ -1,12 +1,13 @@
 /**
  * Owner pitch routes: `GET /api/pitches` (list), `POST /api/pitches` (create),
- * `POST /api/pitches/archive` `{ pitchId }`. Owner session only; POSTs must
+ * `POST /api/pitches/archive` `{ pitchId }`, `POST /api/pitches/unarchive` `{ pitchId }`,
+ * `POST /api/pitches/update` `{ pitchId, brand_name, note, valid_until, quote? }`. Owner session only; POSTs must
  * be same-origin. No Hyperdrive → 503 `unavailable` (pitch links off).
  */
 
 import { isSameOriginPost } from "./request-guard";
 import { readRequestCookie, resolveSession, SESSION_COOKIE } from "./session";
-import { createPitch, parsePitchInput, resolvePitchStore, type PitchStore } from "./pitches";
+import { createPitch, parsePitchInput, resolvePitchStore, type Pitch, type PitchStore } from "./pitches";
 import { summarizePitches } from "./pitch-views";
 import { markOwnerBrowser } from "./pitch-owner-mark";
 
@@ -18,7 +19,9 @@ function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: NO_STORE });
 }
 
-async function owner(request: Request): Promise<{ userId: string; handle: string; store: PitchStore } | Response> {
+type OwnerContext = { userId: string; handle: string; store: PitchStore };
+
+async function owner(request: Request): Promise<OwnerContext | Response> {
   const session = await resolveSession(readRequestCookie(request, SESSION_COOKIE), "route");
   if (!session) return json({ error: "unauthenticated" }, 401);
   const store = await resolvePitchStore("route");
@@ -78,4 +81,46 @@ export async function archivePitchRoute(request: Request, now: Date = new Date()
   } catch {
     return json({ error: "persist_failed" }, 500);
   }
+}
+
+async function ownerPitchAction(
+  request: Request,
+  now: Date,
+  act: (ctx: OwnerContext, pitchId: string, body: Record<string, unknown>) => Promise<Response | Pitch | null>,
+): Promise<Response> {
+  if (!isSameOriginPost(request)) return json({ error: "forbidden" }, 403);
+  const ctx = await owner(request);
+  if (ctx instanceof Response) return ctx;
+  let body: unknown;
+  try {
+    body = await request.json();
+  } catch {
+    return json({ error: "invalid_body" }, 400);
+  }
+  if (!body || typeof body !== "object" || Array.isArray(body)) return json({ error: "invalid_body" }, 400);
+  const pitchId = (body as { pitchId?: unknown }).pitchId;
+  if (typeof pitchId !== "string" || !UUID_PATTERN.test(pitchId)) return json({ error: "invalid_body" }, 400);
+  try {
+    const result = await act(ctx, pitchId, body as Record<string, unknown>);
+    if (result instanceof Response) return result;
+    if (!result) return json({ error: "not_found" }, 404);
+    const views = await ctx.store.viewsForUser(ctx.userId);
+    return json({ pitch: summarizePitches(ctx.handle, [result], views, now)[0] });
+  } catch {
+    return json({ error: "persist_failed" }, 500);
+  }
+}
+
+/** Undo archive: the link shows the pitch again and is tracked again. */
+export function unarchivePitchRoute(request: Request, now: Date = new Date()): Promise<Response> {
+  return ownerPitchAction(request, now, (ctx, pitchId) => ctx.store.unarchivePitch(ctx.userId, pitchId));
+}
+
+/** Edit brand, note, valid-until and the quote. The slug (the link) never changes. */
+export function updatePitchRoute(request: Request, now: Date = new Date()): Promise<Response> {
+  return ownerPitchAction(request, now, async (ctx, pitchId, body) => {
+    const parsed = parsePitchInput(body);
+    if (!parsed.ok) return json({ error: parsed.error }, 400);
+    return ctx.store.updatePitch(ctx.userId, pitchId, parsed.input);
+  });
 }

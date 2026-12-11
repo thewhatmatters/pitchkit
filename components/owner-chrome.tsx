@@ -19,10 +19,10 @@ import { INSIGHTS_PRIVATE } from "@/lib/copy";
 import { inventoryLastUpdated } from "@/lib/inventory";
 import type { KitAudience } from "@/lib/kit";
 import type { ReachPoint } from "@/lib/reach-series";
-import type { Media, User } from "@/lib/schema";
+import type { ClientUser, Media } from "@/lib/schema";
 
 type OwnerChromeProps = {
-  user: User;
+  user: ClientUser;
   posts: Media[];
   onPostsChange?: (posts: Media[] | ((current: Media[]) => Media[])) => void;
   engagementRate: number | null;

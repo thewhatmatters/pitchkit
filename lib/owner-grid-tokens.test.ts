@@ -65,10 +65,9 @@ describe("fail-closed: owner grid gutter tokens (WHA-309)", () => {
     assert.match(workspace, /CREATOR_INSIGHTS_BODY_BAND_CLASS/);
     assert.match(workspace, /CREATOR_INSIGHTS_BODY_INNER_CLASS/);
     assert.match(insights, /OwnerWorkspace/);
-    assert.match(kit, /CREATOR_INSIGHTS_PAGE_CLASS/);
-    assert.match(kit, /CREATOR_INSIGHTS_HEADER_BAND_CLASS/);
-    assert.match(kit, /CREATOR_INSIGHTS_BODY_BAND_CLASS/);
-    assert.match(kit, /CREATOR_INSIGHTS_BODY_INNER_CLASS/);
+    // Public kit: Product Designer's profile layout on the same page grid (left 4 / right 8).
+    assert.match(kit, /KIT_PAGE_CLASS/);
+    assert.match(kit, /<KitProfileLayout/);
     assert.match(read("components/account-settings.tsx"), /PATTERN_PAGE_CLASS/);
     assert.match(read("components/account-settings.tsx"), /PATTERN_TOPBAR_BAND_CLASS/);
     assert.doesNotMatch(insights, /<AppFrame|OWNER_GRID_MAX|layout="stretch"/);

@@ -2,9 +2,12 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EyeOff, Undo2 } from "lucide-react";
+import { KitDetailsEditor } from "@/components/kit-details-editor";
 import { OwnerIntroEditor } from "@/components/kit-intro";
+import { KitProfileLayout } from "@/components/kit-profile";
 import { OwnerPastBrands } from "@/components/past-brands";
 import {
+  OWNER_KIT_PREVIEW_CLASS,
   PATTERN_HEADER_COPY_CLASS,
   PATTERN_HEADER_SECTION_CLASS,
   PATTERN_POST_CARD_CLASS,
@@ -15,8 +18,9 @@ import {
   PATTERN_POSTS_SECTION_CLASS,
   PATTERN_SUPPORTING_CLASS,
   PATTERN_THEME_KIT_CLASS,
+  PATTERN_THEME_PICKER_ROW_CLASS,
 } from "@/components/pattern-tokens";
-import { ShareableKit } from "@/components/shareable-kit";
+import { RatesEditor } from "@/components/rates-editor";
 import { ShareKitButton } from "@/components/share-kit-button";
 import {
   AlertDialog,
@@ -24,11 +28,11 @@ import {
   Card,
   MoreMenu,
   PageHeader,
+  SegmentedControl,
   cardSubtitleClasses,
   cardTitleClasses,
   toast,
 } from "@/components/wmds";
-import type { RankedShare } from "@/lib/audience";
 import {
   PITCHKIT_OWNER_SUPPORTING,
   PITCHKIT_OWNER_TITLE,
@@ -40,11 +44,22 @@ import {
   TOAST_POST_RESTORED_DESCRIPTION,
   TOAST_POST_RESTORED_TITLE,
   TOAST_RESTORE_FAILED_TITLE,
+  TOAST_THEME_SAVED_TITLE,
+  toastThemeSavedDescription,
 } from "@/lib/copy";
+import type { KitAudience } from "@/lib/kit";
+import { kitExtrasFromStored, type FollowerHistoryPoint } from "@/lib/kit-layout";
 import { saveKitProfile } from "@/lib/kit-profile-client";
+import { publicRates, type RateCard } from "@/lib/rate-card";
 import {
+  EMPTY_KIT_DETAILS,
   PITCHKIT_THEME_DEFAULT,
+  PITCHKIT_THEME_LABELS,
+  PITCHKIT_THEMES,
+  PITCHKIT_WMDS_THEME,
+  isPitchKitTheme,
   normalizeIntro,
+  type KitDetails,
   type KitProfile,
   type PastBrand,
   type PitchKitTheme,
@@ -59,34 +74,36 @@ import {
 import { excludeHiddenFromPublicKit, selectSixPosts } from "@/lib/kit";
 import { formatPostedAt } from "@/lib/posted-at";
 import { publicObjectUrl } from "@/lib/r2";
-import type { ReachPoint } from "@/lib/reach-series";
-import type { Media, User } from "@/lib/schema";
+import type { ClientUser, Media } from "@/lib/schema";
 
 export type OwnerPostsUpdater = Media[] | ((current: Media[]) => Media[]);
 
 type OwnerPitchKitProps = {
-  user: User;
+  user: ClientUser;
   posts: Media[];
   onPostsChange: (posts: OwnerPostsUpdater) => void;
   engagementRate: number | null;
   typicalReach?: number | null;
   typicalSaves?: number | null;
-  reachSeries?: ReachPoint[] | null;
   hasInsights?: boolean;
-  countries?: readonly RankedShare[];
+  audience?: Partial<KitAudience> | null;
   intro?: string | null;
   pastBrands?: readonly PastBrand[];
   theme?: PitchKitTheme;
-  contact?: string | null;
+  details?: KitDetails;
+  nonFollowerReachPercent?: number | null;
+  followerHistory?: readonly FollowerHistoryPoint[];
+  rateCard?: RateCard | null;
 };
 
 /**
  * Pattern — owner PitchKit (`examples-pitchkit--owner-pitch-kit`)
  * plus Pattern — intro (owner) (`examples-pitchkit--intro-owner`)
  * plus Pattern — past brands (owner) (`examples-pitchkit--past-brands-owner`).
- * Theme picker chrome is off; stored theme (default light) still paints `data-theme`.
- * Kit body is the same shareable composition as `/k/[handle]` — 4 KPIs, full-width
- * reach + countries — plus hide/restore and intro/brands editors.
+ * Header + Paper / Studio / Report theme picker, then the editors (intro,
+ * contact email, city, topics, reply note, past brands), then **What brands
+ * see**: the public kit's own `KitProfileLayout` in owner mode, painted in the
+ * chosen theme, with hide-from-kit on each post. Hidden posts restore below.
  */
 export function OwnerPitchKit({
   user,
@@ -95,20 +112,28 @@ export function OwnerPitchKit({
   engagementRate,
   typicalReach = null,
   typicalSaves = null,
-  reachSeries = null,
   hasInsights = false,
-  countries = [],
+  audience = null,
   intro: introProp = null,
   pastBrands = [],
   theme: themeProp = PITCHKIT_THEME_DEFAULT,
-  contact = null,
+  details: detailsProp = EMPTY_KIT_DETAILS,
+  nonFollowerReachPercent = null,
+  followerHistory = [],
+  rateCard: rateCardProp = null,
 }: OwnerPitchKitProps) {
+  const [rateCard, setRateCard] = useState<RateCard | null>(rateCardProp);
   const [postNotice, setPostNotice] = useState<string | null>(null);
   const [pendingHidePostId, setPendingHidePostId] = useState<string | null>(null);
   const [intro, setIntro] = useState(introProp ?? "");
   const [brands, setBrands] = useState<PastBrand[]>(() => [...pastBrands]);
   const [savedTheme, setSavedTheme] = useState<PitchKitTheme>(themeProp);
+  const [details, setDetails] = useState<KitDetails>(detailsProp);
   const introSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    setDetails(detailsProp);
+  }, [detailsProp]);
 
   useEffect(() => {
     setIntro(introProp ?? "");
@@ -136,7 +161,12 @@ export function OwnerPitchKit({
   );
   const { hidden } = useMemo(() => partitionOwnerProofPosts(posts), [posts]);
 
-  async function persistProfile(profile: KitProfile) {
+  async function persistProfile(profile: KitProfile, fromIntroTimer = false) {
+    // Any other save already carries the current intro: drop a pending intro save.
+    if (!fromIntroTimer && introSaveTimer.current) {
+      clearTimeout(introSaveTimer.current);
+      introSaveTimer.current = null;
+    }
     const result = await saveKitProfile(profile);
     if (!result.ok) {
       toast.add({
@@ -148,13 +178,21 @@ export function OwnerPitchKit({
     return true;
   }
 
+  // The profile as of the latest render. A delayed save (the intro timer) reads
+  // this when it fires, so it never sends a theme or details from an older render.
+  const latestProfile = useRef<KitProfile>({ intro: normalizeIntro(intro), past_brands: brands, theme: savedTheme, details });
+  latestProfile.current = { intro: normalizeIntro(intro), past_brands: brands, theme: savedTheme, details };
+
   function currentProfile(overrides: Partial<KitProfile> = {}): KitProfile {
-    return {
-      intro: normalizeIntro(intro),
-      past_brands: brands,
-      theme: savedTheme,
-      ...overrides,
-    };
+    return { ...latestProfile.current, ...overrides };
+  }
+
+  async function handleDetailsChange(next: KitDetails) {
+    const previous = details;
+    setDetails(next);
+    if (!(await persistProfile(currentProfile({ details: next })))) {
+      setDetails(previous);
+    }
   }
 
   function handleIntroChange(value: string) {
@@ -163,8 +201,25 @@ export function OwnerPitchKit({
       clearTimeout(introSaveTimer.current);
     }
     introSaveTimer.current = setTimeout(() => {
-      void persistProfile(currentProfile({ intro: normalizeIntro(value) }));
+      introSaveTimer.current = null;
+      void persistProfile(currentProfile({ intro: normalizeIntro(value) }), true);
     }, 400);
+  }
+
+  async function handleThemeChange(value: string) {
+    if (!isPitchKitTheme(value) || value === savedTheme) {
+      return;
+    }
+    const previous = savedTheme;
+    setSavedTheme(value);
+    if (await persistProfile(currentProfile({ theme: value }))) {
+      toast.add({
+        title: TOAST_THEME_SAVED_TITLE,
+        description: toastThemeSavedDescription(PITCHKIT_THEME_LABELS[value]),
+      });
+    } else {
+      setSavedTheme(previous);
+    }
   }
 
   function handleBrandsChange(next: PastBrand[]) {
@@ -259,8 +314,10 @@ export function OwnerPitchKit({
     });
   }
 
+  const previewTheme = PITCHKIT_WMDS_THEME[savedTheme];
+
   return (
-    <div data-theme={savedTheme} className={PATTERN_THEME_KIT_CLASS}>
+    <div className={PATTERN_THEME_KIT_CLASS}>
       <section className={PATTERN_HEADER_SECTION_CLASS}>
         <PageHeader
           variant="page"
@@ -270,32 +327,76 @@ export function OwnerPitchKit({
         <div className={PATTERN_HEADER_COPY_CLASS}>
           <p className={PATTERN_SUPPORTING_CLASS}>{PITCHKIT_OWNER_SUPPORTING}</p>
         </div>
+        <div className={PATTERN_THEME_PICKER_ROW_CLASS}>
+          <span className={PATTERN_SUPPORTING_CLASS}>Kit theme</span>
+          <SegmentedControl
+            aria-label="Kit theme"
+            size="sm"
+            value={savedTheme}
+            onValueChange={(value) => {
+              void handleThemeChange(value);
+            }}
+          >
+            {PITCHKIT_THEMES.map((theme) => (
+              <SegmentedControl.Item key={theme} value={theme}>
+                {PITCHKIT_THEME_LABELS[theme]}
+              </SegmentedControl.Item>
+            ))}
+          </SegmentedControl>
+        </div>
       </section>
 
-      <ShareableKit
-        user={user}
-        posts={visiblePosts}
-        engagementRate={engagementRate}
-        typicalReach={typicalReach}
-        typicalSaves={typicalSaves}
-        reachSeries={reachSeries}
-        hasInsights={hasInsights}
-        countries={countries}
-        pastBrands={brands}
-        intro={intro}
-        contact={contact}
-        showCreateBand={false}
-        postNotice={postNotice}
-        introSlot={<OwnerIntroEditor intro={intro} onIntroChange={handleIntroChange} />}
-        brandsSlot={<OwnerPastBrands brands={brands} onBrandsChange={handleBrandsChange} />}
-        renderPostHeader={(post, index) => (
-          <Card.Header
-            start={
-              <span className={cardSubtitleClasses}>{formatPostedAt(post.posted_at)}</span>
-            }
-            end={
+      <Card as="section" variant="outlined" shape="rounded" aria-labelledby="kit-profile-edit" className="col-span-full min-w-0">
+        <Card.Header
+          start={
+            <>
+              <h2 id="kit-profile-edit" className={cardTitleClasses}>
+                Profile
+              </h2>
+              <p className={cardSubtitleClasses}>Your intro and how brands reach you. Saved as you go.</p>
+            </>
+          }
+        />
+        <Card.Body>
+          <div className="flex min-w-0 flex-col gap-4 px-3.5 py-4">
+            <OwnerIntroEditor intro={intro} onIntroChange={handleIntroChange} />
+            <KitDetailsEditor details={details} onDetailsChange={(next) => void handleDetailsChange(next)} />
+          </div>
+        </Card.Body>
+      </Card>
+
+      <RatesEditor card={rateCard} posts={posts} onSaved={setRateCard} />
+
+      <OwnerPastBrands brands={brands} onBrandsChange={handleBrandsChange} />
+
+      <section aria-labelledby="kit-preview" className="col-span-full flex min-w-0 flex-col gap-3">
+        <div>
+          <h2 id="kit-preview" className={cardTitleClasses}>
+            What brands see
+          </h2>
+          <p className={PATTERN_SUPPORTING_CLASS}>
+            Your public kit in {PITCHKIT_THEME_LABELS[savedTheme]}. Hide a post from its menu.
+          </p>
+        </div>
+        <div data-theme={previewTheme} className={OWNER_KIT_PREVIEW_CLASS}>
+          <KitProfileLayout
+            mode="owner"
+            user={user}
+            posts={visiblePosts}
+            engagementRate={engagementRate}
+            typicalReach={typicalReach}
+            typicalSaves={typicalSaves}
+            hasInsights={hasInsights}
+            audience={audience}
+            intro={normalizeIntro(intro)}
+            pastBrands={brands}
+            theme={savedTheme}
+            followerHistory={followerHistory}
+            extras={kitExtrasFromStored({ details, nonFollowerReachPercent, rates: publicRates(rateCard) })}
+            postNotice={postNotice}
+            renderPostMenu={(post, index) => (
               <MoreMenu
-                aria-label={`Manage selected post ${index + 1}`}
+                aria-label={`Manage selected post ${index + 1}, ${formatPostedAt(post.posted_at)}`}
                 size="xs"
                 items={[
                   {
@@ -306,10 +407,10 @@ export function OwnerPitchKit({
                 ]}
                 onAction={(actionId) => handlePostAction(post.id, actionId)}
               />
-            }
+            )}
           />
-        )}
-      />
+        </div>
+      </section>
 
       {hidden.length > 0 ? (
         <section className={PATTERN_POSTS_SECTION_CLASS}>

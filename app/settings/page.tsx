@@ -3,6 +3,7 @@ import { redirect } from "next/navigation";
 import { AccountSettings } from "@/components/account-settings";
 import { HIDDEN_COOKIE, parseHiddenOverlay } from "@/lib/hidden-kit";
 import { insightsGate, resolveSession, SESSION_COOKIE } from "@/lib/session";
+import { toClientUser } from "@/lib/schema";
 import { hiddenOverlayForHandle, loadOwnerKit } from "@/lib/store";
 
 export default async function SettingsPage() {
@@ -21,5 +22,5 @@ export default async function SettingsPage() {
     redirect("/");
   }
 
-  return <AccountSettings user={kit.user} posts={kit.posts} />;
+  return <AccountSettings user={toClientUser(kit.user)} posts={kit.posts} />;
 }

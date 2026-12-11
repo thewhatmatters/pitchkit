@@ -86,3 +86,34 @@ export type Media = {
 
 /** Empty until the first consented rollup. No identifying columns. */
 export type WeeklyCount = Record<string, never>;
+
+/**
+ * The only `User` fields client components get. Server pages pass
+ * `toClientUser(user)`, never the row: `token_encrypted`, `refresh_encrypted`,
+ * `token_expires_at`, `ig_user_id`, `consent_index` and the user id stay on
+ * the server (anything handed to a `"use client"` component is serialized to
+ * the browser).
+ */
+export const CLIENT_USER_FIELDS = [
+  "handle",
+  "name",
+  "avatar_r2_key",
+  "followers",
+  "connected_at",
+  "disconnected_at",
+  "ig_account_type",
+] as const;
+
+export type ClientUser = Pick<User, (typeof CLIENT_USER_FIELDS)[number]>;
+
+export function toClientUser(user: ClientUser): ClientUser {
+  return {
+    handle: user.handle,
+    name: user.name,
+    avatar_r2_key: user.avatar_r2_key,
+    followers: user.followers,
+    connected_at: user.connected_at,
+    disconnected_at: user.disconnected_at,
+    ig_account_type: user.ig_account_type,
+  };
+}

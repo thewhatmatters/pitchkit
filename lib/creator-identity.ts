@@ -7,7 +7,7 @@
 
 import { sourcedText } from "./inventory";
 import { publicObjectUrl } from "./r2";
-import type { User } from "./schema";
+import type { ClientUser } from "./schema";
 
 export const PROFESSIONAL_ACCOUNT_LABELS = ["Business", "Creator"] as const;
 
@@ -66,7 +66,7 @@ export function formatLastSyncedLabel(iso: string | null | undefined): string | 
 }
 
 export function creatorIdentityFromUser(
-  user: User,
+  user: ClientUser,
   options: { lastSyncedAt?: string | null } = {},
 ): CreatorIdentity {
   const displayName = sourcedText(user.name);

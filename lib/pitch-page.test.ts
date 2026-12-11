@@ -51,12 +51,21 @@ describe("pitch page loader", () => {
 describe("pitch page contract", () => {
   const page = readFileSync(join(process.cwd(), "app/k/[handle]/[slug]/page.tsx"), "utf8");
 
-  it("noindex, Open Graph, Prepared for band only on a live pitch", () => {
+  it("noindex, Open Graph, Prepared for only on a live pitch", () => {
     assert.match(page, /index: false/);
     assert.match(page, /robots: NOINDEX/);
     assert.match(page, /openGraph:/);
-    assert.match(page, /\{pitch \? \(\s*<PitchBand/);
-    assert.match(page, /<ShareableKit/);
+    assert.match(page, /<KitProfileLayout/);
+    assert.match(page, /pitch=\{\s*pitch\s*\?\s*\{\s*brandName: pitch\.brand_name/);
+    assert.match(page, /data-theme=\{PITCHKIT_WMDS_THEME\[kit\.theme\]\}/);
+    // Quote for this brand, else the kit's own rates.
+    assert.match(page, /pitch\?\.quote \? quoteRates\(pitch\.quote, pitchValidUntil\) : publicRates\(kit\.rate_card\)/);
+  });
+
+  it("owner preview (?preview=1 with the owner's session) never mounts the beacon", () => {
+    assert.match(page, /const preview = \(await searchParams\)\?\.preview === "1" && session\?\.userId === kit\.user\.id/);
+    assert.match(page, /pitch && session == null && !preview \? <PitchBeacon/);
+    assert.match(page, /preview \? <PitchPreviewBar \/> : null/);
   });
 });
 

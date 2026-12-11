@@ -7,12 +7,12 @@ import {
   PATTERN_TOPBAR_CLASS,
   PATTERN_TOPBAR_END_CLASS,
 } from "@/components/pattern-tokens";
-import type { Media, User } from "@/lib/schema";
+import type { ClientUser, Media } from "@/lib/schema";
 
 export type OwnerView = "insights" | "pitchkit" | "history" | "pitches";
 
 type OwnerNavProps = {
-  user: User;
+  user: ClientUser;
   posts: Media[];
   view: OwnerView;
   onViewChange: (view: OwnerView) => void;
