@@ -1,7 +1,7 @@
 /**
  * Interpolated Show code class strings from WMDS Examples/PitchKit, first at
  * `3b75f96e1ea78bffb1a533131502e44148a80c89`; pin now
- * `06512f2af5599dcd0386eff1db3f5abd8e0d98d6` (WMDS PR #150: kit themes, Chip wrap).
+ * `f6a532f42d7f6764164bd5b3aa835733f75bd07a` (WMDS PR #150: kit themes, Chip wrap).
  *
  * Stories:
  * - `examples-pitchkit--account-settings-owner` (Pattern — account settings (owner))

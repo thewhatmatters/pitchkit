@@ -14,6 +14,7 @@ import {
   Badge,
   Button,
   Card,
+  Dialog,
   Input,
   PageHeader,
   TextArea,
@@ -102,8 +103,8 @@ const usd = (value: number) => `$${value.toLocaleString("en-US")}`;
  * Owner Pitches tab (V1-PLAN-2026-12 §8), in the PitchKit tab's composition:
  * page header, a "New pitch link" card (brand, note, valid-until and an
  * optional quote for that brand), then one card per pitch with the opens line,
- * Preview (opens the link without counting), Copy link, Edit (inline in the
- * card), and Archive (confirmed) / Restore. Mounted only when pitch storage is available.
+ * Preview (opens the link without counting), Copy link, Edit (Dialog; the
+ * form scrolls inside it), and Archive (confirmed) / Restore. Mounted only when pitch storage is available.
  */
 export function OwnerPitches({
   initialPitches,
@@ -248,33 +249,6 @@ export function OwnerPitches({
                   }
                 />
                 <Card.Body>
-                  {editing?.id === pitch.id ? (
-                    <form
-                      className={PATTERN_CARD_WELL_CLASS}
-                      aria-label={`Edit the ${pitch.brand_name} pitch`}
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        void saveEdit();
-                      }}
-                    >
-                      <p className={PATTERN_SUPPORTING_CLASS}>Editing. The link stays the same.</p>
-                      <PitchFields values={editing.values} onChange={(values) => setEditing({ ...editing, values })} />
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          type="submit"
-                          role="primary"
-                          status={busy ? "loading" : undefined}
-                          statusLabels={{ loading: "Saving…" }}
-                          disabled={!editing.values.brand.trim()}
-                        >
-                          Save
-                        </Button>
-                        <Button role="secondary" onClick={() => setEditing(null)}>
-                          Cancel
-                        </Button>
-                      </div>
-                    </form>
-                  ) : (
                   <div className={`${PATTERN_CARD_WELL_CLASS} sm:flex-row sm:flex-wrap sm:items-center sm:justify-between`}>
                     <TextLink href={pitch.path} external>
                       {pitch.path}
@@ -320,13 +294,41 @@ export function OwnerPitches({
                       )}
                     </div>
                   </div>
-                  )}
                 </Card.Body>
               </Card>
             </li>
           ))}
         </ul>
       </section>
+
+      {/* WMDS ≥ f6a532f4 caps the Dialog height: the form scrolls inside, Save stays on screen. */}
+      <Dialog open={editing != null} onOpenChange={(open) => (open ? null : setEditing(null))}>
+        <Dialog.Content
+          size="md"
+          title={editing ? `Edit the ${editing.values.brand || "pitch"} pitch` : "Edit pitch"}
+          description="The link stays the same."
+          footer={
+            <div className="flex w-full flex-wrap justify-end gap-2">
+              <Button role="secondary" onClick={() => setEditing(null)}>
+                Cancel
+              </Button>
+              <Button
+                role="primary"
+                status={busy && editing ? "loading" : undefined}
+                statusLabels={{ loading: "Saving…" }}
+                disabled={!editing?.values.brand.trim()}
+                onClick={() => void saveEdit()}
+              >
+                Save
+              </Button>
+            </div>
+          }
+        >
+          {editing ? (
+            <PitchFields values={editing.values} onChange={(values) => setEditing({ ...editing, values })} />
+          ) : null}
+        </Dialog.Content>
+      </Dialog>
 
       <AlertDialog
         open={archiving != null}

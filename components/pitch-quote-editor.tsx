@@ -59,41 +59,51 @@ function LineRows({
     <div className="flex min-w-0 flex-col gap-3">
       <h4 className={PATTERN_SECTION_EYEBROW_CLASS}>{label}</h4>
       {lines.map((line, index) => (
-        <div key={index} className="grid min-w-0 grid-cols-[minmax(0,1fr)_6.5rem_auto] items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_auto]">
-          <Input
-            aria-label={`${label} ${index + 1} name`}
-            placeholder="Reel"
-            maxLength={QUOTE_NAME_MAX}
-            value={line.name}
-            onChange={(e) => set(index, { name: e.target.value })}
-          />
-          <Input
-            aria-label={`${label} ${index + 1} detail`}
-            placeholder="45–60 seconds"
-            maxLength={QUOTE_DETAIL_MAX}
-            value={line.detail}
-            className="col-span-3 row-start-2 sm:col-span-1 sm:row-start-auto"
-            onChange={(e) => set(index, { detail: e.target.value })}
-          />
-          <Input
-            aria-label={`${label} ${index + 1} price (USD)`}
-            placeholder="$"
-            inputMode="numeric"
-            value={line.price}
-            onChange={(e) => set(index, { price: e.target.value })}
-          />
-          {/* Hidden, not disabled, when the last deliverable can't go (WMDS Buttons rule U6). */}
-          {!allowEmpty && lines.length === 1 ? (
-            <span aria-hidden className="w-8" />
-          ) : (
-            <IconButton
-              aria-label={`Remove ${label.toLowerCase()} ${index + 1}`}
-              size="sm"
-              role="ghost"
-              icon={<X />}
-              onClick={() => onChange(lines.filter((_, i) => i !== index))}
+        // Each field sits in its own grid cell (Input's className styles the input, not its field box).
+        // Phone: name | price | remove, then the detail on its own row. sm+: name | detail | price | remove.
+        <div
+          key={index}
+          className="grid min-w-0 grid-cols-[minmax(0,1fr)_6.5rem_2rem] items-start gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_7rem_2rem]"
+        >
+          <div className="col-start-1 row-start-1 min-w-0">
+            <Input
+              aria-label={`${label} ${index + 1} name`}
+              placeholder="Reel"
+              maxLength={QUOTE_NAME_MAX}
+              value={line.name}
+              onChange={(e) => set(index, { name: e.target.value })}
             />
-          )}
+          </div>
+          <div className="col-span-3 col-start-1 row-start-2 min-w-0 sm:col-span-1 sm:col-start-2 sm:row-start-1">
+            <Input
+              aria-label={`${label} ${index + 1} detail`}
+              placeholder="45–60 seconds"
+              maxLength={QUOTE_DETAIL_MAX}
+              value={line.detail}
+              onChange={(e) => set(index, { detail: e.target.value })}
+            />
+          </div>
+          <div className="col-start-2 row-start-1 min-w-0 sm:col-start-3">
+            <Input
+              aria-label={`${label} ${index + 1} price (USD)`}
+              placeholder="$"
+              inputMode="numeric"
+              value={line.price}
+              onChange={(e) => set(index, { price: e.target.value })}
+            />
+          </div>
+          <div className="col-start-3 row-start-1 flex justify-center pt-1 sm:col-start-4">
+            {/* Hidden, not disabled, when the last deliverable can't go (WMDS Buttons rule U6). */}
+            {!allowEmpty && lines.length === 1 ? null : (
+              <IconButton
+                aria-label={`Remove ${label.toLowerCase()} ${index + 1}`}
+                size="sm"
+                role="ghost"
+                icon={<X />}
+                onClick={() => onChange(lines.filter((_, i) => i !== index))}
+              />
+            )}
+          </div>
         </div>
       ))}
       {lines.length < QUOTE_LINES_MAX ? (
