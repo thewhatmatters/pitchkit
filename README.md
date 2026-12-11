@@ -39,7 +39,7 @@ Landing stays product copy: disclosure, Professional note, **Continue with Insta
 | [AGENTS.md](./AGENTS.md) | Short lock list for coding agents |
 | `app/` | Next.js App Router routes |
 | `components/` | WMDS composition: Pattern — creator Insights shell (hug SegmentedControl + in-page Pattern — owner PitchKit), Insights body (`PageHeader`, Stat, Chart, Recent proof), shareable kit freeze, creator identity nameplate + Settings card |
-| `db/` | Postgres schema from [DATA.md](./DATA.md) (`users`, `media`, empty `detections` + `weekly_counts`) |
+| `db/` | Postgres schema from [DATA.md](./DATA.md) (`users`, `media`, M1 history tables, empty `weekly_counts`; `detections` dropped in `014`) |
 | `lib/` | Schema types, in-repo seed, kit math (six-post rank + ER), `reach_series` chart / empty / omit surfaces |
 | `public/demo/` | Placeholder kit images (`r2_key` maps here until R2) |
 

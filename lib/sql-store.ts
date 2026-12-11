@@ -7,6 +7,7 @@
 import type { HiddenKitAccess } from "./hidden-kit-kv";
 import { readHyperdriveBinding, resolveHasHyperdrive } from "./hyperdrive";
 import { createPostgresExecutor, type SqlExecutor, type SqlQueryRow } from "./postgres";
+import { kitProfileFromUnknown, type KitProfile } from "./kit-profile";
 import type { Media, MediaType, User } from "./schema";
 
 const UUID_RE =
@@ -28,9 +29,39 @@ export type SqlStore = {
   /** Hide: first timestamp wins. Restore: `at` is null. `false` = write failed. */
   setHiddenFromKitAt(mediaId: string, at: string | null): Promise<string | null | false>;
   disconnectUser(userId: string, at: string): Promise<boolean>;
-  /** Hard delete: `users` row; `media` (and `detections`) cascade. Missing row = true (idempotent). */
+  /** Hard delete: every `CREATOR_TABLES` row, then `users`. Missing row = true (idempotent). */
   deleteUser(userId: string): Promise<boolean>;
+  /** `kit_profile` row (intro, past brands, theme). Null when no row yet. */
+  readKitProfile(userId: string): Promise<KitProfile | null>;
+  /** Upsert `kit_profile`. Never throws; `false` = write failed. */
+  upsertKitProfile(userId: string, profile: KitProfile): Promise<boolean>;
+  /**
+   * Instagram `connections` row from the user's Instagram columns, so every
+   * creator written through writeGraphSnapshot (legacy login, KV move,
+   * email connect) is visible to the hourly cron. Never throws.
+   */
+  upsertInstagramConnection(user: User): Promise<boolean>;
 };
+
+/**
+ * Every table keyed by `users.id` (all `ON DELETE CASCADE`). eraseCreatorData
+ * deletes each one explicitly, children first, then `users`. A new creator
+ * table must be added here — `schema-sql.test.ts` fails otherwise.
+ */
+export const CREATOR_TABLES = [
+  "account_audience",
+  "account_monthly",
+  "account_daily",
+  "kit_profile",
+  "connections",
+  "media",
+] as const;
+
+export type CreatorTable = (typeof CREATOR_TABLES)[number];
+
+export function deleteCreatorTableSql(table: CreatorTable): string {
+  return `DELETE FROM ${table} WHERE user_id = $1`;
+}
 
 let injectedStore: SqlStore | null | undefined;
 
@@ -108,6 +139,11 @@ function mapUser(row: SqlQueryRow): User {
   };
 }
 
+/** Email-only accounts (no Instagram yet, db/006) are not kit users. */
+function kitUser(row: SqlQueryRow | undefined): User | null {
+  return row && row.handle != null && row.ig_user_id != null ? mapUser(row) : null;
+}
+
 function mapMedia(row: SqlQueryRow): Media {
   return {
     id: String(row.id),
@@ -140,7 +176,14 @@ INSERT INTO users (
   $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15
 )
 ON CONFLICT (id) DO UPDATE SET
+  -- A reconnect (new token) revives a dead token for the hourly cron.
+  token_status = CASE
+    WHEN EXCLUDED.token_encrypted IS NOT NULL
+     AND EXCLUDED.token_encrypted IS DISTINCT FROM users.token_encrypted THEN 'ok'
+    ELSE users.token_status
+  END,
   ig_user_id = EXCLUDED.ig_user_id,
+  connected_at = COALESCE(users.connected_at, EXCLUDED.connected_at),
   handle = EXCLUDED.handle,
   name = EXCLUDED.name,
   avatar_r2_key = EXCLUDED.avatar_r2_key,
@@ -158,7 +201,7 @@ ON CONFLICT (id) DO UPDATE SET
 export const SELECT_USER_BY_ID_SQL = `SELECT * FROM users WHERE id = $1 LIMIT 1`;
 export const SELECT_USER_BY_HANDLE_SQL = `SELECT * FROM users WHERE handle = $1 LIMIT 1`;
 export const SELECT_USER_BY_IG_SQL = `SELECT * FROM users WHERE ig_user_id = $1 LIMIT 1`;
-export const SELECT_HANDLES_SQL = `SELECT handle FROM users WHERE disconnected_at IS NULL`;
+export const SELECT_HANDLES_SQL = `SELECT handle FROM users WHERE disconnected_at IS NULL AND handle IS NOT NULL`;
 export const SELECT_MEDIA_BY_USER_SQL = `SELECT * FROM media WHERE user_id = $1`;
 export const SELECT_MEDIA_BY_ID_SQL = `SELECT * FROM media WHERE id = $1 LIMIT 1`;
 export const SELECT_MEDIA_KEYS_SQL = `SELECT id, ig_media_id, hidden_from_kit_at FROM media WHERE user_id = $1`;
@@ -189,10 +232,36 @@ ON CONFLICT (ig_media_id) DO UPDATE SET
   hidden_from_kit_at = media.hidden_from_kit_at
 `.trim();
 
+/**
+ * Posts gone from Instagram inside the fetched window. Older posts (from the
+ * M1 backfill, beyond the one page the Insights-load poll reads) stay.
+ */
 export const DELETE_STALE_MEDIA_SQL = `
 DELETE FROM media
 WHERE user_id = $1
   AND NOT (ig_media_id = ANY($2::text[]))
+  AND posted_at >= $3::timestamptz
+`.trim();
+
+export const UPSERT_INSTAGRAM_CONNECTION_SQL = `
+INSERT INTO connections (
+  id, user_id, platform, platform_user_id, handle,
+  token_encrypted, token_expires_at, token_refreshed_at, status, connected_at
+) VALUES ($1, $2, 'instagram', $3, $4, $5, $6, NULL, $7, $8)
+ON CONFLICT (user_id, platform) DO UPDATE SET
+  platform_user_id = EXCLUDED.platform_user_id,
+  handle = EXCLUDED.handle,
+  status = CASE
+    WHEN EXCLUDED.status = 'disconnected' THEN 'disconnected'
+    WHEN EXCLUDED.token_encrypted IS DISTINCT FROM connections.token_encrypted THEN 'ok'
+    ELSE connections.status
+  END,
+  token_refreshed_at = CASE
+    WHEN EXCLUDED.token_encrypted IS DISTINCT FROM connections.token_encrypted THEN now()
+    ELSE connections.token_refreshed_at
+  END,
+  token_encrypted = EXCLUDED.token_encrypted,
+  token_expires_at = EXCLUDED.token_expires_at
 `.trim();
 
 export const HIDE_MEDIA_SQL = `
@@ -219,9 +288,18 @@ WHERE id = $2
 RETURNING id
 `.trim();
 
-export const DELETE_USER_MEDIA_SQL = `
-DELETE FROM media
-WHERE user_id = $1
+export const DELETE_USER_MEDIA_SQL = deleteCreatorTableSql("media");
+
+export const SELECT_KIT_PROFILE_SQL = `SELECT intro, past_brands, theme FROM kit_profile WHERE user_id = $1 LIMIT 1`;
+
+export const UPSERT_KIT_PROFILE_SQL = `
+INSERT INTO kit_profile (user_id, intro, past_brands, theme, updated_at)
+VALUES ($1, $2, $3::jsonb, $4, now())
+ON CONFLICT (user_id) DO UPDATE SET
+  intro = EXCLUDED.intro,
+  past_brands = EXCLUDED.past_brands,
+  theme = EXCLUDED.theme,
+  updated_at = now()
 `.trim();
 
 export const DELETE_USER_SQL = `
@@ -286,17 +364,17 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
 
     async findUserById(id) {
       const rows = await executor.query(SELECT_USER_BY_ID_SQL, [id]);
-      return rows[0] ? mapUser(rows[0]) : null;
+      return kitUser(rows[0]);
     },
 
     async findUserByHandle(handle) {
       const rows = await executor.query(SELECT_USER_BY_HANDLE_SQL, [handle]);
-      return rows[0] ? mapUser(rows[0]) : null;
+      return kitUser(rows[0]);
     },
 
     async findUserByIgUserId(igUserId) {
       const rows = await executor.query(SELECT_USER_BY_IG_SQL, [igUserId]);
-      return rows[0] ? mapUser(rows[0]) : null;
+      return kitUser(rows[0]);
     },
 
     async listHandles() {
@@ -316,7 +394,10 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
           keepIg.push(row.ig_media_id);
           await executor.query(UPSERT_MEDIA_SQL, mediaValues(row, id));
         }
-        await executor.query(DELETE_STALE_MEDIA_SQL, [userId, keepIg]);
+        const oldest = oldestPostedAt(media);
+        if (oldest) {
+          await executor.query(DELETE_STALE_MEDIA_SQL, [userId, keepIg, oldest]);
+        }
         return true;
       } catch {
         // Never throw — writeGraphSnapshot falls back to KV on false.
@@ -358,9 +439,55 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
 
     async deleteUser(userId) {
       try {
-        // Explicit media delete first so we do not rely on the FK cascade alone.
-        await executor.query(DELETE_USER_MEDIA_SQL, [userId]);
+        // Explicit per-table deletes so we do not rely on the FK cascade alone.
+        for (const table of CREATOR_TABLES) {
+          await executor.query(deleteCreatorTableSql(table), [userId]);
+        }
         await executor.query(DELETE_USER_SQL, [userId]);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
+    async readKitProfile(userId) {
+      const rows = await executor.query(SELECT_KIT_PROFILE_SQL, [userId]);
+      const row = rows[0];
+      if (!row) {
+        return null;
+      }
+      const brands =
+        typeof row.past_brands === "string" ? safeJson(row.past_brands) : row.past_brands;
+      return kitProfileFromUnknown(row.intro, brands, row.theme);
+    },
+
+    async upsertInstagramConnection(user) {
+      try {
+        await executor.query(UPSERT_INSTAGRAM_CONNECTION_SQL, [
+          crypto.randomUUID(),
+          user.id,
+          user.ig_user_id,
+          user.handle,
+          user.token_encrypted,
+          user.token_expires_at,
+          user.disconnected_at ? "disconnected" : "ok",
+          user.connected_at,
+        ]);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
+    async upsertKitProfile(userId, profile) {
+      try {
+        const clean = kitProfileFromUnknown(profile.intro, profile.past_brands, profile.theme);
+        await executor.query(UPSERT_KIT_PROFILE_SQL, [
+          userId,
+          clean.intro,
+          JSON.stringify(clean.past_brands),
+          clean.theme,
+        ]);
         return true;
       } catch {
         return false;
@@ -369,10 +496,39 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
   };
 }
 
+function oldestPostedAt(rows: readonly Media[]): string | null {
+  let oldest: string | null = null;
+  for (const row of rows) {
+    if (oldest == null || row.posted_at < oldest) oldest = row.posted_at;
+  }
+  return oldest;
+}
+
+function safeJson(raw: string): unknown {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return null;
+  }
+}
+
+/** Memory store extras for tests: prove erase leaves zero rows in every table. */
+export type MemorySqlStore = SqlStore & {
+  /** Rows per creator table (plus `users`) for one user id. */
+  countRowsForUser(userId: string): Record<CreatorTable | "users", number>;
+  /** Seed rows into a creator table that the store has no API for yet. */
+  insertCreatorRow(table: CreatorTable, userId: string): void;
+};
+
 /** In-memory SoT for unit tests. Same contract as the Hyperdrive store. */
-export function createMemorySqlStore(seed: { users?: User[]; media?: Media[] } = {}): SqlStore {
+export function createMemorySqlStore(
+  seed: { users?: User[]; media?: Media[] } = {},
+): MemorySqlStore {
   const users = new Map<string, User>();
   const media = new Map<string, Media>();
+  const kitProfiles = new Map<string, KitProfile>();
+  /** Opaque rows for tables without a store API yet (connections, daily, monthly). */
+  const other = new Map<CreatorTable, string[]>();
 
   for (const user of seed.users ?? []) {
     users.set(user.id, { ...user });
@@ -423,8 +579,9 @@ export function createMemorySqlStore(seed: { users?: User[]; media?: Media[] } =
           hidden_from_kit_at: previous?.hidden_from_kit_at ?? row.hidden_from_kit_at ?? null,
         });
       }
+      const oldest = oldestPostedAt(rows);
       for (const row of existing) {
-        if (!keep.has(row.id)) {
+        if (!keep.has(row.id) && oldest != null && row.posted_at >= oldest) {
           media.delete(row.id);
         }
       }
@@ -475,7 +632,51 @@ export function createMemorySqlStore(seed: { users?: User[]; media?: Media[] } =
           media.delete(row.id);
         }
       }
+      kitProfiles.delete(userId);
+      for (const [table, ids] of other) {
+        other.set(
+          table,
+          ids.filter((id) => id !== userId),
+        );
+      }
       return true;
+    },
+
+    async readKitProfile(userId) {
+      const row = kitProfiles.get(userId);
+      return row ? { ...row, past_brands: [...row.past_brands] } : null;
+    },
+
+    async upsertKitProfile(userId, profile) {
+      kitProfiles.set(
+        userId,
+        kitProfileFromUnknown(profile.intro, profile.past_brands, profile.theme),
+      );
+      return true;
+    },
+
+    async upsertInstagramConnection(user) {
+      const rows = (other.get("connections") ?? []).filter((id) => id !== user.id);
+      other.set("connections", [...rows, user.id]);
+      return true;
+    },
+
+    countRowsForUser(userId) {
+      const count = (table: CreatorTable) =>
+        (other.get(table) ?? []).filter((id) => id === userId).length;
+      return {
+        users: users.has(userId) ? 1 : 0,
+        media: [...media.values()].filter((row) => row.user_id === userId).length,
+        kit_profile: kitProfiles.has(userId) ? 1 : 0,
+        connections: count("connections"),
+        account_audience: count("account_audience"),
+        account_daily: count("account_daily"),
+        account_monthly: count("account_monthly"),
+      };
+    },
+
+    insertCreatorRow(table, userId) {
+      other.set(table, [...(other.get(table) ?? []), userId]);
     },
   };
 }

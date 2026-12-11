@@ -25,17 +25,27 @@ import {
   OAUTH_STATE_COOKIE,
   resolveRedirectUri,
 } from "./instagram-oauth";
+import { resolveAccountStore, type Account, type AccountStore } from "./account-store";
+import {
+  consumeOAuthState,
+  LEGACY_STATE_PREFIX,
+  legacySessionOwns,
+  resolveConnectTarget,
+} from "./oauth-account";
 import { pollInsights, snapshotFromMe } from "./poll";
 import { encryptTokenIfPossible } from "./token-crypto";
 import {
   isHttpsRequest,
   createSessionCookie,
   readRequestCookie,
+  resolveAccountSession,
+  SESSION_COOKIE,
   sessionClearCookieHeader,
 } from "./session";
 
 export const OAUTH_LANDING_ERRORS = [
   "oauth_state",
+  "oauth_account",
   "oauth_exchange",
   "oauth_me",
   "personal",
@@ -139,17 +149,49 @@ export async function finishLiveOAuth(input: {
   code: string;
   state: string | null;
   secrets: PitchkitSecrets;
+  /**
+   * M1 email sign-in: Instagram is a connection on the signed-in account.
+   * `state` must be present, bound to that account (KV, single use), and the
+   * same account must still hold the session.
+   */
+  bindToAccount?: boolean;
 }): Promise<Response> {
   const { request, code, state, secrets } = input;
   const secure = isHttpsRequest(request);
   const abortCookies = oauthFinishAbortCookies(request);
 
-  if (state) {
+  if (state || input.bindToAccount) {
     const expected = readRequestCookie(request, OAUTH_STATE_COOKIE);
-    if (!expected || expected !== state) {
+    if (!state || !expected || expected !== state) {
       return redirectWithCookies(request, oauthLandingPath("oauth_state"), abortCookies);
     }
   }
+
+  let account: Account | null = null;
+  let accountStore: AccountStore | null = null;
+  /** Pre-M1 kit session reconnecting its own Instagram (email mode). */
+  let legacyUserId: string | null = null;
+  if (input.bindToAccount) {
+    const boundId = await consumeOAuthState(state, "route");
+    const cookie = readRequestCookie(request, SESSION_COOKIE);
+    if (boundId?.startsWith(LEGACY_STATE_PREFIX)) {
+      legacyUserId = boundId.slice(LEGACY_STATE_PREFIX.length);
+      if (!(await legacySessionOwns(cookie, legacyUserId))) {
+        return redirectWithCookies(request, oauthLandingPath("oauth_state"), []);
+      }
+    } else {
+      const session = await resolveAccountSession(cookie, "route");
+      accountStore = await resolveAccountStore("route");
+      account = boundId && accountStore ? await accountStore.findById(boundId) : null;
+      if (!boundId || !session || session.userId !== boundId || !account) {
+        // Keep the email session: only the Instagram step failed.
+        return redirectWithCookies(request, oauthLandingPath("oauth_state"), []);
+      }
+    }
+  }
+  // Signed-in sessions (email account, legacy reconnect) survive a failed
+  // Instagram step; the legacy login path clears it (leftover seed `demo`).
+  const failCookies = account || legacyUserId ? [] : abortCookies;
 
   const redirectUri = resolveRedirectUri(request, secrets);
   const exchanged = await exchangeCodeForTokens({
@@ -158,7 +200,7 @@ export async function finishLiveOAuth(input: {
     redirectUri,
   });
   if (!exchanged.ok) {
-    return redirectWithCookies(request, oauthLandingPath("oauth_exchange"), abortCookies);
+    return redirectWithCookies(request, oauthLandingPath("oauth_exchange"), failCookies);
   }
 
   const client = createGraphClient({
@@ -167,21 +209,38 @@ export async function finishLiveOAuth(input: {
   });
   const me = await fetchMe(client);
   if (!me.ok) {
-    return redirectWithCookies(request, oauthLandingPath("oauth_me"), abortCookies);
+    return redirectWithCookies(request, oauthLandingPath("oauth_me"), failCookies);
   }
   if (
     isPersonalAccount(me.data.account_type) ||
     (me.data.account_type != null && !isProfessionalAccount(me.data.account_type))
   ) {
-    return redirectWithCookies(request, oauthLandingPath("personal"), abortCookies);
+    return redirectWithCookies(request, oauthLandingPath("personal"), failCookies);
   }
 
   const igUserId = igUserIdFromMe(me.data) ?? exchanged.tokens.userId;
   if (!igUserId) {
-    return redirectWithCookies(request, oauthLandingPath("oauth_me"), abortCookies);
+    return redirectWithCookies(request, oauthLandingPath("oauth_me"), failCookies);
   }
 
   const existing = await readGraphSnapshotByIgUserId(igUserId, "route");
+  let targetUserId = existing?.user.id;
+  if (legacyUserId && existing?.user.id !== legacyUserId) {
+    // Reconnect only re-authorizes the same Instagram on the same kit.
+    return redirectWithCookies(request, oauthLandingPath("oauth_account"), failCookies);
+  }
+  if (account && accountStore) {
+    const target = await resolveConnectTarget({
+      account,
+      existingUser: existing?.user,
+      store: accountStore,
+      incomingIgUserId: igUserId,
+    });
+    if (!target.ok) {
+      return redirectWithCookies(request, oauthLandingPath(target.error), failCookies);
+    }
+    targetUserId = target.userId;
+  }
   const url = new URL(request.url);
   const updateHandle = url.searchParams.get("update_handle") === "1";
   const igUsername = me.data.username ?? igUserId;
@@ -198,23 +257,23 @@ export async function finishLiveOAuth(input: {
     secrets,
     existing,
     handle,
-    userId: existing?.user.id,
+    userId: targetUserId,
   });
 
   let baseSnapshot;
   if (polled.ok) {
     baseSnapshot = polled.snapshot;
   } else if (polled.reason === "personal") {
-    return redirectWithCookies(request, oauthLandingPath("personal"), abortCookies);
+    return redirectWithCookies(request, oauthLandingPath("personal"), failCookies);
   } else {
     const fallback = snapshotFromMe({
       me: me.data,
       existing,
       handle,
-      userId: existing?.user.id,
+      userId: targetUserId,
     });
     if (!fallback) {
-      return redirectWithCookies(request, oauthLandingPath("oauth_poll"), abortCookies);
+      return redirectWithCookies(request, oauthLandingPath("oauth_poll"), failCookies);
     }
     console.warn("pitchkit.oauth_poll", polled.reason);
     baseSnapshot = fallback;
@@ -226,11 +285,29 @@ export async function finishLiveOAuth(input: {
     user: {
       ...baseSnapshot.user,
       handle,
+      // Email-account connects saw the v2 disclosure (email + history).
+      disclosure_version: account ? 2 : baseSnapshot.user.disclosure_version,
       token_encrypted: tokenEncrypted,
       token_expires_at: exchanged.tokens.expiresAt,
     },
   };
   const persisted = await writeGraphSnapshot(snapshot, "route");
+  if (persisted && accountStore && account) {
+    // The connection row; users keeps its token columns until the poll moves over.
+    const connected = await accountStore.upsertConnection({
+      userId: snapshot.user.id,
+      platform: "instagram",
+      platformUserId: snapshot.user.ig_user_id,
+      handle: snapshot.user.handle,
+      tokenEncrypted,
+      tokenExpiresAt: exchanged.tokens.expiresAt,
+      connectedAt: new Date().toISOString(),
+    });
+    if (!connected) {
+      // No token or email in the log. The cron skips creators without a connection row.
+      console.warn("pitchkit.connection_write_failed");
+    }
+  }
   const after = await sessionCookieAfterPersist({
     persisted,
     handle: snapshot.user.handle,
@@ -238,7 +315,7 @@ export async function finishLiveOAuth(input: {
     secure,
   });
   if (!after.ok) {
-    return redirectWithCookies(request, oauthLandingPath("persist"), abortCookies);
+    return redirectWithCookies(request, oauthLandingPath("persist"), failCookies);
   }
   return redirectWithCookies(request, "/insights", oauthSuccessSetCookies(after.cookie));
 }

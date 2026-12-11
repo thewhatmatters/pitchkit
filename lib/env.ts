@@ -22,6 +22,12 @@ export type PitchkitSecrets = {
   IG_USER_TOKEN: string | null;
   GRAPH_API_VERSION: string;
   IG_REDIRECT_URI: string | null;
+  /** Supabase project URL for Auth email OTP (M1). Not a secret, but Workers env. */
+  SUPABASE_URL: string | null;
+  /** Supabase anon (publishable) key — Auth REST only, never a service role key. */
+  SUPABASE_ANON_KEY: string | null;
+  /** Workers secret, server only: deletes the Supabase Auth user on Delete account. */
+  SUPABASE_SERVICE_ROLE_KEY: string | null;
 };
 
 export type SecretsAccess = "route" | "page";
@@ -36,6 +42,9 @@ export function emptySecrets(): PitchkitSecrets {
     IG_USER_TOKEN: null,
     GRAPH_API_VERSION: DEFAULT_GRAPH_API_VERSION,
     IG_REDIRECT_URI: null,
+    SUPABASE_URL: null,
+    SUPABASE_ANON_KEY: null,
+    SUPABASE_SERVICE_ROLE_KEY: null,
   };
 }
 
@@ -69,11 +78,19 @@ export function secretsFromRecord(record: Record<string, unknown> | undefined): 
     IG_USER_TOKEN: nonEmpty(env.IG_USER_TOKEN) ?? nonEmpty(env.IG_USER_ACCESS_TOKEN),
     GRAPH_API_VERSION: graphVersion(env.GRAPH_API_VERSION),
     IG_REDIRECT_URI: nonEmpty(env.IG_REDIRECT_URI),
+    SUPABASE_URL: nonEmpty(env.SUPABASE_URL),
+    SUPABASE_ANON_KEY: nonEmpty(env.SUPABASE_ANON_KEY),
+    SUPABASE_SERVICE_ROLE_KEY: nonEmpty(env.SUPABASE_SERVICE_ROLE_KEY),
   };
 }
 
 export function hasLiveAuthSecrets(secrets: PitchkitSecrets): boolean {
   return secrets.IG_APP_ID != null && secrets.IG_APP_SECRET != null;
+}
+
+/** Email sign-in (Supabase Auth OTP) is on only when both values are set. */
+export function hasEmailSignIn(secrets: PitchkitSecrets): boolean {
+  return secrets.SUPABASE_URL != null && secrets.SUPABASE_ANON_KEY != null;
 }
 
 export function hasOperatorToken(secrets: PitchkitSecrets): boolean {
@@ -120,7 +137,13 @@ export async function readSecrets(access: SecretsAccess = "page"): Promise<Pitch
     const ctx =
       access === "page" ? await getCloudflareContext({ async: true }) : getCloudflareContext();
     const fromWorker = secretsFromUnknownEnv(ctx.env);
-    if (fromWorker && (hasLiveAuthSecrets(fromWorker) || hasOperatorToken(fromWorker) || fromWorker.TOKEN_KEY)) {
+    if (
+      fromWorker &&
+      (hasLiveAuthSecrets(fromWorker) ||
+        hasOperatorToken(fromWorker) ||
+        fromWorker.TOKEN_KEY ||
+        hasEmailSignIn(fromWorker))
+    ) {
       return {
         ...fromWorker,
         GRAPH_API_VERSION: fromWorker.GRAPH_API_VERSION || DEFAULT_GRAPH_API_VERSION,
@@ -135,6 +158,10 @@ export async function readSecrets(access: SecretsAccess = "page"): Promise<Pitch
       GRAPH_API_VERSION:
         fromWorker?.GRAPH_API_VERSION || processSecrets.GRAPH_API_VERSION || DEFAULT_GRAPH_API_VERSION,
       IG_REDIRECT_URI: fromWorker?.IG_REDIRECT_URI ?? processSecrets.IG_REDIRECT_URI,
+      SUPABASE_URL: fromWorker?.SUPABASE_URL ?? processSecrets.SUPABASE_URL,
+      SUPABASE_ANON_KEY: fromWorker?.SUPABASE_ANON_KEY ?? processSecrets.SUPABASE_ANON_KEY,
+      SUPABASE_SERVICE_ROLE_KEY:
+        fromWorker?.SUPABASE_SERVICE_ROLE_KEY ?? processSecrets.SUPABASE_SERVICE_ROLE_KEY,
     };
   } catch {
     return secretsFromRecord(processEnvRecord());

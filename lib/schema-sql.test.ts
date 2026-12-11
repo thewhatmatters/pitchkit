@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
+import { CREATOR_TABLES } from "./sql-store";
 
 const DB_DIR = join(process.cwd(), "db");
 
 describe("schema SQL one-shot apply", () => {
-  it("ships users/media plus empty detections and weekly_counts, idempotent", () => {
+  it("ships users/media plus empty weekly_counts (detections created then dropped), idempotent", () => {
     const files = readdirSync(DB_DIR).filter((name) => name.endsWith(".sql")).sort();
     assert.deepEqual(files, [
       "001_users.sql",
@@ -14,6 +15,15 @@ describe("schema SQL one-shot apply", () => {
       "003_detections.sql",
       "004_weekly_counts.sql",
       "005_media_hidden_from_kit.sql",
+      "006_users_email_plan.sql",
+      "007_connections.sql",
+      "008_kit_profile.sql",
+      "009_account_daily.sql",
+      "010_account_monthly.sql",
+      "011_media_history.sql",
+      "012_account_audience.sql",
+      "013_connections_from_users.sql",
+      "014_drop_detections.sql",
     ]);
 
     const texts = Object.fromEntries(
@@ -24,10 +34,18 @@ describe("schema SQL one-shot apply", () => {
     assert.match(texts["002_media.sql"]!, /CREATE TABLE IF NOT EXISTS media/);
     assert.match(texts["002_media.sql"]!, /hidden_from_kit_at/);
     assert.match(texts["003_detections.sql"]!, /CREATE TABLE IF NOT EXISTS detections/);
+    assert.match(texts["014_drop_detections.sql"]!, /DROP TABLE IF EXISTS detections;/);
     assert.match(texts["004_weekly_counts.sql"]!, /CREATE TABLE IF NOT EXISTS weekly_counts/);
     assert.match(texts["005_media_hidden_from_kit.sql"]!, /ADD COLUMN IF NOT EXISTS hidden_from_kit_at/);
 
-    for (const text of Object.values(texts)) {
+    for (const [name, text] of Object.entries(texts)) {
+      // No seed rows. 013 copies existing users into connections (INSERT … SELECT).
+      if (name === "013_connections_from_users.sql") {
+        assert.match(text, /INSERT INTO connections[\s\S]*SELECT[\s\S]*FROM users u/);
+        assert.match(text, /ON CONFLICT DO NOTHING/);
+        assert.doesNotMatch(text, /VALUES/);
+        continue;
+      }
       assert.doesNotMatch(text, /INSERT INTO/i);
     }
   });
@@ -43,5 +61,50 @@ describe("schema SQL one-shot apply", () => {
     assert.match(wrangler, /"binding": "HYPERDRIVE_PREVIEW"/);
     assert.match(wrangler, /bf225442516d44f599e083b72df886cd/);
     assert.doesNotMatch(wrangler, /<todo-hyperdrive-id>/);
+  });
+
+  it("M1: every table keyed by user_id cascades from users and is in CREATOR_TABLES (erase)", () => {
+    const all = readdirSync(DB_DIR)
+      .filter((name) => name.endsWith(".sql"))
+      .map((name) => readFileSync(join(DB_DIR, name), "utf8"))
+      .join("\n");
+    const tables = [...all.matchAll(/CREATE TABLE IF NOT EXISTS (\w+) \(([\s\S]*?)\n\);/g)];
+    const creatorTables = tables
+      .filter(([, , body]) => /\buser_id uuid\b/.test(body!))
+      .map(([, name, body]) => {
+        assert.match(
+          body!,
+          /user_id uuid[^,]*REFERENCES users \(id\) ON DELETE CASCADE/,
+          `${name} must cascade from users.id`,
+        );
+        return name!;
+      })
+      .sort();
+    assert.deepEqual(creatorTables, [...CREATOR_TABLES].sort());
+  });
+
+  it("M1: users gains email, plan, token_status, snapshot clocks; media gains views", () => {
+    const users = readFileSync(join(DB_DIR, "006_users_email_plan.sql"), "utf8");
+    for (const column of [
+      "email",
+      "auth_user_id",
+      "contact_email",
+      "plan",
+      "stripe_customer_id",
+      "token_status",
+      "last_snapshot_at",
+      "history_started_at",
+    ]) {
+      assert.match(users, new RegExp(`ADD COLUMN IF NOT EXISTS ${column}\\b`));
+    }
+    assert.match(users, /ig_user_id DROP NOT NULL/);
+    const media = readFileSync(join(DB_DIR, "011_media_history.sql"), "utf8");
+    assert.match(media, /ADD COLUMN IF NOT EXISTS views integer/);
+    assert.match(media, /ADD COLUMN IF NOT EXISTS insights_final_at timestamptz/);
+    const monthly = readFileSync(join(DB_DIR, "010_account_monthly.sql"), "utf8");
+    assert.match(monthly, /partial boolean/);
+    assert.match(monthly, /PRIMARY KEY \(user_id, month\)/);
+    const daily = readFileSync(join(DB_DIR, "009_account_daily.sql"), "utf8");
+    assert.match(daily, /PRIMARY KEY \(user_id, day\)/);
   });
 });

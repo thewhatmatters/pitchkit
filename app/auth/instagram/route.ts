@@ -1,7 +1,12 @@
+import { resolveAccountStore } from "@/lib/account-store";
 import {
+  hasEmailSignIn,
   hasLiveAuthSecrets,
   readSecrets,
+  type PitchkitSecrets,
 } from "@/lib/env";
+import { bindOAuthState, oauthStateOwner } from "@/lib/oauth-account";
+import { isSameOriginPost } from "@/lib/request-guard";
 import {
   authorizeUrl,
   newOAuthState,
@@ -17,7 +22,9 @@ import {
 } from "@/lib/oauth-finish";
 import {
   isHttpsRequest,
+  readRequestCookie,
   serializeSessionCookie,
+  SESSION_COOKIE,
   stubConnect,
 } from "@/lib/session";
 
@@ -43,6 +50,11 @@ function redirectWithCookies(request: Request, path: string, cookies: string[]):
   return new Response(null, { status: 303, headers });
 }
 
+/** M1: email sign-in on → Instagram is a connection on the signed-in account. */
+async function emailAccountMode(secrets: PitchkitSecrets): Promise<boolean> {
+  return hasEmailSignIn(secrets) && (await resolveAccountStore("route")) != null;
+}
+
 async function beginOAuth(request: Request): Promise<Response> {
   const secrets = await readSecrets("route");
   if (!hasLiveAuthSecrets(secrets)) {
@@ -51,6 +63,19 @@ async function beginOAuth(request: Request): Promise<Response> {
 
   const redirectUri = resolveRedirectUri(request, secrets);
   const state = newOAuthState();
+  if (await emailAccountMode(secrets)) {
+    if (request.method === "POST" && !isSameOriginPost(request)) {
+      return redirectWithCookies(request, "/", []);
+    }
+    const boundTo = await oauthStateOwner(readRequestCookie(request, SESSION_COOKIE));
+    if (!boundTo) {
+      // Sign in with email first; Instagram is not the login any more.
+      return redirectWithCookies(request, "/", []);
+    }
+    if (!(await bindOAuthState(state, boundTo, "route"))) {
+      return redirectWithCookies(request, "/?error=persist", []);
+    }
+  }
   const secure = isHttpsRequest(request);
   const url = authorizeUrl({
     appId: secrets.IG_APP_ID!,
@@ -70,11 +95,15 @@ async function beginOAuth(request: Request): Promise<Response> {
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const denied = oauthCallbackError(url.searchParams);
-  if (denied === "personal") {
-    return redirectWithCookies(request, oauthLandingPath("personal"), oauthFinishAbortCookies(request));
-  }
-  if (denied === "denied") {
-    return redirectWithCookies(request, "/", oauthFinishAbortCookies(request));
+  if (denied) {
+    // Email accounts keep their session; only the Instagram step was declined.
+    const keep = await emailAccountMode(await readSecrets("route"));
+    const cookies = keep ? [] : oauthFinishAbortCookies(request);
+    return redirectWithCookies(
+      request,
+      denied === "personal" ? oauthLandingPath("personal") : "/",
+      cookies,
+    );
   }
 
   const code = url.searchParams.get("code");
@@ -85,6 +114,7 @@ export async function GET(request: Request) {
       code,
       state: url.searchParams.get("state"),
       secrets,
+      bindToAccount: await emailAccountMode(secrets),
     });
   }
 

@@ -5,7 +5,9 @@
  * under `graph:` keys (same as pre-Hyperdrive). Never refuse KV solely because
  * Hyperdrive is bound. False only when both writes fail / KV is missing.
  * `reach_series` + audience stay on the kit payload, not SQL — stored as
- * `graph:payload:` extras when SQL owns the rows.
+ * `graph:payload:` extras when SQL owns the rows. Kit profile (intro, past
+ * brands, theme) lives in SQL `kit_profile` when SQL owns the user; KV-only
+ * creators move to SQL on their first read once Hyperdrive is bound.
  */
 
 import type { RankedShare } from "./audience";
@@ -29,7 +31,7 @@ import {
 import type { ReachPoint } from "./reach-series";
 import type { Media, User } from "./schema";
 import { DEMO_HANDLE, seedOwnerMedia, seedReachSeries, seedUsers } from "./seed";
-import { resolveSqlStore } from "./sql-store";
+import { resolveSqlStore, type SqlStore } from "./sql-store";
 
 export const GRAPH_USER_PREFIX = "graph:id:";
 export const GRAPH_HANDLE_PREFIX = "graph:handle:";
@@ -168,8 +170,11 @@ function snapshotFromSql(
   user: User,
   media: Media[],
   extras: GraphPayloadExtras,
+  sqlProfile: KitProfile | null,
 ): GraphSnapshot {
-  const profile = kitProfileFromUnknown(extras.intro, extras.past_brands, extras.theme);
+  // SQL `kit_profile` is the SoT. KV extras only cover rows written before db/008.
+  const profile =
+    sqlProfile ?? kitProfileFromUnknown(extras.intro, extras.past_brands, extras.theme);
   return {
     user,
     media,
@@ -180,6 +185,88 @@ function snapshotFromSql(
     past_brands: profile.past_brands,
     theme: profile.theme,
   };
+}
+
+/**
+ * Load one SQL-owned creator. When `kit_profile` has no row yet but the KV
+ * payload carries intro / past brands / theme (written before db/008), copy
+ * them into SQL once — the one-off KV → SQL move for kit profile data.
+ */
+async function loadSqlSnapshot(
+  sql: SqlStore,
+  user: User,
+  access: HiddenKitAccess,
+): Promise<GraphSnapshot> {
+  const media = await sql.listMediaByUserId(user.id);
+  const extras = await readPayloadExtras(user.id, access, user.connected_at);
+  let profile = await sql.readKitProfile(user.id);
+  if (!profile && hasProfileFields(extras)) {
+    const fromKv = kitProfileFromUnknown(extras.intro, extras.past_brands, extras.theme);
+    if (await sql.upsertKitProfile(user.id, fromKv)) {
+      profile = fromKv;
+    }
+  }
+  return snapshotFromSql(user, media, extras, profile);
+}
+
+function hasProfileFields(value: {
+  intro?: unknown;
+  past_brands?: unknown;
+  theme?: unknown;
+}): boolean {
+  return value.intro !== undefined || value.past_brands !== undefined || value.theme !== undefined;
+}
+
+/**
+ * One-off KV → SQL move for a creator who only has a KV `graph:` snapshot
+ * (every live creator while Hyperdrive was parked). Writes users + media
+ * (with the KV hidden overlay) + kit_profile into SQL. Runs lazily on the
+ * first read once Hyperdrive is bound; also callable directly. The KV keys
+ * stay until erase so a failed SQL write never loses data.
+ */
+export async function migrateKvSnapshotToSql(
+  snapshot: GraphSnapshot,
+  access: HiddenKitAccess = "route",
+): Promise<boolean> {
+  let sql: SqlStore | null = null;
+  let existed = true;
+  try {
+    sql = await resolveSqlStore(access);
+    if (!sql) return false;
+    existed = (await sql.findUserById(snapshot.user.id)) != null;
+    if (await writeSqlSnapshot(snapshot, access)) return true;
+  } catch {
+    // fall through to compensation
+  }
+  // All or nothing: the `users` row is what makes SQL authoritative on later
+  // reads, so a half-written move (user but missing posts / profile) is
+  // rolled back and the full KV snapshot keeps serving until the next try.
+  if (sql && !existed) {
+    try {
+      await sql.deleteUser(snapshot.user.id);
+    } catch {
+      // Best effort.
+    }
+  }
+  return false;
+}
+
+async function kvSnapshotMigratingToSql(
+  snapshot: GraphSnapshot | null,
+  access: HiddenKitAccess,
+): Promise<GraphSnapshot | null> {
+  if (!snapshot) {
+    return null;
+  }
+  try {
+    const sql = await resolveSqlStore(access);
+    if (sql && !(await sql.findUserById(snapshot.user.id))) {
+      await migrateKvSnapshotToSql(snapshot, access);
+    }
+  } catch {
+    // Migration is best-effort; the KV snapshot still serves this read.
+  }
+  return snapshot;
 }
 
 async function applyHiddenOverlayFromKv(
@@ -217,7 +304,29 @@ async function writeSqlSnapshot(
     if (!(await sql.replaceUserMedia(snapshot.user.id, media))) {
       return false;
     }
-    await writePayloadExtras(snapshot.user.id, extrasFromSnapshot(snapshot), access);
+    // Kit profile → SQL `kit_profile`. A poll snapshot without profile fields
+    // leaves the stored row alone; partial fields merge onto it.
+    if (hasProfileFields(snapshot)) {
+      const previous = await sql.readKitProfile(snapshot.user.id);
+      const profile = kitProfileFromUnknown(
+        snapshot.intro !== undefined ? snapshot.intro : previous?.intro,
+        snapshot.past_brands !== undefined ? snapshot.past_brands : previous?.past_brands,
+        snapshot.theme !== undefined ? snapshot.theme : previous?.theme,
+      );
+      if (!(await sql.upsertKitProfile(snapshot.user.id, profile))) {
+        return false;
+      }
+    }
+    // Best effort: a missing `connections` table (pre-db/007) must not push
+    // the kit to the KV fallback.
+    await sql.upsertInstagramConnection(snapshot.user);
+    // KV payload keeps only reach_series / audience / polled_at now.
+    const { intro: _intro, past_brands: _brands, theme: _theme, ...extras } =
+      extrasFromSnapshot(snapshot);
+    void _intro;
+    void _brands;
+    void _theme;
+    await writePayloadExtras(snapshot.user.id, extras, access);
     return true;
   } catch {
     // Thrown DB / overlay errors must not escape writeGraphSnapshot.
@@ -238,9 +347,7 @@ async function readSqlSnapshotByUserId(
     if (!user) {
       return null;
     }
-    const media = await sql.listMediaByUserId(userId);
-    const extras = await readPayloadExtras(userId, access, user.connected_at);
-    return snapshotFromSql(user, media, extras);
+    return await loadSqlSnapshot(sql, user, access);
   } catch {
     return null;
   }
@@ -311,7 +418,7 @@ export async function readGraphSnapshot(
   if (!ns) {
     return null;
   }
-  return parseSnapshot(await ns.get(snapshotKey(userId)));
+  return kvSnapshotMigratingToSql(parseSnapshot(await ns.get(snapshotKey(userId))), access);
 }
 
 export async function readGraphSnapshotByHandle(
@@ -323,9 +430,7 @@ export async function readGraphSnapshotByHandle(
     if (sql) {
       const user = await sql.findUserByHandle(handle);
       if (user) {
-        const media = await sql.listMediaByUserId(user.id);
-        const extras = await readPayloadExtras(user.id, access, user.connected_at);
-        return snapshotFromSql(user, media, extras);
+        return await loadSqlSnapshot(sql, user, access);
       }
     }
   } catch {
@@ -339,7 +444,7 @@ export async function readGraphSnapshotByHandle(
   if (!userId) {
     return null;
   }
-  return parseSnapshot(await ns.get(snapshotKey(userId)));
+  return kvSnapshotMigratingToSql(parseSnapshot(await ns.get(snapshotKey(userId))), access);
 }
 
 export async function readGraphSnapshotByIgUserId(
@@ -351,9 +456,7 @@ export async function readGraphSnapshotByIgUserId(
     if (sql) {
       const user = await sql.findUserByIgUserId(igUserId);
       if (user) {
-        const media = await sql.listMediaByUserId(user.id);
-        const extras = await readPayloadExtras(user.id, access, user.connected_at);
-        return snapshotFromSql(user, media, extras);
+        return await loadSqlSnapshot(sql, user, access);
       }
     }
   } catch {
@@ -367,7 +470,7 @@ export async function readGraphSnapshotByIgUserId(
   if (!userId) {
     return null;
   }
-  return parseSnapshot(await ns.get(snapshotKey(userId)));
+  return kvSnapshotMigratingToSql(parseSnapshot(await ns.get(snapshotKey(userId))), access);
 }
 
 export async function listTakenHandles(access: HiddenKitAccess = "page"): Promise<Set<string>> {
@@ -468,7 +571,8 @@ export function snapshotKitProfile(snapshot: GraphSnapshot | null | undefined): 
 }
 
 /**
- * Owner intro / past brands → KV Graph snapshot via writeGraphSnapshot.
+ * Owner intro / past brands → SQL `kit_profile` when SQL owns the user;
+ * otherwise the KV Graph snapshot via writeGraphSnapshot.
  * Demo without a snapshot writes seed user/media plus the profile fields.
  */
 export async function persistOwnerKitProfile(
@@ -479,6 +583,14 @@ export async function persistOwnerKitProfile(
   const intro = normalizeIntro(profile.intro);
   const pastBrands = normalizePastBrands(profile.past_brands);
   const theme = normalizeTheme(profile.theme);
+  try {
+    const sql = await resolveSqlStore(access);
+    if (sql && (await sql.findUserById(session.userId))) {
+      return sql.upsertKitProfile(session.userId, { intro, past_brands: pastBrands, theme });
+    }
+  } catch {
+    // SQL threw — fall through to the snapshot path (KV fallback).
+  }
   const existing =
     (await readGraphSnapshot(session.userId, access)) ??
     (await readGraphSnapshotByHandle(session.handle, access));

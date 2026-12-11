@@ -9,7 +9,10 @@ import {
 } from "@/components/pattern-tokens";
 import { OwnerChrome } from "@/components/owner-chrome";
 import { OwnerNav, type OwnerView } from "@/components/owner-nav";
+import { OwnerHistoryView } from "@/components/owner-history";
 import { OwnerPitchKit } from "@/components/owner-pitchkit";
+import { TokenStatusBanner } from "@/components/token-status-banner";
+import { EMPTY_OWNER_HISTORY, type OwnerHistory, type TokenBanner } from "@/lib/owner-history";
 import { SupportFooter } from "@/components/support-footer";
 import type { KitAudience } from "@/lib/kit";
 import type { PastBrand, PitchKitTheme } from "@/lib/kit-profile";
@@ -31,6 +34,10 @@ type OwnerWorkspaceProps = {
   theme?: PitchKitTheme;
   gridReady: boolean;
   retrieving?: boolean;
+  history?: OwnerHistory;
+  tokenBanner?: TokenBanner | null;
+  /** `?view=history|pitchkit` deep link; default Insights. */
+  defaultView?: OwnerView;
 };
 
 /**
@@ -54,8 +61,11 @@ export function OwnerWorkspace({
   gridReady,
   retrieving = false,
   defaultMenuOpen = false,
+  history = EMPTY_OWNER_HISTORY,
+  tokenBanner = null,
+  defaultView = "insights",
 }: OwnerWorkspaceProps) {
-  const [view, setView] = useState<OwnerView>("insights");
+  const [view, setView] = useState<OwnerView>(defaultView);
   const [posts, setPosts] = useState(ownerPosts);
 
   useEffect(() => {
@@ -69,6 +79,7 @@ export function OwnerWorkspace({
       </div>
       <div className={CREATOR_INSIGHTS_BODY_BAND_CLASS}>
         <div className={CREATOR_INSIGHTS_BODY_INNER_CLASS}>
+          <TokenStatusBanner banner={tokenBanner} />
           {view === "pitchkit" ? (
             <OwnerPitchKit
               user={user}
@@ -84,6 +95,8 @@ export function OwnerWorkspace({
               pastBrands={pastBrands}
               theme={theme}
             />
+          ) : view === "history" ? (
+            <OwnerHistoryView history={history} />
           ) : (
             <OwnerChrome
               user={user}

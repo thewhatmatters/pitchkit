@@ -13,7 +13,6 @@ import type { Media, User } from "./schema";
 import { MEDIA_COLUMNS, USER_COLUMNS } from "./schema";
 import {
   DEMO_HANDLE,
-  seedDetections,
   seedMedia,
   seedOwnerMedia,
   seedReachSeries,
@@ -218,14 +217,13 @@ describe("ER hide-insights", () => {
 });
 
 describe("seed schema", () => {
-  it("uses DATA.md columns only and keeps detections / weekly_counts empty", () => {
+  it("uses DATA.md columns only and keeps weekly_counts empty", () => {
     assert.deepEqual(Object.keys(seedUser).sort(), [...USER_COLUMNS].sort());
     assert.deepEqual(Object.keys(seedMedia[0]!).sort(), [...MEDIA_COLUMNS].sort());
     assert.equal(seedUser.handle, DEMO_HANDLE);
     assert.equal(seedUser.disconnected_at, null);
     assert.equal(seedUser.consent_index, false);
     assert.equal(seedUser.token_encrypted, null);
-    assert.equal(seedDetections.length, 0);
     assert.equal(seedWeeklyCounts.length, 0);
     assert.equal(
       seedMedia.find((row) => row.media_type === "CAROUSEL")?.r2_key.endsWith("-cover.jpg"),

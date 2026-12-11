@@ -17,7 +17,13 @@ import { seedMedia } from "./seed";
 import { AUTH_DISCONNECT_PATH, SESSION_COOKIE, disconnectOwner, resolveSession } from "./session";
 import { mintSessionToken } from "./session-test-helpers";
 import { readServerSession } from "./session-store";
-import { createMemorySqlStore, setSqlStoreForTests, type SqlStore } from "./sql-store";
+import {
+  CREATOR_TABLES,
+  createMemorySqlStore,
+  createSqlStore,
+  setSqlStoreForTests,
+  type SqlStore,
+} from "./sql-store";
 import { loadPublicKit } from "./store";
 
 const NOW = "2026-10-13T22:00:00.000Z";
@@ -114,7 +120,7 @@ function deletionRequest(signed: string): Request {
 
 function disconnectRequest(token: string): Request {
   return new Request(`http://localhost${AUTH_DISCONNECT_PATH}`, {
-    method: "POST",
+    method: "POST", body: new URLSearchParams({ confirm: "delete" }),
     headers: { cookie: `${SESSION_COOKIE}=${token}` },
   });
 }
@@ -148,6 +154,25 @@ describe("disconnect = real data delete (KV path)", () => {
     assert.equal(await readServerSession(tokenB, "route"), null, "other device signed out too");
     assert.equal(await resolveSession(tokenB, "route"), null);
     assert.equal(await loadPublicKit(user.handle, new Date(NOW)), null);
+  });
+
+  it("GET or a POST without the confirm step deletes nothing", async () => {
+    const { user, tokenA } = await seedCreator(kv);
+    const before = kv.keys().length;
+    const get = await disconnectOwner(
+      new Request(`http://localhost${AUTH_DISCONNECT_PATH}`, { headers: { cookie: `${SESSION_COOKIE}=${tokenA}` } }),
+    );
+    assert.equal(get.headers.get("location"), "http://localhost/settings#danger-zone");
+    const bare = await disconnectOwner(
+      new Request(`http://localhost${AUTH_DISCONNECT_PATH}`, {
+        method: "POST",
+        headers: { cookie: `${SESSION_COOKIE}=${tokenA}` },
+      }),
+    );
+    assert.equal(bare.headers.get("location"), "http://localhost/settings#danger-zone");
+    assert.equal(kv.keys().length, before);
+    assert.ok(await readGraphSnapshot(user.id, "route"));
+    assert.equal(get.headers.get("set-cookie"), null, "still signed in");
   });
 
   it("is idempotent", async () => {
@@ -203,7 +228,44 @@ describe("disconnect = real data delete (SQL path)", () => {
     assert.equal((await sql.listMediaByUserId(user.id)).length, 0);
     assert.deepEqual(kv.keys(), []);
   });
+
+  it("M1: delete leaves zero rows in users and every creator table", async () => {
+    const sql = createMemorySqlStore();
+    setSqlStoreForTests(sql);
+    const { user, tokenA } = await seedCreator(kv);
+    for (const table of CREATOR_TABLES) {
+      if (table !== "media" && table !== "kit_profile") sql.insertCreatorRow(table, user.id);
+    }
+    sql.insertCreatorRow("account_daily", "someone-else");
+    await sql.upsertKitProfile(user.id, { intro: "Hi", past_brands: [], theme: "light" });
+    const before = sql.countRowsForUser(user.id);
+    for (const [table, n] of Object.entries(before)) assert.ok(n > 0, `${table} seeded`);
+
+    await disconnectOwner(disconnectRequest(tokenA));
+
+    for (const [table, n] of Object.entries(sql.countRowsForUser(user.id))) {
+      assert.equal(n, 0, `${table} empty after delete`);
+    }
+    assert.equal(sql.countRowsForUser("someone-else").account_daily, 1, "other creators untouched");
+  });
+
+  it("M1: the SQL delete issues one DELETE per creator table, then users", async () => {
+    const seen: string[] = [];
+    const store = createSqlStore({
+      async query(text) {
+        seen.push(text);
+        return [];
+      },
+    });
+    assert.equal(await store.deleteUser(user0Id), true);
+    assert.deepEqual(seen, [
+      ...CREATOR_TABLES.map((table) => `DELETE FROM ${table} WHERE user_id = $1`),
+      "DELETE FROM users\nWHERE id = $1",
+    ]);
+  });
 });
+
+const user0Id = "6f1c1b7e-3a0e-4c1e-9d55-1f0c2e7a9b10";
 
 describe("Meta data deletion callback", () => {
   it("returns 503 when META_APP_SECRET is unset", async () => {

@@ -2,6 +2,8 @@ import { hasLiveAuthSecrets, readSecrets } from "./env";
 import { eraseCreatorData } from "./creator-erase";
 import { readGraphSnapshotByHandle } from "./graph-store";
 import type { HiddenKitAccess } from "./hidden-kit-kv";
+import { resolveAccountStore } from "./account-store";
+import { isCrossSiteRequest } from "./request-guard";
 import { DEMO_HANDLE, DEMO_USER_ID, seedUsers } from "./seed";
 import { createServerSession, deleteServerSession, readServerSession } from "./session-store";
 
@@ -26,6 +28,19 @@ export const AUTH_SIGNOUT_PATH = "/auth/sign-out";
 
 /** FE posts here; persist disconnect + cookie clear stay here. */
 export const AUTH_DISCONNECT_PATH = "/auth/disconnect";
+
+/** Form field the delete confirm step sets. Without it, POST deletes nothing. */
+export const DELETE_CONFIRM_FIELD = "confirm";
+export const DELETE_CONFIRM_VALUE = "delete";
+
+async function hasDeleteConfirm(request: Request): Promise<boolean> {
+  try {
+    const form = await request.formData();
+    return form.get(DELETE_CONFIRM_FIELD) === DELETE_CONFIRM_VALUE;
+  } catch {
+    return false;
+  }
+}
 
 export const SESSION_MAX_AGE = 60 * 60 * 24 * 30;
 
@@ -143,6 +158,18 @@ export async function resolveSession(
   if (!record) {
     return null;
   }
+  if (record.handle === "") {
+    // Email-signed-in account (M1). It owns a kit once Instagram is connected.
+    const account = await resolveAccountRecord(record.userId, access);
+    if (!account?.handle) {
+      return null;
+    }
+    const snapshot = await readGraphSnapshotByHandle(account.handle, access);
+    if (!snapshot || snapshot.user.disconnected_at || snapshot.user.id !== record.userId) {
+      return null;
+    }
+    return { handle: snapshot.user.handle, userId: snapshot.user.id };
+  }
   const seed = parseSessionValue(record.handle);
   if (seed) {
     if (seed.userId !== record.userId) {
@@ -161,6 +188,42 @@ export async function resolveSession(
     return null;
   }
   return { handle: snapshot.user.handle, userId: snapshot.user.id };
+}
+
+async function resolveAccountRecord(userId: string, access: HiddenKitAccess) {
+  try {
+    const store = await resolveAccountStore(access);
+    return store ? await store.findById(userId) : null;
+  } catch {
+    return null;
+  }
+}
+
+export type AccountSession = {
+  userId: string;
+  email: string | null;
+  /** Null until Instagram is connected. */
+  handle: string | null;
+};
+
+/**
+ * Signed in by email, with or without an Instagram connection. Landing uses
+ * this to show Connect Instagram to a signed-in creator without a kit yet;
+ * `/auth/instagram` uses it to bind OAuth `state` to the account.
+ */
+export async function resolveAccountSession(
+  value: string | undefined | null,
+  access: HiddenKitAccess = "page",
+): Promise<AccountSession | null> {
+  const record = await readServerSession(value, access);
+  if (!record) {
+    return null;
+  }
+  const account = await resolveAccountRecord(record.userId, access);
+  if (!account || account.authUserId == null) {
+    return null;
+  }
+  return { userId: account.id, email: account.email, handle: account.handle };
 }
 
 /** `/insights` without a valid Pitchkit session goes home. */
@@ -221,10 +284,28 @@ export async function stubSignOut(request: Request): Promise<Response> {
  * Idempotent; reconnecting starts from an empty kit.
  */
 export async function disconnectOwner(request: Request): Promise<Response> {
+  // Delete is a POST with an explicit confirm field (set by the AlertDialog /
+  // checkbox confirm step). A GET (link prefetch, crawler) never deletes.
+  if (request.method !== "POST" || !(await hasDeleteConfirm(request))) {
+    return new Response(null, {
+      status: 303,
+      headers: { Location: new URL("/settings#danger-zone", request.url).toString(), "Cache-Control": "no-store" },
+    });
+  }
+  if (isCrossSiteRequest(request)) {
+    // A foreign page cannot delete a signed-in creator's account.
+    return signOutResponse(request, "/");
+  }
   const value = readRequestCookie(request, SESSION_COOKIE);
   const session = await resolveSession(value, "route");
   if (session) {
     await eraseCreatorData({ userId: session.userId, handle: session.handle }, "route");
+  } else {
+    // Email-only account (no Instagram yet): still deletable.
+    const account = await resolveAccountSession(value, "route");
+    if (account) {
+      await eraseCreatorData({ userId: account.userId, handle: account.handle }, "route");
+    }
   }
   await deleteServerSession(value, "route");
   return signOutResponse(request, "/?deleted=1");

@@ -253,7 +253,8 @@ describe("critical page contracts", () => {
     assert.match(workspace, /CREATOR_INSIGHTS_BODY_BAND_CLASS/);
     assert.match(workspace, /CREATOR_INSIGHTS_BODY_INNER_CLASS/);
     assert.match(workspace, /OwnerNav/);
-    assert.match(workspace, /useState<OwnerView>\("insights"\)/);
+    assert.match(workspace, /useState<OwnerView>\(defaultView\)/);
+    assert.match(workspace, /defaultView = "insights"/);
     assert.match(workspace, /<OwnerNav[\s\S]*\{view === "pitchkit"/);
     assert.match(workspace, /OwnerPitchKit/);
     assert.doesNotMatch(workspace, /KitEdit|ShareableKit|PitchKitComingSoon|Coming soon/);
@@ -674,14 +675,18 @@ describe("critical page contracts", () => {
   it("Workers Builds wrangler upload generates the OpenNext worker first", () => {
     const wrangler = read("wrangler.jsonc");
     const pkg = read("package.json");
-    assert.match(wrangler, /"main": "\.open-next\/worker\.js"/);
+    assert.match(wrangler, /"main": "worker\.ts"/);
+    assert.match(read("worker.ts"), /from "\.\/\.open-next\/worker\.js"/);
+    assert.match(read("worker.ts"), /async scheduled\(/);
+    assert.match(wrangler, /"crons": \["0 \* \* \* \*"\]/);
     assert.match(wrangler, /opennextjs-cloudflare build/);
     assert.match(pkg, /opennextjs-cloudflare build && opennextjs-cloudflare deploy/);
   });
 
   it("preview deep links: ?menu=open is gated off when live Instagram secrets exist; #danger-zone anchor", () => {
     const page = read("app/insights/page.tsx");
-    assert.match(page, /menu === "open" && !hasLiveAuthSecrets\(await readSecrets\("page"\)\)/);
+    assert.match(page, /const previewOnly = !hasLiveAuthSecrets\(await readSecrets\("page"\)\)/);
+    assert.match(page, /menu === "open" && previewOnly/);
     assert.match(read("components/delete-account-control.tsx"), /id="danger-zone"/);
   });
 
@@ -738,6 +743,7 @@ describe("critical page contracts", () => {
     assert.match(disconnect, /confirmLabel=\{DELETE_ACCOUNT_ACTION\}/);
     assert.match(disconnect, /confirmRole="destructive"/);
     assert.match(read("app/auth/disconnect/route.ts"), /disconnectOwner/);
+    assert.match(disconnect, /name="confirm" value="delete"/);
     assert.doesNotMatch(chrome, /Reconnect Instagram/);
     assert.doesNotMatch(chrome, /DisconnectControl/);
     assert.match(settings, /RECONNECT_INSTAGRAM_ACTION/);

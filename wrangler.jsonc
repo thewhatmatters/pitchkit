@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "main": ".open-next/worker.js",
+  // Custom entry: OpenNext fetch + the hourly snapshot `scheduled` handler.
+  "main": "worker.ts",
   "name": "pitchkit",
   // Workers Builds non-prod is `npx wrangler versions upload` with an empty dashboard
   // build command. Generate the OpenNext worker before wrangler looks for main.
@@ -12,6 +13,10 @@
   "assets": {
     "directory": ".open-next/assets",
     "binding": "ASSETS",
+  },
+  // Hourly stats snapshot cron (V1-PLAN-2026-12 §6). Not deployed yet.
+  "triggers": {
+    "crons": ["0 * * * *"],
   },
   "observability": {
     "enabled": true,

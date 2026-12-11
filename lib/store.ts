@@ -1,9 +1,8 @@
 import { applyHiddenOverlay, mergeHiddenOverlay, type HiddenOverlay } from "./hidden-kit";
 import type { HiddenKitAccess } from "./hidden-kit-kv";
 import { assemblePublicKit, excludeHiddenFromPublicKit, type PublicKit } from "./kit";
-import type { Detection, Media, User, WeeklyCount } from "./schema";
+import type { Media, User, WeeklyCount } from "./schema";
 import {
-  seedDetections,
   seedMedia,
   seedOwnerMedia,
   seedReachSeries,
@@ -269,10 +268,6 @@ export async function loadMediaCatalog(
     return snapshot.media;
   }
   return seedMedia.filter((row) => row.user_id === userId);
-}
-
-export function loadDetections(): Detection[] {
-  return seedDetections;
 }
 
 export function loadWeeklyCounts(): WeeklyCount[] {

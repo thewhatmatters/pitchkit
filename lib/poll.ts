@@ -172,7 +172,7 @@ export function snapshotFromMe(input: {
   };
 }
 
-function mapGraphMedia(row: GraphMedia, userId: string, fetchedAt: string, previous?: Media): Media | null {
+export function mapGraphMedia(row: GraphMedia, userId: string, fetchedAt: string, previous?: Media): Media | null {
   if (!row.id) {
     return null;
   }
@@ -199,7 +199,7 @@ function mapGraphMedia(row: GraphMedia, userId: string, fetchedAt: string, previ
   };
 }
 
-function applyInsights(row: Media, insights: MediaInsights, fetchedAt: string): Media {
+export function applyInsights(row: Media, insights: MediaInsights, fetchedAt: string): Media {
   if (insights.skipped) {
     return {
       ...row,
@@ -220,7 +220,7 @@ function applyInsights(row: Media, insights: MediaInsights, fetchedAt: string): 
   };
 }
 
-async function pollAudience(client: GraphClient, igUserId: string, followers: number): Promise<AudienceMixes> {
+export async function pollAudience(client: GraphClient, igUserId: string, followers: number): Promise<AudienceMixes> {
   if (followers > 0 && followers < 100) {
     return EMPTY_AUDIENCE;
   }
