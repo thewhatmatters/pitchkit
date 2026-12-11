@@ -38,6 +38,7 @@ export const EMAIL_ACCOUNT_FAIL = "We could not open your account. Try again.";
 export const EMAIL_SIGNIN_PROMPT = "Sign in with your email. We’ll send a 6-digit code and a sign-in link.";
 export const EMAIL_CODE_PROMPT = "Enter the 6-digit code we emailed you, or open the link in that email.";
 export const EMAIL_CONFIRM_PROMPT = "Finish signing in to Pitchkit.";
+export const EMAIL_SIGNING_IN = "Signing you in…";
 export const EMAIL_ACCOUNT_DELETE_LINE =
   "Deletes your Pitchkit account and the email we keep for sign-in.";
 export const CONNECT_INSTAGRAM_PROMPT = "Connect Instagram to build your live media kit.";

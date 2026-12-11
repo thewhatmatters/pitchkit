@@ -1,7 +1,7 @@
 /**
  * Email sign-in routes (M1): POST `/auth/email` sends one email with a
  * 6-digit code and a backup link; POST `/auth/email/verify` checks the code;
- * `/auth/email/confirm` is the backup link (GET lands on a button, POST verifies). Success mints the same
+ * `/auth/email/confirm` is the backup link (GET lands on a page that auto-POSTs, POST verifies). Success mints the same
  * opaque `pitchkit_session` as before (KV record, 30-day TTL) for the
  * account's user id. Before Instagram is connected the record's handle is ""
  * and `/` shows Connect Instagram.
@@ -43,6 +43,22 @@ export const AUTH_EMAIL_CONFIRM_PATH = "/auth/email/confirm";
 /** httpOnly: which email the code was sent to. Not a session. */
 export const EMAIL_PENDING_COOKIE = "pitchkit_email";
 export const EMAIL_PENDING_MAX_AGE = 60 * 10;
+/** Owner admin view (Insights + PitchKit tabs). */
+export const OWNER_ADMIN_PATH = "/insights";
+
+/** The confirm page's form + the bits its inline script swaps. */
+export const EMAIL_CONFIRM_FORM_ID = "pitchkit-email-confirm";
+export const EMAIL_CONFIRM_STATUS_ID = "pitchkit-email-confirm-status";
+export const EMAIL_CONFIRM_MANUAL_ID = "pitchkit-email-confirm-manual";
+
+/**
+ * Inline script on the confirm page: shows "Signing you in…", hides the
+ * manual button, and submits the POST once. Safe against link scanners
+ * because the GET still never verifies and the POST only verifies in the
+ * browser that holds the httpOnly pending-email cookie. Without JS the
+ * Sign in button stays as the fallback.
+ */
+export const EMAIL_CONFIRM_AUTOSUBMIT_SCRIPT = `(function(){var d=document,f=d.getElementById(${JSON.stringify(EMAIL_CONFIRM_FORM_ID)});if(!f||f.getAttribute("data-sent"))return;f.setAttribute("data-sent","1");var s=d.getElementById(${JSON.stringify(EMAIL_CONFIRM_STATUS_ID)}),m=d.getElementById(${JSON.stringify(EMAIL_CONFIRM_MANUAL_ID)});if(s)s.hidden=false;if(m)m.hidden=true;if(f.requestSubmit)f.requestSubmit();else f.submit();})();`;
 
 export const EMAIL_LANDING_ERRORS = [
   "email_off",
@@ -129,6 +145,11 @@ export function pendingEmail(request: Request): string | null {
   }
 }
 
+/** Where a fresh email sign-in lands: the owner admin when a kit is connected, else Connect Instagram. */
+export function signedInPath(account: Pick<Account, "handle" | "disconnectedAt">): string {
+  return account.handle && !account.disconnectedAt ? OWNER_ADMIN_PATH : "/";
+}
+
 async function signIn(
   request: Request,
   verified: VerifyResult,
@@ -150,7 +171,7 @@ async function signIn(
     "route",
   );
   if (!cookie) return redirect(request, "/?error=persist");
-  return redirect(request, "/", cookie);
+  return redirect(request, signedInPath(account), cookie);
 }
 
 export async function handleEmailVerify(request: Request): Promise<Response> {
@@ -166,8 +187,8 @@ export async function handleEmailVerify(request: Request): Promise<Response> {
 
 /**
  * GET (the emailed link) never verifies: link scanners prefetch GETs and
- * would burn the token. It lands on `/?step=confirm&token_hash=…`, where a
- * person presses Sign in, which POSTs here.
+ * would burn the token. It lands on `/?step=confirm&token_hash=…`, whose
+ * inline script POSTs here on load (Sign in button as the no-JS fallback).
  */
 export async function handleEmailConfirmGet(request: Request): Promise<Response> {
   const url = new URL(request.url);

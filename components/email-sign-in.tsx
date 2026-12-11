@@ -53,13 +53,3 @@ export function EmailCodeForm() {
     </form>
   );
 }
-
-/** Backup link lands here; a person presses Sign in (scanners only GET). */
-export function EmailConfirmForm({ tokenHash }: { tokenHash: string }) {
-  return (
-    <form action="/auth/email/confirm" method="post">
-      <input type="hidden" name="token_hash" value={tokenHash} />
-      <Button type="submit">Sign in</Button>
-    </form>
-  );
-}
