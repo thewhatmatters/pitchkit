@@ -4,6 +4,7 @@ import type { ReactNode } from "react";
 import { Pencil, Plus } from "lucide-react";
 import { BrandLockup } from "@/components/past-brands";
 import {
+  KIT_STAT_GRID_CLASS,
   PATTERN_AUDIENCE_SECTION_CLASS,
   PATTERN_AUDIENCE_WELL_CLASS,
   PATTERN_CARD_WELL_CLASS,
@@ -440,11 +441,7 @@ function Sentence(props: Parameters<typeof kitSentence>[0]) {
   );
 }
 
-const STAT_GRID: Record<1 | 2 | 3, string> = {
-  1: "grid-cols-1 md:grid-cols-3",
-  2: "grid-cols-2",
-  3: "grid-cols-2 md:grid-cols-3",
-};
+const STAT_GRID = KIT_STAT_GRID_CLASS;
 
 function Numbers({
   followers,

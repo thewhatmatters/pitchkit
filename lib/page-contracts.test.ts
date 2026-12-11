@@ -781,3 +781,67 @@ describe("critical page contracts", () => {
     assert.doesNotMatch(workspace, /CreatorIdentityStrip|AccountSettings/);
   });
 });
+
+describe("signed in by email, Instagram not connected: skeleton + Connect Instagram dialog", () => {
+  const page = read("app/page.tsx");
+  const dialog = read("components/connect-instagram-dialog.tsx");
+  const skeleton = read("components/owner-admin-skeleton.tsx");
+  const copy = read("lib/copy.ts");
+
+  it("account branch renders the skeleton + dialog full bleed, without the old card or SupportFooter", () => {
+    const screen = page.slice(page.indexOf("function ConnectInstagramScreen"), page.indexOf("export default"));
+    assert.match(screen, /<OwnerAdminSkeleton \/>/);
+    assert.match(screen, /<ConnectInstagramDialog/);
+    assert.doesNotMatch(screen, /<AppFrame|<SupportFooter|<PageCard/);
+    assert.match(page, /if \(account\) \{\s*return <ConnectInstagramScreen/);
+    assert.match(page, /paths=\{\{ connect: AUTH_CONNECT_PATH, signOut: AUTH_SIGNOUT_PATH, disconnect: AUTH_DISCONNECT_PATH \}\}/);
+  });
+
+  it("only CONNECT_INSTAGRAM_TITLE and CONNECT_INSTAGRAM_PENDING are new copy", () => {
+    assert.match(copy, /export const CONNECT_INSTAGRAM_TITLE = "Connect Instagram";/);
+    assert.match(copy, /export const CONNECT_INSTAGRAM_PENDING = "Opening Instagram…";/);
+    for (const name of ["CONNECT_INSTAGRAM_PROMPT", "DISCLOSURE_V2", "PROFESSIONAL_NOTE", "SIGN_OUT_ACTION", "DELETE_ACCOUNT_TRIGGER", "DELETE_ACCOUNT_TITLE", "EMAIL_ACCOUNT_DELETE_LINE", "DELETE_ACCOUNT_CANCEL", "DELETE_ACCOUNT_ACTION"]) {
+      assert.match(dialog, new RegExp(`\\{${name}\\}|=\\{${name}\\}`), name);
+    }
+    assert.match(read("components/connect-button.tsx"), /statusLabels: \{ loading: CONNECT_INSTAGRAM_PENDING \}/);
+  });
+
+  it("connect Dialog can't be dismissed; delete is a destructive AlertDialog posting confirm=delete", () => {
+    assert.match(dialog, /dismissOnBackdrop=\{false\} dismissOnEscape=\{false\}/);
+    assert.match(dialog, /size="sm" showClose=\{false\} title=\{CONNECT_INSTAGRAM_TITLE\} description=\{CONNECT_INSTAGRAM_PROMPT\}/);
+    assert.match(dialog, /<Dialog open=\{!deleting\}/);
+    assert.match(dialog, /<AlertDialog\s+open=\{deleting\}/);
+    assert.match(dialog, /confirmRole="destructive"/);
+    assert.match(dialog, /action=\{paths\.connect\} method="post"/);
+    assert.match(dialog, /action=\{paths\.signOut\} method="post"/);
+    assert.match(dialog, /action=\{paths\.disconnect\} method="post" hidden/);
+    assert.match(dialog, /name="confirm" value="delete"/);
+    assert.match(dialog, /<Notice tone="error" live="alert">/);
+    assert.doesNotMatch(dialog, /from "@\/lib\/session"/);
+  });
+
+  it("skeleton is inert, hidden from assistive tech, WMDS light, and uses the real kit containers", () => {
+    assert.match(skeleton, /aria-hidden="true"\s+inert\s+data-theme="light"/);
+    assert.match(skeleton, /h-dvh overflow-hidden bg-body/);
+    for (const token of ["OWNER_BAR_CLASS", "KIT_PAGE_CLASS", "KIT_THEME_GROUND_CLASS", "KIT_STAT_GRID_CLASS", "PATTERN_AUDIENCE_WELL_CLASS"]) {
+      assert.match(skeleton, new RegExp(token), token);
+    }
+    assert.match(skeleton, /PITCHKIT_OWNER_TITLE/);
+    assert.match(read("components/kit-profile.tsx"), /const STAT_GRID = KIT_STAT_GRID_CLASS;/);
+  });
+
+  it("noscript fallback keeps connect, sign out and delete working without JS", () => {
+    const noscript = page.slice(page.indexOf("<noscript>"), page.indexOf("</noscript>"));
+    assert.match(noscript, new RegExp(`action="${AUTH_CONNECT_PATH}"`));
+    assert.match(noscript, /action=\{AUTH_SIGNOUT_PATH\}/);
+    assert.match(noscript, /action=\{AUTH_DISCONNECT_PATH\}/);
+    assert.match(noscript, /name="confirm" value="delete" required/);
+  });
+
+  it("dev connect preview is development-only", async () => {
+    const { devConnectPreviewEnabled } = await import("./env");
+    assert.equal(devConnectPreviewEnabled({ NODE_ENV: "development", PITCHKIT_DEV_CONNECT_PREVIEW: "1" }), true);
+    assert.equal(devConnectPreviewEnabled({ NODE_ENV: "production", PITCHKIT_DEV_CONNECT_PREVIEW: "1" }), false);
+    assert.equal(devConnectPreviewEnabled({ NODE_ENV: "development" }), false);
+  });
+});
