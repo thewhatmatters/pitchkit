@@ -1,1 +1,5 @@
-@import "tailwindcss";
+/* WMDS theme entry: brings Tailwind, the WMDS tokens and fonts, and an @source for the package's
+   built modules, so one Tailwind build emits both the app's and WMDS's utilities in one order
+   (the prebuilt styles.css beside the app's own Tailwind let the app's `grid-cols-2` beat WMDS's
+   `lg:grid-cols-3`). theme.css already does @import "tailwindcss". */
+@import "@whatmatters/wmds/theme.css";

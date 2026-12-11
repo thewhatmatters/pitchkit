@@ -318,8 +318,8 @@ function Numbers({
   return (
     <div className="flex flex-col gap-3" data-pitch-section="Stats">
       {/*
-        Layout grid, not Stat.Group: the app's own Tailwind build emits `grid-cols-2` after WMDS's `lg:grid-cols-3`.
-        Phones: with three figures, Followers takes the full row and the other two share the next, so none sits alone.
+        Layout grid, not Stat.Group (always 2-up on phones): with three figures, Followers takes the
+        full phone row and the other two share the next, so none sits alone; one figure is full width.
       */}
       <div role="group" aria-label="Instagram summary" className={`grid gap-3 ${STAT_GRID[count]}`}>
         <Stat
@@ -455,7 +455,10 @@ function FollowerHistory({ points }: { points: readonly FollowerHistoryPoint[] }
           periodKind="month"
           minHeight={PATTERN_PUBLIC_REACH_CHART_MIN_HEIGHT}
           animate="none"
+          yDomain="data"
           yTickFormat={(v) => compactCount(v)}
+          xTickValues={points.map((p) => p.date)}
+          xTickFormat={(d) => d.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}
           aria-label={label}
         />
         <p className={PATTERN_SUPPORTING_CLASS}>
