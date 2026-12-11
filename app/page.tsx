@@ -5,7 +5,8 @@ import { ConnectButton } from "@/components/connect-button";
 import { DeletedToast } from "@/components/deleted-toast";
 import { PageCard, PageCopy } from "@/components/page-card";
 import { SupportFooter } from "@/components/support-footer";
-import { EmailCodeForm, EmailConfirmForm, EmailStartForm } from "@/components/email-sign-in";
+import { EmailConfirmForm } from "@/components/email-confirm";
+import { EmailCodeForm, EmailStartForm } from "@/components/email-sign-in";
 import { resolveAccountStore } from "@/lib/account-store";
 import {
   CONNECT_INSTAGRAM_PROMPT,
@@ -16,7 +17,6 @@ import {
   DISCLOSURE,
   DISCLOSURE_V2,
   EMAIL_CODE_PROMPT,
-  EMAIL_CONFIRM_PROMPT,
   EMAIL_SIGNIN_PROMPT,
   landingErrorCopy,
   PROFESSIONAL_NOTE,
@@ -91,7 +91,6 @@ async function EmailLanding({
   if (step === "confirm" && tokenHash) {
     return (
       <PageCard title="Pitchkit">
-        <PageCopy>{EMAIL_CONFIRM_PROMPT}</PageCopy>
         {alert}
         <EmailConfirmForm tokenHash={tokenHash} />
       </PageCard>

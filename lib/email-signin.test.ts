@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { createMemoryAccountStore, setAccountStoreForTests } from "./account-store";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import {
+  EMAIL_CONFIRM_AUTOSUBMIT_SCRIPT,
+  EMAIL_CONFIRM_FORM_ID,
+  EMAIL_CONFIRM_MANUAL_ID,
+  EMAIL_CONFIRM_STATUS_ID,
   EMAIL_PENDING_COOKIE,
   handleEmailConfirm,
   handleEmailConfirmGet,
@@ -212,6 +218,105 @@ describe("email sign-in (Supabase Auth OTP)", () => {
     assert.equal(post.headers.get("location"), "http://localhost/");
     assert.deepEqual(calls[0]!.body, { type: "email", token_hash: "abcdef123456" });
     assert.ok(sessionTokenFromSetCookie(post.headers.get("set-cookie")));
+  });
+});
+
+describe("emailed link goes straight in", () => {
+  it("GET never verifies, however often a scanner fetches it", async () => {
+    const calls: Call[] = [];
+    setEmailFetchForTests(supabaseFetch(calls));
+    for (let i = 0; i < 3; i++) {
+      const get = await handleEmailConfirmGet(
+        new Request("http://localhost/auth/email/confirm?token_hash=abcdef123456&type=magiclink", {
+          headers: { cookie: `${EMAIL_PENDING_COOKIE}=creator%40example.com` },
+        }),
+      );
+      assert.equal(get.status, 303);
+      assert.equal(get.headers.get("location"), "http://localhost/?step=confirm&token_hash=abcdef123456");
+      assert.equal(get.headers.get("set-cookie"), null);
+    }
+    assert.equal(calls.length, 0);
+    // A scanner that runs the page's script has no pending cookie: still no verify.
+    const scanner = await handleEmailConfirm(form("/auth/email/confirm", { token_hash: "abcdef123456" }));
+    assert.equal(scanner.headers.get("location"), "http://localhost/?error=email_device");
+    assert.equal(calls.length, 0);
+  });
+
+  it("the confirm page auto-submits its POST once and shows Signing you in…", () => {
+    const status = { hidden: true };
+    const manual = { hidden: false };
+    const attrs = new Map<string, string>();
+    let submits = 0;
+    const formEl = {
+      getAttribute: (k: string) => attrs.get(k) ?? null,
+      setAttribute: (k: string, v: string) => void attrs.set(k, v),
+      requestSubmit: () => void submits++,
+      submit: () => assert.fail("prefers requestSubmit"),
+    };
+    const byId: Record<string, unknown> = {
+      [EMAIL_CONFIRM_FORM_ID]: formEl,
+      [EMAIL_CONFIRM_STATUS_ID]: status,
+      [EMAIL_CONFIRM_MANUAL_ID]: manual,
+    };
+    const document = { getElementById: (id: string) => byId[id] ?? null };
+    const run = new Function("document", EMAIL_CONFIRM_AUTOSUBMIT_SCRIPT);
+    run(document);
+    assert.equal(submits, 1);
+    assert.equal(status.hidden, false);
+    assert.equal(manual.hidden, true);
+    run(document);
+    assert.equal(submits, 1, "never submits twice");
+
+    const component = readFileSync(join(process.cwd(), "components/email-confirm.tsx"), "utf8");
+    assert.doesNotMatch(component, /^"use client"/, "server component: script runs during parse");
+    assert.match(component, /id=\{EMAIL_CONFIRM_FORM_ID\}/);
+    assert.match(component, /action=\{AUTH_EMAIL_CONFIRM_PATH\}/);
+    assert.match(component, /method="post"/);
+    assert.match(component, /name="token_hash"/);
+    assert.match(component, /__html: EMAIL_CONFIRM_AUTOSUBMIT_SCRIPT/);
+    assert.match(component, /EMAIL_SIGNING_IN/);
+    assert.match(component, /<Button type="submit">Sign in<\/Button>/, "no-JS fallback");
+    const copy = readFileSync(join(process.cwd(), "lib/copy.ts"), "utf8");
+    assert.match(copy, /EMAIL_SIGNING_IN = "Signing you in…"/);
+    const page = readFileSync(join(process.cwd(), "app/page.tsx"), "utf8");
+    assert.match(page, /from "@\/components\/email-confirm"/);
+    assert.match(page, /<EmailConfirmForm tokenHash=\{tokenHash\} \/>/);
+  });
+
+  it("success lands on the owner admin when a kit is connected", async () => {
+    accounts.accounts.set("acct-1", {
+      id: "acct-1",
+      email: "creator@example.com",
+      authUserId: AUTH_ID,
+      handle: "creator.one",
+      igUserId: "1784",
+      disconnectedAt: null,
+    });
+    const calls: Call[] = [];
+    setEmailFetchForTests(supabaseFetch(calls));
+    const post = await handleEmailConfirm(
+      form("/auth/email/confirm", { token_hash: "abcdef123456" }, `${EMAIL_PENDING_COOKIE}=creator%40example.com`),
+    );
+    assert.equal(post.status, 303);
+    assert.equal(post.headers.get("location"), "http://localhost/insights");
+    assert.equal(post.headers.getSetCookie().length, 1);
+    assert.ok(sessionTokenFromSetCookie(post.headers.get("set-cookie")));
+  });
+
+  it("success without a kit (or a disconnected one) lands on Connect Instagram", async () => {
+    accounts.accounts.set("acct-2", {
+      id: "acct-2",
+      email: "creator@example.com",
+      authUserId: AUTH_ID,
+      handle: "creator.one",
+      igUserId: "1784",
+      disconnectedAt: "2026-12-01T00:00:00.000Z",
+    });
+    setEmailFetchForTests(supabaseFetch([]));
+    const post = await handleEmailConfirm(
+      form("/auth/email/confirm", { token_hash: "abcdef123456" }, `${EMAIL_PENDING_COOKIE}=creator%40example.com`),
+    );
+    assert.equal(post.headers.get("location"), "http://localhost/");
   });
 });
 
