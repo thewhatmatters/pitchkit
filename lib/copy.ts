@@ -256,6 +256,16 @@ export const DISCLOSURE_V2 =
 const CONTINUE_RETRY = "Try Continue with Instagram again.";
 export const CONNECT_DIALOG_RETRY = "Press Connect to try again.";
 
+/**
+ * `oauth_cancelled`: the person cancelled on Instagram's permission page (`error=access_denied`,
+ * `error_reason=user_denied`). Not an error: a neutral note on the Connect dialog (or in Account
+ * settings after a Reconnect), announced politely. Product Designer to confirm the words.
+ */
+export const CONNECT_CANCELLED_NOTE = "Instagram wasn’t connected. Try again when you’re\u00a0ready.";
+export function connectCancelledNote(error: string | undefined): string | null {
+  return error === "oauth_cancelled" ? CONNECT_CANCELLED_NOTE : null;
+}
+
 /** A refused connect on the Connect Instagram dialog: the Notice that replaces the carousel, and the button label. */
 export type ConnectRefusalCopy = RefusalNoticeCopy & { action: string };
 
@@ -275,7 +285,8 @@ export function connectRefusalCopy(error: string | undefined, handle: string | n
 export function connectDialogErrorCopy(error: string | undefined, handle: string | null = null): string | null {
   const refusal = connectRefusalCopy(error, handle);
   if (refusal) return refusalNoticeText(refusal);
-  if (error === "oauth_account_connected") return null;
+  // Not an error: the cancel note is its own neutral Notice (`connectCancelledNote`), not the row's error line.
+  if (error === "oauth_account_connected" || error === "oauth_cancelled") return null;
   const copy = landingErrorCopy(error);
   return copy?.endsWith(CONTINUE_RETRY) ? `${copy.slice(0, -CONTINUE_RETRY.length)}${CONNECT_DIALOG_RETRY}` : copy;
 }
@@ -320,6 +331,8 @@ export function landingErrorCopy(error: string | undefined, handle: string | nul
       return OAUTH_ME_FAIL;
     case "oauth_poll":
       return OAUTH_POLL_FAIL;
+    case "oauth_cancelled":
+      return CONNECT_CANCELLED_NOTE;
     default:
       return null;
   }

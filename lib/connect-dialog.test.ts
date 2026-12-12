@@ -100,6 +100,7 @@ async function mount(props: {
   refusal?: import("./copy").ConnectRefusalCopy | null;
   returningHandle?: string | null;
   justDisconnected?: boolean;
+  cancelled?: boolean;
 }) {
   const { createElement, act } = await import("react");
   const { createRoot } = await import("react-dom/client");
@@ -299,6 +300,39 @@ describe("Connect Instagram dialog (restyle)", () => {
     assert.equal(submit.textContent?.trim(), "Connect a different Instagram");
     await unmount();
   });
+
+  for (const returningHandle of [null, "noor.eats"]) {
+    it(`cancelled on Instagram (${returningHandle ? "returning" : "first connect"}): a neutral status Notice replaces the carousel; focus stays on Connect; error dropped from the URL`, async () => {
+      const copy = await import("./copy");
+      dom.window.history.replaceState(null, "", "/signin?error=oauth_cancelled&returning=1");
+      const { dialog, unmount } = await mount({
+        email: "noor@example.com",
+        failCopy: copy.connectDialogErrorCopy("oauth_cancelled"),
+        returningHandle,
+        // Both flags at once: one Notice only, the cancel (the newer event).
+        justDisconnected: returningHandle != null,
+        cancelled: true,
+      });
+      assert.equal(slides(dialog).length, 0, "carousel replaced by the note");
+      const note = dialog.querySelector<HTMLElement>("[data-cancelled-notice]")!;
+      assert.ok(note, "cancelled note");
+      const status = note.querySelector('[role="status"]')!;
+      assert.ok(status, "announced politely");
+      assert.equal(note.querySelector('[role="alert"]'), null, "not an alert");
+      assert.match(status.textContent ?? "", /Instagram wasn’t connected\. Try again when you’re\u00a0ready\./);
+      assert.equal(dialog.querySelector("[data-refusal-notice]"), null);
+      assert.doesNotMatch(dialog.textContent ?? "", new RegExp(copy.DISCONNECTED_NOTICE_TITLE), "no stacked disconnected Notice");
+      const list = dialog.querySelector("ul")!;
+      assert.ok(note.compareDocumentPosition(list) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, "note above the row");
+      assert.equal(list.querySelector('[role="alert"]'), null, "row has no error");
+      assert.equal(list.querySelector("li")?.getAttribute("data-connection-status"), "idle");
+      const submit = list.querySelector<HTMLButtonElement>("button[type=submit]")!;
+      assert.match(submit.textContent ?? "", /^Connect/);
+      assert.equal(document.activeElement, submit, "initial focus stays on Connect");
+      assert.equal(dom.window.location.search, "?returning=1", "error dropped, other params kept");
+      await unmount();
+    });
+  }
 
   it("generic errors stay in the row at 13px, full width of the box on desktop", () => {
     const source = readFileSync(join(process.cwd(), "components/connect-instagram-dialog.tsx"), "utf8");

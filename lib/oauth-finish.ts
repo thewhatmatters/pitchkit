@@ -75,6 +75,16 @@ export function oauthLandingPath(error: OauthLandingError, handle?: string | nul
 /** Account settings page; `?error=oauth_account_connected&handle=…` shows the refusal Notice there. */
 export const SETTINGS_REFUSAL_PATH = "/settings";
 
+/**
+ * Cancelled on Instagram's permission page. Not a failure, so not in `OAUTH_LANDING_ERRORS`: it lands
+ * where the attempt started — Account settings for a connected kit owner (Reconnect), else the Connect
+ * dialog on `/signin` — with a neutral note.
+ */
+export const OAUTH_CANCELLED = "oauth_cancelled";
+export function oauthCancelledPath(kitOwner: boolean): string {
+  return `${kitOwner ? SETTINGS_REFUSAL_PATH : "/signin"}?error=${OAUTH_CANCELLED}`;
+}
+
 export type PersistCookieResult =
   | { ok: true; handle: string }
   | { ok: false; error: "persist" };
