@@ -131,6 +131,29 @@ export async function readServerSession(
   }
 }
 
+/**
+ * True only when this cookie value can never resolve: it isn't a session token, or KV answered and
+ * holds no session for it. A missing KV binding or a KV error is "unknown" and returns false, so a
+ * valid session is never treated as dead because of a blip.
+ */
+export async function isDeadSessionToken(
+  token: string | null | undefined,
+  access: HiddenKitAccess = "route",
+): Promise<boolean> {
+  if (!isSessionTokenShape(token)) {
+    return true;
+  }
+  const ns = await readHiddenKitBinding(access);
+  if (!ns) {
+    return false;
+  }
+  try {
+    return (await ns.get(await sessionKey(token))) == null;
+  } catch {
+    return false;
+  }
+}
+
 export async function deleteServerSession(
   token: string | null | undefined,
   access: HiddenKitAccess = "route",

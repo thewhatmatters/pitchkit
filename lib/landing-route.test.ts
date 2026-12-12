@@ -18,6 +18,9 @@ describe("/ shows the landing to signed-out visitors", () => {
   it("no query, or only tracking params, shows the landing", () => {
     assert.equal(forwardsToSignIn({}), false);
     assert.equal(forwardsToSignIn({ utm_source: "newsletter", fbclid: "1" }), false);
+    // Auth-provider callback params forward too (Supabase error redirect, PKCE code).
+    assert.ok(forwardsToSignIn({ code: "abc" }));
+    assert.ok(forwardsToSignIn({ error_code: "otp_expired" }));
   });
 
   it("every query key /signin reads is in SIGN_IN_QUERY_KEYS", () => {
@@ -35,6 +38,8 @@ describe("/ shows the landing to signed-out visitors", () => {
     assert.match(config, /key, value: "\.\+" \}/);
     assert.match(config, /destination: STATIC_LANDING_PATH/);
     assert.equal(STATIC_LANDING_PATH, "/landing");
+    // Direct /landing is a duplicate of /: noindex by header (matches the request path, so / never gets it).
+    assert.match(config, /source: STATIC_LANDING_PATH, headers: \[\{ key: "X-Robots-Tag", value: "noindex" \}\]/);
     assert.match(read("app/landing/page.tsx"), /export const dynamic = "force-static";/);
   });
 

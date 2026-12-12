@@ -20,6 +20,11 @@ export const SIGN_IN_QUERY_KEYS = [
   "disconnected",
   "returning",
   "handle",
+  // Not read by /signin, but forwarded so an auth provider's callback params never land on the
+  // landing: Supabase Auth error redirects (`error_code`, `error_description`) and a PKCE `code`.
+  "code",
+  "error_code",
+  "error_description",
 ] as const;
 
 /** True when a `/` request carries a query `/signin` needs, so it forwards instead of showing the landing. */
@@ -29,3 +34,8 @@ export function forwardsToSignIn(params: Record<string, string | string[] | unde
 
 /** Static landing route that `/` rewrites to when there is no session cookie and no sign-in query. */
 export const STATIC_LANDING_PATH = "/landing";
+
+/** Clears a `pitchkit_session` cookie that can never resolve, then 303s to `/` (app/auth/session/clear). */
+export const CLEAR_DEAD_SESSION_PATH = "/auth/session/clear";
+/** Short-lived marker the clear route sets, so `/` never bounces a visitor back to it in a loop. */
+export const CLEARED_SESSION_MARKER = "pitchkit_session_cleared";

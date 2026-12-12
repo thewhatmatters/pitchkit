@@ -18,6 +18,13 @@ const nextConfig: NextConfig = {
    * `app/page.tsx`, which resolves the session and redirects exactly as before (or renders the same
    * landing dynamically for a stale cookie).
    */
+  /**
+   * `/landing` is only the rewrite target; reached directly it is a duplicate of `/`. Headers match the
+   * request's own path (OpenNext: `event.rawPath`), so the rewritten `/` doesn't get this.
+   */
+  async headers() {
+    return [{ source: STATIC_LANDING_PATH, headers: [{ key: "X-Robots-Tag", value: "noindex" }] }];
+  },
   async rewrites() {
     return {
       beforeFiles: [

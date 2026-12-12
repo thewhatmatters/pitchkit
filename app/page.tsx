@@ -3,7 +3,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { LandingPage } from "@/components/landing-page";
 import { LANDING_DESCRIPTION, LANDING_TITLE } from "@/lib/copy";
-import { forwardsToSignIn } from "@/lib/landing-route";
+import { CLEAR_DEAD_SESSION_PATH, CLEARED_SESSION_MARKER, forwardsToSignIn } from "@/lib/landing-route";
+import { isDeadSessionToken } from "@/lib/session-store";
 import {
   insightsGate,
   resolveAccountSession,
@@ -33,6 +34,11 @@ export default async function RootPage({ searchParams }: RootProps) {
   const params = await searchParams;
   if (forwardsToSignIn(params) || (cookie && (await resolveAccountSession(cookie, "page")))) {
     redirect(signInForwardPath(params));
+  }
+  // A cookie that can never resolve would keep this visitor on the dynamic path forever: clear it
+  // (the route re-checks and leaves valid or unknown sessions alone), then `/` is static next time.
+  if (cookie && !cookieStore.has(CLEARED_SESSION_MARKER) && (await isDeadSessionToken(cookie, "page"))) {
+    redirect(CLEAR_DEAD_SESSION_PATH);
   }
   return <LandingPage />;
 }
