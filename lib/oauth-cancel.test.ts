@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { afterEach, describe, it, mock } from "node:test";
-import { connectCancelledNote, connectDialogErrorCopy, CONNECT_CANCELLED_NOTE, landingErrorCopy } from "./copy";
+import {
+  connectCancelledNote,
+  connectDialogErrorCopy,
+  CONNECT_CANCELLED_NOTE,
+  landingErrorCopy,
+  RECONNECT_CANCELLED_NOTE,
+  settingsCancelledNote,
+} from "./copy";
 import { emptySecrets, setSecretsForTests } from "./env";
 import { writeGraphSnapshot } from "./graph-store";
 import { createMemoryHiddenKit, setHiddenKitNamespaceForTests } from "./hidden-kit";
@@ -47,6 +54,17 @@ describe("Cancelled on Instagram's permission page", () => {
       assert.notEqual(landingErrorCopy(error), CONNECT_CANCELLED_NOTE, String(error));
     }
     assert.match(connectDialogErrorCopy("oauth_exchange")!, /Press Connect to try again\.$/);
+  });
+
+  it("Account settings: its own words that match the Connected card; they follow the real state", () => {
+    assert.equal(RECONNECT_CANCELLED_NOTE, "Reconnect cancelled. Your Instagram is still\u00a0connected.");
+    assert.equal(settingsCancelledNote("oauth_cancelled", true), RECONNECT_CANCELLED_NOTE);
+    // Not connected (not reachable today: /settings needs a connected kit): never claim "still connected".
+    assert.equal(settingsCancelledNote("oauth_cancelled", false), CONNECT_CANCELLED_NOTE);
+    for (const error of ["oauth_account_connected", "oauth_exchange", undefined]) {
+      assert.equal(settingsCancelledNote(error, true), null, String(error));
+    }
+    assert.equal(connectCancelledNote("oauth_cancelled"), CONNECT_CANCELLED_NOTE, "Connect dialog keeps its words");
   });
 
   it("no session (Instagram-login mode): /signin with the note; clears leftover cookies; logs info", async () => {
@@ -109,8 +127,9 @@ describe("Cancelled: where each surface lands", () => {
     assert.match(signin, /if \(params\.error === "oauth_cancelled"\) \{\s*redirect\(oauthCancelledPath\(true\)\);/);
     assert.equal(signin.match(/cancelledNote=\{connectCancelledNote\(/g)?.length, 2, "real + preview Connect screens");
     const settings = read("app/settings/page.tsx");
-    assert.match(settings, /const cancelledNote = connectCancelledNote\(params\.error\);/);
-    assert.equal(settings.match(/cancelledNote=\{cancelledNote\} \/>/g)?.length, 2);
+    assert.match(settings, /settingsCancelledNote\(params\.error, user\.disconnected_at == null\)/);
+    assert.equal(settings.match(/cancelledNote=\{cancelledNote\(kit\.user\)\} \/>/g)?.length, 2);
+    assert.doesNotMatch(settings, /connectCancelledNote/, "settings never uses the Connect dialog's words directly");
     const dialog = read("components/account-settings.tsx");
     assert.match(dialog, /<Notice tone="info" live="status">\s*\{shownCancelled\}/);
   });

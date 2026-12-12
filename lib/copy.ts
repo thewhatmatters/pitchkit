@@ -265,6 +265,16 @@ export const CONNECT_CANCELLED_NOTE = "Instagram wasn’t connected. Try again w
 export function connectCancelledNote(error: string | undefined): string | null {
   return error === "oauth_cancelled" ? CONNECT_CANCELLED_NOTE : null;
 }
+/**
+ * Account settings after a cancelled Reconnect: the note sits above the "Connected" card, so it says
+ * the Instagram is still connected (Product Designer, PR #104). It follows the real state: if the kit
+ * is not connected, it falls back to the Connect dialog's words.
+ */
+export const RECONNECT_CANCELLED_NOTE = "Reconnect cancelled. Your Instagram is still\u00a0connected.";
+export function settingsCancelledNote(error: string | undefined, connected: boolean): string | null {
+  if (error !== "oauth_cancelled") return null;
+  return connected ? RECONNECT_CANCELLED_NOTE : CONNECT_CANCELLED_NOTE;
+}
 
 /** A refused connect on the Connect Instagram dialog: the Notice that replaces the carousel, and the button label. */
 export type ConnectRefusalCopy = RefusalNoticeCopy & { action: string };
