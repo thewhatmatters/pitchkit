@@ -1,6 +1,6 @@
 import { hasLiveAuthSecrets, readSecrets } from "./env";
 import { eraseCreatorData } from "./creator-erase";
-import { readGraphSnapshotByHandle } from "./graph-store";
+import { persistOwnerDisconnect, readGraphSnapshotByHandle } from "./graph-store";
 import type { HiddenKitAccess } from "./hidden-kit-kv";
 import { resolveAccountStore } from "./account-store";
 import { isCrossSiteRequest } from "./request-guard";
@@ -26,10 +26,21 @@ export const AUTH_CONNECT_PATH = "/auth/instagram";
 /** FE posts here; cookie clear stays here. */
 export const AUTH_SIGNOUT_PATH = "/auth/sign-out";
 
-/** FE posts here; persist disconnect + cookie clear stay here. */
+/** Delete account (real erase, `confirm=delete`). The name predates Disconnect Instagram. */
 export const AUTH_DISCONNECT_PATH = "/auth/disconnect";
+
+/**
+ * Disconnect Instagram, keep the account: token dropped, polling stops, the kit
+ * 404s, history and the email session stay. Reconnecting the same Instagram resumes.
+ */
+export const AUTH_INSTAGRAM_DISCONNECT_PATH = "/auth/instagram/disconnect";
+
+/** After-state flag: the Connect screen shows the "Instagram disconnected" Notice once. */
+export const DISCONNECTED_PARAM = "disconnected";
+
 /** The sign-in screen (every email step, errors, Connect Instagram). `/` forwards here until a landing page exists. */
 export const SIGN_IN_PATH = "/signin";
+export const DISCONNECTED_PATH = `${SIGN_IN_PATH}?${DISCONNECTED_PARAM}=1`;
 
 /** `/` → `/signin` keeping the query, so old links and emails (`/?error=…`, `/?step=…`, `/?deleted=1`) still land. */
 export function signInForwardPath(params: Record<string, string | string[] | undefined>): string {
@@ -321,4 +332,53 @@ export async function disconnectOwner(request: Request): Promise<Response> {
   }
   await deleteServerSession(value, "route");
   return signOutResponse(request, "/signin?deleted=1");
+}
+
+function wantsJson(request: Request): boolean {
+  return (request.headers.get("accept") ?? "").includes("application/json");
+}
+
+function disconnectReply(request: Request, ok: boolean, location: string, status = ok ? 200 : 500): Response {
+  if (wantsJson(request)) {
+    return Response.json({ ok, location }, { status, headers: { "Cache-Control": "no-store" } });
+  }
+  return new Response(null, {
+    status: 303,
+    headers: { Location: new URL(location, request.url).toString(), "Cache-Control": "no-store" },
+  });
+}
+
+/**
+ * Disconnect Instagram (`POST /auth/instagram/disconnect`), keep the account.
+ * Stamps `disconnected_at` and drops the stored token in SQL and the KV snapshot
+ * (`persistOwnerDisconnect`): the hourly cron and the Insights-load poll skip
+ * the creator, and `/k/[handle]` 404s. Media, history, kit profile, rates,
+ * pitches and the session stay. No Meta revoke call: Instagram API with
+ * Instagram Login documents no permissions-revoke endpoint (PLAN.md).
+ * Same-origin POST only; GET never disconnects. `Accept: application/json` gets
+ * `{ ok, location }` (the confirm dialog), a form POST gets a 303.
+ */
+export async function disconnectInstagram(request: Request): Promise<Response> {
+  if (request.method !== "POST") {
+    return new Response(null, {
+      status: 303,
+      headers: { Location: new URL("/settings", request.url).toString(), "Cache-Control": "no-store" },
+    });
+  }
+  if (isCrossSiteRequest(request)) {
+    return new Response(null, { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
+  const session = await resolveSession(readRequestCookie(request, SESSION_COOKIE), "route");
+  if (!session) {
+    // Already disconnected, email-only, or signed out: nothing to disconnect.
+    return disconnectReply(request, true, SIGN_IN_PATH);
+  }
+  if (session.handle === DEMO_HANDLE) {
+    // Seed demo is the public sample, not a connection we can drop.
+    return disconnectReply(request, false, "/settings?error=disconnect", 409);
+  }
+  const ok = await persistOwnerDisconnect(session, "route");
+  return ok
+    ? disconnectReply(request, true, DISCONNECTED_PATH)
+    : disconnectReply(request, false, "/settings?error=disconnect");
 }
