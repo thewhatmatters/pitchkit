@@ -31,6 +31,7 @@ export function DeleteAccountControl({
   confirmWord,
   confirmLine = DELETE_ACCOUNT_CONFIRM,
   onBeforeDelete,
+  openRequest = 0,
 }: {
   /**
    * What the creator types to confirm, shown in bold: `@handle` for a kit owner; for an email-only
@@ -40,6 +41,8 @@ export function DeleteAccountControl({
   /** Consequence line above the field. Email-only accounts pass `EMAIL_ACCOUNT_DELETE_CONFIRM`. */
   confirmLine?: string;
   onBeforeDelete?: () => void;
+  /** Bump to open the confirm from elsewhere (the Instagram confirm's "Use Delete account" link). */
+  openRequest?: number;
 }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
@@ -55,6 +58,10 @@ export function DeleteAccountControl({
     }
     return undefined;
   }, []);
+
+  useEffect(() => {
+    if (openRequest > 0) setOpen(true);
+  }, [openRequest]);
 
   function setDialogOpen(next: boolean) {
     setOpen(next);

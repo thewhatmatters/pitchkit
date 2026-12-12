@@ -280,6 +280,46 @@ export const SIGN_OUT_ACTION = "Sign out";
 export const ACCOUNT_MENU_LABEL = "My account";
 export const ACCOUNT_SETTINGS_ACTION = "Account settings";
 export const RECONNECT_INSTAGRAM_ACTION = "Reconnect Instagram";
+/** Settings card action row: the card title already says Instagram. */
+export const RECONNECT_ACTION = "Reconnect";
+
+/**
+ * Disconnect Instagram, keep the account (Product Designer, Wonder "08 Account and delete",
+ * row at y=2200). Reversible, so neutral in settings; destructive only on the confirm button.
+ */
+export const DISCONNECT_INSTAGRAM_TRIGGER = "Disconnect Instagram…";
+export const DISCONNECT_INSTAGRAM_TITLE = "Disconnect Instagram?";
+export function disconnectInstagramDescription(handle: string): string {
+  return `Pitchkit stops updating from @${handle} and your public kit goes offline until you connect\u00a0again.`;
+}
+/** Title + one line each; phones show titles only. Row 1 quotes the real missing-kit title (`app/not-found.tsx`). */
+export function disconnectConsequences(handle: string): { title: string; body: string }[] {
+  return [
+    { title: "Your kit link goes offline", body: `Anyone opening /k/${handle} sees “Not found.”` },
+    { title: "Updates stop", body: "No more refreshes, and we delete the Instagram access we\u00a0stored." },
+    { title: "Your history is kept", body: "Connect the same account again and it picks up where it left\u00a0off." },
+  ];
+}
+/**
+ * Instagram API with Instagram Login documents no permission-revoke endpoint (only authorize,
+ * access_token, and refresh), so we can't remove Pitchkit from Instagram for them.
+ */
+export const DISCONNECT_META_NOTE =
+  "To remove Pitchkit from Instagram too, open Instagram › Settings › Website permissions › Apps and\u00a0websites.";
+export const DISCONNECT_DELETE_INSTEAD_PREFIX = "Want to erase everything instead? Use ";
+export const DISCONNECT_DELETE_INSTEAD_LINK = "Delete account";
+export const DISCONNECT_KEEP = "Keep connected";
+export const DISCONNECT_ACTION = "Disconnect Instagram";
+export const DISCONNECT_PENDING = "Disconnecting…";
+export const DISCONNECT_ERROR = "Couldn’t disconnect. Nothing changed. Try\u00a0again.";
+
+/** Connect screen, returning variant (after a disconnect). */
+export const RECONNECT_DIALOG_TITLE = "Connect Instagram to bring your kit back";
+export function reconnectDialogSubtitle(handle: string): string {
+  return `Your history is saved. Connect @${handle} again and Pitchkit picks up where it left\u00a0off.`;
+}
+export const DISCONNECTED_NOTICE_TITLE = "Instagram disconnected";
+export const DISCONNECTED_NOTICE_BODY = "Your kit link is offline and updates have stopped. Your history is\u00a0kept.";
 
 export const PITCHKIT_OWNER_TITLE = "Your Pitchkit";
 export const PITCHKIT_OWNER_SUPPORTING = "Edit what brands see on your public kit.";

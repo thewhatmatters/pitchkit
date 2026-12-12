@@ -85,4 +85,4 @@ D1, Vercel, shadcn, queues, Browser Run, Workers AI, Storybook in Pitchkit, a se
 
 ## Delete
 
-Owner disconnect (or Meta's data deletion callback) → Worker deletes the creator's Supabase rows and every KV key for them immediately, revokes all sessions, and the public kit 404s. No R2 copies exist yet; purge `{user_id}/` when they do. Anonymous `weekly_counts` may remain.
+Disconnect Instagram → Worker stamps `disconnected_at` and drops the token (SQL `users` + `connections`, KV snapshot); cron and on-load poll skip, the kit 404s, history stays, same-account reconnect resumes. Delete account (or Meta's data deletion callback) → Worker deletes the creator's Supabase rows and every KV key for them immediately, revokes all sessions, and the public kit 404s. No R2 copies exist yet; purge `{user_id}/` when they do. Anonymous `weekly_counts` may remain.

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } fro
 import { ConnectBenefitCarousel } from "@/components/connect-benefit-carousel";
 import { ConnectionList } from "@/components/connection-list";
 import { DialogOutside } from "@/components/dialog-outside";
-import { Button, Dialog, Sheet, TextLink } from "@/components/wmds";
+import { Button, Dialog, Notice, Sheet, TextLink } from "@/components/wmds";
 import {
   CONNECT_ACTION,
   CONNECT_DIALOG_SUBTITLE,
@@ -13,6 +13,10 @@ import {
   CONNECT_PLATFORM_INSTAGRAM,
   CONNECT_PLATFORMS_LABEL,
   DELETE_YOUR_DATA_LINK,
+  DISCONNECTED_NOTICE_BODY,
+  DISCONNECTED_NOTICE_TITLE,
+  RECONNECT_DIALOG_TITLE,
+  reconnectDialogSubtitle,
   DISCLOSURE_V2,
   LEGAL_LINKS_LABEL,
   PROFESSIONAL_NOTE,
@@ -90,14 +94,25 @@ function useDesktop(): boolean {
  * Instagram row whose Connect posts `/auth/instagram`), the disclosure and the account row (Sign out
  * only). Delete moved out of the dialog to `/delete`, linked from the pill outside the panel.
  * Initial focus is on Connect.
+ *
+ * Returning variant (after Disconnect Instagram, `returningHandle` set): "Connect Instagram to bring
+ * your kit back" + the saved-history subtitle. Right after the disconnect (`justDisconnected`, the
+ * `?disconnected=1` flag) a success Notice replaces the carousel, takes initial focus, and the flag is
+ * dropped from the URL so a reload shows the carousel again.
  */
 export function ConnectInstagramDialog({
   email,
   failCopy,
   paths,
+  returningHandle = null,
+  justDisconnected = false,
 }: {
   email: string | null;
   failCopy: string | null;
+  /** Handle of the disconnected kit; null for a first connect. */
+  returningHandle?: string | null;
+  /** First render after Disconnect Instagram. */
+  justDisconnected?: boolean;
   /** `AUTH_CONNECT_PATH` / `AUTH_SIGNOUT_PATH` from the server page (lib/session is server-only). */
   paths: { connect: string; signOut: string };
 }) {
@@ -107,6 +122,17 @@ export function ConnectInstagramDialog({
   const desktop = useDesktop();
   const [pending, setPending] = useState(false);
   const connectRef = useRef<HTMLDivElement>(null);
+  const noticeRef = useRef<HTMLDivElement>(null);
+  // Snapshot the flag: the URL is cleaned below, the Notice stays for this visit.
+  const [showDisconnected] = useState(justDisconnected);
+
+  useEffect(() => {
+    if (!justDisconnected) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("disconnected")) return;
+    url.searchParams.delete("disconnected");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [justDisconnected]);
 
   // Back/forward cache restores the page with Connect still pending.
   useEffect(() => {
@@ -124,6 +150,10 @@ export function ConnectInstagramDialog({
     let second = 0;
     const first = window.requestAnimationFrame(() => {
       second = window.requestAnimationFrame(() => {
+        if (showDisconnected && noticeRef.current) {
+          noticeRef.current.focus();
+          return;
+        }
         connectRef.current?.querySelector<HTMLButtonElement>("button[type=submit]")?.focus();
       });
     });
@@ -131,15 +161,34 @@ export function ConnectInstagramDialog({
       window.cancelAnimationFrame(first);
       window.cancelAnimationFrame(second);
     };
-  }, [hydrated, desktop]);
+  }, [hydrated, desktop, showDisconnected]);
 
   if (!hydrated) return null;
 
-  const title = <span className={TITLE_CLASS}>{CONNECT_DIALOG_TITLE}</span>;
-  const description = <span className={SUBTITLE_CLASS}>{CONNECT_DIALOG_SUBTITLE}</span>;
+  const title = <span className={TITLE_CLASS}>{returningHandle ? RECONNECT_DIALOG_TITLE : CONNECT_DIALOG_TITLE}</span>;
+  const description = (
+    <span className={SUBTITLE_CLASS}>
+      {returningHandle ? reconnectDialogSubtitle(returningHandle) : CONNECT_DIALOG_SUBTITLE}
+    </span>
+  );
   const body: ReactNode = (
     <div className="flex flex-col pt-3 sm:pt-5" data-connect-dialog="">
-      <ConnectBenefitCarousel desktop={desktop} />
+      {showDisconnected ? (
+        <div className={`${INSET_CLASS} pt-1`}>
+          <div
+            ref={noticeRef}
+            tabIndex={-1}
+            aria-label={DISCONNECTED_NOTICE_TITLE}
+            className="rounded-[var(--radius-card-shell)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+          >
+            <Notice tone="success" title={DISCONNECTED_NOTICE_TITLE} live="status">
+              {DISCONNECTED_NOTICE_BODY}
+            </Notice>
+          </div>
+        </div>
+      ) : (
+        <ConnectBenefitCarousel desktop={desktop} />
+      )}
 
       <div className={`${INSET_CLASS} mt-2 sm:mt-5`}>
         <ConnectionList aria-label={CONNECT_PLATFORMS_LABEL}>

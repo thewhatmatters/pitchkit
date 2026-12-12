@@ -227,6 +227,8 @@ export type AccountSession = {
   email: string | null;
   /** Null until Instagram is connected. */
   handle: string | null;
+  /** Set after Disconnect Instagram (history kept): the Connect screen shows its returning variant. */
+  disconnectedAt?: string | null;
 };
 
 /**
@@ -246,7 +248,7 @@ export async function resolveAccountSession(
   if (!account || account.authUserId == null) {
     return null;
   }
-  return { userId: account.id, email: account.email, handle: account.handle };
+  return { userId: account.id, email: account.email, handle: account.handle, disconnectedAt: account.disconnectedAt };
 }
 
 /** `/insights` without a valid Pitchkit session goes home. */

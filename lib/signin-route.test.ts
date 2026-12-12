@@ -35,7 +35,7 @@ describe("sign-in lives at /signin; / forwards there", () => {
   it("/signin owns the sign-in and Connect Instagram screens; a kit owner goes to /insights", () => {
     const page = read("app/signin/page.tsx");
     assert.match(page, /<SignInLayout/);
-    assert.match(page, /return <ConnectInstagramScreen/);
+    assert.match(page, /<ConnectInstagramScreen/);
     assert.match(page, /if \(insightsGate\(session\)\) \{\s*redirect\("\/insights"\);/);
     assert.match(page, /params\.preview === "signin"/);
     assert.match(page, /params\.preview === "connect"/);

@@ -26,6 +26,7 @@ import {
 } from "@/lib/copy";
 import {
   DEV_CONNECT_PREVIEW_EMAIL,
+  DEV_CONNECT_PREVIEW_HANDLE,
   devConnectPreviewEnabled,
   hasEmailSignIn,
   hasLiveAuthSecrets,
@@ -42,7 +43,16 @@ import {
 } from "@/lib/session";
 
 type LandingProps = {
-  searchParams: Promise<{ error?: string; deleted?: string; step?: string; token_hash?: string; preview?: string; state?: string }>;
+  searchParams: Promise<{
+    error?: string;
+    deleted?: string;
+    step?: string;
+    token_hash?: string;
+    preview?: string;
+    state?: string;
+    disconnected?: string;
+    returning?: string;
+  }>;
 };
 
 /**
@@ -95,11 +105,29 @@ function EmailLanding({
  * render nothing on the server, so the `<noscript>` card keeps Connect, Sign out and the links working
  * without JS.
  */
-function ConnectInstagramScreen({ email, failCopy }: { email: string | null; failCopy: string | null }) {
+function ConnectInstagramScreen({
+  email,
+  failCopy,
+  returningHandle = null,
+  justDisconnected = false,
+}: {
+  email: string | null;
+  failCopy: string | null;
+  /** Disconnected kit (history kept): the dialog's returning variant. */
+  returningHandle?: string | null;
+  /** `?disconnected=1` right after Disconnect Instagram: the success Notice. */
+  justDisconnected?: boolean;
+}) {
   return (
     <>
       <OwnerAdminSkeleton />
-      <ConnectInstagramDialog email={email} failCopy={failCopy} paths={{ connect: AUTH_CONNECT_PATH, signOut: AUTH_SIGNOUT_PATH }} />
+      <ConnectInstagramDialog
+        email={email}
+        failCopy={failCopy}
+        paths={{ connect: AUTH_CONNECT_PATH, signOut: AUTH_SIGNOUT_PATH }}
+        returningHandle={returningHandle}
+        justDisconnected={justDisconnected && returningHandle != null}
+      />
       <noscript>
         <div data-theme="light" className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-overlay p-4">
           <div className="flex max-h-full w-full max-w-sm flex-col gap-4 overflow-y-auto rounded-[var(--radius-surface,16px)] bg-surface p-6 text-fg">
@@ -151,7 +179,15 @@ export default async function SignInPage({ searchParams }: LandingProps) {
   const params = await searchParams;
   if (devConnectPreviewEnabled() && params.preview === "connect") {
     // Local development only: the email-signed-in connect screen without Supabase + Hyperdrive.
-    return <ConnectInstagramScreen email={DEV_CONNECT_PREVIEW_EMAIL} failCopy={connectDialogErrorCopy(params.error)} />;
+    // `&returning=1` (+ `&disconnected=1`): the after-Disconnect variant.
+    return (
+      <ConnectInstagramScreen
+        email={DEV_CONNECT_PREVIEW_EMAIL}
+        failCopy={connectDialogErrorCopy(params.error)}
+        returningHandle={params.returning === "1" ? DEV_CONNECT_PREVIEW_HANDLE : null}
+        justDisconnected={params.disconnected === "1"}
+      />
+    );
   }
   if (devConnectPreviewEnabled() && params.preview === "signin") {
     // Local development only: the email sign-in page (add `&step=code`, `&error=…`, `&state=…` for a
@@ -182,7 +218,15 @@ export default async function SignInPage({ searchParams }: LandingProps) {
   if (hasEmailSignIn(secrets) && (await resolveAccountStore("page"))) {
     const account = await resolveAccountSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
     if (account) {
-      return <ConnectInstagramScreen email={account.email ?? null} failCopy={connectDialogErrorCopy(error)} />;
+      const returningHandle = account.handle && account.disconnectedAt ? account.handle : null;
+      return (
+        <ConnectInstagramScreen
+          email={account.email ?? null}
+          failCopy={connectDialogErrorCopy(error)}
+          returningHandle={returningHandle}
+          justDisconnected={params.disconnected === "1"}
+        />
+      );
     }
     return (
       <SignInLayout before={deleted === "1" ? <DeletedToast /> : null}>

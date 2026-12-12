@@ -103,6 +103,8 @@ export function devConnectPreviewEnabled(env: Record<string, string | undefined>
 }
 
 export const DEV_CONNECT_PREVIEW_EMAIL = "noor@example.com";
+/** Dev preview of the after-Disconnect Connect screen (`/signin?preview=connect&returning=1`). */
+export const DEV_CONNECT_PREVIEW_HANDLE = "noor.eats";
 
 export function hasOperatorToken(secrets: PitchkitSecrets): boolean {
   return secrets.IG_USER_TOKEN != null;
