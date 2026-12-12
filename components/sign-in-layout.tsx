@@ -14,6 +14,12 @@ import {
   SUPPORT_EMAIL,
 } from "@/lib/copy";
 
+/**
+ * 44px hit area for a 14px text link (20px line + 12px above and below), type size unchanged; the
+ * negative margin keeps the layout where it was.
+ */
+const TAP_TARGET_CLASS = "inline-block py-3 -my-3";
+
 /** The public demo kit: what "See a sample kit" opens. */
 export const SAMPLE_KIT_HREF = "/k/demo";
 
@@ -33,7 +39,7 @@ export function SignInLayout({ children, before }: { children: ReactNode; before
           <span className="type-heading-4 text-base font-semibold lg:text-[17px]">Pitchkit</span>
         </p>
         <div className="flex max-w-[460px] flex-col gap-2.5 lg:gap-3.5">
-          <h1 className="type-display-1 text-pretty text-fg [--font-display:var(--font-serif)] [--font-display-weight:400] [--text-display-1-leading:1.05] [--text-display-1-size:2.375rem] [letter-spacing:-0.02em] lg:[--text-display-1-size:3.5rem]">
+          <h1 className="type-display-1 text-balance text-fg [--font-display:var(--font-serif)] [--font-display-weight:400] [--text-display-1-leading:1.05] [--text-display-1-size:2.375rem] [letter-spacing:-0.02em] lg:[--text-display-1-size:3.5rem]">
             {SIGN_IN_HEADLINE}
           </h1>
           <p className="type-body text-base text-muted lg:hidden">{SIGN_IN_SUPPORTING_PHONE}</p>
@@ -45,7 +51,9 @@ export function SignInLayout({ children, before }: { children: ReactNode; before
           </Card.Body>
         </Card>
         <nav aria-label="Pitchkit" className="type-body hidden gap-5 text-sm lg:flex">
-          <TextLink href={SAMPLE_KIT_HREF}>{SAMPLE_KIT_LINK}</TextLink>
+          <TextLink href={SAMPLE_KIT_HREF} className={TAP_TARGET_CLASS}>
+            {SAMPLE_KIT_LINK}
+          </TextLink>
           <FooterLinks />
         </nav>
       </div>
@@ -64,8 +72,12 @@ export function SignInLayout({ children, before }: { children: ReactNode; before
 function FooterLinks() {
   return (
     <>
-      <TextLink href="/privacy">Privacy</TextLink>
-      <TextLink href={`mailto:${SUPPORT_EMAIL}`}>Support</TextLink>
+      <TextLink href="/privacy" className={TAP_TARGET_CLASS}>
+        Privacy
+      </TextLink>
+      <TextLink href={`mailto:${SUPPORT_EMAIL}`} className={TAP_TARGET_CLASS}>
+        Support
+      </TextLink>
     </>
   );
 }

@@ -46,6 +46,9 @@ type LandingProps = {
   searchParams: Promise<{ error?: string; deleted?: string; step?: string; token_hash?: string; preview?: string }>;
 };
 
+/** The sign-in error alert; the email or code field points at it (`aria-describedby`). */
+const SIGN_IN_ERROR_ID = "sign-in-error";
+
 /**
  * M1 email sign-in landing: email → code (or link), in the sample-kit sign-in layout. Signed in →
  * `ConnectInstagramScreen`.
@@ -63,11 +66,12 @@ function EmailLanding({
 }) {
   const alert = failCopy ? (
     <PageCopy>
-      <span role="alert" className="text-error">
+      <span id={SIGN_IN_ERROR_ID} role="alert" className="text-error">
         {failCopy}
       </span>
     </PageCopy>
   ) : null;
+  const errorId = failCopy ? SIGN_IN_ERROR_ID : undefined;
   if (step === "confirm" && tokenHash) {
     return (
       <>
@@ -81,9 +85,10 @@ function EmailLanding({
       <>
         <PageCopy>{EMAIL_CODE_PROMPT}</PageCopy>
         {alert}
-        <EmailCodeForm />
+        <EmailCodeForm errorId={errorId} />
         <p className="type-supporting">
-          <a href="/" className="underline underline-offset-[3px]">
+          {/* 44px hit area (20px line + 12px above and below); the bottom tucks into the card padding. */}
+          <a href="/" className="inline-block py-3 -mb-3 underline underline-offset-[3px]">
             Use a different email
           </a>
         </p>
@@ -93,7 +98,7 @@ function EmailLanding({
   return (
     <>
       {alert}
-      <EmailStartForm />
+      <EmailStartForm errorId={errorId} />
       <p className="type-supporting text-[13px] text-muted">{EMAIL_SIGNIN_NOTE}</p>
     </>
   );
