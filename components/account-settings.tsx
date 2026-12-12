@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { DeleteAccountControl } from "@/components/delete-account-control";
+import { DisconnectInstagramDialog } from "@/components/disconnect-instagram-dialog";
 import { CreatorIdentityStrip } from "@/components/creator-identity-strip";
 import { SupportFooter } from "@/components/support-footer";
 import {
@@ -33,7 +34,8 @@ import {
 import {
   ACCOUNT_MENU_LABEL,
   ACCOUNT_SETTINGS_ACTION,
-  RECONNECT_INSTAGRAM_ACTION,
+  DISCONNECT_INSTAGRAM_TRIGGER,
+  RECONNECT_ACTION,
   SIGN_OUT_ACTION,
 } from "@/lib/copy";
 import { creatorIdentityFromUser } from "@/lib/creator-identity";
@@ -48,6 +50,10 @@ type AccountSettingsProps = {
 type AccountSettingsDialogProps = AccountSettingsProps & {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Opens the Disconnect Instagram confirm (owned by `AccountMenu`). */
+  onDisconnect: () => void;
+  /** Bump to open the Delete account confirm (Disconnect's "Use Delete account"). */
+  deleteRequest?: number;
 };
 
 type AccountMenuProps = AccountSettingsProps & {
@@ -61,8 +67,10 @@ type AccountMenuProps = AccountSettingsProps & {
  * Pattern — account settings (owner)
  * (`examples-pitchkit--account-settings-owner` at 9f06fb6).
  * Header Avatar opens a structured Dropdown. Dialog is Connected Instagram
- * plus Reconnect. Sign out lives on the menu (no confirm). Delete account lives
- * only in the Danger zone at the bottom of settings.
+ * plus Reconnect and Disconnect Instagram… (neutral: reversible). Sign out lives
+ * on the menu (no confirm). Delete account lives only in the Danger zone at the
+ * bottom of settings. Disconnect Instagram… is also on the menu, above Sign out;
+ * both open the same confirm (`DisconnectInstagramDialog`).
  */
 
 export function AccountMenu({
@@ -75,6 +83,8 @@ export function AccountMenu({
   const rootRef = useRef<HTMLDivElement>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [disconnectOpen, setDisconnectOpen] = useState(false);
+  const [deleteRequest, setDeleteRequest] = useState(0);
   const signOutFormRef = useRef<HTMLFormElement>(null);
   const identity = creatorIdentityFromUser(user, {
     lastSyncedAt: inventoryLastUpdated(posts),
@@ -172,6 +182,20 @@ export function AccountMenu({
                 Share kit
               </Dropdown.Item>
             </li>
+            <li role="presentation">
+              <Dropdown.Item
+                role="menuitem"
+                truncate={false}
+                onClick={() => {
+                  closeMenu();
+                  // The menu item unmounts; park focus on "My account" so the confirm returns it there.
+                  rootRef.current?.querySelector<HTMLButtonElement>("button[aria-haspopup=menu]")?.focus();
+                  setDisconnectOpen(true);
+                }}
+              >
+                {DISCONNECT_INSTAGRAM_TRIGGER}
+              </Dropdown.Item>
+            </li>
             <li role="separator" className={PATTERN_ACCOUNT_MENU_SEPARATOR_CLASS} />
             <li role="presentation">
               <Dropdown.Item
@@ -192,7 +216,24 @@ export function AccountMenu({
         user={user}
         posts={posts}
         open={settingsOpen}
-        onOpenChange={setSettingsOpen}
+        onOpenChange={(next) => {
+          setSettingsOpen(next);
+          // A later plain open must not reopen the delete confirm.
+          if (!next) setDeleteRequest(0);
+        }}
+        // Settings stays open under the confirm, so Escape / Keep connected return focus to
+        // "Disconnect Instagram…" (WMDS restores focus to the element focused at open).
+        onDisconnect={() => setDisconnectOpen(true)}
+        deleteRequest={deleteRequest}
+      />
+      <DisconnectInstagramDialog
+        open={disconnectOpen}
+        onOpenChange={setDisconnectOpen}
+        handle={identity.handle}
+        onDeleteInstead={() => {
+          setSettingsOpen(true);
+          setDeleteRequest((n) => n + 1);
+        }}
       />
       <form ref={signOutFormRef} action="/auth/sign-out" method="post" hidden />
     </>
@@ -204,6 +245,8 @@ export function AccountSettingsDialog({
   posts,
   open,
   onOpenChange,
+  onDisconnect,
+  deleteRequest = 0,
 }: AccountSettingsDialogProps) {
   const identity = creatorIdentityFromUser(user, {
     lastSyncedAt: inventoryLastUpdated(posts),
@@ -241,15 +284,24 @@ export function AccountSettingsDialog({
                     Last synced {identity.lastSyncedLabel}
                   </p>
                 ) : null}
-                <form action="/auth/instagram" method="post">
-                  <Button type="submit" role="secondary" size="sm">
-                    {RECONNECT_INSTAGRAM_ACTION}
+                <div className="flex flex-wrap items-center gap-2">
+                  <form action="/auth/instagram" method="post">
+                    <Button type="submit" role="outline" size="md" className="min-h-11">
+                      {RECONNECT_ACTION}
+                    </Button>
+                  </form>
+                  <Button type="button" role="ghost" size="md" className="min-h-11" onClick={onDisconnect}>
+                    {DISCONNECT_INSTAGRAM_TRIGGER}
                   </Button>
-                </form>
+                </div>
               </div>
             </Card.Body>
           </Card>
-          <DeleteAccountControl confirmWord={`@${identity.handle}`} onBeforeDelete={() => onOpenChange(false)} />
+          <DeleteAccountControl
+            confirmWord={`@${identity.handle}`}
+            onBeforeDelete={() => onOpenChange(false)}
+            openRequest={deleteRequest}
+          />
         </div>
       </Dialog.Content>
     </Dialog>

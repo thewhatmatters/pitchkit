@@ -5,6 +5,7 @@ import type { SqlExecutor, SqlQueryRow } from "./postgres";
 import { asQueryRows, POSTGRES_CLIENT } from "./postgres";
 import type { Media, User } from "./schema";
 import {
+  DISCONNECT_CONNECTION_SQL,
   DISCONNECT_USER_SQL,
   HIDE_MEDIA_SQL,
   RESTORE_MEDIA_SQL,
@@ -97,7 +98,8 @@ describe("SQL store contract", () => {
     assert.equal(disconnected?.token_encrypted, null);
     assert.equal(disconnected?.refresh_encrypted, null);
     assert.equal(disconnected?.token_expires_at, null);
-    assert.equal((await store.listHandles()).includes(user.handle), false);
+    // Disconnect keeps history and the URL: the handle stays taken.
+    assert.equal((await store.listHandles()).includes(user.handle), true);
   });
 
   it("emits parameterized SQL and never interpolates identifiers into the text", async () => {
@@ -140,6 +142,8 @@ describe("SQL store contract", () => {
     assert.equal(await store.disconnectUser(user.id, NOW), true);
     const disconnect = queries.find((row) => row.text === DISCONNECT_USER_SQL);
     assert.deepEqual(disconnect?.values, [NOW, user.id]);
+    const connection = queries.find((row) => row.text === DISCONNECT_CONNECTION_SQL);
+    assert.deepEqual(connection?.values, [user.id]);
   });
 
   it("resolveSqlStore uses the injected store and sqlOwnsUser is explicit", async () => {

@@ -94,7 +94,12 @@ function installJsdom() {
 
 const PATHS = { connect: "/auth/instagram", signOut: "/auth/sign-out" };
 
-async function mount(props: { email: string | null; failCopy: string | null }) {
+async function mount(props: {
+  email: string | null;
+  failCopy: string | null;
+  returningHandle?: string | null;
+  justDisconnected?: boolean;
+}) {
   const { createElement, act } = await import("react");
   const { createRoot } = await import("react-dom/client");
   const { ConnectInstagramDialog } = await import("../components/connect-instagram-dialog");
@@ -251,8 +256,8 @@ describe("Connect Instagram dialog (restyle)", () => {
     const source = readFileSync(join(process.cwd(), "components/connect-instagram-dialog.tsx"), "utf8");
     assert.match(source, /dismissOnBackdrop=\{false\} dismissOnEscape=\{false\}/);
     assert.match(source, /showClose=\{false\}/);
-    assert.match(source, /const title = <span className=\{TITLE_CLASS\}>\{CONNECT_DIALOG_TITLE\}<\/span>;/);
-    assert.match(source, /const description = <span className=\{SUBTITLE_CLASS\}>\{CONNECT_DIALOG_SUBTITLE\}<\/span>;/);
+    assert.match(source, /const title = <span className=\{TITLE_CLASS\}>\{returningHandle \? RECONNECT_DIALOG_TITLE : CONNECT_DIALOG_TITLE\}<\/span>;/);
+    assert.match(source, /returningHandle \? reconnectDialogSubtitle\(returningHandle\) : CONNECT_DIALOG_SUBTITLE/);
     assert.match(source, /<Sheet open onOpenChange=\{\(\) => \{\}\} dismissOnBackdrop=\{false\} dismissOnEscape=\{false\}>/, "phone sheet can't be dismissed");
     assert.equal(source.match(/showClose=\{false\}/g)?.length, 2);
     assert.match(source, /max-w-\[600px\]/);
@@ -282,7 +287,7 @@ describe("Connect dialog error copy names the Connect button", () => {
     assert.equal(copy.connectDialogErrorCopy("personal"), copy.PERSONAL_FAIL);
     assert.equal(copy.connectDialogErrorCopy(undefined), null);
     const page = readFileSync(join(process.cwd(), "app/signin/page.tsx"), "utf8");
-    assert.equal(page.match(/<ConnectInstagramScreen [^>]*failCopy=\{connectDialogErrorCopy\(/g)?.length, 2);
+    assert.equal(page.match(/<ConnectInstagramScreen\s[^>]*?failCopy=\{connectDialogErrorCopy\(/g)?.length, 2);
   });
 });
 
@@ -362,5 +367,222 @@ describe("/delete for an email-only account (no Instagram)", () => {
     assert.equal((submitted as unknown as FormData).get("confirm"), "delete");
     await act(async () => root.unmount());
     host.remove();
+  });
+});
+
+describe("Disconnect Instagram: returning Connect dialog", () => {
+  before(installJsdom);
+  after(() => dom.window.close());
+
+  it("right after disconnect: returning title, success Notice instead of the carousel, focus on the Notice, flag dropped", async () => {
+    const copy = await import("./copy");
+    window.history.replaceState(null, "", "/signin?disconnected=1");
+    const { dialog, unmount } = await mount({ email: "noor@example.com", failCopy: null, returningHandle: "noor.eats", justDisconnected: true });
+    assert.match(dialog.textContent ?? "", new RegExp(copy.RECONNECT_DIALOG_TITLE));
+    assert.match(dialog.textContent ?? "", /Connect @noor\.eats again/);
+    const status = dialog.querySelector('[role="status"]');
+    assert.ok(status, "success Notice announces as status");
+    assert.match(status.textContent ?? "", new RegExp(copy.DISCONNECTED_NOTICE_TITLE));
+    assert.equal(slides(dialog).length, 0, "carousel replaced by the Notice");
+    assert.equal((document.activeElement as HTMLElement | null)?.getAttribute("aria-label"), copy.DISCONNECTED_NOTICE_TITLE);
+    assert.equal(window.location.search, "", "?disconnected=1 is dropped so a reload shows the carousel");
+    button(dialog, `${copy.CONNECT_ACTION} ${copy.CONNECT_PLATFORM_INSTAGRAM}`);
+    await unmount();
+  });
+
+  it("later visits: returning title, carousel back, no Notice", async () => {
+    const copy = await import("./copy");
+    const { dialog, unmount } = await mount({ email: "noor@example.com", failCopy: null, returningHandle: "noor.eats" });
+    assert.match(dialog.textContent ?? "", new RegExp(copy.RECONNECT_DIALOG_TITLE));
+    assert.equal(dialog.querySelector('[role="status"]'), null);
+    assert.ok(slides(dialog).length > 0);
+    await unmount();
+  });
+});
+
+describe("Disconnect Instagram confirm", () => {
+  before(installJsdom);
+  after(() => dom.window.close());
+
+  async function mountConfirm(fetchImpl: typeof fetch) {
+    const { createElement, act } = await import("react");
+    const { createRoot } = await import("react-dom/client");
+    const { DisconnectInstagramDialog } = await import("../components/disconnect-instagram-dialog");
+    defineGlobal("fetch", fetchImpl);
+    const assigned: string[] = [];
+    let deleteInstead = 0;
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () =>
+      root.render(
+        createElement(DisconnectInstagramDialog, {
+          open: true,
+          onOpenChange: () => {},
+          handle: "noor.eats",
+          navigate: (url: string) => {
+            assigned.push(url);
+          },
+          onDeleteInstead: () => {
+            deleteInstead += 1;
+          },
+        }),
+      ),
+    );
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 120));
+    });
+    const dialog = document.querySelector<HTMLElement>('[role="alertdialog"]');
+    assert.ok(dialog, "WMDS AlertDialog mounted");
+    return {
+      dialog,
+      act,
+      assigned,
+      deleteInstead: () => deleteInstead,
+      unmount: async () => {
+        await act(async () => root.unmount());
+        host.remove();
+      },
+    };
+  }
+
+  it("Keep connected has initial focus; three rows, the Meta note, and the description alone describes the dialog", async () => {
+    const copy = await import("./copy");
+    const { dialog, unmount } = await mountConfirm(async () => new Response("{}"));
+    assert.equal((document.activeElement as HTMLElement | null)?.textContent?.trim(), copy.DISCONNECT_KEEP);
+    const described = document.getElementById(dialog.getAttribute("aria-describedby") ?? "");
+    assert.equal(described?.textContent, copy.disconnectInstagramDescription("noor.eats"));
+    const rows = dialog.querySelectorAll("[data-disconnect-confirm] li");
+    assert.equal(rows.length, 3);
+    for (const row of rows) assert.equal(row.querySelector("[aria-hidden=true] svg") != null, true, "decorative icon tile");
+    assert.match(dialog.textContent ?? "", /Instagram › Settings › Website permissions › Apps and/);
+    assert.match(dialog.textContent ?? "", /\/k\/noor\.eats sees “Not found\.”/);
+    await unmount();
+  });
+
+  it("success navigates to the Connect screen", async () => {
+    const copy = await import("./copy");
+    let posted = "";
+    const { dialog, act, assigned, unmount } = await mountConfirm(async (input, init) => {
+      posted = `${init?.method} ${String(input)}`;
+      return Response.json({ ok: true, location: "/signin?disconnected=1" });
+    });
+    await act(async () => {
+      button(dialog, copy.DISCONNECT_ACTION).click();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    assert.equal(posted, "POST /auth/instagram/disconnect");
+    assert.deepEqual(assigned, ["/signin?disconnected=1"]);
+    await unmount();
+  });
+
+  it("failure keeps the dialog open with a focused error Notice", async () => {
+    const copy = await import("./copy");
+    const { dialog, act, assigned, unmount } = await mountConfirm(async () =>
+      Response.json({ ok: false, location: "/settings?error=disconnect" }, { status: 500 }),
+    );
+    await act(async () => {
+      button(dialog, copy.DISCONNECT_ACTION).click();
+      await new Promise((resolve) => setTimeout(resolve, 30));
+    });
+    assert.deepEqual(assigned, []);
+    const alert = dialog.querySelector('[role="alert"]');
+    assert.match(alert?.textContent ?? "", /Couldn’t disconnect\. Nothing changed\./);
+    assert.ok((document.activeElement as HTMLElement | null)?.contains(alert));
+    await unmount();
+  });
+
+  it("Use Delete account hands over to the delete flow", async () => {
+    const copy = await import("./copy");
+    const { dialog, act, deleteInstead, unmount } = await mountConfirm(async () => new Response("{}"));
+    await act(async () => button(dialog, copy.DISCONNECT_DELETE_INSTEAD_LINK).click());
+    assert.equal(deleteInstead(), 1);
+    await unmount();
+  });
+});
+
+describe("Disconnect Instagram confirm returns focus", () => {
+  before(installJsdom);
+  after(() => dom.window.close());
+
+  const user = {
+    handle: "noor.eats",
+    name: "Noor Haddad",
+    avatar_r2_key: null,
+    followers: 1200,
+    connected_at: "2026-10-01T00:00:00.000Z",
+    disconnected_at: null,
+    ig_account_type: "BUSINESS",
+  };
+
+  async function mountMenu() {
+    const { createElement, act } = await import("react");
+    const { createRoot } = await import("react-dom/client");
+    const { AccountMenu } = await import("../components/account-settings");
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => root.render(createElement(AccountMenu, { user, posts: [] })));
+    const wait = (ms = 120) => act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+    });
+    const press = (el: HTMLElement) => act(async () => el.click());
+    const escape = () =>
+      act(async () => {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+    const byText = (scope: ParentNode, text: string) => {
+      const found = [...scope.querySelectorAll<HTMLElement>("button, [role=menuitem]")].find((el) => el.textContent?.trim() === text);
+      assert.ok(found, text);
+      return found;
+    };
+    return {
+      host,
+      wait,
+      press,
+      escape,
+      byText,
+      unmount: async () => {
+        await act(async () => root.unmount());
+        host.remove();
+      },
+    };
+  }
+
+  it("Escape from settings → confirm returns to the settings dialog on Disconnect Instagram…", async () => {
+    const copy = await import("./copy");
+    const m = await mountMenu();
+    await m.press(m.host.querySelector<HTMLElement>("button[aria-haspopup=menu]")!);
+    await m.press(m.byText(document, copy.ACCOUNT_SETTINGS_ACTION));
+    await m.wait();
+    const settings = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    const trigger = m.byText(settings, copy.DISCONNECT_INSTAGRAM_TRIGGER);
+    trigger.focus();
+    await m.press(trigger);
+    await m.wait();
+    assert.ok(document.querySelector('[role="alertdialog"]'), "confirm open");
+    assert.equal(document.activeElement?.textContent?.trim(), copy.DISCONNECT_KEEP);
+    await m.escape();
+    await m.wait();
+    // (motion's exit animation can keep the closing panel in jsdom's DOM; focus is what matters.)
+    assert.ok(document.querySelector('[role="dialog"]'), "settings still open");
+    assert.equal(document.activeElement?.textContent?.trim(), copy.DISCONNECT_INSTAGRAM_TRIGGER);
+    await m.unmount();
+  });
+
+  it("Keep connected from the avatar menu returns focus to My account", async () => {
+    const copy = await import("./copy");
+    const m = await mountMenu();
+    const account = m.host.querySelector<HTMLElement>("button[aria-haspopup=menu]")!;
+    account.focus();
+    await m.press(account);
+    await m.press(m.byText(document, copy.DISCONNECT_INSTAGRAM_TRIGGER));
+    await m.wait();
+    const confirm = document.querySelector<HTMLElement>('[role="alertdialog"]')!;
+    await m.press(m.byText(confirm, copy.DISCONNECT_KEEP));
+    await m.wait();
+    assert.equal(document.activeElement, account);
+    assert.equal(account.getAttribute("aria-label"), copy.ACCOUNT_MENU_LABEL);
+    await m.unmount();
   });
 });

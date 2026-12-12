@@ -65,7 +65,7 @@ Login: **Continue with Instagram** POST/GET `/auth/instagram`. With `IG_APP_ID` 
 
 Postgres holds creator rows and the posts we fetched. Photos go in file storage, not in SQL. We only store what Instagram Login and Insights already give us. Full column list: [DATA.md](./DATA.md).
 
-Delete account (Danger zone in Account settings; route `/auth/disconnect`) deletes everything we stored about the creator right away (SQL rows + every KV key + all sessions); the kit URL 404s and reconnecting starts fresh. No R2 copies are written yet. Sign out is cookie-only. Anonymous weekly totals stay only if they cannot identify anyone.
+Disconnect Instagram (Account settings or the avatar menu; `POST /auth/instagram/disconnect`) keeps the account: the stored token is deleted, polling stops, the kit URL 404s, history and the session stay, and reconnecting the same Instagram account brings the kit back with its history (details in DATA.md). Delete account (Danger zone in Account settings; route `/auth/disconnect`) deletes everything we stored about the creator right away (SQL rows + every KV key + all sessions); the kit URL 404s and reconnecting starts fresh. No R2 copies are written yet. Sign out is cookie-only. Anonymous weekly totals stay only if they cannot identify anyone.
 
 ---
 
@@ -105,7 +105,7 @@ npm run dev
 
 Local dev with no database stays on KV + `lib/seed.ts`: the `wrangler.jsonc` Hyperdrive `localConnectionString` is a loopback placeholder that `lib/hyperdrive.ts` treats as no binding. For a real local Postgres, set `HYPERDRIVE_LOCAL_CONNECTION_STRING`.
 
-Open [http://localhost:3000](http://localhost:3000). Routes: `/` (kit owner → `/insights`, else → `/signin` with the same query), `/signin`, `/signin?error=personal`, `/signin?error=persist`, `/signin?error=oauth_state`, `/signin?error=oauth_exchange`, `/signin?error=oauth_me`, `/signin?error=oauth_poll`, `/auth/instagram` (stub or live OAuth), `/auth/sign-out`, `/auth/disconnect`, `/insights`, `/insights?refresh=1`, `/insights?grid=pulling`, `/insights?grid=retrieving`, `/settings`, `/k/demo`, `/k/nope` (404), `POST /api/media/hide`, `POST /api/media/restore`, `POST /api/kit/profile`, `/privacy`, `/delete`, `/data-deletion`, `/data-deletion/status?code=`, `POST /api/meta/data-deletion`.
+Open [http://localhost:3000](http://localhost:3000). Routes: `/` (kit owner → `/insights`, else → `/signin` with the same query), `/signin`, `/signin?error=personal`, `/signin?error=persist`, `/signin?error=oauth_state`, `/signin?error=oauth_exchange`, `/signin?error=oauth_me`, `/signin?error=oauth_poll`, `/auth/instagram` (stub or live OAuth), `/auth/sign-out`, `/auth/disconnect`, `POST /auth/instagram/disconnect`, `/signin?preview=connect&returning=1&disconnected=1` (dev, `PITCHKIT_DEV_CONNECT_PREVIEW=1`), `/insights`, `/insights?refresh=1`, `/insights?grid=pulling`, `/insights?grid=retrieving`, `/settings`, `/k/demo`, `/k/nope` (404), `POST /api/media/hide`, `POST /api/media/restore`, `POST /api/kit/profile`, `/privacy`, `/delete`, `/data-deletion`, `/data-deletion/status?code=`, `POST /api/meta/data-deletion`.
 
 ```bash
 npm test

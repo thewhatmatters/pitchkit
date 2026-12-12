@@ -17,7 +17,7 @@ pitchkit.app
         ├── no media → empty six        STATE  not a picker
         ├── Insights missing            STATE  hide objects, same page
         ├── hide / swap                 STATE  same URL (Graph objects)
-        ├── Settings                    PAGE  account only (reconnect / sign out / disconnect)
+        ├── Settings                    PAGE  account only (reconnect / disconnect Instagram / sign out / delete)
         └── Share → /k/[handle]         PAGE  opens in VIEW (creator grid-checks the real URL)
               ├── view                  STATE  default for everyone (brand + owner check)
               ├── edit (owner only)     STATE  same URL; Edit control toggles contact + past brands

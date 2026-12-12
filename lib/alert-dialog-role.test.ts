@@ -151,7 +151,8 @@ describe("fail-closed: Delete account AlertDialog initial focus lands on Cancel"
     assert.doesNotMatch(control, /autoFocus|initialFocus/, "do not override WMDS initial focus");
     const settings = readFileSync(join(process.cwd(), "components/account-settings.tsx"), "utf8");
     assert.match(settings, /<DeleteAccountControl/);
-    assert.doesNotMatch(settings, /DISCONNECT_|setDeleteOpen|<AlertDialog/, "menu has Sign out only; delete lives in the Danger zone");
+    assert.doesNotMatch(settings, /setDeleteOpen|<AlertDialog/, "delete lives in the Danger zone; disconnect in its own confirm");
+    assert.match(settings, /<DisconnectInstagramDialog/);
   });
 
   it("opening Delete account… focuses Cancel, not Delete account", async () => {
@@ -265,8 +266,12 @@ describe("fail-closed: Delete account AlertDialog initial focus lands on Cancel"
     assert.match(control, /<Input/);
   });
 
-  it("user-facing copy never says disconnect", () => {
-    const files = ["lib/copy.ts", "app/privacy/page.tsx", "app/delete/page.tsx", "app/data-deletion/page.tsx", "app/data-deletion/status/page.tsx", "app/not-found.tsx", "components/account-settings.tsx", "components/delete-account-control.tsx"];
+  it("delete copy never says disconnect (Disconnect Instagram is its own, reversible action)", () => {
+    const copy = readFileSync(join(process.cwd(), "lib/copy.ts"), "utf8");
+    for (const line of copy.split("\n").filter((l) => /DELETE_ACCOUNT|DANGER_ZONE|DELETE_PAGE|EMAIL_ACCOUNT_DELETE/.test(l))) {
+      assert.doesNotMatch(line, /disconnect/i, line);
+    }
+    const files = ["app/privacy/page.tsx", "app/delete/page.tsx", "app/data-deletion/page.tsx", "app/data-deletion/status/page.tsx", "app/not-found.tsx", "components/delete-account-control.tsx"];
     for (const f of files) {
       const text = readFileSync(join(process.cwd(), f), "utf8").replace(/\/auth\/disconnect/g, "");
       assert.doesNotMatch(text, /disconnect/i, f);

@@ -162,20 +162,20 @@ describe("Insights poll", () => {
 
   it("never resolves IG_USER_TOKEN for the seed demo user", async () => {
     const demo = await resolveAccessToken(
-      { handle: DEMO_HANDLE, id: DEMO_USER_ID, token_encrypted: null },
+      { handle: DEMO_HANDLE, id: DEMO_USER_ID, token_encrypted: null, disconnected_at: null },
       { ...emptySecrets(), IG_USER_TOKEN: "operator-token" },
     );
     assert.equal(demo, null);
 
     const stored = await encryptToken("stored-oauth", "unit-test-token-key");
     const liveStored = await resolveAccessToken(
-      { handle: "rxndy.dxniel", id: "live-1", token_encrypted: stored },
+      { handle: "rxndy.dxniel", id: "live-1", token_encrypted: stored, disconnected_at: null },
       { ...emptySecrets(), TOKEN_KEY: "unit-test-token-key", IG_USER_TOKEN: "operator-token" },
     );
     assert.equal(liveStored, "stored-oauth");
 
     const liveFallback = await resolveAccessToken(
-      { handle: "rxndy.dxniel", id: "live-1", token_encrypted: null },
+      { handle: "rxndy.dxniel", id: "live-1", token_encrypted: null, disconnected_at: null },
       { ...emptySecrets(), IG_USER_TOKEN: "operator-token" },
     );
     assert.equal(liveFallback, "operator-token");

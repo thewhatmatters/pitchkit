@@ -17,7 +17,6 @@ import {
   type HiddenKitAccess,
   type HiddenKitNamespace,
 } from "./hidden-kit-kv";
-import { resolveHasHyperdrive } from "./hyperdrive";
 import {
   EMPTY_KIT_PROFILE,
   kitProfileFromUnknown,
@@ -674,34 +673,51 @@ export async function persistOwnerKitProfile(
 }
 
 /**
- * Persist disconnect: SQL `disconnected_at` + null tokens when Hyperdrive
- * owns the user; else stamp the KV Graph snapshot. No row → false
- * (seed `demo` stays the public seed).
+ * Disconnect Instagram (keep the account): stamp `disconnected_at` and drop the
+ * stored token everywhere it lives, keep every history row.
+ * - SQL (Hyperdrive owns the user): `users` token columns + `disconnected_at`,
+ *   and the `connections` row (`status = disconnected`, token null) the cron reads.
+ * - KV `graph:id:<userId>` snapshot: stamped too whenever it exists. A SQL-owned
+ *   user can still have the pre-migration KV copy, which holds a token.
+ * `graph:handle:` / `graph:ig:` pointers stay so a same-account reconnect finds
+ * the row and resumes. Nothing stored → false (seed `demo` stays the public seed).
  */
 export async function persistOwnerDisconnect(
   session: { handle: string; userId: string },
   access: HiddenKitAccess = "route",
   at: string = new Date().toISOString(),
 ): Promise<boolean> {
-  const sql = await resolveSqlStore(access);
-  if (sql) {
-    const owned = await sql.findUserById(session.userId);
-    if (owned) {
-      return sql.disconnectUser(session.userId, at);
+  let found = false;
+  let ok = true;
+  try {
+    const sql = await resolveSqlStore(access);
+    if (sql && (await sql.findUserById(session.userId))) {
+      found = true;
+      if (!(await sql.disconnectUser(session.userId, at))) ok = false;
     }
-    if (await resolveHasHyperdrive(access)) {
-      return false;
+  } catch {
+    ok = false;
+  }
+  const ns = await readHiddenKitBinding(access);
+  if (ns) {
+    try {
+      let userId: string | null = session.userId;
+      let raw = await ns.get(snapshotKey(userId));
+      if (!parseSnapshot(raw)) {
+        userId = await ns.get(handleKey(session.handle));
+        raw = userId ? await ns.get(snapshotKey(userId)) : null;
+      }
+      const kv = parseSnapshot(raw);
+      if (kv && kv.user.id === session.userId) {
+        found = true;
+        await ns.put(snapshotKey(kv.user.id), JSON.stringify(disconnectGraphSnapshot(kv, at)));
+      }
+    } catch {
+      ok = false;
     }
   }
-  const snapshot =
-    (await readGraphSnapshot(session.userId, access)) ??
-    (await readGraphSnapshotByHandle(session.handle, access));
-  if (!snapshot) {
-    return false;
-  }
-  return writeGraphSnapshot(disconnectGraphSnapshot(snapshot, at), access);
+  return found && ok;
 }
-
 
 /**
  * Owner rates → SQL `rate_cards` when SQL owns the user; otherwise the KV Graph

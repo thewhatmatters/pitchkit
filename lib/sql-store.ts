@@ -209,7 +209,12 @@ ON CONFLICT (id) DO UPDATE SET
 export const SELECT_USER_BY_ID_SQL = `SELECT * FROM users WHERE id = $1 LIMIT 1`;
 export const SELECT_USER_BY_HANDLE_SQL = `SELECT * FROM users WHERE handle = $1 LIMIT 1`;
 export const SELECT_USER_BY_IG_SQL = `SELECT * FROM users WHERE ig_user_id = $1 LIMIT 1`;
-export const SELECT_HANDLES_SQL = `SELECT handle FROM users WHERE disconnected_at IS NULL AND handle IS NOT NULL`;
+/**
+ * Every stored handle, disconnected kits included: a disconnected kit keeps its
+ * history and its URL for a same-account reconnect, so its handle stays taken
+ * (`users.handle` is UNIQUE) and a different Instagram account gets `-2`.
+ */
+export const SELECT_HANDLES_SQL = `SELECT handle FROM users WHERE handle IS NOT NULL`;
 export const SELECT_MEDIA_BY_USER_SQL = `SELECT * FROM media WHERE user_id = $1`;
 export const SELECT_MEDIA_BY_ID_SQL = `SELECT * FROM media WHERE id = $1 LIMIT 1`;
 export const SELECT_MEDIA_KEYS_SQL = `SELECT id, ig_media_id, hidden_from_kit_at FROM media WHERE user_id = $1`;
@@ -294,6 +299,16 @@ SET disconnected_at = $1::timestamptz,
     token_expires_at = NULL
 WHERE id = $2
 RETURNING id
+`.trim();
+
+/** Disconnect Instagram: the cron reads its token from `connections`, so drop it there too. */
+export const DISCONNECT_CONNECTION_SQL = `
+UPDATE connections
+SET status = 'disconnected',
+    token_encrypted = NULL,
+    token_expires_at = NULL,
+    token_refreshed_at = NULL
+WHERE user_id = $1 AND platform = 'instagram'
 `.trim();
 
 export const DELETE_USER_MEDIA_SQL = deleteCreatorTableSql("media");
@@ -492,7 +507,12 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
     async disconnectUser(userId, at) {
       try {
         const rows = await executor.query(DISCONNECT_USER_SQL, [at, userId]);
-        return rows.length > 0;
+        if (rows.length === 0) {
+          return false;
+        }
+        // The hourly cron reads the token from `connections` (history-store.ts).
+        await executor.query(DISCONNECT_CONNECTION_SQL, [userId]);
+        return true;
       } catch {
         return false;
       }
@@ -675,9 +695,7 @@ export function createMemorySqlStore(
     },
 
     async listHandles() {
-      return [...users.values()]
-        .filter((row) => row.disconnected_at == null)
-        .map((row) => row.handle);
+      return [...users.values()].map((row) => row.handle);
     },
 
     async replaceUserMedia(userId, rows) {

@@ -749,8 +749,10 @@ describe("critical page contracts", () => {
     assert.match(disconnect, /name="confirm" value="delete"/);
     assert.doesNotMatch(chrome, /Reconnect Instagram/);
     assert.doesNotMatch(chrome, /DisconnectControl/);
-    assert.match(settings, /RECONNECT_INSTAGRAM_ACTION/);
+    assert.match(settings, /\{RECONNECT_ACTION\}/);
+    assert.match(settings, /\{DISCONNECT_INSTAGRAM_TRIGGER\}/);
     assert.match(copy, /RECONNECT_INSTAGRAM_ACTION = "Reconnect Instagram"/);
+    assert.match(copy, /RECONNECT_ACTION = "Reconnect"/);
     assert.doesNotMatch(copy, /DISCONNECT_INSTAGRAM_ACTION/);
     assert.match(read("components/support-footer.tsx"), /\/privacy/);
     assert.match(read("components/support-footer.tsx"), /mailto:\$\{SUPPORT_EMAIL\}/);
@@ -793,7 +795,7 @@ describe("signed in by email, Instagram not connected: skeleton + Connect Instag
     assert.match(screen, /<OwnerAdminSkeleton \/>/);
     assert.match(screen, /<ConnectInstagramDialog/);
     assert.doesNotMatch(screen, /<AppFrame|<SupportFooter|<PageCard/);
-    assert.match(page, /if \(account\) \{\s*return <ConnectInstagramScreen/);
+    assert.match(page, /if \(account\) \{[\s\S]*?<ConnectInstagramScreen/);
     assert.match(page, /paths=\{\{ connect: AUTH_CONNECT_PATH, signOut: AUTH_SIGNOUT_PATH \}\}/);
   });
 
@@ -804,7 +806,7 @@ describe("signed in by email, Instagram not connected: skeleton + Connect Instag
     assert.match(copy, /export const CONNECT_DIALOG_TITLE = "Build your live media kit";/);
     assert.match(copy, /export const CONNECT_DIALOG_SUBTITLE =\s+"Connect Instagram once and Pitchkit keeps your numbers, audience and best posts up to(?: |\u00a0|\\u00a0)date\.";/);
     for (const name of ["CONNECT_DIALOG_TITLE", "CONNECT_DIALOG_SUBTITLE", "DISCLOSURE_V2", "PROFESSIONAL_NOTE", "SIGN_OUT_ACTION", "DELETE_YOUR_DATA_LINK"]) {
-      assert.match(dialog, new RegExp(`\\{${name}\\}|=\\{${name}\\}`), name);
+      assert.match(dialog, new RegExp(`\\{${name}\\}|=\\{${name}\\}|: ${name}\\b`), name);
     }
     assert.match(dialog, /\{pending \? \(\s+CONNECT_INSTAGRAM_PENDING/);
     assert.match(read("components/connect-button.tsx"), /statusLabels: \{ loading: CONNECT_INSTAGRAM_PENDING \}/);

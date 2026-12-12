@@ -96,11 +96,16 @@ export function shouldPollInsights(input: {
   return isFetchedAtStale(input.polledAt, input.now ?? new Date());
 }
 
+/**
+ * Stored token, else operator `IG_USER_TOKEN`. Never for seed `demo`, and never
+ * for a disconnected creator: Disconnect Instagram stops every poll, so the
+ * operator token must not resume one.
+ */
 export async function resolveAccessToken(
-  user: Pick<User, "token_encrypted" | "handle" | "id"> | null | undefined,
+  user: Pick<User, "token_encrypted" | "handle" | "id" | "disconnected_at"> | null | undefined,
   secrets: PitchkitSecrets,
 ): Promise<string | null> {
-  if (isSeedDemoUser(user)) {
+  if (isSeedDemoUser(user) || user?.disconnected_at) {
     return null;
   }
   const stored = await decryptToken(user?.token_encrypted, secrets.TOKEN_KEY);
