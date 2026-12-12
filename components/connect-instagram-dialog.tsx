@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ConnectBenefitCarousel } from "@/components/connect-benefit-carousel";
+import { RefusalNotice } from "@/components/refusal-notice";
 import { Button, ConnectionList, Dialog, Notice, Sheet, TextLink } from "@/components/wmds";
 import {
   CONNECT_ACTION,
@@ -21,6 +22,7 @@ import {
   SIGN_OUT_ACTION,
   SIGNED_IN_AS,
   SUPPORT_EMAIL,
+  type ConnectRefusalCopy,
 } from "@/lib/copy";
 
 /** Desktop gets the centred WMDS Dialog; phones (under WMDS `sm`) the WMDS bottom Sheet. */
@@ -53,6 +55,18 @@ const SHEET_CONTENT_CLASS = [
 const TITLE_CLASS = "block text-[22px] font-semibold leading-[1.2] tracking-[-0.01em] text-fg sm:text-[26px]";
 /** Dialog description: 15px (phone 14px), muted. */
 const SUBTITLE_CLASS = "mt-1 block text-sm leading-[1.45] font-normal text-muted sm:mt-1.5 sm:text-[15px] sm:leading-normal";
+
+/**
+ * Instagram row: the note / error line is 13px; an error runs the full width of the box under the row
+ * on desktop (WMDS keeps it in the name column), so the icon and button no longer span two rows.
+ */
+const CONNECTION_ITEM_CLASS = [
+  "[&>p]:text-[13px] [&>p]:leading-[1.45]",
+  "md:[&>p[role=alert]]:col-span-3 md:[&>p[role=alert]]:col-start-1",
+  "md:has-[>p[role=alert]]:[&>div:first-child>span:first-child]:row-span-1",
+  "md:has-[>p[role=alert]]:[&>div:last-child]:row-span-1",
+  "md:has-[>p[role=alert]]:[&>div:first-child>div]:self-center",
+].join(" ");
 
 /** Rows under the carousel share the panel inset. */
 const INSET_CLASS = "px-5 sm:px-8";
@@ -101,12 +115,19 @@ function useDesktop(): boolean {
 export function ConnectInstagramDialog({
   email,
   failCopy,
+  refusal = null,
   paths,
   returningHandle = null,
   justDisconnected = false,
 }: {
   email: string | null;
   failCopy: string | null;
+  /**
+   * A refused connect (`oauth_account_taken` / `oauth_account_connected`): the error names the refused
+   * @handle and the reason, the button says what to do instead ("Try another account"), and initial
+   * focus lands on the error rather than on the button.
+   */
+  refusal?: ConnectRefusalCopy | null;
   /** Handle of the disconnected kit; null for a first connect. */
   returningHandle?: string | null;
   /** First render after Disconnect Instagram. */
@@ -121,6 +142,7 @@ export function ConnectInstagramDialog({
   const [pending, setPending] = useState(false);
   const connectRef = useRef<HTMLDivElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
+  const refusalRef = useRef<HTMLDivElement>(null);
   // Snapshot the flag: the URL is cleaned below, the Notice stays for this visit.
   const [showDisconnected] = useState(justDisconnected);
 
@@ -152,6 +174,10 @@ export function ConnectInstagramDialog({
           noticeRef.current.focus();
           return;
         }
+        if (refusalRef.current) {
+          refusalRef.current.focus();
+          return;
+        }
         connectRef.current?.querySelector<HTMLButtonElement>("button[type=submit]")?.focus();
       });
     });
@@ -159,7 +185,7 @@ export function ConnectInstagramDialog({
       window.cancelAnimationFrame(first);
       window.cancelAnimationFrame(second);
     };
-  }, [hydrated, desktop, showDisconnected]);
+  }, [hydrated, desktop, showDisconnected, refusal]);
 
   if (!hydrated) return null;
 
@@ -184,6 +210,11 @@ export function ConnectInstagramDialog({
             </Notice>
           </div>
         </div>
+      ) : refusal ? (
+        // Refused connect: the error Notice takes the carousel's slot, at the top, focused.
+        <div className={`${INSET_CLASS} pt-1`}>
+          <RefusalNotice ref={refusalRef} copy={refusal} />
+        </div>
       ) : (
         <ConnectBenefitCarousel desktop={desktop} />
       )}
@@ -194,8 +225,10 @@ export function ConnectInstagramDialog({
             icon={<InstagramGlyph />}
             name={CONNECT_PLATFORM_INSTAGRAM}
             description={PROFESSIONAL_NOTE}
-            status={failCopy ? "error" : pending ? "pending" : "idle"}
-            error={failCopy}
+            // A refusal is the Notice above; the row keeps its normal look. Other errors replace the note.
+            status={failCopy && !refusal ? "error" : pending ? "pending" : "idle"}
+            error={refusal ? null : failCopy}
+            className={CONNECTION_ITEM_CLASS}
             action={({ "aria-describedby": describedBy }) => (
               <form action={paths.connect} method="post" onSubmit={() => setPending(true)}>
                 <div ref={connectRef}>
@@ -210,6 +243,8 @@ export function ConnectInstagramDialog({
                   >
                     {pending ? (
                       CONNECT_INSTAGRAM_PENDING
+                    ) : refusal ? (
+                      refusal.action
                     ) : (
                       <>
                         {CONNECT_ACTION}

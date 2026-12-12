@@ -391,7 +391,7 @@ for (const mode of ["sql", "kv"] as const) {
       const user = await setup(mode);
       const warn = mock.method(console, "warn", () => {});
       const response = await connect(IG_B, "new.one");
-      assert.equal(response.headers.get("location"), "https://pitchkit.app/signin?error=oauth_account");
+      assert.equal(response.headers.get("location"), "https://pitchkit.app/settings?error=oauth_account_connected&handle=new.one");
       // Workers logs name the refusal branch with ids only.
       const line = warn.mock.calls.find((call) => call.arguments[0] === "pitchkit.connect_refused");
       assert.ok(line, "refusal logged");
@@ -413,7 +413,10 @@ for (const mode of ["sql", "kv"] as const) {
       await writeGraphSnapshot(snapshotOf(kitUser({ id: OTHER_ACCOUNT, ig_user_id: IG_C, handle: "theirs" }), "cccc"), "route");
       await disconnect();
       const response = await connect(IG_C, "theirs");
-      assert.equal(response.headers.get("location"), "https://pitchkit.app/signin?error=oauth_account");
+      assert.equal(response.headers.get("location"), "https://pitchkit.app/signin?error=oauth_account_taken&handle=theirs");
+      for (const secret of [OTHER_ACCOUNT, "other@example.com", "auth-other"]) {
+        assert.ok(!response.headers.get("location")!.includes(secret), "nothing about the other account");
+      }
       assert.equal((await readGraphSnapshot(OTHER_ACCOUNT, "route"))?.media.length, 3, "theirs untouched");
       assert.equal((await readGraphSnapshot(ACCOUNT, "route"))?.user.ig_user_id, IG_A, "ours not parked");
     });
@@ -434,7 +437,10 @@ for (const mode of ["sql", "kv"] as const) {
 
       await disconnect();
       const response = await connect(IG_C, "theirs");
-      assert.equal(response.headers.get("location"), "https://pitchkit.app/signin?error=oauth_account");
+      assert.equal(response.headers.get("location"), "https://pitchkit.app/signin?error=oauth_account_taken&handle=theirs");
+      for (const secret of [OTHER_ACCOUNT, "other@example.com", "auth-other"]) {
+        assert.ok(!response.headers.get("location")!.includes(secret), "nothing about the other account");
+      }
       assert.equal((await readGraphSnapshot(parkedTheirs.user.id, "route"))?.user.parked_by, OTHER_ACCOUNT, "still theirs");
       assert.equal((await readGraphSnapshot(ACCOUNT, "route"))?.user.ig_user_id, IG_A, "ours not parked");
     });

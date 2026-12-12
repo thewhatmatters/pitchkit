@@ -88,7 +88,15 @@ export type ConnectTarget =
        */
       switch?: { restoreUserId: string | null; claimUserId?: string | null };
     }
-  | { ok: false; error: "oauth_account"; reason: ConnectRefusal };
+  | { ok: false; error: ConnectRefusalCode | "persist"; reason: ConnectRefusal };
+
+/**
+ * The landing code a refusal shows (each has its own copy):
+ * - `oauth_account_taken`: that Instagram is on (or parked by) another Pitchkit account (`/signin`).
+ * - `oauth_account_connected`: a different Instagram is still connected to this account (`/settings`).
+ * Neither ever names or describes the other account.
+ */
+export type ConnectRefusalCode = "oauth_account_taken" | "oauth_account_connected";
 
 /** Which refusal fired (logged as `pitchkit.connect_refused`; never shown). */
 export type ConnectRefusal =
@@ -98,8 +106,17 @@ export type ConnectRefusal =
   | "legacy_while_connected"
   | "legacy_adopt_failed";
 
+/** Logged reason → what the person is told. A failed legacy adopt is a write failure (`persist`). */
+const REFUSAL_LANDING: Record<ConnectRefusal, ConnectRefusalCode | "persist"> = {
+  still_connected: "oauth_account_connected",
+  parked_by_other_account: "oauth_account_taken",
+  owned_by_other_account: "oauth_account_taken",
+  legacy_while_connected: "oauth_account_taken",
+  legacy_adopt_failed: "persist",
+};
+
 function refuse(reason: ConnectRefusal): ConnectTarget {
-  return { ok: false, error: "oauth_account", reason };
+  return { ok: false, error: REFUSAL_LANDING[reason], reason };
 }
 
 /** One Workers log line per refused connect: stable reason, ids only (no token, no email). */

@@ -1,12 +1,36 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AccountSettings } from "@/components/account-settings";
+import { settingsRefusalCopy } from "@/lib/copy";
+import { devConnectPreviewEnabled } from "@/lib/env";
+import { sanitizeIgHandle } from "@/lib/handle";
 import { HIDDEN_COOKIE, parseHiddenOverlay } from "@/lib/hidden-kit";
+import { DEMO_HANDLE } from "@/lib/seed";
 import { insightsGate, resolveSession, SESSION_COOKIE, SIGN_IN_PATH } from "@/lib/session";
 import { toClientUser } from "@/lib/schema";
 import { hiddenOverlayForHandle, loadOwnerKit } from "@/lib/store";
 
-export default async function SettingsPage() {
+type SettingsProps = {
+  searchParams: Promise<{
+    /** `oauth_account_connected`: a different Instagram was refused (one kit at a time). */
+    error?: string;
+    /** The refused Instagram's own `@handle`; sanitised before use. */
+    handle?: string;
+    preview?: string;
+  }>;
+};
+
+export default async function SettingsPage({ searchParams }: SettingsProps) {
+  const params = await searchParams;
+  const refusal = settingsRefusalCopy(params.error, sanitizeIgHandle(params.handle));
+
+  if (devConnectPreviewEnabled() && params.preview === "settings") {
+    // Local development only: Account settings for the seed kit, without a session
+    // (`&error=oauth_account_connected&handle=…` for the refusal Notice). Display only.
+    const kit = await loadOwnerKit(DEMO_HANDLE, new Date());
+    if (kit) return <AccountSettings user={toClientUser(kit.user)} posts={kit.posts} refusal={refusal} />;
+  }
+
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
   if (!insightsGate(session)) {
@@ -22,5 +46,5 @@ export default async function SettingsPage() {
     redirect(SIGN_IN_PATH);
   }
 
-  return <AccountSettings user={toClientUser(kit.user)} posts={kit.posts} />;
+  return <AccountSettings user={toClientUser(kit.user)} posts={kit.posts} refusal={refusal} />;
 }

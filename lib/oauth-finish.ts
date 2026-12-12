@@ -7,7 +7,7 @@
  */
 
 import type { PitchkitSecrets } from "./env";
-import { liveOAuthHandle } from "./handle";
+import { liveOAuthHandle, sanitizeIgHandle } from "./handle";
 import {
   createGraphClient,
   fetchMe,
@@ -48,7 +48,8 @@ import {
 
 export const OAUTH_LANDING_ERRORS = [
   "oauth_state",
-  "oauth_account",
+  "oauth_account_taken",
+  "oauth_account_connected",
   "oauth_exchange",
   "oauth_me",
   "personal",
@@ -58,9 +59,21 @@ export const OAUTH_LANDING_ERRORS = [
 
 export type OauthLandingError = (typeof OAUTH_LANDING_ERRORS)[number];
 
-export function oauthLandingPath(error: OauthLandingError): string {
-  return `/signin?error=${error}`;
+/**
+ * `/signin?error=…` (`/settings?error=…` for `oauth_account_connected`). A refused connect also carries the refused Instagram's own `@handle` (from this
+ * OAuth's `/me`) when it is a valid Instagram username; anything else is dropped. Never the other
+ * account's details.
+ */
+export function oauthLandingPath(error: OauthLandingError, handle?: string | null): string {
+  const safe = handle == null ? null : sanitizeIgHandle(handle);
+  // A different Instagram while one is connected: this person has a kit, so the honest landing is
+  // Account settings (Disconnect Instagram lives there), not the first-connect dialog.
+  const base = error === "oauth_account_connected" ? SETTINGS_REFUSAL_PATH : "/signin";
+  return safe ? `${base}?error=${error}&handle=${encodeURIComponent(safe)}` : `${base}?error=${error}`;
 }
+
+/** Account settings page; `?error=oauth_account_connected&handle=…` shows the refusal Notice there. */
+export const SETTINGS_REFUSAL_PATH = "/settings";
 
 export type PersistCookieResult =
   | { ok: true; handle: string }
@@ -228,15 +241,16 @@ export async function finishLiveOAuth(input: {
 
   let existing = await readGraphSnapshotByIgUserId(igUserId, "route");
   let targetUserId = existing?.user.id;
+  const refusedHandle = me.data.username ?? null;
   if (!account && existing?.user.parked_by) {
     // A kit parked under an email account only comes back through that account.
     logConnectRefusal("parked_needs_email_account", legacyUserId, igUserId);
-    return redirectWithCookies(request, oauthLandingPath("oauth_account"), failCookies);
+    return redirectWithCookies(request, oauthLandingPath("oauth_account_taken", refusedHandle), failCookies);
   }
   if (legacyUserId && existing?.user.id !== legacyUserId) {
     // Reconnect only re-authorizes the same Instagram on the same kit.
     logConnectRefusal("legacy_session_mismatch", legacyUserId, igUserId);
-    return redirectWithCookies(request, oauthLandingPath("oauth_account"), failCookies);
+    return redirectWithCookies(request, oauthLandingPath("oauth_account_connected", refusedHandle), failCookies);
   }
   if (account && accountStore) {
     const current = await readGraphSnapshot(account.id, "route");
@@ -249,7 +263,11 @@ export async function finishLiveOAuth(input: {
     });
     if (!target.ok) {
       logConnectRefusal(target.reason, account.id, igUserId);
-      return redirectWithCookies(request, oauthLandingPath(target.error), failCookies);
+      return redirectWithCookies(
+        request,
+        target.error === "persist" ? oauthLandingPath("persist") : oauthLandingPath(target.error, refusedHandle),
+        failCookies,
+      );
     }
     if (target.switch) {
       // Switch Instagram: park the disconnected kit, bring back a parked one.

@@ -23,8 +23,56 @@ export const OAUTH_ME_FAIL =
 export const OAUTH_POLL_FAIL =
   "We could not load Instagram Insights. Try Continue with Instagram again.";
 
+/** Legacy `?error=oauth_account` links (before the two refusal reasons got their own codes). */
 export const OAUTH_ACCOUNT_FAIL =
   "That Instagram account can’t be connected here. It is already on another Pitchkit account, or a different Instagram is still connected to this one.";
+
+/**
+ * A refused connect, as an error Notice: title, body, and (taken only) the lead-in before the
+ * support address link. Never names or describes the other account; `handle` is the refused
+ * Instagram's own username, already sanitised (`sanitizeIgHandle`).
+ */
+export type RefusalNoticeCopy = { title: string; body: string; supportLead: string | null };
+
+/**
+ * `oauth_account_taken`: that Instagram is on (or parked by) another Pitchkit account. Connecting it
+ * again can never work here, so the copy says what to do instead. Shown in the Connect dialog.
+ */
+export function takenRefusalCopy(handle: string | null): RefusalNoticeCopy {
+  return {
+    title: handle ? `@${handle} is already on another Pitchkit account` : "That Instagram is already on another Pitchkit account",
+    body: "It can’t be connected to this one. To connect a different Instagram, switch accounts in the Instagram app first.",
+    supportLead: handle ? `If @${handle} is yours, email` : "If it’s yours, email",
+  };
+}
+export const CONNECT_REFUSED_TAKEN_ACTION = "Connect a different Instagram";
+
+/**
+ * `oauth_account_connected`: this account already has a (different) Instagram connected. Lands on
+ * Account settings (`/settings?error=…`), where the body says "below"; anywhere else it names
+ * Account settings.
+ */
+export function connectedRefusalCopy(handle: string | null, onSettings: boolean): RefusalNoticeCopy {
+  const target = handle ? `@${handle}` : "it";
+  return {
+    title: handle ? `@${handle} wasn’t connected` : "That Instagram wasn’t connected",
+    body: onSettings
+      ? `This Pitchkit account already has an Instagram connected. Disconnect it below first, then connect ${target}.`
+      : `This Pitchkit account already has an Instagram connected. Disconnect it in Account settings first, then connect ${target}.`,
+    supportLead: null,
+  };
+}
+
+/** One line for plain-text places (the no-JS card, the Instagram-login landing). */
+export function refusalNoticeText(copy: RefusalNoticeCopy): string {
+  const lead = copy.supportLead ? ` ${copy.supportLead} ${SUPPORT_EMAIL}.` : "";
+  return `${copy.title}. ${copy.body}${lead}`;
+}
+
+/** The Notice on Account settings for `?error=oauth_account_connected`; null for anything else. */
+export function settingsRefusalCopy(error: string | undefined, handle: string | null): RefusalNoticeCopy | null {
+  return error === "oauth_account_connected" ? connectedRefusalCopy(handle, true) : null;
+}
 
 export const EMAIL_OFF_FAIL = "Email sign-in is not available yet.";
 export const EMAIL_INVALID_FAIL = "Enter a valid email address.";
@@ -208,16 +256,38 @@ export const DISCLOSURE_V2 =
 const CONTINUE_RETRY = "Try Continue with Instagram again.";
 export const CONNECT_DIALOG_RETRY = "Press Connect to try again.";
 
-/** `landingErrorCopy` for the Connect Instagram dialog: the retry line names its Connect button. */
-export function connectDialogErrorCopy(error: string | undefined): string | null {
+/** A refused connect on the Connect Instagram dialog: the Notice that replaces the carousel, and the button label. */
+export type ConnectRefusalCopy = RefusalNoticeCopy & { action: string };
+
+/**
+ * The refusal the Connect dialog shows: only `oauth_account_taken`. (`oauth_account_connected` lands on
+ * Account settings: an account with a connected Instagram never sees this dialog.) Null otherwise.
+ */
+export function connectRefusalCopy(error: string | undefined, handle: string | null): ConnectRefusalCopy | null {
+  return error === "oauth_account_taken" ? { ...takenRefusalCopy(handle), action: CONNECT_REFUSED_TAKEN_ACTION } : null;
+}
+
+/**
+ * `landingErrorCopy` for the Connect Instagram dialog (and its no-JS card): the retry line names its
+ * Connect button; the taken refusal is the Notice as one line. `oauth_account_connected` shows nothing
+ * here (that account has no connected Instagram, so the reason no longer holds).
+ */
+export function connectDialogErrorCopy(error: string | undefined, handle: string | null = null): string | null {
+  const refusal = connectRefusalCopy(error, handle);
+  if (refusal) return refusalNoticeText(refusal);
+  if (error === "oauth_account_connected") return null;
   const copy = landingErrorCopy(error);
   return copy?.endsWith(CONTINUE_RETRY) ? `${copy.slice(0, -CONTINUE_RETRY.length)}${CONNECT_DIALOG_RETRY}` : copy;
 }
 
-export function landingErrorCopy(error: string | undefined): string | null {
+export function landingErrorCopy(error: string | undefined, handle: string | null = null): string | null {
   switch (error) {
     case "oauth_account":
       return OAUTH_ACCOUNT_FAIL;
+    case "oauth_account_taken":
+      return refusalNoticeText(takenRefusalCopy(handle));
+    case "oauth_account_connected":
+      return refusalNoticeText(connectedRefusalCopy(handle, false));
     case "email_off":
       return EMAIL_OFF_FAIL;
     case "email_invalid":
