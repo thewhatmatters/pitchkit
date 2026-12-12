@@ -48,6 +48,8 @@ type OwnerWorkspaceProps = {
   retrieving?: boolean;
   history?: OwnerHistory;
   tokenBanner?: TokenBanner | null;
+  /** The account's sign-in email (email accounts only): offered as the contact email when the kit has none. */
+  signInEmail?: string | null;
   /** `?view=history|pitchkit|pitches` deep link; default Insights. */
   defaultView?: OwnerView;
   /** Pitch rows when SQL is available; null hides the Pitches tab. */
@@ -82,6 +84,7 @@ export function OwnerWorkspace({
   defaultMenuOpen = false,
   history = EMPTY_OWNER_HISTORY,
   tokenBanner = null,
+  signInEmail = null,
   defaultView = "insights",
   pitches = null,
 }: OwnerWorkspaceProps) {
@@ -136,6 +139,7 @@ export function OwnerWorkspace({
             )
           }
           tokenBanner={tokenBanner ? <TokenStatusBanner banner={tokenBanner} /> : null}
+          signInEmail={signInEmail}
         />
         <SupportFooter />
       </main>

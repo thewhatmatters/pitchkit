@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Eye, EyeOff, Pencil, Undo2 } from "lucide-react";
 import { KitEditSheet, type KitSheet } from "@/components/kit-edit-sheet";
 import { KitProfileLayout } from "@/components/kit-profile";
@@ -37,6 +37,11 @@ import {
   toast,
 } from "@/components/wmds";
 import {
+  CONTACT_MISSING_ACTION,
+  CONTACT_MISSING_BODY,
+  CONTACT_MISSING_TITLE,
+  CONTACT_OFFER_OTHER,
+  CONTACT_OFFER_SAVING,
   PITCHKIT_OWNER_SUPPORTING,
   PITCHKIT_OWNER_TITLE,
   TOAST_HIDE_FAILED_TITLE,
@@ -49,7 +54,11 @@ import {
   TOAST_POST_RESTORED_DESCRIPTION,
   TOAST_POST_RESTORED_TITLE,
   TOAST_RESTORE_FAILED_TITLE,
+  TOAST_CONTACT_ADDED_TITLE,
   TOAST_THEME_SAVED_TITLE,
+  contactOfferBody,
+  contactOfferUse,
+  toastContactAddedDescription,
   toastThemeSavedDescription,
 } from "@/lib/copy";
 import type { KitAudience } from "@/lib/kit";
@@ -62,6 +71,7 @@ import {
   PITCHKIT_THEME_LABELS,
   PITCHKIT_THEMES,
   PITCHKIT_WMDS_THEME,
+  contactEmailOffer,
   isPitchKitTheme,
   normalizeIntro,
   type KitDetails,
@@ -103,6 +113,11 @@ type OwnerPitchKitProps = {
   sampleRates?: KitRates | null;
   /** Token status banner (expiring / dead), shown under the owner bar. */
   tokenBanner?: ReactNode;
+  /**
+   * The account's sign-in email (email accounts only; null for legacy Instagram-only sessions). With no
+   * contact email, the banner offers it with one confirm; nothing is saved until the owner presses it.
+   */
+  signInEmail?: string | null;
 };
 
 /**
@@ -135,6 +150,7 @@ export function OwnerPitchKit({
   rateCard: rateCardProp = null,
   sampleRates = null,
   tokenBanner = null,
+  signInEmail = null,
 }: OwnerPitchKitProps) {
   const [rateCard, setRateCard] = useState<RateCard | null>(rateCardProp);
   const [postNotice, setPostNotice] = useState<string | null>(null);
@@ -145,6 +161,10 @@ export function OwnerPitchKit({
   const [details, setDetails] = useState<KitDetails>(detailsProp);
   const [sheet, setSheet] = useState<KitSheet | null>(null);
   const [preview, setPreview] = useState(false);
+  const [savingOffer, setSavingOffer] = useState(false);
+  // After the offer is confirmed the banner (and the focused button) goes: focus moves to the kit's
+  // Contact section, which now shows the email, on its "Edit contact" button.
+  const focusContactEdit = useRef(false);
 
   useEffect(() => {
     setDetails(detailsProp);
@@ -181,6 +201,28 @@ export function OwnerPitchKit({
     }
     return true;
   }
+
+  const offerEmail = contactEmailOffer(details.contact_email, signInEmail);
+
+  // Same save path as the Contact sheet (`/api/kit/profile`: same-origin, session, same email check).
+  async function confirmSignInEmail() {
+    if (offerEmail == null || savingOffer) return;
+    setSavingOffer(true);
+    const ok = await persistProfile({ details: { contact_email: offerEmail } });
+    setSavingOffer(false);
+    if (!ok) return;
+    focusContactEdit.current = true;
+    setDetails((current) => ({ ...current, contact_email: offerEmail }));
+    toast.add({ title: TOAST_CONTACT_ADDED_TITLE, description: toastContactAddedDescription(offerEmail) });
+  }
+
+  useEffect(() => {
+    if (!focusContactEdit.current || details.contact_email == null) return;
+    focusContactEdit.current = false;
+    const target = document.querySelector<HTMLElement>('[data-owner-kit] [data-kit-edit="contact"]');
+    target?.focus();
+    target?.scrollIntoView({ block: "center" });
+  }, [details.contact_email]);
 
   function savedToast() {
     toast.add({ title: TOAST_KIT_SAVED_TITLE, description: TOAST_KIT_SAVED_DESCRIPTION });
@@ -371,18 +413,45 @@ export function OwnerPitchKit({
           <div className={`${OWNER_BAR_CLASS} gap-y-3 py-3`}>
             {tokenBanner}
             {details.contact_email == null ? (
-              <div className="col-span-full">
-                <Notice
-                  tone="warning"
-                  title="Brands can’t reach you yet"
-                  action={
-                    <Button role="secondary" size="md" onClick={() => setSheet("contact")}>
-                      Add your email
-                    </Button>
-                  }
-                >
-                  Add a contact email so your kit gets a Work with button. Rates, brands and your growth chart are optional.
-                </Notice>
+              <div className="col-span-full min-w-0">
+                {offerEmail ? (
+                  <Notice
+                    tone="warning"
+                    title={CONTACT_MISSING_TITLE}
+                    action={
+                      <div className="flex min-w-0 flex-wrap gap-2">
+                        {/* A long address truncates on the button; the full one is in the copy above
+                            and in the button's text (its accessible name). */}
+                        <Button
+                          role="primary"
+                          size="md"
+                          className="max-w-full min-w-0 [&>span]:min-w-0 [&>span]:truncate"
+                          disabled={savingOffer}
+                          onClick={() => void confirmSignInEmail()}
+                        >
+                          {savingOffer ? CONTACT_OFFER_SAVING : contactOfferUse(offerEmail)}
+                        </Button>
+                        <Button role="secondary" size="md" onClick={() => setSheet("contact")}>
+                          {CONTACT_OFFER_OTHER}
+                        </Button>
+                      </div>
+                    }
+                  >
+                    <span className="[overflow-wrap:anywhere]">{contactOfferBody(offerEmail)}</span>
+                  </Notice>
+                ) : (
+                  <Notice
+                    tone="warning"
+                    title={CONTACT_MISSING_TITLE}
+                    action={
+                      <Button role="secondary" size="md" onClick={() => setSheet("contact")}>
+                        {CONTACT_MISSING_ACTION}
+                      </Button>
+                    }
+                  >
+                    {CONTACT_MISSING_BODY}
+                  </Notice>
+                )}
               </div>
             ) : null}
           </div>
