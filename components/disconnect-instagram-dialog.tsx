@@ -22,11 +22,12 @@ export const DISCONNECT_INSTAGRAM_ENDPOINT = "/auth/instagram/disconnect";
 const ICONS = [Unlink, RefreshCwOff, Archive];
 
 /**
- * Phones: stacked full-width actions, destructive on top (Product Designer's phone artboard).
- * Layout-only. TODO(wmds): replace with an AlertDialog phone placement (sheet + stacked footer).
+ * Layout-only. 44px actions everywhere (WMDS AlertDialog hard-codes `size="sm"`, 36px), and on phones
+ * stacked full-width actions, destructive on top (Product Designer's phone artboard).
+ * TODO(wmds): replace with an AlertDialog action size prop and a phone placement (sheet + stacked footer).
  */
-const PHONE_STACKED_FOOTER_CLASS =
-  "max-sm:[&_footer]:flex-col-reverse max-sm:[&_footer]:items-stretch max-sm:[&_footer>button]:w-full max-sm:[&_footer>button]:min-h-11";
+const FOOTER_LAYOUT_CLASS =
+  "[&_footer>button]:min-h-11 [&_footer>button]:px-5 max-sm:[&_footer]:flex-col-reverse max-sm:[&_footer]:items-stretch max-sm:[&_footer>button]:w-full";
 
 /**
  * Disconnect Instagram confirm (Product Designer, Wonder "08 Account and delete": Disconnect Confirm
@@ -101,7 +102,7 @@ export function DisconnectInstagramDialog({
       confirmRole="destructive"
       confirmStatus={pending ? "loading" : undefined}
       dismissOnEscape={!pending}
-      className={PHONE_STACKED_FOOTER_CLASS}
+      className={FOOTER_LAYOUT_CLASS}
       onConfirm={() => void confirm()}
     >
       <div className="flex flex-col gap-4" data-disconnect-confirm="">

@@ -179,7 +179,7 @@ export function ConnectInstagramDialog({
             ref={noticeRef}
             tabIndex={-1}
             aria-label={DISCONNECTED_NOTICE_TITLE}
-            className="rounded-[var(--radius-card-shell)] focus:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring"
+            className="rounded-[var(--radius-card-shell)] outline-none"
           >
             <Notice tone="success" title={DISCONNECTED_NOTICE_TITLE} live="status">
               {DISCONNECTED_NOTICE_BODY}

@@ -500,3 +500,89 @@ describe("Disconnect Instagram confirm", () => {
     await unmount();
   });
 });
+
+describe("Disconnect Instagram confirm returns focus", () => {
+  before(installJsdom);
+  after(() => dom.window.close());
+
+  const user = {
+    handle: "noor.eats",
+    name: "Noor Haddad",
+    avatar_r2_key: null,
+    followers: 1200,
+    connected_at: "2026-10-01T00:00:00.000Z",
+    disconnected_at: null,
+    ig_account_type: "BUSINESS",
+  };
+
+  async function mountMenu() {
+    const { createElement, act } = await import("react");
+    const { createRoot } = await import("react-dom/client");
+    const { AccountMenu } = await import("../components/account-settings");
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () => root.render(createElement(AccountMenu, { user, posts: [] })));
+    const wait = (ms = 120) => act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, ms));
+    });
+    const press = (el: HTMLElement) => act(async () => el.click());
+    const escape = () =>
+      act(async () => {
+        document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      });
+    const byText = (scope: ParentNode, text: string) => {
+      const found = [...scope.querySelectorAll<HTMLElement>("button, [role=menuitem]")].find((el) => el.textContent?.trim() === text);
+      assert.ok(found, text);
+      return found;
+    };
+    return {
+      host,
+      wait,
+      press,
+      escape,
+      byText,
+      unmount: async () => {
+        await act(async () => root.unmount());
+        host.remove();
+      },
+    };
+  }
+
+  it("Escape from settings → confirm returns to the settings dialog on Disconnect Instagram…", async () => {
+    const copy = await import("./copy");
+    const m = await mountMenu();
+    await m.press(m.host.querySelector<HTMLElement>("button[aria-haspopup=menu]")!);
+    await m.press(m.byText(document, copy.ACCOUNT_SETTINGS_ACTION));
+    await m.wait();
+    const settings = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    const trigger = m.byText(settings, copy.DISCONNECT_INSTAGRAM_TRIGGER);
+    trigger.focus();
+    await m.press(trigger);
+    await m.wait();
+    assert.ok(document.querySelector('[role="alertdialog"]'), "confirm open");
+    assert.equal(document.activeElement?.textContent?.trim(), copy.DISCONNECT_KEEP);
+    await m.escape();
+    await m.wait();
+    // (motion's exit animation can keep the closing panel in jsdom's DOM; focus is what matters.)
+    assert.ok(document.querySelector('[role="dialog"]'), "settings still open");
+    assert.equal(document.activeElement?.textContent?.trim(), copy.DISCONNECT_INSTAGRAM_TRIGGER);
+    await m.unmount();
+  });
+
+  it("Keep connected from the avatar menu returns focus to My account", async () => {
+    const copy = await import("./copy");
+    const m = await mountMenu();
+    const account = m.host.querySelector<HTMLElement>("button[aria-haspopup=menu]")!;
+    account.focus();
+    await m.press(account);
+    await m.press(m.byText(document, copy.DISCONNECT_INSTAGRAM_TRIGGER));
+    await m.wait();
+    const confirm = document.querySelector<HTMLElement>('[role="alertdialog"]')!;
+    await m.press(m.byText(confirm, copy.DISCONNECT_KEEP));
+    await m.wait();
+    assert.equal(document.activeElement, account);
+    assert.equal(account.getAttribute("aria-label"), copy.ACCOUNT_MENU_LABEL);
+    await m.unmount();
+  });
+});

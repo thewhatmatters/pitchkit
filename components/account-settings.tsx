@@ -188,6 +188,8 @@ export function AccountMenu({
                 truncate={false}
                 onClick={() => {
                   closeMenu();
+                  // The menu item unmounts; park focus on "My account" so the confirm returns it there.
+                  rootRef.current?.querySelector<HTMLButtonElement>("button[aria-haspopup=menu]")?.focus();
                   setDisconnectOpen(true);
                 }}
               >
@@ -219,10 +221,9 @@ export function AccountMenu({
           // A later plain open must not reopen the delete confirm.
           if (!next) setDeleteRequest(0);
         }}
-        onDisconnect={() => {
-          setSettingsOpen(false);
-          setDisconnectOpen(true);
-        }}
+        // Settings stays open under the confirm, so Escape / Keep connected return focus to
+        // "Disconnect Instagram…" (WMDS restores focus to the element focused at open).
+        onDisconnect={() => setDisconnectOpen(true)}
         deleteRequest={deleteRequest}
       />
       <DisconnectInstagramDialog

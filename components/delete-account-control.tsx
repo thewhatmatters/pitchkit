@@ -76,7 +76,7 @@ export function DeleteAccountControl({
         {DANGER_ZONE_CAPTION}
       </h2>
       <p className={cardBodyTextClasses}>{DANGER_ZONE_LINE}</p>
-      <Button role="destructive" size="sm" type="button" onClick={() => setOpen(true)}>
+      <Button role="destructive" size="md" type="button" onClick={() => setOpen(true)}>
         {DELETE_ACCOUNT_TRIGGER}
       </Button>
       <AlertDialog
