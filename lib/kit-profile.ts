@@ -142,6 +142,16 @@ export function normalizeContactEmail(value: unknown): string | null {
   return CONTACT_EMAIL_PATTERN.test(trimmed) ? trimmed : null;
 }
 
+/**
+ * The sign-in email to offer as the kit's contact email: only when the kit has none and the account
+ * has a sign-in email that passes the same check as a typed contact email. Legacy Instagram-only
+ * sessions (no sign-in email) and kits that already have a contact email get null.
+ */
+export function contactEmailOffer(contactEmail: string | null | undefined, signInEmail: string | null | undefined): string | null {
+  if (normalizeContactEmail(contactEmail) != null) return null;
+  return normalizeContactEmail(signInEmail);
+}
+
 function oneLine(value: unknown, max: number): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.replace(/\s+/g, " ").trim();
