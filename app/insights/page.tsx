@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { OwnerWorkspace } from "@/components/owner-workspace";
 import { hasLiveAuthSecrets, readSecrets } from "@/lib/env";
 import { HIDDEN_COOKIE, parseHiddenOverlay } from "@/lib/hidden-kit";
-import { insightsGate, resolveSession, SESSION_COOKIE } from "@/lib/session";
+import { insightsGate, resolveSession, SESSION_COOKIE, SIGN_IN_PATH } from "@/lib/session";
 import { loadOwnerHistory } from "@/lib/owner-history-load";
 import { loadOwnerPitches } from "@/lib/pitch-page";
 import { markOwnerBrowser } from "@/lib/pitch-owner-mark";
@@ -32,7 +32,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
   if (!insightsGate(session)) {
-    redirect("/");
+    redirect(SIGN_IN_PATH);
   }
 
   const gridReady = grid !== "pulling";
@@ -46,7 +46,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
     access: "page",
   });
   if (!ownerKit) {
-    redirect("/");
+    redirect(SIGN_IN_PATH);
   }
 
   const now = new Date();

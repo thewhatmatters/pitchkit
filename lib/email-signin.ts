@@ -4,9 +4,9 @@
  * `/auth/email/confirm` is the backup link (GET lands on a page that auto-POSTs, POST verifies). Success mints the same
  * opaque `pitchkit_session` as before (KV record, 30-day TTL) for the
  * account's user id. Before Instagram is connected the record's handle is ""
- * and `/` shows Connect Instagram.
+ * and `/signin` shows Connect Instagram.
  *
- * Off (404-free fallback to `/`) unless SUPABASE_URL + SUPABASE_ANON_KEY are
+ * Off (404-free fallback to `/signin`) unless SUPABASE_URL + SUPABASE_ANON_KEY are
  * set and SQL is bound — production keeps today's Instagram login until then.
  */
 
@@ -26,6 +26,7 @@ import {
   isHttpsRequest,
   readRequestCookie,
   serializeSessionCookie,
+  SIGN_IN_PATH,
 } from "./session";
 import {
   normalizeEmail,
@@ -109,22 +110,22 @@ async function enabled(): Promise<SupabaseAuthConfig | null> {
 
 export async function handleEmailStart(request: Request): Promise<Response> {
   const config = await enabled();
-  if (!config) return redirect(request, "/?error=email_off");
-  if (!isSameOriginPost(request)) return redirect(request, "/?error=email_origin");
+  if (!config) return redirect(request, "/signin?error=email_off");
+  if (!isSameOriginPost(request)) return redirect(request, "/signin?error=email_origin");
   const email = normalizeEmail(await formField(request, "email"));
-  if (!email) return redirect(request, "/?error=email_invalid");
+  if (!email) return redirect(request, "/signin?error=email_invalid");
   const allowed = await takeAll([
     { rule: SEND_PER_EMAIL, subject: email },
     { rule: SEND_PER_IP, subject: clientIp(request) },
   ]);
-  if (!allowed) return redirect(request, "/?error=email_rate");
+  if (!allowed) return redirect(request, "/signin?error=email_rate");
   const sent = await sendEmailOtp(
     config,
     { email, redirectTo: new URL(AUTH_EMAIL_CONFIRM_PATH, request.url).toString() },
     fetchForTests,
   );
   if (!sent.ok) {
-    return redirect(request, sent.error === "rate_limited" ? "/?error=email_rate" : "/?error=email_send");
+    return redirect(request, sent.error === "rate_limited" ? "/signin?error=email_rate" : "/signin?error=email_send");
   }
   const pending = serializeSessionCookie(
     EMAIL_PENDING_COOKIE,
@@ -132,7 +133,7 @@ export async function handleEmailStart(request: Request): Promise<Response> {
     isHttpsRequest(request),
     EMAIL_PENDING_MAX_AGE,
   );
-  return redirect(request, "/?step=code", pending);
+  return redirect(request, "/signin?step=code", pending);
 }
 
 export function pendingEmail(request: Request): string | null {
@@ -147,7 +148,7 @@ export function pendingEmail(request: Request): string | null {
 
 /** Where a fresh email sign-in lands: the owner admin when a kit is connected, else Connect Instagram. */
 export function signedInPath(account: Pick<Account, "handle" | "disconnectedAt">): string {
-  return account.handle && !account.disconnectedAt ? OWNER_ADMIN_PATH : "/";
+  return account.handle && !account.disconnectedAt ? OWNER_ADMIN_PATH : SIGN_IN_PATH;
 }
 
 async function signIn(
@@ -155,14 +156,14 @@ async function signIn(
   verified: VerifyResult,
   pending: string,
 ): Promise<Response> {
-  if (!verified.ok) return redirect(request, "/?error=email_code");
+  if (!verified.ok) return redirect(request, "/signin?error=email_code");
   // Login CSRF: the verified email must be the one this browser asked a
   // code for (httpOnly pending cookie). An attacker's own token_hash or
   // code cannot sign a victim's browser into the attacker's account.
-  if (verified.identity.email !== pending) return redirect(request, "/?error=email_device");
+  if (verified.identity.email !== pending) return redirect(request, "/signin?error=email_device");
   const store = await resolveAccountStore("route");
   const account: Account | null = store ? await store.findOrCreateByAuth(verified.identity) : null;
-  if (!account) return redirect(request, "/?error=email_account");
+  if (!account) return redirect(request, "/signin?error=email_account");
   // Single Set-Cookie on the 303 (OpenNext can fold pairs); the pending
   // email cookie simply expires.
   const cookie = await createSessionCookie(
@@ -170,24 +171,24 @@ async function signIn(
     isHttpsRequest(request),
     "route",
   );
-  if (!cookie) return redirect(request, "/?error=persist");
+  if (!cookie) return redirect(request, "/signin?error=persist");
   return redirect(request, signedInPath(account), cookie);
 }
 
 export async function handleEmailVerify(request: Request): Promise<Response> {
   const config = await enabled();
-  if (!config) return redirect(request, "/?error=email_off");
-  if (!isSameOriginPost(request)) return redirect(request, "/?error=email_origin");
+  if (!config) return redirect(request, "/signin?error=email_off");
+  if (!isSameOriginPost(request)) return redirect(request, "/signin?error=email_origin");
   const email = pendingEmail(request);
   const code = await formField(request, "code");
-  if (!email || !code) return redirect(request, "/?error=email_code");
-  if (!(await verifyAllowed(request, email))) return redirect(request, "/?error=email_rate");
+  if (!email || !code) return redirect(request, "/signin?error=email_code");
+  if (!(await verifyAllowed(request, email))) return redirect(request, "/signin?error=email_rate");
   return signIn(request, await verifyEmailOtp(config, { email, code }, fetchForTests), email);
 }
 
 /**
  * GET (the emailed link) never verifies: link scanners prefetch GETs and
- * would burn the token. It lands on `/?step=confirm&token_hash=…`, whose
+ * would burn the token. It lands on `/signin?step=confirm&token_hash=…`, whose
  * inline script POSTs here on load (Sign in button as the no-JS fallback).
  */
 export async function handleEmailConfirmGet(request: Request): Promise<Response> {
@@ -195,21 +196,21 @@ export async function handleEmailConfirmGet(request: Request): Promise<Response>
   const tokenHash = url.searchParams.get("token_hash");
   const type = url.searchParams.get("type");
   if (!tokenHash || (type != null && type !== "email" && type !== "magiclink")) {
-    return redirect(request, "/?error=email_code");
+    return redirect(request, "/signin?error=email_code");
   }
-  return redirect(request, `/?step=confirm&token_hash=${encodeURIComponent(tokenHash)}`);
+  return redirect(request, `/signin?step=confirm&token_hash=${encodeURIComponent(tokenHash)}`);
 }
 
 export async function handleEmailConfirm(request: Request): Promise<Response> {
   const config = await enabled();
-  if (!config) return redirect(request, "/?error=email_off");
-  if (!isSameOriginPost(request)) return redirect(request, "/?error=email_origin");
+  if (!config) return redirect(request, "/signin?error=email_off");
+  if (!isSameOriginPost(request)) return redirect(request, "/signin?error=email_origin");
   // The link only works in the browser that asked for it; elsewhere, use the code.
   const email = pendingEmail(request);
-  if (!email) return redirect(request, "/?error=email_device");
+  if (!email) return redirect(request, "/signin?error=email_device");
   const tokenHash = await formField(request, "token_hash");
-  if (!tokenHash) return redirect(request, "/?error=email_code");
-  if (!(await verifyAllowed(request, email))) return redirect(request, "/?error=email_rate");
+  if (!tokenHash) return redirect(request, "/signin?error=email_code");
+  if (!(await verifyAllowed(request, email))) return redirect(request, "/signin?error=email_rate");
   return signIn(request, await verifyEmailTokenHash(config, tokenHash, fetchForTests), email);
 }
 

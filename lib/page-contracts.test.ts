@@ -35,7 +35,7 @@ function toastAddBlocks(source: string): string[] {
 
 describe("critical page contracts", () => {
   it("landing Continue posts Instagram auth (live when secrets exist, else stub)", () => {
-    const page = read("app/page.tsx");
+    const page = read("app/signin/page.tsx");
     const button = read("components/connect-button.tsx");
     const copy = read("lib/copy.ts");
     assert.match(button, /Continue with Instagram/);
@@ -97,7 +97,7 @@ describe("critical page contracts", () => {
     const page = read("app/insights/page.tsx");
     assert.match(page, /insightsGate/);
     assert.match(page, /resolveSession/);
-    assert.match(page, /redirect\("\/"\)/);
+    assert.match(page, /redirect\(SIGN_IN_PATH\)/);
     assert.match(page, /refresh === "1"/);
     assert.doesNotMatch(page, /INVENTORY_CONTACT|past-brands|KitInventory/);
   });
@@ -131,7 +131,7 @@ describe("critical page contracts", () => {
     assert.match(kit, /fixed inset-x-0 bottom-0/);
     assert.match(kit, /BrandLockup/);
     // Fix 3: unsigned visitors get a "Make your own kit" link to the sign-in page, not an Instagram button.
-    assert.match(kit, /showCreateBand \? \(\s*<p className="type-supporting font-medium">\s*<TextLink href="\/">\{MAKE_YOUR_OWN_KIT\}<\/TextLink>/);
+    assert.match(kit, /showCreateBand \? \(\s*<p className="type-supporting font-medium">\s*<TextLink href="\/signin">\{MAKE_YOUR_OWN_KIT\}<\/TextLink>/);
     assert.doesNotMatch(kit, /Create your Pitchkit|Continue with Instagram/);
     assert.doesNotMatch(kit, new RegExp(AUTH_CONNECT_PATH));
     assert.doesNotMatch(kit, /biography|heatmap|EXAMPLE %|SEED_AUDIENCE/);
@@ -783,7 +783,7 @@ describe("critical page contracts", () => {
 });
 
 describe("signed in by email, Instagram not connected: skeleton + Connect Instagram dialog", () => {
-  const page = read("app/page.tsx");
+  const page = read("app/signin/page.tsx");
   const dialog = read("components/connect-instagram-dialog.tsx");
   const skeleton = read("components/owner-admin-skeleton.tsx");
   const copy = read("lib/copy.ts");

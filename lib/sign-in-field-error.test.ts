@@ -37,7 +37,7 @@ describe("sign-in error is tied to its field", () => {
   });
 
   it("the landing gives the alert that id and passes it to both forms", () => {
-    const page = read("app/page.tsx");
+    const page = read("app/signin/page.tsx");
     assert.match(page, /const SIGN_IN_ERROR_ID = "sign-in-error"/);
     assert.match(page, /<span id=\{SIGN_IN_ERROR_ID\} role="alert"/);
     assert.match(page, /const errorId = failCopy \? SIGN_IN_ERROR_ID : undefined/);

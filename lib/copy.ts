@@ -44,8 +44,6 @@ export const SIGN_IN_SUPPORTING_PHONE =
   "Brands see your real reach, audience and rates on one link, updated from Instagram every day.";
 export const EMAIL_SIGNIN_NOTE = "We’ll send a 6-digit code and a sign-in link. No password.";
 export const EMAIL_PLACEHOLDER = "you@example.com";
-export const SAMPLE_KIT_LINK = "See a sample kit";
-export const SAMPLE_KIT_LINE = "What brands see when you share your link";
 export const SAMPLE_KIT_NOTE = "Sample kit. Yours fills in once Instagram is connected.";
 /** Public kit footer and the missing-kit page (fixes 3 + 20): a link to the sign-in page. */
 export const MAKE_YOUR_OWN_KIT = "Make your own kit";
@@ -69,7 +67,6 @@ export const SIGN_IN_SAMPLE = {
     { src: "/sample/post-2.jpg", alt: "Rice bowl with lemon and herbs" },
     { src: "/sample/post-3.jpg", alt: "Salad with red onion and carrot" },
   ],
-  thumb: "/sample/post-thumb.jpg",
   rates: "Rates from $180",
   email: "Email Noor",
 } as const;

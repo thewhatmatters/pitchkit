@@ -105,7 +105,7 @@ async function signInByCode(): Promise<string> {
   const calls: Call[] = [];
   setEmailFetchForTests(supabaseFetch(calls));
   const start = await handleEmailStart(form("/auth/email", { email: " Creator@Example.com " }));
-  assert.equal(start.headers.get("location"), "http://localhost/?step=code");
+  assert.equal(start.headers.get("location"), "http://localhost/signin?step=code");
   const pending = start.headers.get("set-cookie")!;
   assert.match(pending, new RegExp(`^${EMAIL_PENDING_COOKIE}=`));
   assert.match(pending, /HttpOnly/);
@@ -116,7 +116,7 @@ async function signInByCode(): Promise<string> {
     form("/auth/email/verify", { code: "123 456" }, pending.split(";")[0]),
   );
   assert.equal(verify.status, 303);
-  assert.equal(verify.headers.get("location"), "http://localhost/");
+  assert.equal(verify.headers.get("location"), "http://localhost/signin");
   assert.deepEqual(calls[1]!.body, { type: "email", email: "creator@example.com", token: "123456" });
   const cookies = verify.headers.getSetCookie();
   assert.equal(cookies.length, 1, "single Set-Cookie on the 303");
@@ -144,7 +144,7 @@ describe("email sign-in (Supabase Auth OTP)", () => {
     const response = await handleEmailVerify(
       form("/auth/email/verify", { code: "1234 5678" }, `${EMAIL_PENDING_COOKIE}=creator%40example.com`),
     );
-    assert.equal(response.headers.get("location"), "http://localhost/");
+    assert.equal(response.headers.get("location"), "http://localhost/signin");
     const verify = calls.find((c) => c.url.endsWith("/auth/v1/verify"));
     assert.equal(verify?.body.token, "12345678");
   });
@@ -176,11 +176,11 @@ describe("email sign-in (Supabase Auth OTP)", () => {
   it("is off without Supabase config or SQL", async () => {
     setSecretsForTests({ ...emptySecrets(), IG_APP_ID: "id", IG_APP_SECRET: "s" });
     const response = await handleEmailStart(form("/auth/email", { email: "a@b.co" }));
-    assert.equal(response.headers.get("location"), "http://localhost/?error=email_off");
+    assert.equal(response.headers.get("location"), "http://localhost/signin?error=email_off");
     setSecretsForTests(secrets());
     setAccountStoreForTests(null);
     const again = await handleEmailStart(form("/auth/email", { email: "a@b.co" }));
-    assert.equal(again.headers.get("location"), "http://localhost/?error=email_off");
+    assert.equal(again.headers.get("location"), "http://localhost/signin?error=email_off");
   });
 
   it("code → account + opaque session; not a kit owner until Instagram connects", async () => {
@@ -200,7 +200,7 @@ describe("email sign-in (Supabase Auth OTP)", () => {
     const response = await handleEmailVerify(
       form("/auth/email/verify", { code: "000000" }, `${EMAIL_PENDING_COOKIE}=a%40b.co`),
     );
-    assert.equal(response.headers.get("location"), "http://localhost/?error=email_code");
+    assert.equal(response.headers.get("location"), "http://localhost/signin?error=email_code");
     assert.equal(response.headers.get("set-cookie"), null);
   });
 
@@ -210,12 +210,12 @@ describe("email sign-in (Supabase Auth OTP)", () => {
     const get = await handleEmailConfirmGet(
       new Request("http://localhost/auth/email/confirm?token_hash=abcdef123456&type=email"),
     );
-    assert.equal(get.headers.get("location"), "http://localhost/?step=confirm&token_hash=abcdef123456");
+    assert.equal(get.headers.get("location"), "http://localhost/signin?step=confirm&token_hash=abcdef123456");
     assert.equal(calls.length, 0);
     const post = await handleEmailConfirm(
       form("/auth/email/confirm", { token_hash: "abcdef123456" }, `${EMAIL_PENDING_COOKIE}=creator%40example.com`),
     );
-    assert.equal(post.headers.get("location"), "http://localhost/");
+    assert.equal(post.headers.get("location"), "http://localhost/signin");
     assert.deepEqual(calls[0]!.body, { type: "email", token_hash: "abcdef123456" });
     assert.ok(sessionTokenFromSetCookie(post.headers.get("set-cookie")));
   });
@@ -232,13 +232,13 @@ describe("emailed link goes straight in", () => {
         }),
       );
       assert.equal(get.status, 303);
-      assert.equal(get.headers.get("location"), "http://localhost/?step=confirm&token_hash=abcdef123456");
+      assert.equal(get.headers.get("location"), "http://localhost/signin?step=confirm&token_hash=abcdef123456");
       assert.equal(get.headers.get("set-cookie"), null);
     }
     assert.equal(calls.length, 0);
     // A scanner that runs the page's script has no pending cookie: still no verify.
     const scanner = await handleEmailConfirm(form("/auth/email/confirm", { token_hash: "abcdef123456" }));
-    assert.equal(scanner.headers.get("location"), "http://localhost/?error=email_device");
+    assert.equal(scanner.headers.get("location"), "http://localhost/signin?error=email_device");
     assert.equal(calls.length, 0);
   });
 
@@ -278,7 +278,7 @@ describe("emailed link goes straight in", () => {
     assert.match(component, /<Button type="submit"[^>]*>\s*Sign in\s*<\/Button>/, "no-JS fallback");
     const copy = readFileSync(join(process.cwd(), "lib/copy.ts"), "utf8");
     assert.match(copy, /EMAIL_SIGNING_IN = "Signing you in…"/);
-    const page = readFileSync(join(process.cwd(), "app/page.tsx"), "utf8");
+    const page = readFileSync(join(process.cwd(), "app/signin/page.tsx"), "utf8");
     assert.match(page, /from "@\/components\/email-confirm"/);
     assert.match(page, /<EmailConfirmForm tokenHash=\{tokenHash\} \/>/);
   });
@@ -316,7 +316,7 @@ describe("emailed link goes straight in", () => {
     const post = await handleEmailConfirm(
       form("/auth/email/confirm", { token_hash: "abcdef123456" }, `${EMAIL_PENDING_COOKIE}=creator%40example.com`),
     );
-    assert.equal(post.headers.get("location"), "http://localhost/");
+    assert.equal(post.headers.get("location"), "http://localhost/signin");
   });
 });
 
@@ -379,21 +379,21 @@ describe("email sign-in abuse guards", () => {
       },
       body: "token_hash=abcdef123456",
     });
-    assert.equal((await handleEmailConfirm(cross)).headers.get("location"), "http://localhost/?error=email_origin");
+    assert.equal((await handleEmailConfirm(cross)).headers.get("location"), "http://localhost/signin?error=email_origin");
     const noHeaders = new Request("http://localhost/auth/email", {
       method: "POST",
       headers: { "content-type": "application/x-www-form-urlencoded" },
       body: "email=a%40b.co",
     });
-    assert.equal((await handleEmailStart(noHeaders)).headers.get("location"), "http://localhost/?error=email_origin");
+    assert.equal((await handleEmailStart(noHeaders)).headers.get("location"), "http://localhost/signin?error=email_origin");
     // Same-origin but no pending cookie (link opened elsewhere / planted token).
     const noPending = await handleEmailConfirm(form("/auth/email/confirm", { token_hash: "abcdef123456" }));
-    assert.equal(noPending.headers.get("location"), "http://localhost/?error=email_device");
+    assert.equal(noPending.headers.get("location"), "http://localhost/signin?error=email_device");
     // Pending cookie is the victim's; the token verifies as the attacker's email.
     const mismatch = await handleEmailConfirm(
       form("/auth/email/confirm", { token_hash: "abcdef123456" }, `${EMAIL_PENDING_COOKIE}=victim%40example.com`),
     );
-    assert.equal(mismatch.headers.get("location"), "http://localhost/?error=email_device");
+    assert.equal(mismatch.headers.get("location"), "http://localhost/signin?error=email_device");
     assert.equal(mismatch.headers.get("set-cookie"), null);
     assert.equal(calls.length, 1, "only the mismatch reached Supabase");
   });
@@ -401,14 +401,14 @@ describe("email sign-in abuse guards", () => {
   it("rate limits code sends per email and verify attempts per email", async () => {
     setEmailFetchForTests(supabaseFetch([]));
     const send = () => handleEmailStart(form("/auth/email", { email: "spam@example.com" }));
-    for (let i = 0; i < 5; i++) assert.equal((await send()).headers.get("location"), "http://localhost/?step=code");
-    assert.equal((await send()).headers.get("location"), "http://localhost/?error=email_rate");
+    for (let i = 0; i < 5; i++) assert.equal((await send()).headers.get("location"), "http://localhost/signin?step=code");
+    assert.equal((await send()).headers.get("location"), "http://localhost/signin?error=email_rate");
 
     setEmailFetchForTests(supabaseFetch([], false));
     const guess = () =>
       handleEmailVerify(form("/auth/email/verify", { code: "000000" }, `${EMAIL_PENDING_COOKIE}=victim%40example.com`));
-    for (let i = 0; i < 8; i++) assert.equal((await guess()).headers.get("location"), "http://localhost/?error=email_code");
-    assert.equal((await guess()).headers.get("location"), "http://localhost/?error=email_rate");
+    for (let i = 0; i < 8; i++) assert.equal((await guess()).headers.get("location"), "http://localhost/signin?error=email_code");
+    assert.equal((await guess()).headers.get("location"), "http://localhost/signin?error=email_rate");
   });
 });
 
@@ -439,7 +439,7 @@ describe("Delete account for an email-only account", () => {
           headers: { cookie: `${SESSION_COOKIE}=${token}`, origin: "http://localhost" },
         }),
       );
-      assert.equal(response.headers.get("location"), "http://localhost/?deleted=1");
+      assert.equal(response.headers.get("location"), "http://localhost/signin?deleted=1");
       assert.deepEqual(deleted, [`DELETE ${SUPABASE}/auth/v1/admin/users/${AUTH_ID}`]);
       assert.equal(await resolveAccountSession(token, "route"), null);
     } finally {
@@ -490,7 +490,7 @@ describe("Instagram as a connection (state bound to the account)", () => {
       secrets: secrets(),
       bindToAccount: true,
     });
-    assert.equal(response.headers.get("location"), "http://localhost/?error=oauth_account");
+    assert.equal(response.headers.get("location"), "http://localhost/signin?error=oauth_account");
     assert.equal(await readGraphSnapshotByHandle("creator.one", "route"), null);
   });
 
@@ -505,7 +505,7 @@ describe("Instagram as a connection (state bound to the account)", () => {
       secrets: secrets(),
       bindToAccount: true,
     });
-    assert.equal(wrong.headers.get("location"), "http://localhost/?error=oauth_state");
+    assert.equal(wrong.headers.get("location"), "http://localhost/signin?error=oauth_state");
     assert.equal(wrong.headers.get("set-cookie"), null, "email session kept");
     const missing = await finishLiveOAuth({
       request: oauthFinish("", token),
@@ -514,7 +514,7 @@ describe("Instagram as a connection (state bound to the account)", () => {
       secrets: secrets(),
       bindToAccount: true,
     });
-    assert.equal(missing.headers.get("location"), "http://localhost/?error=oauth_state");
+    assert.equal(missing.headers.get("location"), "http://localhost/signin?error=oauth_state");
     assert.equal(await readGraphSnapshotByHandle("creator.one", "route"), null);
   });
 
@@ -547,7 +547,7 @@ describe("Instagram as a connection (state bound to the account)", () => {
       secrets: secrets(),
       bindToAccount: true,
     });
-    assert.equal(bad.headers.get("location"), "http://localhost/?error=oauth_state");
+    assert.equal(bad.headers.get("location"), "http://localhost/signin?error=oauth_state");
   });
 
   it("adopts a pre-M1 Instagram-login row (no email) so the kit URL stays", async () => {

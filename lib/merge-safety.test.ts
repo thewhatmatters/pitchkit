@@ -102,7 +102,7 @@ describe("merge safety: main deploys before migrations / Hyperdrive / Supabase",
         body: "email=a%40b.co",
       }),
     );
-    assert.equal(email.headers.get("location"), "http://localhost/?error=email_off");
+    assert.equal(email.headers.get("location"), "http://localhost/signin?error=email_off");
     assert.deepEqual(await runSnapshotCron({}, new Date()), { ran: false, selected: 0, outcomes: {} });
   });
 

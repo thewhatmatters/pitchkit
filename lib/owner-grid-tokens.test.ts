@@ -36,7 +36,7 @@ describe("fail-closed: owner grid gutter tokens (WHA-309)", () => {
 
   it("AppFrame keeps the exported owner class / max SoT; landing uses the sign-in layout", () => {
     const frame = read("components/app-frame.tsx");
-    const landing = read("app/page.tsx");
+    const landing = read("app/signin/page.tsx");
     const settings = read("app/settings/page.tsx");
 
     assert.match(frame, /OWNER_GRID_CLASS/);

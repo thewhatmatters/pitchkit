@@ -13,7 +13,7 @@ Live dry-run facts (2026-09-18, @rxndy.dxniel) still apply: `MEDIA_CREATOR`, Ins
 |---|---|
 | Secrets missing | `stubConnect()` — `pitchkit_session=demo` |
 | `IG_APP_ID` + `IG_APP_SECRET` | `https://www.instagram.com/oauth/authorize` → code → `POST api.instagram.com/oauth/access_token` → `GET graph.instagram.com/access_token` (long-lived) → poll → cookie |
-| Personal | `/?error=personal` |
+| Personal | `/signin?error=personal` |
 | Redirect URI | `IG_REDIRECT_URI` or `https://pitchkit.app/auth/instagram` (exact dashboard match; slash-aware) |
 | WHA-313 | `update_handle=1` opts into a new slug; default keep; `demo` frozen |
 
