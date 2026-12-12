@@ -36,7 +36,9 @@ describe("sign-in lives at /signin; / forwards there", () => {
     const page = read("app/signin/page.tsx");
     assert.match(page, /<SignInLayout/);
     assert.match(page, /<ConnectInstagramScreen/);
-    assert.match(page, /if \(insightsGate\(session\)\) \{\s*redirect\("\/insights"\);/);
+    assert.match(page, /if \(insightsGate\(session\)\) \{[\s\S]*?redirect\("\/insights"\);\s*\}/);
+    // A refused second Instagram goes to Account settings, not /insights (the reason would be dropped).
+    assert.match(page, /params\.error === "oauth_account_connected"\) \{\s*redirect\(oauthLandingPath\("oauth_account_connected", refusedHandle\)\);/);
     assert.match(page, /params\.preview === "signin"/);
     assert.match(page, /params\.preview === "connect"/);
     // "Use a different email" is a real link to /signin (in place with JS).

@@ -59,14 +59,20 @@ export const OAUTH_LANDING_ERRORS = [
 export type OauthLandingError = (typeof OAUTH_LANDING_ERRORS)[number];
 
 /**
- * `/signin?error=…`. A refused connect also carries the refused Instagram's own `@handle` (from this
+ * `/signin?error=…` (`/settings?error=…` for `oauth_account_connected`). A refused connect also carries the refused Instagram's own `@handle` (from this
  * OAuth's `/me`) when it is a valid Instagram username; anything else is dropped. Never the other
  * account's details.
  */
 export function oauthLandingPath(error: OauthLandingError, handle?: string | null): string {
   const safe = handle == null ? null : sanitizeIgHandle(handle);
-  return safe ? `/signin?error=${error}&handle=${encodeURIComponent(safe)}` : `/signin?error=${error}`;
+  // A different Instagram while one is connected: this person has a kit, so the honest landing is
+  // Account settings (Disconnect Instagram lives there), not the first-connect dialog.
+  const base = error === "oauth_account_connected" ? SETTINGS_REFUSAL_PATH : "/signin";
+  return safe ? `${base}?error=${error}&handle=${encodeURIComponent(safe)}` : `${base}?error=${error}`;
 }
+
+/** Account settings page; `?error=oauth_account_connected&handle=…` shows the refusal Notice there. */
+export const SETTINGS_REFUSAL_PATH = "/settings";
 
 export type PersistCookieResult =
   | { ok: true; handle: string }

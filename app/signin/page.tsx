@@ -36,6 +36,7 @@ import {
 } from "@/lib/env";
 import { EMAIL_PENDING_COOKIE, pendingEmailFromCookie } from "@/lib/email-signin";
 import { sanitizeIgHandle } from "@/lib/handle";
+import { oauthLandingPath } from "@/lib/oauth-finish";
 import {
   AUTH_CONNECT_PATH,
   AUTH_SIGNOUT_PATH,
@@ -195,8 +196,9 @@ export default async function SignInPage({ searchParams }: LandingProps) {
   const refusedHandle = sanitizeIgHandle(params.handle);
   if (devConnectPreviewEnabled() && params.preview === "connect") {
     // Local development only: the email-signed-in connect screen without Supabase + Hyperdrive.
-    // `&returning=1` (+ `&disconnected=1`): the after-Disconnect variant. Refusals:
-    // `&error=oauth_account_taken|oauth_account_connected` (+ `&handle=…`).
+    // `&returning=1` (+ `&disconnected=1`): the after-Disconnect variant. Refusal:
+    // `&error=oauth_account_taken` (+ `&handle=…`). `oauth_account_connected` lands on Account
+    // settings instead (`/settings?preview=settings&error=oauth_account_connected&handle=…`).
     return (
       <ConnectInstagramScreen
         email={DEV_CONNECT_PREVIEW_EMAIL}
@@ -225,6 +227,11 @@ export default async function SignInPage({ searchParams }: LandingProps) {
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
   if (insightsGate(session)) {
+    // A refused second Instagram lands on Account settings (Disconnect Instagram is there), with the
+    // reason and the sanitised handle; never the first-connect dialog for someone who has a kit.
+    if (params.error === "oauth_account_connected") {
+      redirect(oauthLandingPath("oauth_account_connected", refusedHandle));
+    }
     redirect("/insights");
   }
 

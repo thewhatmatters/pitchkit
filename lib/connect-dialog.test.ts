@@ -273,39 +273,38 @@ describe("Connect Instagram dialog (restyle)", () => {
     await unmount();
   });
 
-  it("refused connect (taken): names @handle and the reason, support link, Try another account, focus on the alert", async () => {
+  it("refused connect (taken): an error Notice replaces the carousel at the top, focused; the row keeps its normal look", async () => {
     const copy = await import("./copy");
     const refusal = copy.connectRefusalCopy("oauth_account_taken", "creator.two")!;
     const failCopy = copy.connectDialogErrorCopy("oauth_account_taken", "creator.two");
     const { dialog, unmount } = await mount({ email: "noor@example.com", failCopy, refusal, returningHandle: "noor.eats" });
-    const list = dialog.querySelector("ul")!;
-    const alert = list.querySelector('[role="alert"]')!;
+    assert.equal(slides(dialog).length, 0, "carousel replaced by the Notice");
+    const notice = dialog.querySelector<HTMLElement>("[data-refusal-notice]")!;
+    assert.ok(notice, "refusal Notice");
+    const alert = notice.querySelector('[role="alert"]')!;
     assert.ok(alert, "announced as an alert");
     assert.match(alert.textContent ?? "", /@creator\.two is already on another Pitchkit account/);
-    assert.match(alert.textContent ?? "", /switch accounts in the Instagram app first/);
-    const support = alert.querySelector<HTMLAnchorElement>("a[href^='mailto:']");
-    assert.equal(support?.getAttribute("href"), `mailto:${copy.SUPPORT_EMAIL}`);
-    assert.match(list.className, /border-error/);
+    assert.match(alert.textContent ?? "", /It can’t be connected to this one\. To connect a different Instagram, switch accounts in the Instagram app first\. If @creator\.two is yours, email/);
+    assert.equal(alert.querySelector<HTMLAnchorElement>("a[href^='mailto:']")?.getAttribute("href"), `mailto:${copy.SUPPORT_EMAIL}`);
+    assert.equal(document.activeElement, notice, "focus lands on the Notice");
+    // Notice sits above the Instagram row.
+    const list = dialog.querySelector("ul")!;
+    assert.ok(notice.compareDocumentPosition(list) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING);
+    // The row is back to normal: Professional note, no error, no red border.
+    assert.equal(list.querySelector('[role="alert"]'), null);
+    assert.match(list.textContent ?? "", /Professional accounts/);
+    assert.doesNotMatch(list.className, /(^| )border-error/);
+    assert.equal(list.querySelector("li")?.getAttribute("data-connection-status"), "idle");
     const submit = list.querySelector<HTMLButtonElement>("button[type=submit]")!;
-    assert.equal(submit.textContent?.trim(), copy.CONNECT_REFUSED_TAKEN_ACTION);
-    assert.ok(document.activeElement?.hasAttribute("data-connect-refusal"), "focus lands on the error");
-    assert.ok(alert.contains(document.activeElement), "inside the alert");
+    assert.equal(submit.textContent?.trim(), "Connect a different Instagram");
     await unmount();
   });
 
-  it("refused connect (still connected): its own copy and button; no support lead", async () => {
-    const copy = await import("./copy");
-    const refusal = copy.connectRefusalCopy("oauth_account_connected", "creator.two")!;
-    const { dialog, unmount } = await mount({
-      email: "noor@example.com",
-      failCopy: copy.connectDialogErrorCopy("oauth_account_connected", "creator.two"),
-      refusal,
-    });
-    const alert = dialog.querySelector("ul [role='alert']")!;
-    assert.match(alert.textContent ?? "", /@creator\.two can’t be connected while a different Instagram is still connected/);
-    assert.equal(alert.querySelector("a"), null);
-    assert.equal(dialog.querySelector<HTMLButtonElement>("ul button[type=submit]")!.textContent?.trim(), copy.CONNECT_REFUSED_CONNECTED_ACTION);
-    await unmount();
+  it("generic errors stay in the row at 13px, full width of the box on desktop", () => {
+    const source = readFileSync(join(process.cwd(), "components/connect-instagram-dialog.tsx"), "utf8");
+    assert.match(source, /"\[&>p\]:text-\[13px\]/);
+    assert.match(source, /md:\[&>p\[role=alert\]\]:col-span-3 md:\[&>p\[role=alert\]\]:col-start-1/);
+    assert.match(source, /status=\{failCopy && !refusal \? "error"/);
   });
 
   it("source keeps the undismissable skeleton dialog and the light-ground pill", () => {
@@ -358,27 +357,44 @@ describe("Connect dialog error copy names the Connect button", () => {
 });
 
 describe("Refused connect: each reason has its own code and copy; the handle is sanitised", () => {
-  it("taken and still-connected map to distinct copy; the legacy code keeps its copy; others are not refusals", async () => {
+  it("taken (dialog) and still connected (Account settings) have their own copy; others are not refusals", async () => {
     const copy = await import("./copy");
-    const taken = copy.connectRefusalCopy("oauth_account_taken", "a.b_c")!;
-    const connected = copy.connectRefusalCopy("oauth_account_connected", "a.b_c")!;
-    assert.notEqual(taken.message, connected.message);
-    assert.notEqual(taken.action, connected.action);
-    assert.match(taken.message, /^@a\.b_c is already on another Pitchkit account/);
-    assert.match(connected.message, /^@a\.b_c can’t be connected while a different Instagram is still connected/);
-    assert.equal(taken.action, "Try another account");
-    assert.match(taken.supportLead ?? "", /If @a\.b_c is yours, contact support:/);
-    assert.equal(connected.supportLead, null);
-    // No handle: the copy still reads, without an empty "@".
-    assert.match(copy.connectRefusalCopy("oauth_account_taken", null)!.message, /^That Instagram account is already on another Pitchkit account/);
-    assert.doesNotMatch(copy.connectDialogErrorCopy("oauth_account_taken", null)!, /@ /);
-    // Dialog and landing strings carry the support address for the taken case.
-    assert.match(copy.connectDialogErrorCopy("oauth_account_taken", "a.b_c")!, new RegExp(`${copy.SUPPORT_EMAIL.replace(".", "\\.")}\\.$`));
-    assert.match(copy.landingErrorCopy("oauth_account_taken", "a.b_c")!, /^@a\.b_c is already on another Pitchkit account/);
-    assert.match(copy.landingErrorCopy("oauth_account_connected", "a.b_c")!, /still connected/);
+    assert.deepEqual(copy.connectRefusalCopy("oauth_account_taken", "creator.two"), {
+      title: "@creator.two is already on another Pitchkit account",
+      body: "It can’t be connected to this one. To connect a different Instagram, switch accounts in the Instagram app first.",
+      supportLead: "If @creator.two is yours, email",
+      action: "Connect a different Instagram",
+    });
+    assert.deepEqual(copy.connectRefusalCopy("oauth_account_taken", null), {
+      title: "That Instagram is already on another Pitchkit account",
+      body: "It can’t be connected to this one. To connect a different Instagram, switch accounts in the Instagram app first.",
+      supportLead: "If it’s yours, email",
+      action: "Connect a different Instagram",
+    });
+    // Still connected never shows in the first-connect dialog (that account has no connected Instagram).
+    assert.equal(copy.connectRefusalCopy("oauth_account_connected", "creator.two"), null);
+    assert.equal(copy.connectDialogErrorCopy("oauth_account_connected", "creator.two"), null);
+    assert.deepEqual(copy.settingsRefusalCopy("oauth_account_connected", "creator.two"), {
+      title: "@creator.two wasn’t connected",
+      body: "This Pitchkit account already has an Instagram connected. Disconnect it below first, then connect @creator.two.",
+      supportLead: null,
+    });
+    assert.equal(
+      copy.connectedRefusalCopy("creator.two", false).body,
+      "This Pitchkit account already has an Instagram connected. Disconnect it in Account settings first, then connect @creator.two.",
+    );
+    assert.equal(copy.settingsRefusalCopy("oauth_account_connected", null)?.title, "That Instagram wasn’t connected");
+    assert.equal(copy.settingsRefusalCopy("oauth_account_taken", "creator.two"), null);
+    // Plain-text forms (no-JS card, Instagram-login landing).
+    assert.equal(
+      copy.connectDialogErrorCopy("oauth_account_taken", "creator.two"),
+      `@creator.two is already on another Pitchkit account. It can’t be connected to this one. To connect a different Instagram, switch accounts in the Instagram app first. If @creator.two is yours, email ${copy.SUPPORT_EMAIL}.`,
+    );
+    assert.match(copy.landingErrorCopy("oauth_account_connected", "creator.two")!, /Disconnect it in Account settings first/);
     assert.equal(copy.landingErrorCopy("oauth_account"), copy.OAUTH_ACCOUNT_FAIL, "old links still read");
     for (const error of ["oauth_account", "persist", "oauth_state", "oauth_exchange", "oauth_me", "oauth_poll", "personal", undefined]) {
       assert.equal(copy.connectRefusalCopy(error, "a.b_c"), null, String(error));
+      assert.equal(copy.settingsRefusalCopy(error, "a.b_c"), null, String(error));
     }
   });
 
@@ -394,7 +410,9 @@ describe("Refused connect: each reason has its own code and copy; the handle is 
   it("oauthLandingPath carries only a sanitised handle, URL-encoded, and nothing else", async () => {
     const { oauthLandingPath } = await import("./oauth-finish");
     assert.equal(oauthLandingPath("oauth_account_taken", "creator.two"), "/signin?error=oauth_account_taken&handle=creator.two");
-    assert.equal(oauthLandingPath("oauth_account_connected", "<img src=x>"), "/signin?error=oauth_account_connected");
+    // Still connected lands on Account settings (Disconnect Instagram lives there).
+    assert.equal(oauthLandingPath("oauth_account_connected", "creator.two"), "/settings?error=oauth_account_connected&handle=creator.two");
+    assert.equal(oauthLandingPath("oauth_account_connected", "<img src=x>"), "/settings?error=oauth_account_connected");
     assert.equal(oauthLandingPath("oauth_account_taken", null), "/signin?error=oauth_account_taken");
     assert.equal(oauthLandingPath("persist"), "/signin?error=persist");
   });
@@ -404,6 +422,9 @@ describe("Refused connect: each reason has its own code and copy; the handle is 
     assert.match(page, /const refusedHandle = sanitizeIgHandle\(params\.handle\);/);
     assert.doesNotMatch(page, /params\.handle(?!\))/, "raw ?handle= is never used directly");
     assert.equal(page.match(/refusal=\{connectRefusalCopy\(/g)?.length, 2, "live and dev preview");
+    const settings = readFileSync(join(process.cwd(), "app/settings/page.tsx"), "utf8");
+    assert.match(settings, /settingsRefusalCopy\(params\.error, sanitizeIgHandle\(params\.handle\)\)/);
+    assert.doesNotMatch(settings.replace("sanitizeIgHandle(params.handle)", ""), /params\.handle/, "raw ?handle= never used");
   });
 });
 
@@ -664,6 +685,35 @@ describe("Disconnect Instagram confirm returns focus", () => {
       },
     };
   }
+
+  it("Account settings with ?error=oauth_account_connected: error Notice at the top, announced and focused, above Disconnect", async () => {
+    const { createElement, act } = await import("react");
+    const { createRoot } = await import("react-dom/client");
+    const { AccountSettings } = await import("../components/account-settings");
+    const copy = await import("./copy");
+    window.history.replaceState(null, "", "/settings?error=oauth_account_connected&handle=creator.two");
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    const refusal = copy.settingsRefusalCopy("oauth_account_connected", "creator.two");
+    await act(async () => root.render(createElement(AccountSettings, { user, posts: [], refusal })));
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    });
+    const dialog = document.querySelector<HTMLElement>('[role="dialog"]')!;
+    const notice = dialog.querySelector<HTMLElement>("[data-refusal-notice]")!;
+    assert.ok(notice);
+    const alert = notice.querySelector('[role="alert"]')!;
+    assert.match(alert.textContent ?? "", /@creator\.two wasn’t connected/);
+    assert.match(alert.textContent ?? "", /Disconnect it below first, then connect @creator\.two\./);
+    assert.doesNotMatch(alert.textContent ?? "", /in Account settings/);
+    assert.equal(document.activeElement, notice, "focus on the Notice");
+    const disconnect = [...dialog.querySelectorAll("button")].find((b) => b.textContent?.trim() === copy.DISCONNECT_INSTAGRAM_TRIGGER)!;
+    assert.ok(notice.compareDocumentPosition(disconnect) & dom.window.Node.DOCUMENT_POSITION_FOLLOWING, "Notice above Disconnect");
+    assert.equal(window.location.search, "", "query dropped so a reload doesn't repeat it");
+    await act(async () => root.unmount());
+    host.remove();
+  });
 
   it("Escape from settings → confirm returns to the settings dialog on Disconnect Instagram…", async () => {
     const copy = await import("./copy");

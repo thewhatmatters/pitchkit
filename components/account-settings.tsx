@@ -3,6 +3,7 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { DeleteAccountControl } from "@/components/delete-account-control";
 import { DisconnectInstagramDialog } from "@/components/disconnect-instagram-dialog";
+import { RefusalNotice } from "@/components/refusal-notice";
 import { CreatorIdentityStrip } from "@/components/creator-identity-strip";
 import { SupportFooter } from "@/components/support-footer";
 import {
@@ -37,6 +38,7 @@ import {
   DISCONNECT_INSTAGRAM_TRIGGER,
   RECONNECT_ACTION,
   SIGN_OUT_ACTION,
+  type RefusalNoticeCopy,
 } from "@/lib/copy";
 import { creatorIdentityFromUser } from "@/lib/creator-identity";
 import { inventoryLastUpdated } from "@/lib/inventory";
@@ -45,6 +47,11 @@ import type { ClientUser, Media } from "@/lib/schema";
 type AccountSettingsProps = {
   user: ClientUser;
   posts: Media[];
+  /**
+   * `/settings?error=oauth_account_connected`: a different Instagram was refused while this one is
+   * connected. An error Notice at the top of the dialog, announced and focused.
+   */
+  refusal?: RefusalNoticeCopy | null;
 };
 
 type AccountSettingsDialogProps = AccountSettingsProps & {
@@ -76,6 +83,7 @@ type AccountMenuProps = AccountSettingsProps & {
 export function AccountMenu({
   user,
   posts,
+  refusal = null,
   defaultSettingsOpen = false,
   defaultMenuOpen = false,
 }: AccountMenuProps) {
@@ -215,6 +223,7 @@ export function AccountMenu({
       <AccountSettingsDialog
         user={user}
         posts={posts}
+        refusal={refusal}
         open={settingsOpen}
         onOpenChange={(next) => {
           setSettingsOpen(next);
@@ -243,6 +252,7 @@ export function AccountMenu({
 export function AccountSettingsDialog({
   user,
   posts,
+  refusal = null,
   open,
   onOpenChange,
   onDisconnect,
@@ -251,11 +261,44 @@ export function AccountSettingsDialog({
   const identity = creatorIdentityFromUser(user, {
     lastSyncedAt: inventoryLastUpdated(posts),
   });
+  const refusalRef = useRef<HTMLDivElement>(null);
+  // Shown once per visit: the query is dropped from the URL so a reload doesn't repeat it, and
+  // closing the dialog clears it.
+  const [shownRefusal, setShownRefusal] = useState(refusal);
+
+  useEffect(() => {
+    if (!refusal) return;
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has("error") && !url.searchParams.has("handle")) return;
+    url.searchParams.delete("error");
+    url.searchParams.delete("handle");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [refusal]);
+
+  // Focus the Notice after the WMDS Dialog's own deferred initial focus (one frame).
+  useEffect(() => {
+    if (!open || !shownRefusal) return;
+    let second = 0;
+    const first = window.requestAnimationFrame(() => {
+      second = window.requestAnimationFrame(() => refusalRef.current?.focus());
+    });
+    return () => {
+      window.cancelAnimationFrame(first);
+      window.cancelAnimationFrame(second);
+    };
+  }, [open, shownRefusal]);
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) setShownRefusal(null);
+        onOpenChange(next);
+      }}
+    >
       <Dialog.Content size="md" title="Account settings">
         <div className={PATTERN_USER_SETTINGS_BODY_CLASS}>
+          {shownRefusal ? <RefusalNotice ref={refusalRef} copy={shownRefusal} /> : null}
           <Card
             variant="outlined"
             shape="rounded"
@@ -308,7 +351,7 @@ export function AccountSettingsDialog({
   );
 }
 
-export function AccountSettings({ user, posts }: AccountSettingsProps) {
+export function AccountSettings({ user, posts, refusal = null }: AccountSettingsProps) {
   return (
     <main className={PATTERN_PAGE_CLASS}>
       <div className={PATTERN_TOPBAR_BAND_CLASS}>
@@ -316,7 +359,7 @@ export function AccountSettings({ user, posts }: AccountSettingsProps) {
           <span className={PATTERN_BRAND_CLASS}>Pitchkit</span>
           <span />
           <span className={PATTERN_TOPBAR_END_CLASS}>
-            <AccountMenu user={user} posts={posts} defaultSettingsOpen />
+            <AccountMenu user={user} posts={posts} refusal={refusal} defaultSettingsOpen />
           </span>
         </header>
       </div>

@@ -344,7 +344,7 @@ for (const mode of ["sql", "kv"] as const) {
     it("connecting a different Instagram while one is still connected stays refused", async () => {
       const user = await setup(mode);
       const response = await connect(IG_B, "new.one");
-      assert.equal(response.headers.get("location"), "https://pitchkit.app/signin?error=oauth_account_connected&handle=new.one");
+      assert.equal(response.headers.get("location"), "https://pitchkit.app/settings?error=oauth_account_connected&handle=new.one");
       assert.equal(response.headers.get("set-cookie"), null, "email session kept");
       const still = (await readGraphSnapshot(ACCOUNT, "route"))!;
       assert.equal(still.user.ig_user_id, IG_A);
