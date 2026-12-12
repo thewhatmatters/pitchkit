@@ -1,7 +1,7 @@
 /**
- * Pure rules behind the sign-in code step (`components/email-sign-in-flow.tsx`): how the one code
- * field cleans its value, when it submits by itself, and what each JSON reply from `/auth/email`
- * and `/auth/email/verify` means for the card. No React here, so it is unit-tested directly.
+ * Pure rules behind the sign-in code step (`components/email-sign-in.tsx`): what each JSON reply
+ * from `/auth/email` and `/auth/email/verify` means for the card (the field itself is WMDS CodeInput,
+ * which strips non-digits and fires `onComplete`). No React here, so it is unit-tested directly.
  */
 
 import type { EmailStepReply } from "./email-signin";
@@ -13,25 +13,6 @@ export const CODE_MAX_LENGTH = 8;
 export const RESEND_SECONDS = 60;
 /** How long "New code sent to {email}." replaces the hint. */
 export const RESENT_NOTE_MS = 6000;
-
-/** Digits only, at most `max`: "123 456" and "123-456" both become "123456". */
-export function stripCodeDigits(raw: string, max: number = CODE_MAX_LENGTH): string {
-  return raw.replace(/\D/g, "").slice(0, max);
-}
-
-/**
- * Submit by itself when one change takes the value from short of `length` to `length` or more:
- * the 6th typed digit, or a paste/autofill of 6–8 digits in one event (so a pasted 8-digit code is
- * sent whole, never cut at 6). Typing past a full value does not resubmit.
- */
-export function shouldAutoSubmit(previous: string, next: string, length: number = CODE_LENGTH): boolean {
-  return previous.length < length && next.length >= length;
-}
-
-/** Which cell shows the focus ring and caret: the caret's cell, clamped to the last one. */
-export function activeCell(selectionStart: number | null, length: number = CODE_LENGTH): number {
-  return Math.min(Math.max(selectionStart ?? 0, 0), length - 1);
-}
 
 export type SendOutcome =
   | { kind: "sent"; email: string | null }

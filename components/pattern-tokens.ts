@@ -1,7 +1,7 @@
 /**
  * Interpolated Show code class strings from WMDS Examples/PitchKit, first at
  * `3b75f96e1ea78bffb1a533131502e44148a80c89`; pin now
- * `8c249d48c656c7553f4006a3aeb1ee3e7579aea2` (WMDS main, PR #150 merged: kit themes, Chip wrap).
+ * `84fa0c8f068cf528b1763e4fb11fa40c7b90da02` (WMDS main, PRs #151–#160 merged: CodeInput, ResendButton, Carousel controls, ConnectionList, Dialog.Outside, AlertDialog sheet-on-mobile + buttonSize).
  *
  * Stories:
  * - `examples-pitchkit--account-settings-owner` (Pattern — account settings (owner))

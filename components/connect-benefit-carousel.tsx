@@ -1,8 +1,8 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
-import { ChevronLeft, ChevronRight, Link2, TrendingUp } from "lucide-react";
-import { Avatar, Carousel, IconButton } from "@/components/wmds";
+import type { ReactNode } from "react";
+import { Link2, TrendingUp } from "lucide-react";
+import { Avatar, Carousel } from "@/components/wmds";
 import {
   CONNECT_CAROUSEL_LABEL,
   CONNECT_CAROUSEL_NEXT,
@@ -133,28 +133,25 @@ function slideArt(index: number, desktop: boolean): ReactNode {
 
 /**
  * WMDS Carousel row inside the panel: starts at the panel inset and runs to the panel's right edge so
- * the next slide peeks. Its scrubber and "1 of 3" counter share one row (layout only), leaving room on
- * the right for prev/next.
+ * the next slide peeks. The footer (scrubber, "1 of 3", Previous / Next) keeps the panel's right inset.
+ * Layout only.
  */
 const CAROUSEL_CLASS = [
-  "ml-5 grid! grid-cols-[auto_1fr] items-center sm:ml-8 [&>div:first-child]:col-span-2 [&>div:first-child]:min-w-0",
+  "ml-5 sm:ml-8",
   // Desktop: 12px between the slides and the controls row.
   "sm:[&>div:first-child]:mb-3",
-  "[--grid-column-gap:10px] sm:[--grid-column-gap:12px]",
   "[&_[data-carousel-progress]]:w-24! sm:[&_[data-carousel-progress]]:w-40!",
-  "[&>[data-carousel-counter]]:mt-0! [&>[data-carousel-counter]]:ml-3 [&>[data-carousel-counter]]:justify-self-start",
+  // The root is full width plus its left inset, so it overhangs the panel by that inset: Previous / Next
+  // sit 12px (phones) / 32px (desktop) in from the panel's edge, as before.
+  "[&_[data-carousel-nav]]:me-8 sm:[&_[data-carousel-nav]]:me-16",
 ].join(" ");
 
 /**
  * The benefit carousel in the Connect Instagram dialog: three slides in the WMDS Carousel (snap, no
  * fade, no autoplay; scrubber at the start and the "1 of 3" counter; it honours reduced motion and its
- * row takes drag, swipe and arrow keys), plus prev/next, `aria-disabled` at the ends.
+ * row takes drag, swipe and arrow keys), plus WMDS `controls` Previous / Next, `aria-disabled` at the ends.
  */
 export function ConnectBenefitCarousel({ desktop }: { desktop: boolean }) {
-  const [index, setIndex] = useState(0);
-  const total = CONNECT_SLIDES.length;
-  const go = (next: number) => setIndex(Math.min(total - 1, Math.max(0, next)));
-
   return (
     <div className="relative" data-connect-carousel="">
       <Carousel
@@ -164,8 +161,8 @@ export function ConnectBenefitCarousel({ desktop }: { desktop: boolean }) {
         fade={false}
         progress="start"
         counter
-        activeIndex={index}
-        onIndexChange={(next) => setIndex(next)}
+        controls
+        labels={{ previous: CONNECT_CAROUSEL_PREV, next: CONNECT_CAROUSEL_NEXT }}
         className={CAROUSEL_CLASS}
       >
         {CONNECT_SLIDES.map((slide, slideIndex) => (
@@ -185,46 +182,6 @@ export function ConnectBenefitCarousel({ desktop }: { desktop: boolean }) {
           </Carousel.Item>
         ))}
       </Carousel>
-      <CarouselStepButtons index={index} total={total} desktop={desktop} onStep={(step) => go(index + step)} />
-    </div>
-  );
-}
-
-// TODO(wmds): replace with WMDS Carousel `controls` once released; see thewhatmatters/wmds PR for the Carousel controls gap.
-/** Prev/next beside the counter: 40px outlined on desktop (44px hit area), 44px ghost on phones. */
-function CarouselStepButtons({
-  index,
-  total,
-  desktop,
-  onStep,
-}: {
-  index: number;
-  total: number;
-  desktop: boolean;
-  onStep: (step: -1 | 1) => void;
-}) {
-  const role = desktop ? "outline" : "ghost";
-  const className = desktop ? undefined : "size-11";
-  return (
-    <div className="absolute bottom-0 right-3 flex h-11 items-center gap-2 sm:right-8">
-      <IconButton
-        role={role}
-        className={className}
-        icon={<ChevronLeft strokeWidth={2} />}
-        aria-label={CONNECT_CAROUSEL_PREV}
-        title=""
-        disabled={index === 0}
-        onClick={() => onStep(-1)}
-      />
-      <IconButton
-        role={role}
-        className={className}
-        icon={<ChevronRight strokeWidth={2} />}
-        aria-label={CONNECT_CAROUSEL_NEXT}
-        title=""
-        disabled={index === total - 1}
-        onClick={() => onStep(1)}
-      />
     </div>
   );
 }

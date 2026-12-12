@@ -88,6 +88,7 @@ export function DeleteAccountControl({
         cancelLabel={DELETE_ACCOUNT_CANCEL}
         confirmLabel={DELETE_ACCOUNT_ACTION}
         confirmRole="destructive"
+        placement="sheet-on-mobile"
         onConfirm={() => {
           if (!matches) return;
           setDialogOpen(false);
