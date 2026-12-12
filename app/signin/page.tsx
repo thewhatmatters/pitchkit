@@ -7,7 +7,7 @@ import { DeletedToast } from "@/components/deleted-toast";
 import { PageCopy } from "@/components/page-card";
 import { SignInLayout } from "@/components/sign-in-layout";
 import { EmailConfirmForm } from "@/components/email-confirm";
-import { EmailCodeForm, EmailStartForm } from "@/components/email-sign-in";
+import { EmailSignInFlow, SIGN_IN_ERROR_ID } from "@/components/email-sign-in";
 import { resolveAccountStore } from "@/lib/account-store";
 import {
   CONNECT_INSTAGRAM_PROMPT,
@@ -18,8 +18,6 @@ import {
   DEMO_SESSION_NOTE,
   DISCLOSURE,
   DISCLOSURE_V2,
-  EMAIL_CODE_PROMPT,
-  EMAIL_SIGNIN_NOTE,
   landingErrorCopy,
   PROFESSIONAL_NOTE,
   SIGN_OUT_ACTION,
@@ -31,7 +29,7 @@ import {
   hasLiveAuthSecrets,
   readSecrets,
 } from "@/lib/env";
-import { EMAIL_PENDING_COOKIE } from "@/lib/email-signin";
+import { EMAIL_PENDING_COOKIE, pendingEmailFromCookie } from "@/lib/email-signin";
 import {
   AUTH_CONNECT_PATH,
   AUTH_DISCONNECT_PATH,
@@ -40,68 +38,51 @@ import {
   resolveAccountSession,
   resolveSession,
   SESSION_COOKIE,
-  SIGN_IN_PATH,
 } from "@/lib/session";
 
 type LandingProps = {
-  searchParams: Promise<{ error?: string; deleted?: string; step?: string; token_hash?: string; preview?: string }>;
+  searchParams: Promise<{ error?: string; deleted?: string; step?: string; token_hash?: string; preview?: string; state?: string }>;
 };
 
-/** The sign-in error alert; the email or code field points at it (`aria-describedby`). */
-const SIGN_IN_ERROR_ID = "sign-in-error";
-
 /**
- * M1 email sign-in landing: email → code (or link), in the sample-kit sign-in layout. Signed in →
- * `ConnectInstagramScreen`.
+ * M1 email sign-in landing: email → code (or link), in the sample-kit sign-in layout. The email and
+ * code cards swap in place (`EmailSignInFlow`); the link confirm step stays a server form. Signed in
+ * → `ConnectInstagramScreen`.
  */
 function EmailLanding({
-  hasPending,
+  pendingEmail,
   step,
   tokenHash,
   failCopy,
+  previewState,
 }: {
-  hasPending: boolean;
+  pendingEmail: string | null;
   step: string | undefined;
   tokenHash: string | undefined;
   failCopy: string | null;
+  previewState?: string;
 }) {
-  const alert = failCopy ? (
-    <PageCopy>
-      <span id={SIGN_IN_ERROR_ID} role="alert" className="text-error">
-        {failCopy}
-      </span>
-    </PageCopy>
-  ) : null;
-  const errorId = failCopy ? SIGN_IN_ERROR_ID : undefined;
   if (step === "confirm" && tokenHash) {
     return (
       <>
-        {alert}
+        {failCopy ? (
+          <PageCopy>
+            <span id={SIGN_IN_ERROR_ID} role="alert" className="text-error">
+              {failCopy}
+            </span>
+          </PageCopy>
+        ) : null}
         <EmailConfirmForm tokenHash={tokenHash} />
       </>
     );
   }
-  if (step === "code" && hasPending) {
-    return (
-      <>
-        <PageCopy>{EMAIL_CODE_PROMPT}</PageCopy>
-        {alert}
-        <EmailCodeForm errorId={errorId} />
-        <p className="type-supporting">
-          {/* 44px hit area (20px line + 12px above and below); the bottom tucks into the card padding. */}
-          <a href={SIGN_IN_PATH} className="inline-block py-3 -mb-3 underline underline-offset-[3px]">
-            Use a different email
-          </a>
-        </p>
-      </>
-    );
-  }
   return (
-    <>
-      {alert}
-      <EmailStartForm errorId={errorId} />
-      <p className="type-supporting text-[13px] text-muted">{EMAIL_SIGNIN_NOTE}</p>
-    </>
+    <EmailSignInFlow
+      initialStep={step === "code" && pendingEmail ? "code" : "email"}
+      initialEmail={pendingEmail}
+      failCopy={failCopy}
+      previewState={previewState}
+    />
   );
 }
 
@@ -176,10 +157,17 @@ export default async function SignInPage({ searchParams }: LandingProps) {
     return <ConnectInstagramScreen email={DEV_CONNECT_PREVIEW_EMAIL} failCopy={landingErrorCopy(params.error)} />;
   }
   if (devConnectPreviewEnabled() && params.preview === "signin") {
-    // Local development only: the email sign-in page (add `&step=code`, `&error=…`) without Supabase.
+    // Local development only: the email sign-in page (add `&step=code`, `&error=…`, `&state=…` for a
+    // code-step state: sending | verifying | wrong | expired | resend | limit) without Supabase.
     return (
       <SignInLayout>
-        <EmailLanding hasPending step={params.step} tokenHash={params.token_hash} failCopy={landingErrorCopy(params.error)} />
+        <EmailLanding
+          pendingEmail={DEV_CONNECT_PREVIEW_EMAIL}
+          step={params.step}
+          tokenHash={params.token_hash}
+          failCopy={landingErrorCopy(params.error)}
+          previewState={params.state}
+        />
       </SignInLayout>
     );
   }
@@ -202,7 +190,7 @@ export default async function SignInPage({ searchParams }: LandingProps) {
     return (
       <SignInLayout before={deleted === "1" ? <DeletedToast /> : null}>
         <EmailLanding
-          hasPending={cookieStore.get(EMAIL_PENDING_COOKIE) != null}
+          pendingEmail={pendingEmailFromCookie(cookieStore.get(EMAIL_PENDING_COOKIE)?.value)}
           step={step}
           tokenHash={tokenHash}
           failCopy={failCopy}

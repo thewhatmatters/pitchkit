@@ -3,3 +3,11 @@
    (the prebuilt styles.css beside the app's own Tailwind let the app's `grid-cols-2` beat WMDS's
    `lg:grid-cols-3`). theme.css already does @import "tailwindcss". */
 @import "@whatmatters/wmds/theme.css";
+
+/* Sign-in: the email card ↔ code card swap (150 ms fade + 8px rise; none under reduced motion). */
+@keyframes signin-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}

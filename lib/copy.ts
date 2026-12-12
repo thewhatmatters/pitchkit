@@ -71,6 +71,42 @@ export const SIGN_IN_SAMPLE = {
   email: "Email Noor",
 } as const;
 export const EMAIL_CODE_PROMPT = "Enter the 6-digit code we emailed you, or open the link in that email.";
+/** Sign-in code step (Product Designer, Wonder "01b Sign-in code step"). */
+export const EMAIL_SEND_ACTION = "Email me a code";
+export const EMAIL_SENDING = "Sending your code…";
+export const CODE_STEP_TITLE = "Check your email";
+export const CODE_STEP_SENT_TO = "We sent a 6-digit code to";
+export const CODE_STEP_CHANGE_EMAIL = "Use a different email";
+export const CODE_STEP_LABEL = "Sign-in code";
+export const CODE_STEP_INPUT_LABEL = "Sign-in code, 6 digits";
+export const CODE_STEP_SUBMIT = "Sign in";
+export const CODE_STEP_VERIFYING = "Signing in…";
+export const CODE_STEP_HINT =
+  "You can also open the sign-in link in that email. Didn’t get it? Check your spam folder.";
+export const CODE_STEP_WRONG = "That code didn’t match. Check the 6 digits and try again.";
+export const CODE_STEP_EXPIRED = "This code has expired. We can send you a new one.";
+export const CODE_STEP_SEND_NEW = "Send a new code";
+export const CODE_STEP_VERIFY_FAIL = "We could not check your code. Try again.";
+export const RESEND_CODE = "Resend code";
+export const RESEND_SENDING = "Sending…";
+export const RESEND_READY_ANNOUNCEMENT = "You can resend the code now.";
+/** "Resend code in 0:58". */
+export function resendCountdown(seconds: number): string {
+  const s = Math.max(0, Math.ceil(seconds));
+  return `Resend code in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+export function codeResent(email: string): string {
+  return `New code sent to ${email}.`;
+}
+/** `time` is a formatted clock time ("3:40 PM"), or null when the server doesn't know the reset. */
+export function sendLimitNotice(time: string | null): string {
+  return `You’ve asked for 5 codes in the last hour. Use the newest code or sign-in link we sent, or ask for another ${
+    time ? `after ${time}` : "in about an hour"
+  }.`;
+}
+export function resendAvailable(time: string | null): string {
+  return time ? `Resend available at ${time}` : "Resend available in about an hour";
+}
 export const EMAIL_CONFIRM_PROMPT = "Finish signing in to Pitchkit.";
 export const EMAIL_SIGNING_IN = "Signing you in…";
 export const EMAIL_ACCOUNT_DELETE_LINE =
@@ -99,6 +135,10 @@ export function landingErrorCopy(error: string | undefined): string | null {
       return EMAIL_SEND_FAIL;
     case "email_code":
       return EMAIL_CODE_FAIL;
+    case "email_expired":
+      return CODE_STEP_EXPIRED;
+    case "email_verify":
+      return CODE_STEP_VERIFY_FAIL;
     case "email_account":
       return EMAIL_ACCOUNT_FAIL;
     case "email_origin":

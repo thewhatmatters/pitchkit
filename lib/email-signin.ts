@@ -16,11 +16,12 @@ import {
   SEND_PER_EMAIL,
   SEND_PER_IP,
   takeAll,
+  takeAllWithReset,
   VERIFY_PER_EMAIL,
   VERIFY_PER_IP,
 } from "./rate-limit";
 import { isSameOriginPost } from "./request-guard";
-import { hasEmailSignIn, readSecrets, type PitchkitSecrets } from "./env";
+import { devConnectPreviewEnabled, hasEmailSignIn, readSecrets, type PitchkitSecrets } from "./env";
 import {
   createSessionCookie,
   isHttpsRequest,
@@ -30,6 +31,7 @@ import {
 } from "./session";
 import {
   normalizeEmail,
+  normalizeOtpCode,
   sendEmailOtp,
   verifyEmailOtp,
   verifyEmailTokenHash,
@@ -70,6 +72,8 @@ export const EMAIL_LANDING_ERRORS = [
   "email_account",
   "email_origin",
   "email_device",
+  "email_expired",
+  "email_verify",
 ] as const;
 export type EmailLandingError = (typeof EMAIL_LANDING_ERRORS)[number];
 
@@ -85,6 +89,38 @@ function redirect(request: Request, path: string, cookie?: string): Response {
   };
   if (cookie) headers["Set-Cookie"] = cookie;
   return new Response(null, { status: 303, headers });
+}
+
+/**
+ * The sign-in page's in-place code step calls these routes with `fetch` and `Accept: application/json`;
+ * everything else (the no-JS forms, the emailed link) still gets the 303.
+ */
+export function wantsJson(request: Request): boolean {
+  return (request.headers.get("accept") ?? "").includes("application/json");
+}
+
+/** JSON reply for the in-place code step: `ok`, else `error` (an `EmailLandingError`) and maybe `resetAt`. */
+export type EmailStepReply =
+  | { ok: true; email?: string; redirect?: string }
+  | { ok: false; error: string; resetAt?: string | null };
+
+type Outcome = { path: string; cookie?: string; body: EmailStepReply };
+
+function reply(request: Request, outcome: Outcome): Response {
+  if (!wantsJson(request)) return redirect(request, outcome.path, outcome.cookie);
+  const headers: Record<string, string> = {
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+  };
+  if (outcome.cookie) headers["Set-Cookie"] = outcome.cookie;
+  return new Response(JSON.stringify(outcome.body), { status: 200, headers });
+}
+
+function fail(error: string, path = `/signin?error=${error}`, resetAt?: Date | null): Outcome {
+  return {
+    path,
+    body: { ok: false, error, ...(resetAt !== undefined ? { resetAt: resetAt ? resetAt.toISOString() : null } : {}) },
+  };
 }
 
 function supabaseConfig(secrets: PitchkitSecrets): SupabaseAuthConfig | null {
@@ -108,24 +144,54 @@ async function enabled(): Promise<SupabaseAuthConfig | null> {
   return (await resolveAccountStore("route")) ? config : null;
 }
 
-export async function handleEmailStart(request: Request): Promise<Response> {
-  const config = await enabled();
-  if (!config) return redirect(request, "/signin?error=email_off");
-  if (!isSameOriginPost(request)) return redirect(request, "/signin?error=email_origin");
+/**
+ * Local development only (`PITCHKIT_DEV_CONNECT_PREVIEW=1`, `next dev`, no Supabase): fake replies
+ * so `/signin?preview=signin` can walk every code-step state. Send: an email with "limit" is
+ * refused after its first code; "fail" never sends. Verify: 000000 → wrong, 111111 → expired,
+ * anything else signs in (to the connect preview). Each reply waits 900 ms so the spinners show.
+ */
+const devPreviewSends = new Map<string, number>();
+async function devPreview(request: Request, route: "start" | "verify"): Promise<Response | null> {
+  if (!devConnectPreviewEnabled() || hasEmailSignIn(await readSecrets("route"))) return null;
+  await new Promise((resolve) => setTimeout(resolve, 900));
+  if (route === "verify") {
+    const code = normalizeOtpCode(await formField(request, "code"));
+    if (code === "000000") return reply(request, fail("email_code"));
+    if (code === "111111") return reply(request, fail("email_expired", "/signin?error=email_code"));
+    return reply(request, { path: "/signin?preview=connect", body: { ok: true, redirect: "/signin?preview=connect" } });
+  }
   const email = normalizeEmail(await formField(request, "email"));
-  if (!email) return redirect(request, "/signin?error=email_invalid");
-  const allowed = await takeAll([
+  if (!email) return reply(request, fail("email_invalid"));
+  if (email.includes("fail")) return reply(request, fail("email_send"));
+  const sends = (devPreviewSends.get(email) ?? 0) + 1;
+  devPreviewSends.set(email, sends);
+  if (email.includes("limit") && sends > 1) {
+    return reply(request, fail("email_rate", undefined, new Date(Date.now() + 40 * 60 * 1000)));
+  }
+  return reply(request, { path: "/signin?preview=signin&step=code", body: { ok: true, email } });
+}
+
+export async function handleEmailStart(request: Request): Promise<Response> {
+  const preview = await devPreview(request, "start");
+  if (preview) return preview;
+  const config = await enabled();
+  if (!config) return reply(request, fail("email_off"));
+  if (!isSameOriginPost(request)) return reply(request, fail("email_origin"));
+  const email = normalizeEmail(await formField(request, "email"));
+  if (!email) return reply(request, fail("email_invalid"));
+  const allowed = await takeAllWithReset([
     { rule: SEND_PER_EMAIL, subject: email },
     { rule: SEND_PER_IP, subject: clientIp(request) },
   ]);
-  if (!allowed) return redirect(request, "/signin?error=email_rate");
+  if (!allowed.ok) return reply(request, fail("email_rate", undefined, allowed.resetAt));
   const sent = await sendEmailOtp(
     config,
     { email, redirectTo: new URL(AUTH_EMAIL_CONFIRM_PATH, request.url).toString() },
     fetchForTests,
   );
   if (!sent.ok) {
-    return redirect(request, sent.error === "rate_limited" ? "/signin?error=email_rate" : "/signin?error=email_send");
+    // Supabase's own limit: we don't know when it lifts ("in about an hour").
+    return reply(request, sent.error === "rate_limited" ? fail("email_rate", undefined, null) : fail("email_send"));
   }
   const pending = serializeSessionCookie(
     EMAIL_PENDING_COOKIE,
@@ -133,11 +199,15 @@ export async function handleEmailStart(request: Request): Promise<Response> {
     isHttpsRequest(request),
     EMAIL_PENDING_MAX_AGE,
   );
-  return redirect(request, "/signin?step=code", pending);
+  return reply(request, { path: "/signin?step=code", cookie: pending, body: { ok: true, email } });
 }
 
 export function pendingEmail(request: Request): string | null {
-  const raw = readRequestCookie(request, EMAIL_PENDING_COOKIE);
+  return pendingEmailFromCookie(readRequestCookie(request, EMAIL_PENDING_COOKIE));
+}
+
+/** The pending email cookie's value → the email (the code step shows it), or null. */
+export function pendingEmailFromCookie(raw: string | null | undefined): string | null {
   if (!raw) return null;
   try {
     return normalizeEmail(decodeURIComponent(raw));
@@ -156,14 +226,17 @@ async function signIn(
   verified: VerifyResult,
   pending: string,
 ): Promise<Response> {
-  if (!verified.ok) return redirect(request, "/signin?error=email_code");
+  if (!verified.ok) {
+    // Wrong (or Supabase-expired) code → email_code; Supabase down → email_verify (JSON only).
+    return reply(request, fail(verified.error === "verify_failed" ? "email_verify" : "email_code", "/signin?error=email_code"));
+  }
   // Login CSRF: the verified email must be the one this browser asked a
   // code for (httpOnly pending cookie). An attacker's own token_hash or
   // code cannot sign a victim's browser into the attacker's account.
-  if (verified.identity.email !== pending) return redirect(request, "/signin?error=email_device");
+  if (verified.identity.email !== pending) return reply(request, fail("email_device"));
   const store = await resolveAccountStore("route");
   const account: Account | null = store ? await store.findOrCreateByAuth(verified.identity) : null;
-  if (!account) return redirect(request, "/signin?error=email_account");
+  if (!account) return reply(request, fail("email_account"));
   // Single Set-Cookie on the 303 (OpenNext can fold pairs); the pending
   // email cookie simply expires.
   const cookie = await createSessionCookie(
@@ -171,18 +244,23 @@ async function signIn(
     isHttpsRequest(request),
     "route",
   );
-  if (!cookie) return redirect(request, "/signin?error=persist");
-  return redirect(request, signedInPath(account), cookie);
+  if (!cookie) return reply(request, fail("persist"));
+  const path = signedInPath(account);
+  return reply(request, { path, cookie, body: { ok: true, redirect: path } });
 }
 
 export async function handleEmailVerify(request: Request): Promise<Response> {
+  const preview = await devPreview(request, "verify");
+  if (preview) return preview;
   const config = await enabled();
-  if (!config) return redirect(request, "/signin?error=email_off");
-  if (!isSameOriginPost(request)) return redirect(request, "/signin?error=email_origin");
+  if (!config) return reply(request, fail("email_off"));
+  if (!isSameOriginPost(request)) return reply(request, fail("email_origin"));
   const email = pendingEmail(request);
   const code = await formField(request, "code");
-  if (!email || !code) return redirect(request, "/signin?error=email_code");
-  if (!(await verifyAllowed(request, email))) return redirect(request, "/signin?error=email_rate");
+  // The pending cookie lasts EMAIL_PENDING_MAX_AGE; once it lapses the code can't be used here.
+  if (!email) return reply(request, fail("email_expired", "/signin?error=email_code"));
+  if (!code) return reply(request, fail("email_code"));
+  if (!(await verifyAllowed(request, email))) return reply(request, fail("email_rate"));
   return signIn(request, await verifyEmailOtp(config, { email, code }, fetchForTests), email);
 }
 

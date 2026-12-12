@@ -18,6 +18,23 @@ import {
  */
 const TAP_TARGET_CLASS = "inline-block py-3 -my-3";
 
+const SIGN_IN_COLUMN_ID = "sign-in-column";
+
+/**
+ * Before the email card and the code card swap in place: pin the form column's content where it is
+ * (desktop centres it vertically), so the headline doesn't jump when the card changes height. The
+ * card grows or shrinks below it instead.
+ */
+export function freezeSignInColumn(): void {
+  const column = document.getElementById(SIGN_IN_COLUMN_ID);
+  const first = column?.firstElementChild;
+  if (!column || !first || column.dataset.frozen) return;
+  const offset = first.getBoundingClientRect().top - column.getBoundingClientRect().top;
+  column.dataset.frozen = "1";
+  column.style.justifyContent = "flex-start";
+  column.style.paddingTop = `${offset}px`;
+}
+
 /**
  * Sign-in page, Product Designer's sample-kit layout (Wonder "01 Sign in", fixes 4 + 5): the form
  * column (460px max) on the light page beside a sample kit in the kit's own paper theme (lg+ only).
@@ -28,7 +45,7 @@ export function SignInLayout({ children, before }: { children: ReactNode; before
   return (
     <main className="grid min-h-dvh bg-body lg:grid-cols-2">
       {before}
-      <div className="flex min-w-0 flex-col gap-6 px-4 pb-6 pt-7 sm:px-10 lg:justify-center lg:gap-9 lg:px-24 lg:py-12">
+      <div id={SIGN_IN_COLUMN_ID} className="flex min-w-0 flex-col gap-6 px-4 pb-6 pt-7 sm:px-10 lg:justify-center lg:gap-9 lg:px-24 lg:py-12">
         <p className="flex items-center gap-2 text-fg">
           <span aria-hidden="true" className="size-[22px] shrink-0 rounded-md bg-primary lg:size-6 lg:rounded-[7px]" />
           <span className="type-heading-4 text-base font-semibold lg:text-[17px]">Pitchkit</span>

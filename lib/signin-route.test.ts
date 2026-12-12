@@ -39,7 +39,11 @@ describe("sign-in lives at /signin; / forwards there", () => {
     assert.match(page, /if \(insightsGate\(session\)\) \{\s*redirect\("\/insights"\);/);
     assert.match(page, /params\.preview === "signin"/);
     assert.match(page, /params\.preview === "connect"/);
-    assert.match(page, /<a href=\{SIGN_IN_PATH\}[^>]*>\s*Use a different email/);
+    // "Use a different email" is a real link to /signin (in place with JS).
+    const flow = read("components/email-sign-in.tsx");
+    assert.match(flow, /const SIGN_IN_PATH = "\/signin";/);
+    assert.match(flow, /<a\s+href=\{SIGN_IN_PATH\}[^>]*>\s*\{CODE_STEP_CHANGE_EMAIL\}/);
+    assert.match(read("lib/copy.ts"), /CODE_STEP_CHANGE_EMAIL = "Use a different email"/);
   });
 
   it("every moved redirect targets /signin, never /?…", () => {
