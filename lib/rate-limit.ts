@@ -48,9 +48,29 @@ export async function takeAll(
   checks: { rule: RateRule; subject: string }[],
   now?: Date,
 ): Promise<boolean> {
-  let ok = true;
+  return (await takeAllWithReset(checks, now)).ok;
+}
+
+/** When the fixed window that `now` falls in ends (the limit resets then). */
+export function rateWindowEnd(rule: RateRule, now: Date = new Date()): Date {
+  const windowMs = rule.windowSeconds * 1000;
+  return new Date((Math.floor(now.getTime() / windowMs) + 1) * windowMs);
+}
+
+/**
+ * `takeAll`, plus when the caller may try again: the latest window end among the rules that refused
+ * (the sign-in code step shows it as "Resend available at {time}").
+ */
+export async function takeAllWithReset(
+  checks: { rule: RateRule; subject: string }[],
+  now: Date = new Date(),
+): Promise<{ ok: true } | { ok: false; resetAt: Date }> {
+  let resetAt: Date | null = null;
   for (const check of checks) {
-    if (!(await takeRateToken(check.rule, check.subject, now))) ok = false;
+    if (!(await takeRateToken(check.rule, check.subject, now))) {
+      const end = rateWindowEnd(check.rule, now);
+      if (!resetAt || end > resetAt) resetAt = end;
+    }
   }
-  return ok;
+  return resetAt ? { ok: false, resetAt } : { ok: true };
 }

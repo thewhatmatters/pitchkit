@@ -1,57 +1,415 @@
 "use client";
 
-import { Button, Input } from "@/components/wmds";
-import { EMAIL_PLACEHOLDER } from "@/lib/copy";
+import { CircleAlert } from "lucide-react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { CodeInput } from "@/components/code-input";
+import { ResendButton } from "@/components/resend-button";
+import { freezeSignInColumn } from "@/components/sign-in-layout";
+import { Button, Input, Notice } from "@/components/wmds";
+import {
+  CODE_STEP_CHANGE_EMAIL,
+  CODE_STEP_EXPIRED,
+  CODE_STEP_HINT,
+  CODE_STEP_INPUT_LABEL,
+  CODE_STEP_LABEL,
+  CODE_STEP_SEND_NEW,
+  CODE_STEP_SENT_TO,
+  CODE_STEP_SUBMIT,
+  CODE_STEP_TITLE,
+  CODE_STEP_VERIFY_FAIL,
+  CODE_STEP_VERIFYING,
+  CODE_STEP_WRONG,
+  codeResent,
+  EMAIL_PLACEHOLDER,
+  EMAIL_RATE_FAIL,
+  EMAIL_SEND_ACTION,
+  EMAIL_SEND_FAIL,
+  EMAIL_SENDING,
+  EMAIL_SIGNIN_NOTE,
+  landingErrorCopy,
+  sendLimitNotice,
+} from "@/lib/copy";
 import { fieldErrorProps } from "@/lib/field-error";
+import {
+  CODE_LENGTH,
+  CODE_MAX_LENGTH,
+  formatResetTime,
+  postEmailStep,
+  RESEND_SECONDS,
+  RESENT_NOTE_MS,
+  sendOutcome,
+  verifyOutcome,
+} from "@/lib/sign-in-code";
 
-/** Step 1: email → POST /auth/email (sends code + backup link). */
-export function EmailStartForm({ errorId }: { errorId?: string } = {}) {
+const EMAIL_PATH = "/auth/email";
+const VERIFY_PATH = "/auth/email/verify";
+const SIGN_IN_PATH = "/signin";
+const EMAIL_INPUT_ID = "pitchkit-email";
+const CODE_INPUT_ID = "pitchkit-code";
+const CODE_MESSAGE_ID = "pitchkit-code-message";
+/** The sign-in error alert's id (PR #89): the email field points at it. */
+export const SIGN_IN_ERROR_ID = "sign-in-error";
+
+const READ_ONLY_INPUT_CLASS =
+  "[&_input]:!border-border [&_input]:!bg-[color-mix(in_srgb,var(--color-text-primary)_6%,var(--color-background-surface))] [&_input]:!text-muted [&_input]:!shadow-none";
+
+/** 150 ms fade + 8px rise when a card swaps in place; no motion under reduced motion. */
+const CARD_IN_CLASS = "motion-safe:animate-[signin-card-in_150ms_ease-out]";
+
+/**
+ * Full-width submit pill with WMDS Button's loading state (spinner, `aria-disabled`, focus kept).
+ * WMDS makes a `status` Button itself `aria-live="polite"` (not overridable), so the idle label
+ * ("Sign in") is a non-empty live region the moment the card swaps in, and screen readers read it
+ * out. We drop that attribute and announce the pending label from our own region, which is empty
+ * until the button is loading.
+ * TODO(wmds): drop once WMDS Button is only live while its status is not idle.
+ */
+function SubmitButton({ pending, label, pendingLabel }: { pending: boolean; label: string; pendingLabel: string }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    ref.current?.removeAttribute("aria-live");
+  });
   return (
-    <form action="/auth/email" method="post" className="flex flex-col gap-3">
-      <label htmlFor="pitchkit-email" className="flex flex-col gap-2">
-        <span className="type-label font-medium">Email</span>
-        <Input
-          id="pitchkit-email"
-          name="email"
-          type="email"
-          size="lg"
-          placeholder={EMAIL_PLACEHOLDER}
-          required
-          autoComplete="email"
-          inputMode="email"
-          autoCapitalize="none"
-          spellCheck={false}
-          {...fieldErrorProps(errorId)}
-        />
-      </label>
-      <Button type="submit" size="lg" width="fill">
-        Email me a code
+    <>
+      <Button
+        ref={ref}
+        type="submit"
+        size="lg"
+        className="w-full"
+        status={pending ? "loading" : "idle"}
+        statusLabels={{ idle: label, loading: pendingLabel }}
+      >
+        {label}
       </Button>
+      <span role="status" className="sr-only">
+        {pending ? pendingLabel : ""}
+      </span>
+    </>
+  );
+}
+
+/** Step 1: email → POST /auth/email (sends code + backup link). Posts as a plain form without JS. */
+export function EmailStartForm({
+  errorId,
+  email,
+  onEmailChange,
+  sending = false,
+  onSubmit,
+  inputRef,
+}: {
+  errorId?: string;
+  email?: string;
+  onEmailChange?: (email: string) => void;
+  sending?: boolean;
+  onSubmit?: (event: FormEvent<HTMLFormElement>) => void;
+  inputRef?: React.Ref<HTMLInputElement>;
+} = {}) {
+  return (
+    <form action={EMAIL_PATH} method="post" className="flex flex-col gap-3" onSubmit={onSubmit}>
+      <label htmlFor={EMAIL_INPUT_ID} className="flex flex-col gap-2">
+        <span className="type-label font-medium">Email</span>
+        {/* Sending: read-only on the fill ground (WMDS Input has no read-only look yet; WMDS has no
+            --color-fill token, so 6% text on the surface stands in). */}
+        <span className={sending ? READ_ONLY_INPUT_CLASS : undefined}>
+          <Input
+            ref={inputRef}
+            id={EMAIL_INPUT_ID}
+            name="email"
+            type="email"
+            size="lg"
+            placeholder={EMAIL_PLACEHOLDER}
+            required
+            autoComplete="email"
+            inputMode="email"
+            autoCapitalize="none"
+            spellCheck={false}
+            readOnly={sending}
+            {...(onEmailChange ? { value: email ?? "", onChange: (e) => onEmailChange(e.target.value) } : {})}
+            {...fieldErrorProps(errorId)}
+          />
+        </span>
+      </label>
+      <SubmitButton pending={sending} label={EMAIL_SEND_ACTION} pendingLabel={EMAIL_SENDING} />
+      <p className="type-supporting text-[13px] text-muted">{EMAIL_SIGNIN_NOTE}</p>
     </form>
   );
 }
 
-/** Step 2: 6-digit code → POST /auth/email/verify. */
-export function EmailCodeForm({ errorId }: { errorId?: string } = {}) {
-  return (
-    <form action="/auth/email/verify" method="post" className="flex flex-col gap-3">
-      <label htmlFor="pitchkit-code" className="flex flex-col gap-2">
-        <span className="type-label font-medium">6-digit code</span>
-        <Input
-          id="pitchkit-code"
-          name="code"
-          size="lg"
-          required
-          autoComplete="one-time-code"
-          inputMode="numeric"
-          pattern="[0-9\s\-]{6,12}"
-          maxLength={12}
-          {...fieldErrorProps(errorId)}
+type CodeStatus = "idle" | "verifying" | "wrong" | "expired" | "error";
+
+export type EmailSignInFlowProps = {
+  /** "code" when the server already holds a pending email (`?step=code` reload, no-JS redirect). */
+  initialStep: "email" | "code";
+  /** The pending email (httpOnly cookie, read by the server). */
+  initialEmail: string | null;
+  /** A `?error=` alert from the no-JS path. */
+  failCopy: string | null;
+  /** Local `?preview=signin&state=…` only: open on one state for review. */
+  previewState?: string;
+};
+
+const PREVIEW_CODE = "752187";
+
+/**
+ * Email sign-in, in place: email card → code card without a navigation (Product Designer's
+ * "01b Sign-in code step"). Both cards are real forms, so without JS they still post to
+ * `/auth/email` and `/auth/email/verify` and the server's 303s drive the steps.
+ */
+export function EmailSignInFlow({ initialStep, initialEmail, failCopy, previewState }: EmailSignInFlowProps) {
+  const p = previewState;
+  const [step, setStep] = useState<"email" | "code">(
+    p === "sending" ? "email" : (initialStep === "code" || p) && initialEmail ? "code" : "email",
+  );
+  const [email, setEmail] = useState(initialEmail ?? "");
+  const [sending, setSending] = useState(p === "sending");
+  const [emailError, setEmailError] = useState<string | null>(failCopy);
+  const [animate, setAnimate] = useState(false);
+
+  const [code, setCode] = useState(p === "verifying" || p === "wrong" ? PREVIEW_CODE : "");
+  // A no-JS `?step=code&error=…` lands with the alert on the code card.
+  const [status, setStatus] = useState<CodeStatus>(
+    p === "verifying" || p === "wrong" || p === "expired" ? p : initialStep === "code" && failCopy ? "error" : "idle",
+  );
+  const [errorCopy, setErrorCopy] = useState<string | null>(failCopy);
+  const [limit, setLimit] = useState<{ resetAt: Date | null } | null>(
+    p === "limit" ? { resetAt: new Date(Date.now() + 40 * 60 * 1000) } : null,
+  );
+  const [resending, setResending] = useState(false);
+  const [resent, setResent] = useState(false);
+  const [countdown, setCountdown] = useState(0);
+  const [resendSeconds, setResendSeconds] = useState(p === "resend" ? 0 : RESEND_SECONDS);
+
+  const emailRef = useRef<HTMLInputElement>(null);
+  const codeRef = useRef<HTMLInputElement>(null);
+  const focusNext = useRef<"email" | "code" | null>(step === "code" ? "code" : null);
+
+  // Initial focus and focus after each swap / resend.
+  useEffect(() => {
+    const target = focusNext.current;
+    if (!target) return;
+    focusNext.current = null;
+    (target === "code" ? codeRef : emailRef).current?.focus();
+  });
+
+  useEffect(() => {
+    if (!resent) return;
+    const timer = window.setTimeout(() => setResent(false), RESENT_NOTE_MS);
+    return () => window.clearTimeout(timer);
+  }, [resent]);
+
+  const swapTo = (next: "email" | "code") => {
+    // Hold the headline where it is while the card changes height (desktop centres the column).
+    freezeSignInColumn();
+    setAnimate(true);
+    setStep(next);
+    focusNext.current = next;
+    window.history.replaceState(window.history.state, "", next === "code" ? `${SIGN_IN_PATH}?step=code` : SIGN_IN_PATH);
+  };
+
+  const onEmailSubmit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (sending) return;
+    setSending(true);
+    const outcome = sendOutcome(await postEmailStep(EMAIL_PATH, { email }));
+    setSending(false);
+    if (outcome.kind === "sent") {
+      if (outcome.email) setEmail(outcome.email);
+      setEmailError(null);
+      setCode("");
+      setStatus("idle");
+      setLimit(null);
+      setResent(false);
+      setCountdown((n) => n + 1);
+      swapTo("code");
+      return;
+    }
+    setEmailError(outcome.kind === "limit" ? EMAIL_RATE_FAIL : (landingErrorCopy(outcome.error) ?? EMAIL_SEND_FAIL));
+  };
+
+  const verify = async (value: string) => {
+    if (status === "verifying") return;
+    if (value.length < CODE_LENGTH) {
+      setStatus("wrong");
+      codeRef.current?.focus();
+      return;
+    }
+    setStatus("verifying");
+    const outcome = verifyOutcome(await postEmailStep(VERIFY_PATH, { code: value }));
+    if (outcome.kind === "signed-in") {
+      window.location.assign(outcome.redirect);
+      return;
+    }
+    if (outcome.kind === "wrong") {
+      setStatus("wrong");
+    } else if (outcome.kind === "expired") {
+      setStatus("expired");
+      setCode("");
+    } else {
+      setStatus("error");
+      setErrorCopy(landingErrorCopy(outcome.error) ?? CODE_STEP_VERIFY_FAIL);
+    }
+    focusNext.current = "code";
+  };
+
+  /** Resend (and the expired card's "Send a new code"): older codes stop working, so the cells clear. */
+  const resend = async (announce: boolean) => {
+    if (resending) return;
+    setResending(true);
+    const outcome = sendOutcome(await postEmailStep(EMAIL_PATH, { email }));
+    setResending(false);
+    focusNext.current = "code";
+    if (outcome.kind === "sent") {
+      setCode("");
+      setStatus("idle");
+      setLimit(null);
+      setResent(announce);
+      setResendSeconds(RESEND_SECONDS);
+      setCountdown((n) => n + 1);
+      return;
+    }
+    if (outcome.kind === "limit") {
+      setLimit({ resetAt: outcome.resetAt });
+      if (status === "expired") setStatus("idle");
+      return;
+    }
+    setStatus("error");
+    setErrorCopy(landingErrorCopy(outcome.error) ?? EMAIL_SEND_FAIL);
+  };
+
+  const onCodeSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (status === "expired") {
+      void resend(false);
+      return;
+    }
+    void verify(code);
+  };
+
+  const onChangeEmail = (event: MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    setEmailError(null);
+    swapTo("email");
+  };
+
+  if (step === "email") {
+    return (
+      <div key="email" className={`flex flex-col gap-3 lg:gap-3.5 ${animate ? CARD_IN_CLASS : ""}`}>
+        {emailError ? (
+          <p className="type-body">
+            <span id={SIGN_IN_ERROR_ID} role="alert" className="text-error">
+              {emailError}
+            </span>
+          </p>
+        ) : null}
+        <EmailStartForm
+          errorId={emailError ? SIGN_IN_ERROR_ID : undefined}
+          email={email}
+          onEmailChange={setEmail}
+          sending={sending}
+          onSubmit={onEmailSubmit}
+          inputRef={emailRef}
         />
-      </label>
-      <Button type="submit" size="lg" width="fill">
-        Sign in
-      </Button>
+      </div>
+    );
+  }
+
+  const invalid = status === "wrong" || status === "error";
+  const message =
+    status === "wrong" ? CODE_STEP_WRONG : status === "expired" ? CODE_STEP_EXPIRED : status === "error" ? errorCopy : null;
+  const lockedUntil = limit ? (limit.resetAt ?? true) : null;
+
+  return (
+    <form
+      key="code"
+      action={VERIFY_PATH}
+      method="post"
+      noValidate
+      onSubmit={onCodeSubmit}
+      className={`flex flex-col gap-5 ${animate ? CARD_IN_CLASS : ""}`}
+    >
+      <div className="flex flex-col gap-1">
+        <h2 className="text-[20px] leading-[1.3] font-semibold text-fg">{CODE_STEP_TITLE}</h2>
+        <p className="text-[15px] text-muted">
+          {CODE_STEP_SENT_TO} <strong className="font-semibold text-fg [overflow-wrap:anywhere]">{email}</strong>
+        </p>
+        {/* A link, so it still works without JS; with JS it swaps back in place. 44px hit area. */}
+        <a
+          href={SIGN_IN_PATH}
+          onClick={onChangeEmail}
+          className="-my-1.5 inline-block w-fit py-3 text-sm font-medium text-fg underline underline-offset-[3px]"
+        >
+          {CODE_STEP_CHANGE_EMAIL}
+        </a>
+      </div>
+
+      <div className="flex flex-col gap-2">
+        <label htmlFor={CODE_INPUT_ID} className="w-fit text-sm font-medium text-fg">
+          {CODE_STEP_LABEL}
+        </label>
+        <CodeInput
+          ref={codeRef}
+          id={CODE_INPUT_ID}
+          name="code"
+          length={CODE_LENGTH}
+          maxLength={CODE_MAX_LENGTH}
+          groups={[3, 3]}
+          size={{ base: "md", sm: "lg" }}
+          value={code}
+          onChange={(next) => {
+            setCode(next);
+            if (status !== "idle" && status !== "verifying" && next.length > 0) setStatus("idle");
+          }}
+          onComplete={(next) => void verify(next)}
+          invalid={invalid}
+          readOnly={status === "verifying"}
+          muted={status === "verifying"}
+          selectOnFocus={invalid}
+          aria-label={CODE_STEP_INPUT_LABEL}
+          aria-describedby={message ? CODE_MESSAGE_ID : undefined}
+        />
+        {message ? (
+          <p id={CODE_MESSAGE_ID} role="alert" className="flex items-start gap-2 pt-1 text-sm leading-[1.45] text-error">
+            <CircleAlert aria-hidden="true" className="mt-[3px] size-4 shrink-0" />
+            <span className="flex-1">{message}</span>
+          </p>
+        ) : null}
+        {limit ? (
+          <Notice tone="info" live="status" className="mt-1">
+            {sendLimitNotice(formatResetTime(limit.resetAt))}
+          </Notice>
+        ) : null}
+      </div>
+
+      {status === "expired" ? (
+        <SubmitButton key="send-new" pending={resending} label={CODE_STEP_SEND_NEW} pendingLabel={EMAIL_SENDING} />
+      ) : (
+        <SubmitButton
+          key="sign-in"
+          pending={status === "verifying"}
+          label={CODE_STEP_SUBMIT}
+          pendingLabel={CODE_STEP_VERIFYING}
+        />
+      )}
+
+      <div className="flex flex-col gap-1">
+        {resent ? null : <p className="text-[13px] text-muted">{CODE_STEP_HINT}</p>}
+        {/* Always mounted so the polite announcement is heard; replaces the hint for 6 s. */}
+        <p role="status" className={resent ? "text-[13px] text-success" : "sr-only"}>
+          {resent ? codeResent(email) : ""}
+        </p>
+        {status === "expired" ? null : (
+          // Without JS the countdown can't run: "Use a different email" starts over instead.
+          <div className="[@media(scripting:none)]:hidden">
+            <ResendButton
+              key={countdown}
+              seconds={resendSeconds}
+              onResend={() => void resend(true)}
+              pending={resending}
+              lockedUntil={lockedUntil}
+            />
+          </div>
+        )}
+      </div>
     </form>
   );
 }

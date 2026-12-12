@@ -29,19 +29,21 @@ describe("sign-in error is tied to its field", () => {
     assert.match(bad, /aria-describedby="[^"]*\bsign-in-error\b[^"]*"/);
   });
 
-  it("both the email and the code input spread the error props", () => {
+  it("the email input spreads the error props; the code input gets aria-invalid + its message", () => {
     const forms = read("components/email-sign-in.tsx");
-    assert.match(forms, /EmailStartForm\(\{ errorId \}/);
-    assert.match(forms, /EmailCodeForm\(\{ errorId \}/);
-    assert.equal(forms.match(/\{\.\.\.fieldErrorProps\(errorId\)\}/g)?.length, 2);
+    assert.match(forms, /export function EmailStartForm\(\{\s*errorId,/);
+    assert.equal(forms.match(/\{\.\.\.fieldErrorProps\(errorId\)\}/g)?.length, 1);
+    assert.match(forms, /aria-describedby=\{message \? CODE_MESSAGE_ID : undefined\}/);
+    assert.match(read("components/code-input.tsx"), /aria-invalid=\{invalid \|\| undefined\}/);
   });
 
-  it("the landing gives the alert that id and passes it to both forms", () => {
+  it("the sign-in alert keeps its id and the email form points at it", () => {
+    const forms = read("components/email-sign-in.tsx");
+    assert.match(forms, /export const SIGN_IN_ERROR_ID = "sign-in-error"/);
+    assert.match(forms, /<span id=\{SIGN_IN_ERROR_ID\} role="alert"/);
+    assert.match(forms, /errorId=\{emailError \? SIGN_IN_ERROR_ID : undefined\}/);
     const page = read("app/signin/page.tsx");
-    assert.match(page, /const SIGN_IN_ERROR_ID = "sign-in-error"/);
-    assert.match(page, /<span id=\{SIGN_IN_ERROR_ID\} role="alert"/);
-    assert.match(page, /const errorId = failCopy \? SIGN_IN_ERROR_ID : undefined/);
-    assert.match(page, /<EmailStartForm errorId=\{errorId\} \/>/);
-    assert.match(page, /<EmailCodeForm errorId=\{errorId\} \/>/);
+    assert.match(page, /<span id=\{SIGN_IN_ERROR_ID\} role="alert"/, "link confirm step");
+    assert.match(page, /<EmailSignInFlow/);
   });
 });

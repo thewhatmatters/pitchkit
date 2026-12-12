@@ -590,3 +590,63 @@ describe("Instagram as a connection (state bound to the account)", () => {
     assert.equal(accounts.accounts.has(fresh.userId), false);
   });
 });
+
+describe("in-place code step: JSON replies (Accept: application/json)", () => {
+  function jsonForm(path: string, fields: Record<string, string>, cookie?: string) {
+    const request = form(path, fields, cookie);
+    request.headers.set("accept", "application/json");
+    return request;
+  }
+
+  it("send → { ok, email } + the pending cookie, no redirect", async () => {
+    setEmailFetchForTests(supabaseFetch([]));
+    const response = await handleEmailStart(jsonForm("/auth/email", { email: " Creator@Example.com " }));
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get("location"), null);
+    assert.deepEqual(await response.json(), { ok: true, email: "creator@example.com" });
+    assert.match(response.headers.get("set-cookie") ?? "", new RegExp(`^${EMAIL_PENDING_COOKIE}=creator%40example\\.com;.*HttpOnly`));
+  });
+
+  it("the 6th send in the hour → email_rate with the server's reset time (end of the window)", async () => {
+    setEmailFetchForTests(supabaseFetch([]));
+    const send = () => handleEmailStart(jsonForm("/auth/email", { email: "limit@example.com" }));
+    for (let i = 0; i < 5; i++) assert.equal((await (await send()).json()).ok, true);
+    const before = Date.now();
+    const body = await (await send()).json();
+    assert.equal(body.ok, false);
+    assert.equal(body.error, "email_rate");
+    const reset = new Date(body.resetAt).getTime();
+    assert.equal(reset % (60 * 60 * 1000), 0, "on the hour window boundary");
+    assert.ok(reset > before && reset <= before + 60 * 60 * 1000);
+  });
+
+  it("Supabase's own 429 → email_rate with resetAt null (\"in about an hour\")", async () => {
+    setEmailFetchForTests(async () => new Response("{}", { status: 429 }));
+    const body = await (await handleEmailStart(jsonForm("/auth/email", { email: "a@example.com" }))).json();
+    assert.deepEqual(body, { ok: false, error: "email_rate", resetAt: null });
+  });
+
+  it("verify: wrong code → email_code; no pending email → email_expired; success → redirect + session cookie", async () => {
+    setEmailFetchForTests(supabaseFetch([], false));
+    const pending = `${EMAIL_PENDING_COOKIE}=creator%40example.com`;
+    const wrong = await handleEmailVerify(jsonForm("/auth/email/verify", { code: "000000" }, pending));
+    assert.deepEqual(await wrong.json(), { ok: false, error: "email_code" });
+    assert.equal(wrong.headers.get("set-cookie"), null);
+
+    const expired = await handleEmailVerify(jsonForm("/auth/email/verify", { code: "123456" }));
+    assert.deepEqual(await expired.json(), { ok: false, error: "email_expired" });
+
+    setEmailFetchForTests(supabaseFetch([]));
+    const ok = await handleEmailVerify(jsonForm("/auth/email/verify", { code: "12345678" }, pending));
+    assert.deepEqual(await ok.json(), { ok: true, redirect: "/signin" });
+    assert.equal(ok.headers.getSetCookie().length, 1);
+    assert.match(ok.headers.getSetCookie()[0]!, new RegExp(`^${SESSION_COOKIE}=`));
+  });
+
+  it("without Accept: application/json the same routes still 303 (the no-JS forms)", async () => {
+    setEmailFetchForTests(supabaseFetch([], false));
+    const verify = await handleEmailVerify(form("/auth/email/verify", { code: "000000" }));
+    assert.equal(verify.status, 303);
+    assert.equal(verify.headers.get("location"), "http://localhost/signin?error=email_code");
+  });
+});
