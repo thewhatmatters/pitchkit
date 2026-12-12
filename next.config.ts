@@ -25,7 +25,10 @@ const nextConfig: NextConfig = {
           source: "/",
           missing: [
             { type: "cookie", key: SESSION_COOKIE_NAME },
-            ...SIGN_IN_QUERY_KEYS.map((key) => ({ type: "query" as const, key })),
+            // `value: ".+"`, not a bare key: OpenNext's matcher (@opennextjs/aws core/routing/matcher.js,
+            // routeHasMatcher) tests a value-less query condition as `new RegExp("").test(...)`, which is
+            // true even when the key is absent, so a bare `missing` query key never rewrites on Workers.
+            ...SIGN_IN_QUERY_KEYS.map((key) => ({ type: "query" as const, key, value: ".+" })),
           ],
           destination: STATIC_LANDING_PATH,
         },

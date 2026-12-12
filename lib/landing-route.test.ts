@@ -32,6 +32,7 @@ describe("/ shows the landing to signed-out visitors", () => {
     const config = read("next.config.ts");
     assert.match(config, new RegExp(`SESSION_COOKIE_NAME = "${SESSION_COOKIE}"`));
     assert.match(config, /source: "\/",\s*missing: \[/);
+    assert.match(config, /key, value: "\.\+" \}/);
     assert.match(config, /destination: STATIC_LANDING_PATH/);
     assert.equal(STATIC_LANDING_PATH, "/landing");
     assert.match(read("app/landing/page.tsx"), /export const dynamic = "force-static";/);
