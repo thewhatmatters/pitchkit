@@ -182,7 +182,7 @@ export function OwnerPitches({
   return (
     <div className={PATTERN_THEME_KIT_CLASS}>
       <section className={PATTERN_HEADER_SECTION_CLASS}>
-        <PageHeader variant="page" title="Pitches" />
+        <PageHeader variant="page" as="h1" title="Pitches" />
         <div className={PATTERN_HEADER_COPY_CLASS}>
           <p className={PATTERN_SUPPORTING_CLASS}>
             One link per brand. You see when it is opened and what they looked at. Your own views are not counted.

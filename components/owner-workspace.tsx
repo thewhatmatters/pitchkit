@@ -108,9 +108,11 @@ export function OwnerWorkspace({
 
   if (view === "pitchkit") {
     // The kit is full bleed in its own theme (owner edit-mode spec): the nav stays on the page grid above it.
+    // One `<main>` holds the nav, kit and footer, the same landmarks as the other segments: OwnerNav's
+    // `<header>` and SupportFooter's `<footer>` sit inside it, so neither is a second banner/contentinfo.
     return (
-      <div className="min-h-screen bg-body">
-        <header className={OWNER_BAR_CLASS}>{nav}</header>
+      <main className="min-h-screen bg-body">
+        <div className={OWNER_BAR_CLASS}>{nav}</div>
         <OwnerPitchKit
           user={user}
           posts={posts}
@@ -136,7 +138,7 @@ export function OwnerWorkspace({
           tokenBanner={tokenBanner ? <TokenStatusBanner banner={tokenBanner} /> : null}
         />
         <SupportFooter />
-      </div>
+      </main>
     );
   }
 

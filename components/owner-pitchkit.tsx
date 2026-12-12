@@ -390,7 +390,9 @@ export function OwnerPitchKit({
       ) : null}
 
       <div data-theme={previewTheme} data-kit="" className={KIT_THEME_GROUND_CLASS}>
-        <section aria-label={preview ? "Brand preview of your kit" : "Your kit, with edit buttons"} className={KIT_PAGE_CLASS}>
+        {/* Not a labelled region: the kit's own <aside> must sit directly in the page's <main> (axe
+            landmark-complementary-is-top-level), the same as on the public kit. */}
+        <div className={KIT_PAGE_CLASS}>
           <KitProfileLayout
             mode={preview ? "public" : "owner"}
             edit={preview ? null : { onEdit: setSheet }}
@@ -421,7 +423,7 @@ export function OwnerPitchKit({
                   )
             }
           />
-        </section>
+        </div>
       </div>
 
       {preview ? null : (
