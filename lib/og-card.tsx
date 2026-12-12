@@ -12,7 +12,7 @@ import { formatEngagementRate } from "./engagement";
 import type { PublicKit } from "./kit";
 import { compactCount } from "./kit-layout";
 import type { PitchKitTheme } from "./kit-profile";
-import { GEIST_REGULAR_WOFF_BASE64, GEIST_SERIF_WOFF_BASE64 } from "./og-fonts";
+import { GEIST_REGULAR_WOFF_BASE64, GEIST_SERIF_WOFF_BASE64, OG_FONT_COVERAGE } from "./og-fonts";
 
 export const OG_CARD_SIZE = { width: 1200, height: 630 } as const;
 export const OG_CARD_CONTENT_TYPE = "image/png";
@@ -36,8 +36,10 @@ const THEME = {
   report: { ground: "#fbfbf9", card: "#fbfbf9", ink: "#121212", muted: "#5b5b57", rule: "#d8d8d2", accent: "#c8371f", serif: false },
 } satisfies Record<PitchKitTheme, { ground: string; card: string; ink: string; muted: string; rule: string; accent: string; serif: boolean }>;
 
-/** Pitchkit mark (app/icon.svg). */
+/** Pitchkit mark (app/icon.svg): navy on the light themes (8.1:1 paper, 9.0:1 report). */
 const MARK_FILL = "#39485c";
+/** Studio's ground is #12151b, where the navy is 1.96:1: a light tint of the same navy, 6.87:1. */
+const MARK_FILL_ON_DARK = "#8fa0b8";
 
 export type KitCardStat = { label: string; value: string };
 
@@ -62,6 +64,32 @@ export function kitCardAlt(data: Pick<KitCardData, "name" | "handle" | "stats">)
   return `${who} on Pitchkit: ${data.stats.map((s) => `${s.value} ${s.label.toLowerCase()}`).join(", ")}.`;
 }
 
+/** Emoji, skin tones, flags, ZWJ, variation selectors, keycap marks. */
+const EMOJI = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u200D\uFE0E\uFE0F\u20E3]/gu;
+
+function drawable(text: string): boolean {
+  for (const ch of text) {
+    const cp = ch.codePointAt(0)!;
+    if (!OG_FONT_COVERAGE.some(([start, end]) => cp >= start && cp <= end)) return false;
+  }
+  return true;
+}
+
+/**
+ * The card's title (QA, Product Designer 12-12). Strip emoji from the name; when the rest is empty or
+ * has a letter the embedded fonts can't draw (Arabic, Japanese, …), the title is the `@handle`
+ * (Instagram handles are ASCII). So the card never shows a missing-glyph box and Satori never
+ * fetches a fallback font from the network. `handleLine` is false when the title already is the handle.
+ */
+export function kitCardTitle(name: string | null, handle: string): { title: string; handleLine: boolean } {
+  const cleaned = (name ?? "").normalize("NFC").replace(EMOJI, "").replace(/\s+/g, " ").trim();
+  if (cleaned === "" || !drawable(cleaned)) return { title: `@${handle}`, handleLine: false };
+  return { title: cleaned, handleLine: true };
+}
+
+/** Two lines at 68px hold about 56 characters; past that, an ellipsis. */
+export const OG_TITLE_MAX = 56;
+
 function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
@@ -82,21 +110,23 @@ export function ogFonts() {
   return fonts;
 }
 
-function Mark({ ink, size = 44 }: { ink: string; size?: number }) {
+function Mark({ ink, size = 44, fill = MARK_FILL }: { ink: string; size?: number; fill?: string }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 14 }}>
-      <div style={{ width: size, height: size, borderRadius: size * 0.29, background: MARK_FILL }} />
+      <div style={{ width: size, height: size, borderRadius: size * 0.29, background: fill }} />
       <div style={{ fontSize: size * 0.68, color: ink, letterSpacing: "-0.01em" }}>Pitchkit</div>
     </div>
   );
 }
 
-/** One kit's card. */
+/** One kit's card. Sizes hold up at Slack's ~360px and iMessage's ~300px previews. */
 export function KitCard({ data }: { data: KitCardData }): ReactElement {
   const t = THEME[data.theme];
-  const display = data.name ?? `@${data.handle}`;
-  const title = clip(display, 34);
+  const { title: full, handleLine } = kitCardTitle(data.name, data.handle);
+  const title = clip(full, OG_TITLE_MAX);
+  // One line at 84px up to ~22 characters; longer names wrap to two lines at 68px.
   const titleSize = title.length > 22 ? 68 : 84;
+  const single = data.stats.length === 1;
   return (
     <div
       style={{
@@ -114,8 +144,8 @@ export function KitCard({ data }: { data: KitCardData }): ReactElement {
       }}
     >
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-        <Mark ink={t.ink} />
-        <div style={{ fontSize: 26, color: t.muted }}>Media kit</div>
+        <Mark ink={t.ink} fill={data.theme === "studio" ? MARK_FILL_ON_DARK : MARK_FILL} />
+        <div style={{ fontSize: 30, color: t.muted }}>Media kit</div>
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
         <div
@@ -124,18 +154,23 @@ export function KitCard({ data }: { data: KitCardData }): ReactElement {
             lineHeight: 1.05,
             letterSpacing: data.theme === "studio" ? "-0.03em" : "-0.01em",
             fontFamily: t.serif ? "Geist Serif" : "Geist",
+            maxHeight: titleSize * 1.05 * 2,
+            overflow: "hidden",
           }}
         >
           {title}
         </div>
-        {data.name ? <div style={{ fontSize: 34, color: t.muted }}>{`@${clip(data.handle, 40)}`}</div> : null}
+        {handleLine ? (
+          <div style={{ fontSize: 40, color: t.muted, whiteSpace: "nowrap", overflow: "hidden" }}>{`@${clip(data.handle, 40)}`}</div>
+        ) : null}
       </div>
       <div style={{ display: "flex", gap: 20 }}>
         {data.stats.map((stat) => (
           <div
             key={stat.label}
             style={{
-              width: 336,
+              // Two or three tiles share the row; a single stat stays one tile.
+              ...(single ? { width: 336 } : { flex: 1 }),
               display: "flex",
               flexDirection: "column",
               gap: 8,
@@ -145,8 +180,10 @@ export function KitCard({ data }: { data: KitCardData }): ReactElement {
               border: data.theme === "report" ? `2px solid ${t.rule}` : "2px solid transparent",
             }}
           >
-            <div style={{ fontSize: 24, color: t.muted }}>{stat.label}</div>
-            <div style={{ fontSize: 56, lineHeight: 1, color: data.theme === "paper" ? t.ink : t.accent }}>{stat.value}</div>
+            <div style={{ fontSize: 32, color: t.muted, whiteSpace: "nowrap" }}>{stat.label}</div>
+            <div style={{ fontSize: 76, lineHeight: 1, color: data.theme === "paper" ? t.ink : t.accent, whiteSpace: "nowrap" }}>
+              {stat.value}
+            </div>
           </div>
         ))}
       </div>

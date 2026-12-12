@@ -5,7 +5,17 @@ import { afterEach, describe, it } from "node:test";
 import { EMPTY_AUDIENCE, writeGraphSnapshot } from "./graph-store";
 import { createMemoryHiddenKit, setHiddenKitNamespaceForTests } from "./hidden-kit";
 import { kitShareMetadata } from "./kit-metadata";
-import { kitCardAlt, kitCardData, OG_CARD_SIZE, OG_DEFAULT_PATH, SITE_ORIGIN } from "./og-card";
+import {
+  KitCard,
+  kitCardAlt,
+  kitCardData,
+  kitCardTitle,
+  OG_CARD_SIZE,
+  OG_DEFAULT_PATH,
+  ogFonts,
+  SITE_ORIGIN,
+  type KitCardData,
+} from "./og-card";
 import type { User } from "./schema";
 import { DEMO_HANDLE, seedOwnerMedia, seedReachSeries } from "./seed";
 import { loadPublicKit } from "./store";
@@ -122,4 +132,65 @@ describe("kit share card (QA KP-7)", () => {
     assert.equal(png.readUInt32BE(16), 1200);
     assert.equal(png.readUInt32BE(20), 630);
   });
+});
+
+describe("kit card title: emoji and names the embedded fonts can't draw", () => {
+  it("keeps a Latin name, accents included, and shows the handle under it", () => {
+    assert.deepEqual(kitCardTitle("Noor Haddad", "noor.eats"), { title: "Noor Haddad", handleLine: true });
+    assert.deepEqual(kitCardTitle("María Hernández Łukasz", "maria"), { title: "María Hernández Łukasz", handleLine: true });
+    // Decomposed accents are composed first (NFC).
+    assert.equal(kitCardTitle("Jose\u0301", "jose").title, "José");
+  });
+
+  it("strips emoji (skin tones, ZWJ sequences, flags, variation selectors)", () => {
+    assert.deepEqual(kitCardTitle("Noor ✨", "noor.eats"), { title: "Noor", handleLine: true });
+    assert.equal(kitCardTitle("🌮 Taco 👩🏽‍🍳 Nights 🇲🇽", "tacos").title, "Taco Nights");
+    assert.equal(kitCardTitle("Love ❤️ Food", "lf").title, "Love Food");
+  });
+
+  it("uses the @handle when the name is empty, only emoji, or has letters outside the fonts", () => {
+    assert.deepEqual(kitCardTitle("✨🌮", "taco.nights"), { title: "@taco.nights", handleLine: false });
+    assert.deepEqual(kitCardTitle("   ", "x"), { title: "@x", handleLine: false });
+    assert.deepEqual(kitCardTitle(null, "x"), { title: "@x", handleLine: false });
+    assert.deepEqual(kitCardTitle("نور حداد", "noor.haddad"), { title: "@noor.haddad", handleLine: false });
+    assert.deepEqual(kitCardTitle("山田 花子", "hanako.yamada"), { title: "@hanako.yamada", handleLine: false });
+    assert.deepEqual(kitCardTitle("Ольга", "olga"), { title: "@olga", handleLine: false });
+    // One letter outside is enough: a half-drawn name would show a box.
+    assert.equal(kitCardTitle("Noor 山田", "noor").title, "@noor");
+  });
+
+  const stats = [
+    { label: "Followers", value: "999.9K" },
+    { label: "Typical reach", value: "888.8K" },
+    { label: "Engagement rate", value: "100.0%" },
+  ];
+  const cases: [string, KitCardData][] = [
+    ["emoji", { name: "Noor ✨", handle: "noor.eats", theme: "paper", stats }],
+    ["Arabic", { name: "نور حداد", handle: "noor.haddad", theme: "studio", stats }],
+    ["Japanese", { name: "山田 花子", handle: "hanako.yamada", theme: "report", stats }],
+    ["long name", { name: "Maria Fernanda de la Cruz Villalobos Hernández y Santamaría", handle: "mf", theme: "paper", stats }],
+  ];
+  for (const [label, data] of cases) {
+    it(`renders the ${label} card with no network fetch`, async () => {
+      const { createElement } = await import("react");
+      const { ImageResponse } = await import("next/og");
+      const realFetch = globalThis.fetch;
+      const network: string[] = [];
+      globalThis.fetch = (async (...args: Parameters<typeof fetch>) => {
+        // next/og's Node build loads its own wasm from a data: URL; anything else is the network.
+        if (String(args[0]).startsWith("data:")) return realFetch(...args);
+        network.push(String(args[0]));
+        throw new Error("network blocked in test");
+      }) as typeof fetch;
+      try {
+        const res = new ImageResponse(createElement(KitCard, { data }), { ...OG_CARD_SIZE, fonts: ogFonts() });
+        const png = Buffer.from(await res.arrayBuffer());
+        assert.equal(png.subarray(1, 4).toString(), "PNG");
+        assert.equal(png.readUInt32BE(16), 1200);
+      } finally {
+        globalThis.fetch = realFetch;
+      }
+      assert.deepEqual(network, [], "no font fetched from the network");
+    });
+  }
 });

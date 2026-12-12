@@ -36,6 +36,8 @@ describe("sign-in error is tied to its field", () => {
     assert.match(forms, /export function EmailStartForm\(\{\s*error,/);
     assert.match(forms, /\{\.\.\.\(error \? \{ status: "error" as const, message: error \} : \{\}\)\}/);
     assert.match(forms, /<EmailStartForm\s+error=\{emailError\}/);
+    // Editing the address clears the error, as typing a digit clears the code step's.
+    assert.match(forms, /setEmail\(next\);[\s\S]{0,200}if \(emailError\) setEmailError\(null\);/);
     // No separate alert above the form on the email step.
     assert.doesNotMatch(forms, /<span id=\{SIGN_IN_ERROR_ID\} role="alert"/);
     // The label is a sibling, so the message is not part of the input's name.

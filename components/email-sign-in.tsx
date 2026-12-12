@@ -335,7 +335,12 @@ export function EmailSignInFlow({ initialStep, initialEmail, failCopy, previewSt
         <EmailStartForm
           error={emailError}
           email={email}
-          onEmailChange={setEmail}
+          onEmailChange={(next) => {
+            setEmail(next);
+            // Like the code step (a typed digit clears "wrong"): editing the address clears the error
+            // and aria-invalid; the next submit checks it again.
+            if (emailError) setEmailError(null);
+          }}
           sending={sending}
           onSubmit={onEmailSubmit}
           inputRef={emailRef}
