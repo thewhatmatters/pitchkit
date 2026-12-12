@@ -35,7 +35,44 @@ export const EMAIL_DEVICE_FAIL =
   "Open the sign-in link in the browser where you asked for it, or enter the 6-digit code.";
 export const EMAIL_ACCOUNT_FAIL = "We could not open your account. Try again.";
 
-export const EMAIL_SIGNIN_PROMPT = "Sign in with your email. We’ll send a 6-digit code and a sign-in link.";
+/** Sign-in page (Product Designer's sample-kit sign-in, fixes 4 + 5). */
+export const SIGN_IN_HEADLINE = "A media kit that keeps itself up to date.";
+export const SIGN_IN_SUPPORTING =
+  "Pitchkit reads your Instagram Insights every day, so brands see your real reach, audience and rates on one link.";
+/** Phones: the same promise, shorter. */
+export const SIGN_IN_SUPPORTING_PHONE =
+  "Brands see your real reach, audience and rates on one link, updated from Instagram every day.";
+export const EMAIL_SIGNIN_NOTE = "We’ll send a 6-digit code and a sign-in link. No password.";
+export const EMAIL_PLACEHOLDER = "you@example.com";
+export const SAMPLE_KIT_LINK = "See a sample kit";
+export const SAMPLE_KIT_LINE = "What brands see when you share your link";
+export const SAMPLE_KIT_NOTE = "Sample kit. Yours fills in once Instagram is connected.";
+/** Public kit footer and the missing-kit page (fixes 3 + 20): a link to the sign-in page. */
+export const MAKE_YOUR_OWN_KIT = "Make your own kit";
+
+/**
+ * SAMPLE: the illustrative kit beside the sign-in form. Invented creator and numbers, labelled
+ * "Sample kit" on the page; never shown as a real creator's data.
+ */
+export const SIGN_IN_SAMPLE = {
+  name: "Noor Haddad",
+  byline: "@noor.eats · Austin, Texas",
+  badge: "Live from Instagram",
+  sentence: "A typical post reaches 11.2K people, and 71% of them don’t follow yet.",
+  stats: [
+    { label: "Followers", value: "18.4K" },
+    { label: "Typical reach", value: "11.2K" },
+    { label: "Engagement rate", value: "6.1%" },
+  ],
+  posts: [
+    { src: "/sample/post-1.jpg", alt: "Tacos with lime and chickpeas" },
+    { src: "/sample/post-2.jpg", alt: "Rice bowl with lemon and herbs" },
+    { src: "/sample/post-3.jpg", alt: "Salad with red onion and carrot" },
+  ],
+  thumb: "/sample/post-thumb.jpg",
+  rates: "Rates from $180",
+  email: "Email Noor",
+} as const;
 export const EMAIL_CODE_PROMPT = "Enter the 6-digit code we emailed you, or open the link in that email.";
 export const EMAIL_CONFIRM_PROMPT = "Finish signing in to Pitchkit.";
 export const EMAIL_SIGNING_IN = "Signing you in…";

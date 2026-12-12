@@ -275,7 +275,7 @@ describe("emailed link goes straight in", () => {
     assert.match(component, /name="token_hash"/);
     assert.match(component, /__html: EMAIL_CONFIRM_AUTOSUBMIT_SCRIPT/);
     assert.match(component, /EMAIL_SIGNING_IN/);
-    assert.match(component, /<Button type="submit">Sign in<\/Button>/, "no-JS fallback");
+    assert.match(component, /<Button type="submit"[^>]*>\s*Sign in\s*<\/Button>/, "no-JS fallback");
     const copy = readFileSync(join(process.cwd(), "lib/copy.ts"), "utf8");
     assert.match(copy, /EMAIL_SIGNING_IN = "Signing you in…"/);
     const page = readFileSync(join(process.cwd(), "app/page.tsx"), "utf8");

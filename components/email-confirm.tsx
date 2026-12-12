@@ -31,9 +31,9 @@ export function EmailConfirmForm({ tokenHash }: { tokenHash: string }) {
         </div>
         <div id={EMAIL_CONFIRM_MANUAL_ID} className="flex flex-col gap-3" suppressHydrationWarning>
           <PageCopy>{EMAIL_CONFIRM_PROMPT}</PageCopy>
-          <span>
-            <Button type="submit">Sign in</Button>
-          </span>
+          <Button type="submit" size="lg" width="fill">
+            Sign in
+          </Button>
         </div>
       </form>
       <script dangerouslySetInnerHTML={{ __html: EMAIL_CONFIRM_AUTOSUBMIT_SCRIPT }} />

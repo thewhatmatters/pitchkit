@@ -1,19 +1,20 @@
 "use client";
 
 import { Button, Input } from "@/components/wmds";
-import { Mail } from "lucide-react";
+import { EMAIL_PLACEHOLDER } from "@/lib/copy";
 
 /** Step 1: email → POST /auth/email (sends code + backup link). */
 export function EmailStartForm() {
   return (
     <form action="/auth/email" method="post" className="flex flex-col gap-3">
       <label htmlFor="pitchkit-email" className="flex flex-col gap-2">
-        <span>Email</span>
+        <span className="type-label font-medium">Email</span>
         <Input
           id="pitchkit-email"
           name="email"
           type="email"
-          size="md"
+          size="lg"
+          placeholder={EMAIL_PLACEHOLDER}
           required
           autoComplete="email"
           inputMode="email"
@@ -21,11 +22,9 @@ export function EmailStartForm() {
           spellCheck={false}
         />
       </label>
-      <span>
-        <Button type="submit" icon={<Mail strokeWidth={2} />}>
-          Email me a code
-        </Button>
-      </span>
+      <Button type="submit" size="lg" width="fill">
+        Email me a code
+      </Button>
     </form>
   );
 }
@@ -35,11 +34,11 @@ export function EmailCodeForm() {
   return (
     <form action="/auth/email/verify" method="post" className="flex flex-col gap-3">
       <label htmlFor="pitchkit-code" className="flex flex-col gap-2">
-        <span>6-digit code</span>
+        <span className="type-label font-medium">6-digit code</span>
         <Input
           id="pitchkit-code"
           name="code"
-          size="md"
+          size="lg"
           required
           autoComplete="one-time-code"
           inputMode="numeric"
@@ -47,9 +46,9 @@ export function EmailCodeForm() {
           maxLength={12}
         />
       </label>
-      <span>
-        <Button type="submit">Sign in</Button>
-      </span>
+      <Button type="submit" size="lg" width="fill">
+        Sign in
+      </Button>
     </form>
   );
 }
