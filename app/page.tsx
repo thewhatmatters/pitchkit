@@ -1,16 +1,38 @@
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { insightsGate, resolveSession, SESSION_COOKIE, signInForwardPath } from "@/lib/session";
+import { LandingPage } from "@/components/landing-page";
+import { LANDING_DESCRIPTION, LANDING_TITLE } from "@/lib/copy";
+import { forwardsToSignIn } from "@/lib/landing-route";
+import {
+  insightsGate,
+  resolveAccountSession,
+  resolveSession,
+  SESSION_COOKIE,
+  signInForwardPath,
+} from "@/lib/session";
 
 type RootProps = { searchParams: Promise<Record<string, string | string[] | undefined>> };
 
+export const metadata: Metadata = {
+  title: { absolute: LANDING_TITLE },
+  description: LANDING_DESCRIPTION,
+};
+
 /**
- * No landing page yet: a kit owner goes to `/insights`; everyone else (signed out, or signed in by
- * email without a kit) goes to `/signin`, which shows the sign-in or Connect Instagram screen.
+ * `/`. A signed-out visitor with no cookie and no sign-in query never reaches this file: next.config
+ * rewrites them to the prerendered `/landing`. Here: a kit owner goes to `/insights`; an email account
+ * without a kit, and any old `/?error=…` / `/?step=…` link, goes to `/signin` with the query (PR #90);
+ * anyone else (a stale cookie) sees the same landing page.
  */
 export default async function RootPage({ searchParams }: RootProps) {
   const cookieStore = await cookies();
-  const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
+  const cookie = cookieStore.get(SESSION_COOKIE)?.value;
+  const session = await resolveSession(cookie, "page");
   if (insightsGate(session)) redirect("/insights");
-  redirect(signInForwardPath(await searchParams));
+  const params = await searchParams;
+  if (forwardsToSignIn(params) || (cookie && (await resolveAccountSession(cookie, "page")))) {
+    redirect(signInForwardPath(params));
+  }
+  return <LandingPage />;
 }

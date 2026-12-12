@@ -123,6 +123,21 @@ export function engagementStep(rate: number | null) {
 }
 
 /**
+ * The range math alone: median reach ÷ 1,000 × CPM, low end at the band's Low CPM, high end at Mid
+ * moved by Engagement rate and never above High, rounded to $5. `suggestRate` and the landing page's
+ * sample rate card both use it, so the sample can't drift from the real model.
+ */
+export function rateRange(deliverable: RateDeliverable, medianReach: number, rate: number | null) {
+  const band = CPM_BANDS[deliverable];
+  const step = engagementStep(rate);
+  const cpmHigh = Math.min(band.high, Math.max(band.mid, band.mid * (step?.multiplier ?? 1)));
+  const cpmLow = band.low;
+  const low = roundTo5((medianReach / 1000) * cpmLow);
+  const high = Math.max(low, roundTo5((medianReach / 1000) * cpmHigh));
+  return { low, high, cpmLow, cpmHigh };
+}
+
+/**
  * One deliverable's suggested range: median reach ÷ 1,000 × CPM.
  * Low end uses the band's Low CPM; the high end uses Mid, moved by Engagement
  * rate and never above High. Rounded to $5. Story waits for story history.
@@ -158,12 +173,8 @@ export function suggestRate(
   }
   const medianReach = median(format.map((post) => post.reach!))!;
   const rate = engagementRate(recent);
-  const band = CPM_BANDS[deliverable];
   const step = engagementStep(rate);
-  const cpmHigh = Math.min(band.high, Math.max(band.mid, band.mid * (step?.multiplier ?? 1)));
-  const cpmLow = band.low;
-  const low = roundTo5((medianReach / 1000) * cpmLow);
-  const high = Math.max(low, roundTo5((medianReach / 1000) * cpmHigh));
+  const { low, high, cpmLow, cpmHigh } = rateRange(deliverable, medianReach, rate);
   const engagementNote =
     rate == null
       ? ""
