@@ -7,6 +7,7 @@ export {
   Badge,
   Button,
   Card,
+  Carousel,
   Chart,
   Chip,
   Dialog,

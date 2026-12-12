@@ -117,9 +117,98 @@ export const CONNECT_INSTAGRAM_TITLE = "Connect Instagram";
 /** Continue with Instagram while the form posts. */
 export const CONNECT_INSTAGRAM_PENDING = "Opening Instagram…";
 
+/** Restyled Connect Instagram dialog (Product Designer, Wonder "02b Connect Instagram dialog", 2026-12-11). */
+export const CONNECT_DIALOG_TITLE = "Build your live media kit";
+export const CONNECT_DIALOG_SUBTITLE =
+  "Connect Instagram once and Pitchkit keeps your numbers, audience and best posts up to date.";
+/** Benefit carousel: `aria-label`, slide titles and bodies (`phoneBody` replaces `body` on phones). */
+export const CONNECT_CAROUSEL_LABEL = "What you get";
+export const CONNECT_CAROUSEL_PREV = "Previous slide";
+export const CONNECT_CAROUSEL_NEXT = "Next slide";
+export const CONNECT_SLIDES = [
+  {
+    title: "Your numbers, live",
+    body: "Followers, reach and engagement refresh on their own, so brands never see old stats.",
+    phoneBody: "Followers, reach and engagement refresh on their own.",
+  },
+  {
+    title: "Rates beside your numbers",
+    body: "Set your prices once. Brands see them right next to your stats.",
+    phoneBody: "Set your prices once. Brands see them right next to your stats.",
+  },
+  {
+    title: "One link per pitch",
+    body: "Send each brand a link to your kit with the offer you made them.",
+    phoneBody: "Send each brand a link to your kit with the offer you made them.",
+  },
+] as const;
+/** "1 of 3": the slide label and the visible counter. */
+export function connectSlideLabel(index: number, total: number): string {
+  return `${index + 1} of ${total}`;
+}
+/** Decorative slide art (`aria-hidden`): sample creator, rates and pitches. */
+export const CONNECT_SLIDE_ART = {
+  creator: { name: "Noor Haddad", handle: "@noor.cooks · Food and travel", avatar: "/sample/noor.jpg" },
+  stats: [
+    { value: "48.2K", label: "Followers" },
+    { value: "4.7%", label: "Engagement" },
+    { value: "21.3K", label: "Avg reach" },
+  ],
+  cities: [
+    { name: "Austin", share: "18%", bar: 80 },
+    { name: "Houston", share: "11%", bar: 49 },
+    { name: "Dallas", share: "9%", bar: 40 },
+  ],
+  updated: "Updated today",
+  ratesTitle: "Rates",
+  rates: [
+    { name: "Reel", price: "$650" },
+    { name: "Feed post", price: "$420" },
+    { name: "Story set of 3", price: "$280" },
+    { name: "Reel + 3 stories", price: "$840" },
+  ],
+  pitches: [
+    { brand: "Juniper Oat Co.", offer: "Reel + 3 stories · $840", status: "Sent today" },
+    { brand: "Saltwater Supply", offer: "Feed post · $420", status: "Sent Dec 4" },
+    { brand: "Fieldwork Coffee", offer: "Reel · $650", status: "Draft" },
+  ],
+} as const;
+/** Platform list row: the visible label is "Connect"; the accessible name is "Connect Instagram". */
+export const CONNECT_PLATFORMS_LABEL = "Platforms";
+export const CONNECT_PLATFORM_INSTAGRAM = "Instagram";
+export const CONNECT_ACTION = "Connect";
+export const SIGNED_IN_AS = "Signed in as";
+/** Links pill under the connect dialog (outside the panel). */
+export const DELETE_YOUR_DATA_LINK = "Delete your data";
+export const LEGAL_LINKS_LABEL = "Privacy and your data";
+
+/** `/delete` for a signed-in creator: type-to-confirm word. Email-only accounts type their email (or DELETE). */
+/** `/delete`: text link back to sign-in, above the card. */
+export const BACK_ACTION = "Back";
+export const DELETE_PAGE_FALLBACK_WORD = "DELETE";
+export const DELETE_PAGE_SIGNED_OUT =
+  "Sign in to Pitchkit, then come back to this page to delete your account. You can also open Account settings from your avatar on Insights and choose Delete account under Danger zone.";
+/** Email-only account (signed in by email, no Instagram yet) types its email, or DELETE without one. */
+export function emailAccountConfirmWord(email: string | null | undefined): string {
+  const trimmed = email?.trim() ?? "";
+  return trimmed === "" ? DELETE_PAGE_FALLBACK_WORD : trimmed;
+}
+export const EMAIL_ACCOUNT_DELETE_CONFIRM =
+  "We erase your Pitchkit account and the email we keep for sign-in. You haven't connected Instagram, so there's no kit to remove. This can't be undone.";
+
 /** disclosure_version = 2 — email sign-in, Instagram as a connection. */
 export const DISCLOSURE_V2 =
   "We use your email to sign you in and to send you account and kit alerts. We only use your public posts and Instagram Insights to build your media kit and keep its history. We don’t read DMs, who you follow, or unfollowers. Deleting your account erases your kit and the copies we\u00a0stored.";
+
+/** OAuth errors name "Continue with Instagram"; the Connect dialog's button says Connect. */
+const CONTINUE_RETRY = "Try Continue with Instagram again.";
+export const CONNECT_DIALOG_RETRY = "Press Connect to try again.";
+
+/** `landingErrorCopy` for the Connect Instagram dialog: the retry line names its Connect button. */
+export function connectDialogErrorCopy(error: string | undefined): string | null {
+  const copy = landingErrorCopy(error);
+  return copy?.endsWith(CONTINUE_RETRY) ? `${copy.slice(0, -CONTINUE_RETRY.length)}${CONNECT_DIALOG_RETRY}` : copy;
+}
 
 export function landingErrorCopy(error: string | undefined): string | null {
   switch (error) {

@@ -6,7 +6,7 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@whatmatters/wmds"],
   serverExternalPackages: ["postgres"],
   agentRules: false,
-  // Dev only: let the LAN preview (http://Bos-Mac-mini.local:<port>) load the dev client and HMR.
+  // Dev only: let LAN previews (http://Bos-Mac-mini.local:<port>) load next dev's scripts so pages hydrate.
   allowedDevOrigins: ["Bos-Mac-mini.local"],
 };
 

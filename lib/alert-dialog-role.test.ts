@@ -260,7 +260,8 @@ describe("fail-closed: Delete account AlertDialog initial focus lands on Cancel"
     const control = readFileSync(join(process.cwd(), "components/delete-account-control.tsx"), "utf8");
     assert.match(control, /confirmDisabled=\{!matches\}/);
     assert.match(control, /if \(!next\) setTyped\(""\)/);
-    assert.match(control, /<strong>@\{handle\}<\/strong>/);
+    assert.match(control, /<strong className="break-all">\{confirmWord\}<\/strong>/);
+    assert.match(readFileSync(join(process.cwd(), "components/account-settings.tsx"), "utf8"), /confirmWord=\{`@\$\{identity\.handle\}`\}/);
     assert.match(control, /<Input/);
   });
 
