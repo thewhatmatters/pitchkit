@@ -42,7 +42,7 @@ describe("landing sample rates come from the real model", () => {
   });
 
   it("the page and copy carry no hard-coded rate figures", () => {
-    const landing = read("components/landing-page.tsx");
+    const landing = read("components/landing-page.tsx") + read("components/landing/hero-visual-a.tsx");
     const copy = read("lib/copy.ts");
     const landingCopy = copy.slice(copy.indexOf("export const LANDING_TITLE"));
     for (const src of [landing, landingCopy]) {

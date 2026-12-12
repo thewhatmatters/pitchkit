@@ -43,6 +43,9 @@ describe("/ shows the landing to signed-out visitors", () => {
     assert.match(landing, /<SkipLink target="main">/);
     assert.match(landing, /<main id="main"/);
     assert.doesNotMatch(landing, /noor\.jpg/);
+    // Hero visual A is a swappable slot: the hero takes it as `visual`, and it owns no hero copy.
+    assert.match(landing, /<Hero visual=\{<HeroVisualA \/>\} \/>/);
+    assert.doesNotMatch(read("components/landing/hero-visual-a.tsx"), /LANDING_HERO|<h1|<Button/);
     const copy = read("lib/copy.ts");
     assert.doesNotMatch(copy, /See which pitches are waiting on you/);
     assert.doesNotMatch(copy, /engagement and saves/);
