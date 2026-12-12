@@ -857,15 +857,19 @@ async function moveKvKit(
  *   (disconnected → `/k/<old>` 404s), never polled (no token), handle stays reserved.
  * - Restore: a parked kit of this account (`restoreUserId`) moves back onto the
  *   account row, so reconnecting that Instagram resumes its history.
+ * - Claim: a no-login (pre-M1 / leftover seed-id) kit holding the incoming
+ *   Instagram (`claimUserId`) moves onto the account row and its row goes, so
+ *   the unique `ig_user_id` is free for the new snapshot.
  * SQL rows move in one transaction (`SqlStore.switchInstagram`); KV keys
  * (`graph:` snapshot + pointers, `graph:payload:`, `hidden:`) move too, so a
  * KV-only kit switches the same way. False = refused (still connected) or failed.
  */
 export async function switchInstagram(
-  input: { accountId: string; restoreUserId: string | null },
+  input: { accountId: string; restoreUserId: string | null; claimUserId?: string | null },
   access: HiddenKitAccess = "route",
 ): Promise<boolean> {
   const { accountId, restoreUserId } = input;
+  const claimUserId = input.claimUserId ?? null;
   const parkedId = crypto.randomUUID();
   const ns = await readHiddenKitBinding(access);
   const current = await readGraphSnapshot(accountId, access);
@@ -876,13 +880,21 @@ export async function switchInstagram(
   if (restoreUserId && restoring?.user.parked_by !== accountId) {
     return false;
   }
+  const claiming = claimUserId ? await readGraphSnapshot(claimUserId, access) : null;
+  if (claimUserId && (!claiming || claiming.user.parked_by || claimUserId === accountId)) {
+    return false;
+  }
 
   try {
     const sql = await resolveSqlStore(access);
     if (sql) {
       const sqlRestore = restoreUserId && (await sql.findUserById(restoreUserId)) ? restoreUserId : null;
+      const sqlClaim = claimUserId && (await sql.findUserById(claimUserId)) ? claimUserId : null;
       const sqlHasKit = (await sql.findUserById(accountId)) != null;
-      if ((sqlHasKit || sqlRestore) && !(await sql.switchInstagram({ accountId, parkedId, restoreUserId: sqlRestore }))) {
+      if (
+        (sqlHasKit || sqlRestore || sqlClaim) &&
+        !(await sql.switchInstagram({ accountId, parkedId, restoreUserId: sqlRestore, claimUserId: sqlClaim }))
+      ) {
         return false;
       }
     }
@@ -903,6 +915,9 @@ export async function switchInstagram(
     if (restoreUserId && restoring) {
       await moveKvKit(ns, restoreUserId, accountId, restoring.user, null);
       parked.delete(restoreUserId);
+    }
+    if (claimUserId && claiming) {
+      await moveKvKit(ns, claimUserId, accountId, claiming.user, null);
     }
     await ns.put(parkedKey(accountId), JSON.stringify([...parked]));
     return true;

@@ -32,6 +32,7 @@ import {
   consumeOAuthState,
   LEGACY_STATE_PREFIX,
   legacySessionOwns,
+  logConnectRefusal,
   resolveConnectTarget,
 } from "./oauth-account";
 import { pollInsights, snapshotFromMe } from "./poll";
@@ -229,10 +230,12 @@ export async function finishLiveOAuth(input: {
   let targetUserId = existing?.user.id;
   if (!account && existing?.user.parked_by) {
     // A kit parked under an email account only comes back through that account.
+    logConnectRefusal("parked_needs_email_account", legacyUserId, igUserId);
     return redirectWithCookies(request, oauthLandingPath("oauth_account"), failCookies);
   }
   if (legacyUserId && existing?.user.id !== legacyUserId) {
     // Reconnect only re-authorizes the same Instagram on the same kit.
+    logConnectRefusal("legacy_session_mismatch", legacyUserId, igUserId);
     return redirectWithCookies(request, oauthLandingPath("oauth_account"), failCookies);
   }
   if (account && accountStore) {
@@ -245,14 +248,17 @@ export async function finishLiveOAuth(input: {
       incomingIgUserId: igUserId,
     });
     if (!target.ok) {
+      logConnectRefusal(target.reason, account.id, igUserId);
       return redirectWithCookies(request, oauthLandingPath(target.error), failCookies);
     }
     if (target.switch) {
       // Switch Instagram: park the disconnected kit, bring back a parked one.
-      if (!(await switchInstagram({ accountId: account.id, restoreUserId: target.switch.restoreUserId }, "route"))) {
+      const { restoreUserId, claimUserId = null } = target.switch;
+      if (!(await switchInstagram({ accountId: account.id, restoreUserId, claimUserId }, "route"))) {
+        logConnectRefusal("switch_failed", account.id, igUserId);
         return redirectWithCookies(request, oauthLandingPath("persist"), failCookies);
       }
-      existing = target.switch.restoreUserId ? await readGraphSnapshotByIgUserId(igUserId, "route") : null;
+      existing = restoreUserId || claimUserId ? await readGraphSnapshotByIgUserId(igUserId, "route") : null;
     }
     targetUserId = target.userId;
   }
