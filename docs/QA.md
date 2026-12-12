@@ -2,30 +2,43 @@
 
 **Docs:** [README](../README.md) · [AGENTS](../AGENTS.md) · [DATA](../DATA.md) · [V1 plan](./V1-PLAN-2026-12.md)
 
-Every user flow, with steps and the expected result. QA Engineer runs the affected sections on every Pitchkit PR before Randy sees it, and the whole list before a release. Product rules live in [AGENTS.md](../AGENTS.md) and [DATA.md](../DATA.md); where this file disagrees with them, they win and this file gets fixed.
+Every user flow, with steps and the expected result. QA Engineer runs the affected sections on every Pitchkit PR before Randy sees it, and the whole list before a release. Product rules live in [AGENTS.md](../AGENTS.md) and [DATA.md](../DATA.md); where this file disagrees with them, they win and this file gets fixed. Copy is quoted from `lib/copy.ts` with its typographic apostrophes (’).
 
 ## How to run it
 
-- **Two widths, every check.** 1440×900 desktop and 390×844 phone (touch, `isMobile`). A check passes only when it passes at both. Rows marked *(desktop)* or *(phone)* run at that width only.
-- **Two engines for layout and scrolling.** Chromium for the run; WebKit (Safari) again for anything in [X. Every page](#x-every-page) and any scroll container, since headless Chromium hides scrollbars.
+- **Two widths, every check.** 1440×900 desktop and 390×844 phone (touch, `isMobile`). A check passes only when it passes at both. Rows marked *(desktop)* or *(phone)* run at that width only. Phones show bottom sheets where desktop shows dialogs.
+- **Two engines for layout and scrolling.** Chromium for the run; WebKit (Safari) again for [X. Every page](#x-every-page) and any scroll container, since headless Chromium hides scrollbars.
 - **Look, don't assume.** For each page: what is on screen, the console (no errors), and failed network requests (none except expected 4xx).
-- **Evidence.** One screenshot per row that fails, named `<id>-<width>.png` (e.g. `SI-4-390.png`), plus the URL and console output.
+- **Evidence.** One screenshot per failing row, named `<id>-<width>.png` (e.g. `SI-4-390.png`), plus the URL and console output.
 - **Report.** One line per failing row: `<id> <width> — what happened` (expected is in this file).
 
-### Who can run what
+### Where each row runs
 
 | Mark | Meaning |
 |---|---|
-| (none) | QA runs it on live https://pitchkit.app with no account, or on a PR preview / `next dev`. |
-| **QA-acct** | Needs a signed-in **QA test email account** (never Randy's). A sign-in that sends an email needs Chief of Staff's OK first. |
-| **Randy-only** | Needs a real Instagram Professional login. Randy runs it, or QA runs it on a `next dev` preview flag where one exists (named in the row). |
-| **Dev** | Dev preview flag, `next dev` only (production ignores `?preview=`). |
+| (none) | Live https://pitchkit.app signed out, a Workers preview, or Dev. |
+| **Dev** | Local `next dev` with the preview flags (setup below). No email is sent and no live data changes. |
+| **Demo** | Dev, signed in as the seed `demo` session (setup below). Covers display of Insights, History, Your Pitchkit, Pitches, Account settings and the Disconnect/Delete dialogs. |
+| **Inbox** | Needs a real email inbox QA can read. Not available today (Randy declined a test user on live, 2026-12-12). |
+| **Randy-only** | Needs a real Instagram Professional login (and on live, email sign-in with Supabase + Hyperdrive). Randy runs it. |
+| **Unit** | Production-data shaped; covered by the named unit test, not by hand. |
+
+### Dev setup
+
+1. `npm ci`, then `PITCHKIT_DEV_CONNECT_PREVIEW=1 PITCHKIT_DEV_MEMORY_PITCHES=1 npm run dev`, and open `http://localhost:3000` (other hosts must be added to `allowedDevOrigins` in `next.config.ts`, or pages don't hydrate).
+2. `PITCHKIT_DEV_CONNECT_PREVIEW=1` turns on every `?preview=`; without it `/signin` on `next dev` is the Instagram-only page (no email form):
+   - `/signin?preview=signin[&step=code&state=sending|verifying|wrong|expired|resend|limit][&error=…]`. The preview field starts filled with `noor@example.com`. An email containing `limit` is refused after its first send (until dev restarts); one containing `fail` never sends. Code `000000` is wrong, `111111` expired, any other code goes to `/signin?preview=connect`.
+   - `/signin?preview=connect[&returning=1][&disconnected=1][&error=…&handle=…]`
+   - `/settings?preview=settings[&error=oauth_account_connected&handle=…]`
+   - `/delete?preview=email`
+3. **Demo session:** on `/signin` (no `?preview`) press **Continue with Instagram**; with no Instagram secrets it signs you in as `demo`. Then `/insights?view=pitchkit&contact=offer|offer-long`, `?view=pitchkit&sample=kit`, `?view=history&history=sample`, `?token=expiring|dead`, `?grid=pulling|retrieving`, `?menu=open`, `?view=pitches` (needs the pitches flag).
+4. `/k/demo?sample=kit|pitch&theme=paper|studio|report` needs no session (no live Instagram secrets).
 
 ### Rules
 
-- Never sign in with Randy's email or Instagram. Never change live data (no hide/restore, profile, pitches, disconnect or delete on a real kit). Destructive rows run on a test account or a preview build.
-- Don't open live pitch links (`/k/<handle>/<slug>`) of real creators: views are counted. Use `?preview=1` as the owner, or the seed demo.
-- Dev previews: `PITCHKIT_DEV_CONNECT_PREVIEW=1 next dev` for `/signin?preview=connect…`; `/signin?preview=signin&step=code&state=sending|verifying|wrong|expired|resend|limit`; `/settings?preview=settings&error=oauth_account_connected&handle=…`; `/insights?view=pitchkit&contact=offer|offer-long`; `/k/demo?sample=kit|pitch&theme=paper|studio|report`. In the code-step preview, `000000` is a wrong code and `111111` an expired one.
+- Never sign in with Randy's email or Instagram. Never change live data (no hide/restore, profile, pitches, disconnect or delete on a real kit).
+- On live, block every non-GET request in the test browser. The only exception: invalid emails the server refuses (`foo@bar`), which send nothing. A valid email POST to `/auth/email` sends a real email.
+- Don't open real creators' pitch links (`/k/<handle>/<slug>`): views are counted. Use `/k/demo?sample=pitch`, or `?preview=1` as the owner.
 
 ---
 
@@ -36,189 +49,204 @@ Run on every page a change touches, at both widths.
 | ID | Steps | Expected |
 |---|---|---|
 | X-1 | Load the page. Read `document.documentElement.scrollWidth` and `clientWidth`. | Equal. No sideways scroll or scrollbar at 1440 or 390. |
-| X-2 | For every scroll container (dialogs, sheets, carousels, lists) where the content fits. | `scrollHeight == clientHeight` and `scrollWidth == clientWidth`; no phantom scrollbar in WebKit. |
-| X-3 | Open devtools console, reload. | No errors, no hydration warnings, no failed requests other than expected 401/404. |
-| X-4 | Measure each row (headers, toolbars, tab strips, list rows, form rows) with `getBoundingClientRect` (helper: QA's `align.js`). | Controls and their icon/text share one centre line; columns share a left edge. Any offset over 1px is a bug (report the numbers). |
+| X-2 | Every scroll container (dialogs, sheets, lists) where the content fits. | `scrollHeight == clientHeight` and `scrollWidth == clientWidth`; no phantom scrollbar in WebKit. (A carousel's own track is meant to scroll sideways.) |
+| X-3 | Devtools console, reload. | No errors, no hydration warnings, no failed requests other than expected 401/404. |
+| X-4 | Measure each row (headers, toolbars, tab strips, list rows, form rows) with `getBoundingClientRect` (QA's `align.js`). | Controls and their icon/text share one centre line; columns share a left edge. Any offset over 1px is a bug (report the numbers). |
 | X-5 | Tab through the page from the address bar. | Every control reachable, in visual order, with a visible focus ring. No focus on hidden or off-screen items. |
-| X-6 | Zoom to 200% (desktop). | Nothing cut off or overlapping; X-1 still holds. |
-| X-7 | Emulate `prefers-reduced-motion: reduce`. | No auto-moving content (carousel autoplay, brand marquee wraps instead). |
-| X-8 | Check headings and landmarks (axe or the a11y tree). | One `h1`; `main` landmark; every input labelled; images have alt (decorative ones empty alt). |
-| X-9 | Text contrast on each theme (paper, studio, report, light, dark). | Body text ≥ 4.5:1, large text and UI ≥ 3:1. |
-| X-10 | Footer links: Privacy, Support. | Privacy opens `/privacy`; Support shows the support address. |
+| X-6 | Zoom to 200% *(desktop)*. | Nothing cut off or overlapping; X-1 still holds. |
+| X-7 | Emulate `prefers-reduced-motion: reduce`. | No auto-moving content (the brand marquee wraps instead). |
+| X-8 | Headings and landmarks (axe or the a11y tree). | One `h1`; a `main` landmark; every input labelled; images have alt (decorative ones empty alt). |
+| X-9 | Text contrast on each kit theme (paper, studio, report; legacy light/soft read as paper, dark as studio). | Body text ≥ 4.5:1, large text and UI ≥ 3:1. |
+| X-10 | Footer links. | **Privacy** opens `/privacy`; **Support** is a `mailto:` link. |
 
 ## SI. Sign in: email step (`/signin`)
 
+Live for the signed-out rows; **Dev** `/signin?preview=signin` for anything that sends.
+
 | ID | Steps | Expected |
 |---|---|---|
-| SI-1 | Open `/` signed out. | Redirects to `/signin` keeping the query. Desktop: form column + sample kit on the right. Phone: form only, no sample kit, no "See a sample kit" link. |
+| SI-1 | Open `/?x=1` signed out. | Redirects to `/signin?x=1`. Desktop: form column + sample kit ("Sample kit. Yours fills in once Instagram is connected."). Phone: form only, no sample kit. |
 | SI-2 | Open `/insights`, `/settings` signed out. | Both land on `/signin`. |
-| SI-3 | Look at the form. | Pitchkit mark, serif headline "A media kit that keeps itself up to date.", email field (placeholder `you@example.com`, labelled), "Email me a code", note "We'll send a 6-digit code and a sign-in link. No password." |
-| SI-4 | Submit empty. | Browser's own required-field message on the field; focus on the field; no request sent. |
-| SI-5 | Type `foo`, `foo@`, `foo@bar`, `a b@c.com`, then submit each with the button. | `foo`, `foo@`: the browser's own email message, no request. `foo@bar`, `a b@c.com`: the server refuses (no email sent) and "Enter a valid email address." shows in the card, tied to the field (`aria-describedby`). Never the code step. |
-| SI-6 | Type a bad email and press **Enter**. | Same as SI-5: Enter submits what the field shows. |
-| SI-7 | Leading/trailing spaces and capitals: ` QA@Example.com `. **QA-acct** | Accepted; code step shows `qa@example.com` (trimmed, lower case). |
-| SI-8 | Type a valid email, press **Enter**. **QA-acct** | Same as pressing the button: button shows "Sending your code…", then the code step (SC-1). |
-| SI-9 | Let the browser **autofill** the email (or set the value without an `input` event), then press Enter, then the button. **QA-acct** | The autofilled value is sent; no "Enter a valid email" for a visibly filled field. |
-| SI-10 | Double-click "Email me a code". **QA-acct** | One request, one email. |
-| SI-11 | Send codes until the limit (Dev: `?preview=signin&step=code&state=limit`, or an email containing `limit` in preview). | "Too many codes sent…" with the reset time; button usable again after it. |
-| SI-12 | With JavaScript off, submit a valid email. **QA-acct** | The no-JS form still works (303 to `?step=code`). |
-| SI-13 | `/signin?error=<code>` for each of `oauth_state`, `oauth_exchange`, `oauth_me`, `personal`, `oauth_poll`, `persist`, `oauth_account`. | Each shows its own plain message; `personal` shows the Professional (Business or Creator) copy. No stack trace or raw code on screen. |
-| SI-14 | `/signin?deleted=1`. | "Your account was deleted." toast once; reload does not show it again. |
+| SI-3 | Look at the form. | Pitchkit mark; serif headline "A media kit that keeps itself up to date."; supporting line (a shorter one on phones, `SIGN_IN_SUPPORTING_PHONE`); **Email** field (placeholder `you@example.com`); **Email me a code**; "We’ll send a 6-digit code and a sign-in link. No password." |
+| SI-4 | Submit empty. | The browser's own required-field message; focus on the field; no request. |
+| SI-5 | Submit `foo`, `foo@`, `a b@c.com`, then `foo@bar`. | First three: the browser's own email message, no request. `foo@bar`: the server refuses it (nothing sent) and "Enter a valid email address." shows above the field, tied to it with `aria-describedby`. Never the code step. |
+| SI-6 | Type `foo@bar` and press **Enter**. | Same as SI-5: Enter submits what the field shows. |
+| SI-7 | ` QA@Example.com ` (spaces, capitals), send. **Dev** | Code step names `qa@example.com`. |
+| SI-8 | Valid email, press **Enter**. **Dev** | Same as the button: "Sending your code…", then the code step. |
+| SI-9 | Autofill the email (or set the value with no `input` event), press Enter. **Dev**; on live check the blocked POST body. | The value on screen is sent. |
+| SI-10 | Double-click **Email me a code**. **Dev** | One request. |
+| SI-11 | Email-step limit: send `limit@x.com` twice. **Dev** | "Too many codes sent. Wait a minute, then try again." (no time shown). |
+| SI-12 | Send failure: an email containing `fail`. **Dev** | "We could not send your code. Try again." |
+| SI-13 | `/signin?error=<code>` for `oauth_state`, `oauth_exchange`, `oauth_me`, `personal`, `oauth_poll`, `persist`, `oauth_account`, `oauth_account_taken`, and junk. | Each known code shows its own plain message (`personal`: the Professional, Business or Creator, copy); the raw code never shows; junk shows nothing. |
+| SI-14 | `/signin?deleted=1`. | "Your account was deleted." toast once; reload doesn't show it again. |
+| SI-15 | **Pending email, typed over.** After a code was requested (`pitchkit_email` cookie set; on live set it yourself in the test browser), open `/signin`: the field is prefilled with that address. Replace it (select all + type, fill, and type before hydration), press Enter. Also from `/signin?step=code` → **Use a different email**. **Dev** / live with POSTs blocked | The POST body carries the typed address, never the cookie's; the code step names the typed address. |
+| SI-16 | Signed in with a kit, open `/` and `/signin`. **Demo** | Both go to `/insights`. `/signin?error=oauth_account_connected` goes to `/settings?error=…`. |
+| SI-17 | Instagram-only sign-in page (`next dev` without the preview flag, or any build without email sign-in). | Disclosure + Professional note + **Continue with Instagram** + "Opens the demo Insights session." |
 
 ## SC. Sign in: code step
 
-Live rows need **QA-acct**; every state also runs on **Dev** `/signin?preview=signin&step=code&state=…`.
+**Dev** `/signin?preview=signin`, then send any email (or `&step=code&state=…`). SC-13 and SC-14 need **Inbox**.
 
 | ID | Steps | Expected |
 |---|---|---|
-| SC-1 | Arrive on the code step. | Same page (no reload), URL `?step=code`. Title "Check your email", "We sent a 6-digit code to **<email>**", 6 cells drawn 3 · 3, focus in the first cell. |
-| SC-2 | Type 6 digits one at a time. | Each lands in the next cell; auto-submits at the 6th ("Signing in…"). |
-| SC-3 | Paste `123456`, and ` 123 456 ` with spaces. | Fills all 6 cells and submits; spaces ignored. |
-| SC-4 | Paste or type letters. | Ignored; cells stay digits only. |
-| SC-5 | Backspace across cells, arrow keys. | Deletes back one cell; arrows move between cells. |
-| SC-6 | Wrong code (Dev `000000`). | Error state on the cells and "That code didn't match. Check the 6 digits and try again."; focus stays in the input; can retype. |
-| SC-7 | Expired code (Dev `111111`). | "This code has expired. We can send you a new one." with **Send a new code**. |
-| SC-8 | Resend button right after arriving. | Disabled with a 60 s countdown; at 0 it enables and announces "You can resend the code now." |
-| SC-9 | Press **Resend code** at 0. | "Sending…", new code sent, countdown restarts at 60. |
-| SC-10 | Press **Use a different email**. | Back to the email step with the old email in the field (editable); URL drops `?step=code`. |
-| SC-11 | Phone: open the code step. | Numeric keyboard (`inputmode=numeric`), `autocomplete=one-time-code` so iOS offers the code from Mail/Messages. |
-| SC-12 | Reload on `?step=code`. | Still a usable state (code step with the email, or back to the email step), never a blank or broken page. |
-| SC-13 | Correct code. **QA-acct** | Lands on the Connect Instagram dialog (CI) for a new account, `/insights` for one with a kit. |
-| SC-14 | Open the emailed sign-in link instead. **QA-acct** | `/auth/email/confirm` → "Finish signing in to Pitchkit." → same landing as SC-13. Opening it in another browser works or shows the device message, not an error page. |
-| SC-15 | Screen reader (VoiceOver) on the code input. | Read as "Sign-in code, 6 digits", one field (not six); errors announced. |
+| SC-1 | Arrive on the code step. | Same page (no reload), URL `?step=code`. "Check your email", "We sent a 6-digit code to **<email>**", **Use a different email**, one code input drawn as 3 · 3 cells with focus in it, **Sign in**, hint "You can also open the sign-in link in that email…", "Resend code in 0:59". |
+| SC-2 | Type 6 digits. | Each fills the next cell; auto-submits at the 6th ("Signing in…"). |
+| SC-3 | Paste `123456`, `123 456`, `123-456`. | Fills the cells and submits. |
+| SC-4 | Type letters among digits (`12ab3`). | Letters ignored (`123`). |
+| SC-5 | Backspace and arrow keys. | Backspace deletes one digit back; arrows move the caret. |
+| SC-6 | Wrong code `000000`. | Cells in the error look and "That code didn’t match. Check the 6 digits and try again."; focus stays in the input. |
+| SC-7 | Expired code `111111` (or `state=expired`). | "This code has expired. We can send you a new one." with **Send a new code**. |
+| SC-8 | Wait on the code step. | "Resend code in 0:59" counts down (no button yet); at 0 a **Resend code** button appears and "You can resend the code now." is announced. |
+| SC-9 | Press **Resend code**. | "Sending…", then "New code sent to {email}." replaces the hint for about 6 s; countdown restarts at 60; cells clear. |
+| SC-10 | **Use a different email**. | Back to the email step with the old email in the field; URL drops `?step=code`. |
+| SC-11 | Phone. | `inputmode=numeric`, `autocomplete=one-time-code`. |
+| SC-12 | Reload on `?step=code`. | Code step again, naming the pending email. |
+| SC-13 | Correct code. **Inbox** | New account: the Connect Instagram dialog (CI). Account with a kit: `/insights`. |
+| SC-14 | Open the emailed link instead; also in another browser. **Inbox** | `/auth/email/confirm` → "Finish signing in to Pitchkit." → same landing as SC-13; another browser shows the device message, not an error page. |
+| SC-15 | VoiceOver on the code input. | One field, read "Sign-in code, 6 digits"; errors announced. |
+| SC-16 | `state=sending` and `state=verifying`. | Buttons read "Sending your code…" / "Signing in…". |
+| SC-17 | Resend refused, `state=limit`. | Notice "You’ve asked for 5 codes in the last hour. Use the newest code or sign-in link we sent, or ask for another after {time}." and the button reads "Resend available at {time}". |
+| SC-18 | Without JavaScript: `?step=code&error=email_code`. | Error on the code card; no Resend button. |
 
 ## CI. Connect Instagram dialog
 
-Shown to an email account without a kit. **QA-acct** live; **Dev** `PITCHKIT_DEV_CONNECT_PREVIEW=1`, `/signin?preview=connect`.
+**Dev** `/signin?preview=connect`. Live needs **Inbox**.
 
 | ID | Steps | Expected |
 |---|---|---|
-| CI-1 | Open it. | Dialog "Build your live media kit", benefit carousel "What you get", Platforms list with Instagram + **Connect**, the disclosure ("We only use your public posts and Instagram Insights…") before the button. |
-| CI-2 | Carousel **Next slide** through every slide, then **Previous slide** back to the first. | Each press moves one slide both ways; Back is never stuck; first slide disables Previous, last disables Next (or wraps, consistently). |
-| CI-3 | Repeat CI-2 after resizing the window (1440→900→1440) and on phone after rotating. | Still moves one slide each way (the scaling dialog must not leave stale snap points). |
-| CI-4 | Swipe the carousel on phone; arrow keys with it focused on desktop. | Moves one slide; page does not scroll sideways. |
-| CI-5 | X-1 and X-2 inside the dialog. | No sideways scroll on the page or inside the dialog; no horizontal scrollbar under the carousel. |
-| CI-6 | Tab through the dialog; press Esc. | Focus stays inside; Esc closes (or the dialog is not dismissible, consistently, with a visible way out). |
-| CI-7 | Press **Connect**. | "Opening Instagram…", then Instagram's authorize page with only `instagram_business_basic` + `instagram_business_manage_insights`. |
-| CI-8 | Cancel on Instagram's page. **Randy-only** | Back on the dialog with a message in the Instagram row and "Press Connect to try again."; no session for a kit. |
-| CI-9 | Generic error (`&error=oauth_exchange`). **Dev** | Error text inside the Instagram row (13px, full width of the box on desktop); carousel still shown. |
-| CI-10 | Returning variant after Disconnect (`&returning=1`, `?disconnected=1`). **Dev** | "Connect Instagram to bring your kit back"; "Instagram disconnected" success Notice once. |
+| CI-1 | Open it. | Dialog (phone: bottom sheet) "Build your live media kit", subtitle "Connect Instagram once and Pitchkit keeps your numbers, audience and best posts up to date."; carousel "What you get"; Platforms: Instagram row with the Professional note and **Connect** (name "Connect Instagram"), focused on open; then the disclosure "We use your email to sign you in and to send you account and kit alerts. We only use your public posts…"; then "Signed in as {email}" + **Sign out**. Outside the panel a pill with Privacy · Support · Delete your data. |
+| CI-2 | **Next slide** to the end, then **Previous slide** back. | Three slides ("Your numbers, live", "Rates beside your numbers", "One link per pitch"), counter "1 of 3" to "3 of 3", one slide per press both ways. Previous disabled on slide 1, Next on slide 3 (no wrap). No autoplay. |
+| CI-3 | Resize mid-carousel (1440→900→1440) *(desktop)*; rotate *(phone)*. Then Previous back to the start. | Still one slide per press; Back never stuck. |
+| CI-4 | Swipe *(phone)*; arrow keys with the carousel focused *(desktop)*. | Moves one slide; the page doesn't scroll sideways. |
+| CI-5 | X-1 and X-2 with the dialog open. | No sideways scroll on the page or in the dialog outside the carousel track. |
+| CI-6 | Tab through; press Esc; click the scrim. | Focus stays inside. Esc and the scrim do nothing; no close button. Ways out: Connect, Sign out, the pill links. |
+| CI-7 | Press **Connect** on a build with Instagram secrets. **Randy-only** | "Opening Instagram…", then Instagram's authorize page asking only `instagram_business_basic` + `instagram_business_manage_insights`. On `next dev` (no secrets) Connect signs in as `demo` and goes to `/insights`. |
+| CI-8 | Cancel on Instagram's page. **Randy-only** | Today: back on the dialog unchanged, no message, still signed in by email. **Gap raised with Randy 2026-12-12:** should a cancel say something? |
+| CI-9 | `&error=oauth_exchange`. | Error text inside the Instagram row (13px, full box width on desktop); carousel kept; focus on Connect. |
+| CI-10 | `&returning=1&disconnected=1`. | Title "Connect Instagram to bring your kit back", subtitle names @handle. "Instagram disconnected" Notice replaces the carousel and takes focus; `disconnected` drops from the URL, so a reload shows the carousel. |
+| CI-11 | **Sign out** in the dialog. | `/signin`. |
+| CI-12 | Without JavaScript. | The `<noscript>` card: Connect, Sign out, links. |
 
 ## IG. Connect, disconnect, reconnect, switch
 
-All **Randy-only** (real Instagram Professional), unless marked Dev. Use a test Instagram, never Randy's main kit, for disconnect.
+Use a test Instagram, never Randy's main kit, for disconnect and switch.
 
 | ID | Steps | Expected |
 |---|---|---|
-| IG-1 | Connect a Professional Instagram for the first time. | Skeleton loading, then `/insights` with real numbers. `/k/<handle>` is public right away. |
-| IG-2 | Connect a **Personal** Instagram. | `/signin?error=personal` with the Professional copy; no kit. |
-| IG-3 | Account settings → **Disconnect Instagram…**. | AlertDialog "Disconnect Instagram?", focus on **Keep connected**; it names removing Pitchkit in Instagram's settings and links Delete account instead. |
-| IG-4 | Press Keep connected. | Dialog closes, focus back on the trigger, nothing changes. |
-| IG-5 | Press **Disconnect Instagram**. | "Disconnecting…", then the Connect screen returning variant with the "Instagram disconnected" Notice once; `/k/<handle>` 404s; still signed in. |
-| IG-6 | Reconnect the **same** Instagram. | Same handle and URL, history, intro, rates, pitches and hidden posts back; `/k/<handle>` live again. |
-| IG-7 | Reconnect after renaming on Instagram. | Offer **Update kit URL to @{new}** (default keep, warns old links stop working); keep = old URL works; update = new URL, old 404s, `-2` on collision. |
-| IG-8 | Disconnect, then connect a **different** Instagram. | New kit from zero at its own handle (`-2` on collision); old `/k/<old>` 404s; no contact email (offer banner appears again). |
-| IG-9 | Disconnect the new one, reconnect the first. | First kit comes back with its history, profile, rates, pitches; second is parked (404). |
-| IG-10 | While connected, connect a different Instagram (also Dev `/settings?preview=settings&error=oauth_account_connected&handle=x`). | Lands on `/settings`; Notice at the top of Account settings, focused, `role=alert`, names @x and "Disconnect it below first". Never shown in the first-connect dialog. |
-| IG-11 | Connect an Instagram that belongs to another Pitchkit account (also Dev `/signin?preview=connect&returning=1&error=oauth_account_taken&handle=x`). | Carousel swapped for the refusal Notice (focused, `role=alert`, names @x, says nothing about the other account); button reads **Connect a different Instagram**. |
-| IG-12 | Leftover cache/session from an earlier account (old `pitchkit_session`, KV `demo` leftovers) then connect. | Connect succeeds for the right handle; never refused or signed into `demo` because of leftover data. |
-| IG-13 | Refresh on Insights; token expired. | Reconnect banner; public kit keeps the last snapshot. |
+| IG-1 | Connect a Professional Instagram for the first time. **Randy-only** | Skeleton loading, then `/insights` with real numbers; `/k/<handle>` public right away. |
+| IG-2 | Connect a Personal Instagram. **Randy-only** | `/signin?error=personal` with the Professional copy; no kit. |
+| IG-3 | Account settings → **Disconnect Instagram…**. **Demo** | AlertDialog "Disconnect Instagram?", focus on **Keep connected**; tells you to remove Pitchkit in Instagram's settings; "Want to erase everything instead? Use Delete account". |
+| IG-4 | **Keep connected**. **Demo** | Closes, focus back on the trigger, nothing changes. |
+| IG-5 | **Disconnect Instagram**. **Randy-only** | "Disconnecting…", then the Connect screen returning variant with the "Instagram disconnected" Notice once; `/k/<handle>` 404s; still signed in. |
+| IG-5b | **Disconnect Instagram** on the demo session. **Demo** | Refused: "Couldn’t disconnect. Nothing changed. Try again." inside the confirm, focused. |
+| IG-5c | **Delete account** link in the Disconnect confirm. **Demo** | Closes it and opens the Delete confirm in Account settings. |
+| IG-6 | Reconnect the same Instagram. **Randy-only** | Same handle and URL; history, intro, rates, pitches and hidden posts back; kit live again. |
+| IG-7 | Reconnect after renaming on Instagram. | **Not built (WHA-313):** no UI offers "Update kit URL to @{new}"; only `update_handle=1` on the OAuth callback. Expected today: the URL stays the old handle. |
+| IG-8 | Disconnect, connect a different Instagram. **Randy-only** | New kit from zero at its own handle (`-2` on collision); old `/k/<old>` 404s; no contact email (the offer banner returns). |
+| IG-9 | Disconnect the new one, reconnect the first. **Randy-only** | First kit back with history, profile, rates, pitches; second parked (404). |
+| IG-10 | Still connected, connect a different Instagram. Dev `/settings?preview=settings&error=oauth_account_connected&handle=x` | `/settings` with a Notice at the top of Account settings, focused, `role=alert`: "@x wasn’t connected", "…Disconnect it below first, then connect @x."; `error`/`handle` drop from the URL; never in the first-connect dialog. |
+| IG-11 | Instagram on another Pitchkit account. Dev `/signin?preview=connect&returning=1&error=oauth_account_taken&handle=x` | Notice replaces the carousel, focused, `role=alert`, "@x is already on another Pitchkit account", nothing about the other account; button **Connect a different Instagram**. |
+| IG-12 | Switch refused by leftover data (a no-login row holding that Instagram). **Unit** `lib/switch-instagram.test.ts` | Connect succeeds onto the account (claim), never refused or signed in as `demo`. |
+| IG-13 | Token banners. **Demo** `?token=expiring|dead` | "Your Instagram connection expires soon" / "Your stats stopped updating" + **Reconnect Instagram**; public kit keeps the last snapshot. |
 
 ## IN. Insights (`/insights`)
 
-**QA-acct** with a kit, or **Randy-only**. Demo: stub build `demo` session.
+**Demo** for display; real data is **Randy-only**.
 
 | ID | Steps | Expected |
 |---|---|---|
-| IN-1 | Open `/insights`. | Header: PitchKit label, segmented control (Insights · PitchKit · History · Pitches), Avatar. URL changes per segment without a full reload; selected pill moves. |
-| IN-2 | Stats. | Four Stats (followers, Engagement rate, reach, saves). Spelled "Engagement rate" (never "ER"); its info tooltip shows the formula. Missing reach → Engagement rate hidden, not a fallback. |
-| IN-3 | Reach chart and Audience. | Chart from real series; thin/zero series → "No data" empty band, not zeros. Audience empty → "No audience data yet". Both empties can show at once. |
-| IN-4 | Recent proof tabs. | Read-only, no kebab. Six posts, saves then reach then likes. |
-| IN-5 | Refresh. | Header + chart loading state, then data; no layout jump. |
-| IN-6 | Avatar menu. | Account settings, Share kit, Disconnect Instagram…, Sign out. Keyboard: Enter opens, arrows move, Esc closes and returns focus. |
-| IN-7 | Sign out. | No confirm; lands on `/signin`; `/k/<handle>` still public; `/insights` now redirects to `/signin`. |
-| IN-8 | Share kit. | Copies `https://pitchkit.app/k/<handle>`; toast with title + description. |
+| IN-1 | Open `/insights`. | Header: Pitchkit label, segmented control (Insights · Pitchkit · History, plus Pitches when pitch links are available), Avatar. Switching segments changes the view, not the URL; `?view=` only deep-links on load. |
+| IN-2 | Stats. | Four Stats: followers, Engagement rate, reach, saves. Spelled "Engagement rate", never "ER"; its info tooltip shows the formula. Missing reach hides Engagement rate. |
+| IN-3 | Reach chart and Audience. | Chart from the series; thin/zero series → "No data" band, never zeros. Empty audience → "No audience data yet". Both can show at once. |
+| IN-4 | Recent proof tabs. | Read-only, no kebab; six posts, saves then reach then likes. |
+| IN-5 | Loading `?grid=pulling` and `?grid=retrieving`; Refresh. | Skeleton for first connect; header + chart loading for refresh; no layout jump. |
+| IN-6 | Avatar menu (`?menu=open`). | Account settings, Share kit, Disconnect Instagram…, Sign out. Enter opens it; Esc closes and returns focus. Arrow keys: check first (hand-built `role=menu`) before filing. |
+| IN-7 | Sign out. | No confirm; `/signin`; `/k/<handle>` still public; `/insights` now goes to `/signin`. |
+| IN-8 | Share kit (avatar menu or owner bar). | Copies `{current origin}/k/<handle>`; toast "Kit link copied" / "The public kit URL is ready to paste." |
 
-## HI. History (Insights → History)
+## HI. History
 
 | ID | Steps | Expected |
 |---|---|---|
-| HI-1 | Open History. **QA-acct** | Follower/reach history from stored days only; partial months marked; no invented trends or deltas. |
-| HI-2 | New account (< 2 months). | Honest empty state, not zeros. |
-| HI-3 | Phone. | Charts fit (X-1), axis labels readable. |
+| HI-1 | `?view=history&history=sample`. **Demo** | Follower/reach history from stored days only; partial months marked; no invented trends or deltas. |
+| HI-2 | Account under 2 months. **Demo** | Honest empty state, not zeros. |
+| HI-3 | Phone. | Charts fit (X-1); axis labels readable. |
 
 ## PK. Your Pitchkit (owner kit editor)
 
-**QA-acct** with a kit; **Dev** `/insights?view=pitchkit&sample=kit` for display.
+**Demo** `?view=pitchkit`.
 
 | ID | Steps | Expected |
 |---|---|---|
-| PK-1 | Open PitchKit. | Kit in its theme, edit mode: Edit buttons (profile, rates, brands, contact), "From Instagram" badges, "Only you see this" cards for missing pieces. Owner bar: theme control, Preview, Share kit (phone: Share icon top, Theme/Preview bottom bar). |
-| PK-2 | No contact email, email account: banner (Dev `&contact=offer` and `offer-long`). | "Brands can't reach you yet" with **Use {sign-in email}** and **Use a different email**. Long emails wrap inside the banner (X-1). |
-| PK-3 | Press **Use {email}**. | "Saving…", then saved toast; banner gone; contact shows that email. Nothing saved before the press. |
-| PK-4 | Press **Use a different email**. | Contact sheet opens with the field focused; invalid email refused; valid saves. |
-| PK-5 | Legacy Instagram-only account. **Randy-only** | Plain **Add your email** banner. |
-| PK-6 | Edit profile / rates / brands. | Sheet (side on desktop, bottom on phone); save → "Saved" toast and the kit updates; Cancel discards; Esc closes and returns focus. Rates: suggested range owner-only; Story locked until 14 days of Stories. Brands max 8, result label max 24. |
-| PK-7 | Hide a post from kit, then Undo / Restore. | AlertDialog confirm, toast with Undo; "N shown" count updates; public kit drops/regains it after reload. |
-| PK-8 | Theme switch paper/studio/report. | Kit repaints; public kit matches after reload. |
+| PK-1 | Open the Pitchkit segment. | Kit in its theme in edit mode: Edit buttons (profile, rates, brands, contact), "From Instagram" badges, "Only you see this" cards for missing pieces. Owner bar: theme control, Preview, Share kit (phone: Share icon on top, Theme/Preview bottom bar). |
+| PK-2 | No contact email, email account: `&contact=offer` and `offer-long`. | "Brands can’t reach you yet" with **Use {sign-in email}** and **Use a different email**. A long email wraps inside the banner (X-1). |
+| PK-3 | **Use {email}**. | "Saving…", then toast "Contact email added" / "Brands can now email {email} from your kit."; banner gone; focus on the contact section's Edit. Nothing saved before the press. |
+| PK-4 | **Use a different email**. | "Contact" sheet opens with focus on **Close sheet**. Invalid address: "Enter an email like name@example.com."; valid: "Saved" toast. |
+| PK-5 | Demo session without `contact=`. | Plain **Add your email** banner (legacy Instagram-only). |
+| PK-6 | Edit profile, rates, brands. | Sheet (side on desktop, bottom on phone). Profile and contact sheets: Cancel/Save, "Saved" toast; Esc closes and returns focus. Rates and brands editors save on their own. Rates: suggested range owner-only; Story locked until 14 days of Stories. Brands max 8, result label max 24. |
+| PK-7 | Hide a post from the kit, then Undo / Restore. | AlertDialog confirm, toast with Undo; "N shown" updates; the public kit drops/regains it after reload. |
+| PK-8 | Theme paper/studio/report. | Kit repaints; public kit matches after reload. |
 | PK-9 | Preview. | Visitor view with "Back to editing"; no edit marks. |
 
 ## PT. Pitches
 
-**QA-acct**; **Dev** `PITCHKIT_DEV_MEMORY_PITCHES=1 next dev`.
+**Demo** with `PITCHKIT_DEV_MEMORY_PITCHES=1`, `?view=pitches`.
 
 | ID | Steps | Expected |
 |---|---|---|
-| PT-1 | New pitch: brand, note, valid-until, optional quote. | Card appears with Preview, Copy link, Edit, Archive. Empty brand refused with a message. |
+| PT-1 | New pitch: brand, note, valid-until, optional quote. | **Create and copy link** stays disabled while the brand is empty (no message: **gap raised with Randy 2026-12-12**). On create: card with Preview, Copy link, Edit, Archive; link copied; toast "Pitch link copied". |
 | PT-2 | Preview (`?preview=1`). | Pitch page with a "not counted" bar; no view counted. |
-| PT-3 | Edit. | Dialog; form scrolls inside on phone; slug unchanged after save. |
-| PT-4 | Archive → confirm → Restore. | Link 404s while archived, works after Restore. |
-| PT-5 | Quote. | Pitch page shows "Quote for {brand}" with the total (creator's number or sum); no quote → kit rates under "Rates". |
+| PT-3 | Edit. | Dialog; the form scrolls inside on phone; slug unchanged after save. |
+| PT-4 | Archive → "Keep pitch" / "Archive" → Restore. | Toast "Pitch archived". Today the archived link shows the plain kit and opens aren't tracked (**gap raised with Randy 2026-12-12:** should it 404?). Restore shows the pitch again. |
+| PT-5 | Quote. | "Quote for {brand}" with the total (creator's number or the sum); no quote → kit rates under "Rates". |
 
 ## AS. Account settings (`/settings`, Avatar → Account settings)
 
+**Demo**; Dev `/settings?preview=settings`.
+
 | ID | Steps | Expected |
 |---|---|---|
-| AS-1 | Open it both ways. **QA-acct** | Dialog "Account settings": Connected Instagram, Reconnect Instagram, Disconnect Instagram…, Share kit link + Copy, Danger zone last. |
-| AS-2 | Copy. | Copies the kit URL; toast. |
-| AS-3 | Phone. | Dialog fits, scrolls inside, X-1/X-2 hold. |
-| AS-4 | Esc / close. | Returns to Insights, focus back on the Avatar. |
+| AS-1 | Open it both ways. | Dialog "Account settings": Connected Instagram card (Connected badge, name, @handle, followers, "Last synced …", **Reconnect**, **Disconnect Instagram…**), then Danger zone last. |
+| AS-2 | `/settings#danger-zone`. | Scrolls to the Danger zone. |
+| AS-3 | Phone. | Sheet fits, scrolls inside; X-1/X-2 hold. |
+| AS-4 | Esc. | From the avatar menu: closes, stays on Insights, focus back on the Avatar. From `/settings`: closes and leaves the bare `/settings` page (header, avatar, footer). |
 
 ## DA. Delete account
 
-Only on a throwaway **QA-acct** or a preview build.
+Confirm only on a throwaway account; on the demo session it acts on the seed.
 
 | ID | Steps | Expected |
 |---|---|---|
-| DA-1 | Danger zone → **Delete account…**. | AlertDialog "Delete your Pitchkit account?", focus on Cancel; copy never says "disconnect"; Delete disabled until the confirm word is typed. |
-| DA-2 | Cancel. | Nothing changes; focus returns. |
-| DA-3 | Confirm. | `/signin?deleted=1` + "Your account was deleted." toast; `/k/<handle>` 404s; parked kits gone; signing in with the same email starts from zero. |
-| DA-4 | `/delete` signed out. | Meta-review page with the instructions; no delete without a session. |
-| DA-5 | `/data-deletion/status?code=bogus`. | Plain "not found" state, no error page. |
+| DA-1 | Danger zone → **Delete account…**. **Demo** | AlertDialog "Delete your Pitchkit account?", focus on Cancel; copy never says "disconnect"; Delete disabled until `@handle` is typed (leading @ optional, any case). |
+| DA-2 | Cancel. **Demo** | Nothing changes; focus returns. |
+| DA-3 | Confirm. **Randy-only** (throwaway) | `/signin?deleted=1` + "Your account was deleted."; `/k/<handle>` 404s; parked kits gone; same email starts from zero. |
+| DA-4 | `/delete` signed out. | Meta-review page with instructions; no delete without a session. |
+| DA-5 | `/delete?preview=email` (email account, no Instagram). **Dev** | Confirm word is the email (or `DELETE` when there isn't one); copy `EMAIL_ACCOUNT_DELETE_CONFIRM`. |
+| DA-6 | `/data-deletion/status?code=bogus`. | Plain not-found state, no error page. |
 
 ## KP. Public kit (`/k/<handle>`)
 
-Live on `/k/demo` (seed) plus `?sample=kit|pitch&theme=paper|studio|report` on preview builds.
+Live `/k/demo` (seed), plus `?sample=kit|pitch&theme=paper|studio|report` on builds without live Instagram secrets.
 
 | ID | Steps | Expected |
 |---|---|---|
-| KP-1 | Open `/k/demo` signed out. | Identity (avatar, name, @handle, followers), Engagement rate / reach / saves when sourced, compact reach (demo: "No data" empty well), top 3 countries, posts (likes/comments only), contact link and past brands when set. No edit chrome. |
+| KP-1 | `/k/demo` signed out. | Identity (avatar, name, @handle, intro), headline, Stats that are sourced, posts (likes/comments only), past brands and contact when set, "How these numbers were checked". No edit chrome. Brand marks are letter avatars or curated logos that match the brand named. |
 | KP-2 | Footer. | "Make your own kit" link to `/signin` for signed-out visitors only. |
-| KP-3 | `/k/does-not-exist`, `/k/DEMO`, `/k/demo%20`, `/k/<disconnected>`. | Missing-kit 404 page (404 status), not someone else's kit. |
-| KP-4 | Post images. | All load (no broken images); carousel shows first frame, video shows poster. |
+| KP-3 | `/k/does-not-exist`, `/k/DEMO`, `/k/demo%20`, `/k/demo/<bad-slug>`. | 404 status; "Not found" / "This kit doesn’t exist or was deleted." / **Back to Pitchkit**. |
+| KP-4 | Post images. | All load; carousel shows its first frame, video its poster. |
 | KP-5 | Past brands overflow. | Marquee only on overflow, pauses on hover/focus, wraps under reduced motion. |
-| KP-6 | Pitch page `/k/<handle>/<slug>` (seed or `?preview=1` only). | Kit plus the brand's note, valid-until, quote/rates. Bad slug → 404. |
-| KP-7 | Link preview. | `<title>` and Open Graph tags name the creator; image present. |
+| KP-6 | `/k/demo?sample=pitch`. | Kit plus the brand's note, valid-until, quote/rates. |
+| KP-7 | Link-preview metadata. | `<title>` and `og:title` "{name} (@handle)", description "Instagram media kit on Pitchkit.", `og:url`. No `og:image` today (**gap, sent to Lead Engineer 2026-12-12**). |
 
 ## A11Y. Keyboard and screen reader basics
 
-Run once per release on sign-in, Connect dialog, Insights, PitchKit, Account settings, public kit.
+Once per release on sign-in, Connect dialog, Insights, Pitchkit, Account settings and the public kit.
 
 | ID | Steps | Expected |
 |---|---|---|
-| A11Y-1 | Keyboard only through each flow end to end. | Completable without a mouse; visible focus everywhere; dialogs trap focus and return it on close. |
-| A11Y-2 | VoiceOver (Safari) on each flow. | Buttons and inputs have names; status messages (sending, errors, toasts, refusal Notices) are announced once. |
-| A11Y-3 | Touch targets on phone. | Every control at least 44×44px. |
+| A11Y-1 | Keyboard only through each flow. | Completable without a mouse; visible focus everywhere; dialogs trap focus and return it on close. |
+| A11Y-2 | VoiceOver (Safari) on each flow. | Buttons and inputs named; status messages (sending, errors, toasts, refusal Notices) announced once. |
+| A11Y-3 | Touch targets *(phone)*. | Every control at least 44×44px. |
 
 ## Regression list
 
@@ -228,6 +256,8 @@ Bugs found by hand before this checklist existed. Each must stay fixed.
 |---|---|---|
 | 2026-12-11 | Carousel Back stuck inside the scaling Connect dialog | CI-2, CI-3 |
 | 2026-12-11 | Sideways scrollbar in the Connect dialog | CI-5, X-1 |
-| 2026-12-11 | Switch to a different Instagram refused by leftover cache data | IG-12 |
+| 2026-12-11 | Switch to a different Instagram refused by leftover data | IG-12 |
 | 2026-12-11 | Enter on the email step didn't send what the field showed | SI-6, SI-8, SI-9 |
-| 2026-12-11 | Contact-email banner (use sign-in email / different email) | PK-2 to PK-4 |
+| 2026-12-12 | Code reported going to the earlier (pending) address after typing a new one | SI-15 |
+
+The contact-email offer (PK-2 to PK-4) shipped as a feature in #101; its rows guard it.
