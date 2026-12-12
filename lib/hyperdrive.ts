@@ -10,9 +10,13 @@
  * `opennextjs-cloudflare deploy` (getPlatformProxy) runs in CI. `next dev`
  * gets that binding too; with no Postgres on 127.0.0.1:5432 every SQL read
  * would ECONNREFUSED. Treat the placeholder as no binding (deployed Workers
- * never see it) so local dev stays on KV + seed. The OpenNext preview (workerd)
- * sees the placeholder proxied through a `*.hyperdrive.local` host; that is
- * no binding too (`isLocalProxyOfPlaceholder`). To use a real local
+ * never see it) so local dev stays on KV + seed. The OpenNext preview
+ * (`wrangler dev`, workerd) never sees the placeholder itself: it proxies it as
+ * `postgres://postgres:postgres@<hex>.hyperdrive.local:5432/postgres`. Deployed
+ * Workers also get a `*.hyperdrive.local` host (with the origin's user and
+ * database), so that host is treated as no binding only when the local-only
+ * `PITCHKIT_LOCAL_PREVIEW=1` is set (`npm run preview` / `.dev.vars`; never a
+ * deployed var). To use a real local
  * Postgres, set `HYPERDRIVE_LOCAL_CONNECTION_STRING`.
  */
 
@@ -22,6 +26,8 @@ import type { HiddenKitAccess } from "./hidden-kit-kv";
 export const HYPERDRIVE_BINDING = "HYPERDRIVE";
 export const HYPERDRIVE_PREVIEW_BINDING = "HYPERDRIVE_PREVIEW";
 export const LOCAL_CONNECTION_ENV = "HYPERDRIVE_LOCAL_CONNECTION_STRING";
+/** Set only by local previews (`npm run preview`, `.dev.vars`). Deployed Workers never have it. */
+export const LOCAL_PREVIEW_ENV = "PITCHKIT_LOCAL_PREVIEW";
 
 /** Must match `localConnectionString` in `wrangler.jsonc`. */
 export const PLACEHOLDER_LOCAL_CONNECTION_STRING =
@@ -66,33 +72,28 @@ function nonEmptyConnectionString(value: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
-/**
- * `wrangler dev` / the OpenNext preview (workerd) never hands the Worker the placeholder itself: it
- * proxies it as `postgres://postgres:postgres@<hex>.hyperdrive.local:5432/postgres?sslmode=disable`.
- * Deployed Workers also get a `*.hyperdrive.local` host, so the host alone is not enough: match the
- * placeholder's own user, password, port and database too (deployed bindings carry generated dummy
- * credentials). With `HYPERDRIVE_LOCAL_CONNECTION_STRING` set, `readHyperdriveBinding` still falls
- * through to that real local Postgres.
- */
-export function isLocalProxyOfPlaceholder(connectionString: string): boolean {
-  let url: URL;
-  let placeholder: URL;
+/** `PITCHKIT_LOCAL_PREVIEW=1` on the Worker env (wrangler `--var` / `.dev.vars`) or process.env. */
+export function isLocalPreview(env?: unknown): boolean {
+  const fromEnv =
+    env && typeof env === "object" ? (env as Record<string, unknown>)[LOCAL_PREVIEW_ENV] : undefined;
+  return fromEnv === "1" || process.env[LOCAL_PREVIEW_ENV] === "1";
+}
+
+/** workerd's local proxy host for a Hyperdrive binding (`<hex>.hyperdrive.local`). */
+function hasHyperdriveProxyHost(connectionString: string): boolean {
   try {
-    url = new URL(connectionString);
-    placeholder = new URL(PLACEHOLDER_LOCAL_CONNECTION_STRING);
+    return new URL(connectionString).hostname.endsWith(".hyperdrive.local");
   } catch {
     return false;
   }
-  return (
-    url.hostname.endsWith(".hyperdrive.local") &&
-    url.username === placeholder.username &&
-    url.password === placeholder.password &&
-    url.port === placeholder.port &&
-    url.pathname === placeholder.pathname
-  );
 }
 
-export function bindingFromUnknown(value: unknown): HyperdriveBinding | null {
+/**
+ * `localPreview`: only a local preview passes true. Then a `*.hyperdrive.local` host is workerd's proxy
+ * of the placeholder (no Postgres behind it) and counts as no binding. Without it, any non-placeholder
+ * string is a binding, whatever its credentials.
+ */
+export function bindingFromUnknown(value: unknown, localPreview = false): HyperdriveBinding | null {
   if (!value || typeof value !== "object") {
     return null;
   }
@@ -102,7 +103,7 @@ export function bindingFromUnknown(value: unknown): HyperdriveBinding | null {
   if (
     !connectionString ||
     connectionString === PLACEHOLDER_LOCAL_CONNECTION_STRING ||
-    isLocalProxyOfPlaceholder(connectionString)
+    (localPreview && hasHyperdriveProxyHost(connectionString))
   ) {
     return null;
   }
@@ -115,9 +116,10 @@ export function hyperdriveFromEnv(env: unknown): HyperdriveBinding | null {
     return null;
   }
   const rec = env as Record<string, unknown>;
+  const localPreview = isLocalPreview(rec);
   return (
-    bindingFromUnknown(rec[HYPERDRIVE_BINDING]) ??
-    bindingFromUnknown(rec[HYPERDRIVE_PREVIEW_BINDING])
+    bindingFromUnknown(rec[HYPERDRIVE_BINDING], localPreview) ??
+    bindingFromUnknown(rec[HYPERDRIVE_PREVIEW_BINDING], localPreview)
   );
 }
 
