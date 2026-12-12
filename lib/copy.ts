@@ -586,7 +586,8 @@ export const LANDING_FOOTER = {
 
 /**
  * SAMPLE: the landing's product pictures. Same invented creator as `SIGN_IN_SAMPLE` (letter avatar
- * "NH", no photo); the hero figure is labelled as a sample. Rates come from `rateRange` at render time.
+ * "NH", no photo); the hero figure is labelled as a sample. Every rate figure (and the pitch offer and price)
+ * comes from lib/landing-sample.ts, through the real model.
  * `pitchBrand` is the one place the sample brand lives (spec §5).
  */
 export const LANDING_SAMPLE = {
@@ -604,9 +605,7 @@ export const LANDING_SAMPLE = {
   handle: "@noor.eats",
   account: "Creator account",
   connected: "Connected",
-  medianReach: 11_200,
   medianReachLabel: "11.2K",
-  engagementRate: 0.061,
   audienceSentence: "Her audience is 64% women aged 25–34, and 1 in 3 lives in Austin.",
   audience: [
     { label: "Austin", share: 33, fill: 66 },
@@ -616,8 +615,6 @@ export const LANDING_SAMPLE = {
   audienceSource: "Written from 24 posts · Instagram Insights",
   audienceSourceShort: "Written from 24 posts",
   pitchBrand: "Juniper Oat Co.",
-  pitchOffer: "Reel + 3 stories",
-  pitchPrice: "$1,180",
   pitchUrl: "pitchkit.app/k/noor.eats/juniper",
   pitchStatus: "Sent",
 } as const;
