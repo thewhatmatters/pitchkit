@@ -6,6 +6,7 @@ import {
   bindingFromUnknown,
   hasHyperdrive,
   hyperdriveFromEnv,
+  isLocalProxyOfPlaceholder,
   readHyperdriveBinding,
   resetHyperdriveForTests,
   resolveHasHyperdrive,
@@ -72,6 +73,21 @@ describe("Hyperdrive binding detection", () => {
       }),
       { connectionString: "postgresql://preview" },
     );
+  });
+
+  it("treats workerd's local proxy of the placeholder as no binding, but not a deployed Hyperdrive string", () => {
+    // What `wrangler dev` / the OpenNext preview hands the Worker for our wrangler.jsonc entry.
+    const proxied = "postgres://postgres:postgres@c7aff156c5044a19873884834ca5126e.hyperdrive.local:5432/postgres?sslmode=disable";
+    assert.equal(isLocalProxyOfPlaceholder(proxied), true);
+    assert.equal(bindingFromUnknown({ connectionString: proxied }), null);
+    assert.equal(hyperdriveFromEnv({ HYPERDRIVE: { connectionString: proxied }, HYPERDRIVE_PREVIEW: { connectionString: proxied } }), null);
+    // Deployed Workers also get a *.hyperdrive.local host, with generated credentials: still a binding.
+    const deployed = "postgresql://3f1c0d2e9a8b4c7d6e5f4a3b2c1d0e9f:a1b2c3d4e5f60718293a4b5c6d7e8f90@0123456789abcdef0123456789abcdef.hyperdrive.local:5432/bf225442516d44f599e083b72df886cd?sslmode=disable";
+    assert.equal(isLocalProxyOfPlaceholder(deployed), false);
+    assert.deepEqual(bindingFromUnknown({ connectionString: deployed }), { connectionString: deployed });
+    // A real local Postgres behind a proxy with other credentials is a binding.
+    assert.equal(isLocalProxyOfPlaceholder("postgres://me:secret@abc.hyperdrive.local:5432/postgres"), false);
+    assert.equal(isLocalProxyOfPlaceholder("not a url"), false);
   });
 
   it("ignores HYPERDRIVE_LOCAL_CONNECTION_STRING inside node:test", async () => {

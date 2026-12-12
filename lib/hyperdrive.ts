@@ -10,7 +10,9 @@
  * `opennextjs-cloudflare deploy` (getPlatformProxy) runs in CI. `next dev`
  * gets that binding too; with no Postgres on 127.0.0.1:5432 every SQL read
  * would ECONNREFUSED. Treat the placeholder as no binding (deployed Workers
- * never see it) so local dev stays on KV + seed. To use a real local
+ * never see it) so local dev stays on KV + seed. The OpenNext preview (workerd)
+ * sees the placeholder proxied through a `*.hyperdrive.local` host; that is
+ * no binding too (`isLocalProxyOfPlaceholder`). To use a real local
  * Postgres, set `HYPERDRIVE_LOCAL_CONNECTION_STRING`.
  */
 
@@ -64,6 +66,32 @@ function nonEmptyConnectionString(value: unknown): string | null {
   return trimmed.length > 0 ? trimmed : null;
 }
 
+/**
+ * `wrangler dev` / the OpenNext preview (workerd) never hands the Worker the placeholder itself: it
+ * proxies it as `postgres://postgres:postgres@<hex>.hyperdrive.local:5432/postgres?sslmode=disable`.
+ * Deployed Workers also get a `*.hyperdrive.local` host, so the host alone is not enough: match the
+ * placeholder's own user, password, port and database too (deployed bindings carry generated dummy
+ * credentials). With `HYPERDRIVE_LOCAL_CONNECTION_STRING` set, `readHyperdriveBinding` still falls
+ * through to that real local Postgres.
+ */
+export function isLocalProxyOfPlaceholder(connectionString: string): boolean {
+  let url: URL;
+  let placeholder: URL;
+  try {
+    url = new URL(connectionString);
+    placeholder = new URL(PLACEHOLDER_LOCAL_CONNECTION_STRING);
+  } catch {
+    return false;
+  }
+  return (
+    url.hostname.endsWith(".hyperdrive.local") &&
+    url.username === placeholder.username &&
+    url.password === placeholder.password &&
+    url.port === placeholder.port &&
+    url.pathname === placeholder.pathname
+  );
+}
+
 export function bindingFromUnknown(value: unknown): HyperdriveBinding | null {
   if (!value || typeof value !== "object") {
     return null;
@@ -71,7 +99,11 @@ export function bindingFromUnknown(value: unknown): HyperdriveBinding | null {
   const connectionString = nonEmptyConnectionString(
     (value as { connectionString?: unknown }).connectionString,
   );
-  if (!connectionString || connectionString === PLACEHOLDER_LOCAL_CONNECTION_STRING) {
+  if (
+    !connectionString ||
+    connectionString === PLACEHOLDER_LOCAL_CONNECTION_STRING ||
+    isLocalProxyOfPlaceholder(connectionString)
+  ) {
     return null;
   }
   return { connectionString };
