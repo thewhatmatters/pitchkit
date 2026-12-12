@@ -270,6 +270,22 @@ describe("Connect Instagram dialog (restyle)", () => {
   });
 });
 
+describe("Connect dialog error copy names the Connect button", () => {
+  it("OAuth retries say Press Connect to try again; other errors are unchanged", async () => {
+    const copy = await import("./copy");
+    for (const error of ["persist", "oauth_state", "oauth_exchange", "oauth_me", "oauth_poll"]) {
+      const text = copy.connectDialogErrorCopy(error)!;
+      assert.match(text, /Press Connect to try again\.$/, error);
+      assert.doesNotMatch(text, /Continue with Instagram/, error);
+      assert.equal(copy.landingErrorCopy(error), text.replace(copy.CONNECT_DIALOG_RETRY, "Try Continue with Instagram again."));
+    }
+    assert.equal(copy.connectDialogErrorCopy("personal"), copy.PERSONAL_FAIL);
+    assert.equal(copy.connectDialogErrorCopy(undefined), null);
+    const page = readFileSync(join(process.cwd(), "app/signin/page.tsx"), "utf8");
+    assert.equal(page.match(/<ConnectInstagramScreen [^>]*failCopy=\{connectDialogErrorCopy\(/g)?.length, 2);
+  });
+});
+
 describe("/delete for an email-only account (no Instagram)", () => {
   before(installJsdom);
   after(() => dom.window.close());
@@ -294,6 +310,8 @@ describe("/delete for an email-only account (no Instagram)", () => {
     assert.match(page, /<DeleteAccountControl/);
     assert.match(page, /EMAIL_ACCOUNT_DELETE_CONFIRM/);
     assert.match(page, /action="\/auth\/disconnect" method="post"/, "noscript fallback");
+    assert.match(page, /<TextLink href=\{SIGN_IN_PATH\} className="inline-flex min-h-11 items-center">\s+\{BACK_ACTION\}/, "Back to /signin, 44px");
+    assert.match(page, /deleter\?\.kind === "email" \? null : <>Removing Pitchkit from your Instagram settings/, "no Instagram line for email-only");
     const control = readFileSync(join(process.cwd(), "components/delete-account-control.tsx"), "utf8");
     assert.match(control, /action="\/auth\/disconnect" method="post"/);
     assert.match(control, /name="confirm" value="delete"/);

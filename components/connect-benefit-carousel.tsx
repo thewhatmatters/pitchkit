@@ -138,6 +138,8 @@ function slideArt(index: number, desktop: boolean): ReactNode {
  */
 const CAROUSEL_CLASS = [
   "ml-5 grid! grid-cols-[auto_1fr] items-center sm:ml-8 [&>div:first-child]:col-span-2 [&>div:first-child]:min-w-0",
+  // Desktop: 12px between the slides and the controls row.
+  "sm:[&>div:first-child]:mb-3",
   "[--grid-column-gap:10px] sm:[--grid-column-gap:12px]",
   "[&_[data-carousel-progress]]:w-24! sm:[&_[data-carousel-progress]]:w-40!",
   "[&>[data-carousel-counter]]:mt-0! [&>[data-carousel-counter]]:ml-3 [&>[data-carousel-counter]]:justify-self-start",

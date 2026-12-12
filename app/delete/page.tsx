@@ -7,6 +7,7 @@ import { SupportFooter } from "@/components/support-footer";
 import { TextLink } from "@/components/wmds";
 import { resolveAccountStore } from "@/lib/account-store";
 import {
+  BACK_ACTION,
   DELETE_ACCOUNT_ACTION,
   DELETE_PAGE_SIGNED_OUT,
   EMAIL_ACCOUNT_DELETE_CONFIRM,
@@ -14,7 +15,7 @@ import {
   emailAccountConfirmWord,
 } from "@/lib/copy";
 import { DEV_CONNECT_PREVIEW_EMAIL, devConnectPreviewEnabled, hasEmailSignIn, readSecrets } from "@/lib/env";
-import { resolveAccountSession, resolveSession, SESSION_COOKIE } from "@/lib/session";
+import { resolveAccountSession, resolveSession, SESSION_COOKIE, SIGN_IN_PATH } from "@/lib/session";
 
 export const metadata: Metadata = {
   title: "Delete your data",
@@ -49,6 +50,12 @@ export default async function DeletePage({ searchParams }: { searchParams: Promi
   const deleter = await resolveDeleter((await searchParams).preview);
   return (
     <AppFrame>
+      <p className="col-span-full">
+        {/* 44px hit area: a 20px line with 12px above and below. */}
+        <TextLink href={SIGN_IN_PATH} className="inline-flex min-h-11 items-center">
+          {BACK_ACTION}
+        </TextLink>
+      </p>
       <PageCard title="Delete your data">
         {deleter?.kind === "email" ? (
           <PageCopy>{EMAIL_ACCOUNT_DELETE_LINE}</PageCopy>
@@ -64,8 +71,10 @@ export default async function DeletePage({ searchParams }: { searchParams: Promi
           </>
         )}
         <PageCopy>
-          If you sign in again later, you start with an empty kit. Removing
-          Pitchkit from your Instagram settings also deletes your data. See{" "}
+          If you sign in again later, you start with an empty kit.{" "}
+          {/* No Instagram connected: there's no Pitchkit entry in Instagram's settings to remove. */}
+          {deleter?.kind === "email" ? null : <>Removing Pitchkit from your Instagram settings also deletes your data. </>}
+          See{" "}
           <TextLink href="/data-deletion">data deletion</TextLink>
           .
         </PageCopy>

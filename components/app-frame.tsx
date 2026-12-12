@@ -43,13 +43,14 @@ type AppFrameProps = {
  * Storybook grid-debug chrome stays out of the product AppFrame.
  */
 export function AppFrame({ children, gridMax }: AppFrameProps) {
+  // `<main>`: the legal pages need one main landmark (axe landmark-one-main / region).
   return (
-    <div
+    <main
       className={
         gridMax ? OWNER_GRID_CLASS : "grid-page min-h-dvh py-6"
       }
     >
       <div className="band">{children}</div>
-    </div>
+    </main>
   );
 }

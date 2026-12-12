@@ -147,6 +147,8 @@ export const DELETE_YOUR_DATA_LINK = "Delete your data";
 export const LEGAL_LINKS_LABEL = "Privacy and your data";
 
 /** `/delete` for a signed-in creator: type-to-confirm word. Email-only accounts type their email (or DELETE). */
+/** `/delete`: text link back to sign-in, above the card. */
+export const BACK_ACTION = "Back";
 export const DELETE_PAGE_FALLBACK_WORD = "DELETE";
 export const DELETE_PAGE_SIGNED_OUT =
   "Sign in to Pitchkit, then come back to this page to delete your account. You can also open Account settings from your avatar on Insights and choose Delete account under Danger zone.";
@@ -161,6 +163,16 @@ export const EMAIL_ACCOUNT_DELETE_CONFIRM =
 /** disclosure_version = 2 — email sign-in, Instagram as a connection. */
 export const DISCLOSURE_V2 =
   "We use your email to sign you in and to send you account and kit alerts. We only use your public posts and Instagram Insights to build your media kit and keep its history. We don’t read DMs, who you follow, or unfollowers. Deleting your account erases your kit and the copies we\u00a0stored.";
+
+/** OAuth errors name "Continue with Instagram"; the Connect dialog's button says Connect. */
+const CONTINUE_RETRY = "Try Continue with Instagram again.";
+export const CONNECT_DIALOG_RETRY = "Press Connect to try again.";
+
+/** `landingErrorCopy` for the Connect Instagram dialog: the retry line names its Connect button. */
+export function connectDialogErrorCopy(error: string | undefined): string | null {
+  const copy = landingErrorCopy(error);
+  return copy?.endsWith(CONTINUE_RETRY) ? `${copy.slice(0, -CONTINUE_RETRY.length)}${CONNECT_DIALOG_RETRY}` : copy;
+}
 
 export function landingErrorCopy(error: string | undefined): string | null {
   switch (error) {

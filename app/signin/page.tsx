@@ -10,7 +10,9 @@ import { EmailConfirmForm } from "@/components/email-confirm";
 import { EmailCodeForm, EmailStartForm } from "@/components/email-sign-in";
 import { resolveAccountStore } from "@/lib/account-store";
 import {
+  CONNECT_ACTION,
   CONNECT_DIALOG_SUBTITLE,
+  CONNECT_PLATFORM_INSTAGRAM,
   CONNECT_DIALOG_TITLE,
   DELETE_YOUR_DATA_LINK,
   DEMO_SESSION_NOTE,
@@ -18,6 +20,7 @@ import {
   DISCLOSURE_V2,
   EMAIL_CODE_PROMPT,
   EMAIL_SIGNIN_NOTE,
+  connectDialogErrorCopy,
   landingErrorCopy,
   PROFESSIONAL_NOTE,
   SIGN_OUT_ACTION,
@@ -129,7 +132,10 @@ function ConnectInstagramScreen({ email, failCopy }: { email: string | null; fai
               <p className="text-muted">{PROFESSIONAL_NOTE}</p>
             )}
             <form action="/auth/instagram" method="post">
-              <ConnectButton />
+              <ConnectButton>
+                {CONNECT_ACTION}
+                <span className="sr-only"> {CONNECT_PLATFORM_INSTAGRAM}</span>
+              </ConnectButton>
             </form>
             <p className="text-muted">{DISCLOSURE_V2}</p>
             <form action={AUTH_SIGNOUT_PATH} method="post">
@@ -164,7 +170,7 @@ export default async function SignInPage({ searchParams }: LandingProps) {
   const params = await searchParams;
   if (devConnectPreviewEnabled() && params.preview === "connect") {
     // Local development only: the email-signed-in connect screen without Supabase + Hyperdrive.
-    return <ConnectInstagramScreen email={DEV_CONNECT_PREVIEW_EMAIL} failCopy={landingErrorCopy(params.error)} />;
+    return <ConnectInstagramScreen email={DEV_CONNECT_PREVIEW_EMAIL} failCopy={connectDialogErrorCopy(params.error)} />;
   }
   if (devConnectPreviewEnabled() && params.preview === "signin") {
     // Local development only: the email sign-in page (add `&step=code`, `&error=…`) without Supabase.
@@ -188,7 +194,7 @@ export default async function SignInPage({ searchParams }: LandingProps) {
   if (hasEmailSignIn(secrets) && (await resolveAccountStore("page"))) {
     const account = await resolveAccountSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
     if (account) {
-      return <ConnectInstagramScreen email={account.email ?? null} failCopy={failCopy} />;
+      return <ConnectInstagramScreen email={account.email ?? null} failCopy={connectDialogErrorCopy(error)} />;
     }
     return (
       <SignInLayout before={deleted === "1" ? <DeletedToast /> : null}>

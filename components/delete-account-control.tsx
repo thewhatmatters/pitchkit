@@ -76,27 +76,7 @@ export function DeleteAccountControl({
         open={open}
         onOpenChange={setDialogOpen}
         title={DELETE_ACCOUNT_TITLE}
-        description={
-          <span className="flex flex-col gap-4">
-            <span>{confirmLine}</span>
-            <span className="flex flex-col gap-2">
-              <label htmlFor={inputId}>
-                {DELETE_ACCOUNT_TYPE_PREFIX}
-                <strong className="break-all">{confirmWord}</strong>
-                {DELETE_ACCOUNT_TYPE_SUFFIX}
-              </label>
-              <Input
-                id={inputId}
-                size="md"
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={typed}
-                onChange={(event) => setTyped(event.target.value)}
-              />
-            </span>
-          </span>
-        }
+        description={confirmLine}
         confirmDisabled={!matches}
         cancelLabel={DELETE_ACCOUNT_CANCEL}
         confirmLabel={DELETE_ACCOUNT_ACTION}
@@ -107,7 +87,25 @@ export function DeleteAccountControl({
           onBeforeDelete?.();
           formRef.current?.requestSubmit();
         }}
-      />
+      >
+        {/* The field goes in children, outside the description <p> (a <div> can't sit in a <p>). */}
+        <Input
+          id={inputId}
+          size="md"
+          label={
+            <>
+              {DELETE_ACCOUNT_TYPE_PREFIX}
+              <strong className="break-all">{confirmWord}</strong>
+              {DELETE_ACCOUNT_TYPE_SUFFIX}
+            </>
+          }
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+        />
+      </AlertDialog>
       <form ref={formRef} action="/auth/disconnect" method="post" hidden>
         {/* Set only by this confirm step; the route refuses deletes without it. */}
         <input type="hidden" name="confirm" value="delete" />
