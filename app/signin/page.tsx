@@ -10,11 +10,9 @@ import { EmailConfirmForm } from "@/components/email-confirm";
 import { EmailCodeForm, EmailStartForm } from "@/components/email-sign-in";
 import { resolveAccountStore } from "@/lib/account-store";
 import {
-  CONNECT_INSTAGRAM_PROMPT,
-  CONNECT_INSTAGRAM_TITLE,
-  DELETE_ACCOUNT_ACTION,
-  DELETE_ACCOUNT_TRIGGER,
-  EMAIL_ACCOUNT_DELETE_LINE,
+  CONNECT_DIALOG_SUBTITLE,
+  CONNECT_DIALOG_TITLE,
+  DELETE_YOUR_DATA_LINK,
   DEMO_SESSION_NOTE,
   DISCLOSURE,
   DISCLOSURE_V2,
@@ -23,6 +21,7 @@ import {
   landingErrorCopy,
   PROFESSIONAL_NOTE,
   SIGN_OUT_ACTION,
+  SUPPORT_EMAIL,
 } from "@/lib/copy";
 import {
   DEV_CONNECT_PREVIEW_EMAIL,
@@ -34,7 +33,6 @@ import {
 import { EMAIL_PENDING_COOKIE } from "@/lib/email-signin";
 import {
   AUTH_CONNECT_PATH,
-  AUTH_DISCONNECT_PATH,
   AUTH_SIGNOUT_PATH,
   insightsGate,
   resolveAccountSession,
@@ -107,26 +105,22 @@ function EmailLanding({
 
 /**
  * Signed in by email, Instagram not connected: the owner admin as an inert skeleton with the
- * Connect Instagram step in a WMDS Dialog on top (Product Designer's connect-skeleton spec). Full
- * bleed, so no AppFrame; no SupportFooter (it would sit under the scrim, and the dialog carries the
- * disclosure; Privacy and Support stay on the email screens). Dialog portals render nothing on the
- * server, so the `<noscript>` card keeps Continue, Sign out and Delete account working without JS.
+ * Connect Instagram step in a WMDS Dialog on top (Product Designer's connect restyle). Full bleed,
+ * so no AppFrame; no SupportFooter (it would sit under the scrim; the dialog carries the Privacy /
+ * Support / Delete your data pill). Delete lives on `/delete`, not in the dialog. Dialog portals
+ * render nothing on the server, so the `<noscript>` card keeps Connect, Sign out and the links working
+ * without JS.
  */
 function ConnectInstagramScreen({ email, failCopy }: { email: string | null; failCopy: string | null }) {
   return (
     <>
       <OwnerAdminSkeleton />
-      <ConnectInstagramDialog
-        email={email}
-        failCopy={failCopy}
-        paths={{ connect: AUTH_CONNECT_PATH, signOut: AUTH_SIGNOUT_PATH, disconnect: AUTH_DISCONNECT_PATH }}
-      />
+      <ConnectInstagramDialog email={email} failCopy={failCopy} paths={{ connect: AUTH_CONNECT_PATH, signOut: AUTH_SIGNOUT_PATH }} />
       <noscript>
         <div data-theme="light" className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-overlay p-4">
           <div className="flex max-h-full w-full max-w-sm flex-col gap-4 overflow-y-auto rounded-[var(--radius-surface,16px)] bg-surface p-6 text-fg">
-            <h1 className="type-heading-4">{CONNECT_INSTAGRAM_TITLE}</h1>
-            <p>{CONNECT_INSTAGRAM_PROMPT}</p>
-            <p className="text-muted">{DISCLOSURE_V2}</p>
+            <h1 className="type-heading-4">{CONNECT_DIALOG_TITLE}</h1>
+            <p>{CONNECT_DIALOG_SUBTITLE}</p>
             {failCopy ? (
               <p role="alert" className="text-error">
                 {failCopy}
@@ -137,27 +131,24 @@ function ConnectInstagramScreen({ email, failCopy }: { email: string | null; fai
             <form action="/auth/instagram" method="post">
               <ConnectButton />
             </form>
+            <p className="text-muted">{DISCLOSURE_V2}</p>
             <form action={AUTH_SIGNOUT_PATH} method="post">
               <button type="submit" className="underline">
                 {SIGN_OUT_ACTION}
                 {email ? ` (${email})` : ""}
               </button>
             </form>
-            <details>
-              <summary className="cursor-pointer text-error">{DELETE_ACCOUNT_TRIGGER}</summary>
-              <form action={AUTH_DISCONNECT_PATH} method="post" className="mt-3 flex flex-col gap-3">
-                <p>{EMAIL_ACCOUNT_DELETE_LINE}</p>
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" name="confirm" value="delete" required />
-                  <span>I understand this can’t be undone.</span>
-                </label>
-                <span>
-                  <button type="submit" className="text-error underline">
-                    {DELETE_ACCOUNT_ACTION}
-                  </button>
-                </span>
-              </form>
-            </details>
+            <p className="flex flex-wrap gap-4">
+              <a href="/privacy" className="underline">
+                Privacy
+              </a>
+              <a href={`mailto:${SUPPORT_EMAIL}`} className="underline">
+                Support
+              </a>
+              <a href="/delete" className="underline">
+                {DELETE_YOUR_DATA_LINK}
+              </a>
+            </p>
           </div>
         </div>
       </noscript>

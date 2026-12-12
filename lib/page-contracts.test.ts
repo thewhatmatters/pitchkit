@@ -794,33 +794,30 @@ describe("signed in by email, Instagram not connected: skeleton + Connect Instag
     assert.match(screen, /<ConnectInstagramDialog/);
     assert.doesNotMatch(screen, /<AppFrame|<SupportFooter|<PageCard/);
     assert.match(page, /if \(account\) \{\s*return <ConnectInstagramScreen/);
-    assert.match(page, /paths=\{\{ connect: AUTH_CONNECT_PATH, signOut: AUTH_SIGNOUT_PATH, disconnect: AUTH_DISCONNECT_PATH \}\}/);
+    assert.match(page, /paths=\{\{ connect: AUTH_CONNECT_PATH, signOut: AUTH_SIGNOUT_PATH \}\}/);
   });
 
-  it("only CONNECT_INSTAGRAM_TITLE and CONNECT_INSTAGRAM_PENDING are new copy", () => {
+  it("restyle copy: new constants only; existing copy unchanged", () => {
     assert.match(copy, /export const CONNECT_INSTAGRAM_TITLE = "Connect Instagram";/);
     assert.match(copy, /export const CONNECT_INSTAGRAM_PENDING = "Opening Instagram…";/);
-    for (const name of ["CONNECT_INSTAGRAM_PROMPT", "DISCLOSURE_V2", "PROFESSIONAL_NOTE", "SIGN_OUT_ACTION", "DELETE_ACCOUNT_TRIGGER", "DELETE_ACCOUNT_TITLE", "EMAIL_ACCOUNT_DELETE_LINE", "DELETE_ACCOUNT_CANCEL", "DELETE_ACCOUNT_ACTION"]) {
+    assert.match(copy, /export const CONNECT_INSTAGRAM_PROMPT = "Connect Instagram to build your live media kit.";/);
+    assert.match(copy, /export const CONNECT_DIALOG_TITLE = "Build your live media kit";/);
+    assert.match(copy, /export const CONNECT_DIALOG_SUBTITLE =\s+"Connect Instagram once and Pitchkit keeps your numbers, audience and best posts up to(?: |\u00a0|\\u00a0)date\.";/);
+    for (const name of ["CONNECT_DIALOG_TITLE", "CONNECT_DIALOG_SUBTITLE", "DISCLOSURE_V2", "PROFESSIONAL_NOTE", "SIGN_OUT_ACTION", "DELETE_YOUR_DATA_LINK"]) {
       assert.match(dialog, new RegExp(`\\{${name}\\}|=\\{${name}\\}`), name);
     }
+    assert.match(dialog, /\{pending \? \(\s+CONNECT_INSTAGRAM_PENDING/);
     assert.match(read("components/connect-button.tsx"), /statusLabels: \{ loading: CONNECT_INSTAGRAM_PENDING \}/);
   });
 
-  it("connect Dialog can't be dismissed; delete is a destructive AlertDialog posting confirm=delete", () => {
-    assert.match(dialog, /dismissOnBackdrop=\{false\} dismissOnEscape=\{false\}/);
-    assert.match(dialog, /size="sm"\s+className=\{PANEL_WIDTH_CLASS\}\s+showClose=\{false\}/);
-    assert.match(dialog, /title=\{<span className=\{TITLE_CLASS\}>\{CONNECT_INSTAGRAM_TITLE\}<\/span>\}/);
-    assert.match(dialog, /title=\{<span className=\{TITLE_CLASS\}>\{DELETE_ACCOUNT_TITLE\}<\/span>\}/);
-    assert.match(dialog, /const TITLE_CLASS = "type-heading-2 text-fg";/);
-    assert.match(dialog, /const PANEL_WIDTH_CLASS = "max-w-\[440px\]!";/);
-    assert.match(dialog, /<Dialog open=\{!deleting\}/);
-    assert.match(dialog, /<AlertDialog\s+open=\{deleting\}/);
-    assert.match(dialog, /confirmRole="destructive"/);
+  it("connect Dialog can't be dismissed and no longer carries Delete account", () => {
+    assert.match(dialog, /<Dialog open onOpenChange=\{\(\) => \{\}\} dismissOnBackdrop=\{false\} dismissOnEscape=\{false\}>/);
+    assert.match(dialog, /className=\{DIALOG_PANEL_CLASS\}\s+showClose=\{false\}/);
+    assert.match(dialog, /max-w-\[600px\]!/);
     assert.match(dialog, /action=\{paths\.connect\} method="post"/);
     assert.match(dialog, /action=\{paths\.signOut\} method="post"/);
-    assert.match(dialog, /action=\{paths\.disconnect\} method="post" hidden/);
-    assert.match(dialog, /name="confirm" value="delete"/);
-    assert.match(dialog, /<Notice tone="error" live="alert">/);
+    assert.match(dialog, /<a href="\/delete">\{DELETE_YOUR_DATA_LINK\}<\/a>/);
+    assert.doesNotMatch(dialog, /AlertDialog|DELETE_ACCOUNT|paths\.disconnect|confirm/);
     assert.doesNotMatch(dialog, /from "@\/lib\/session"/);
   });
 
@@ -834,12 +831,12 @@ describe("signed in by email, Instagram not connected: skeleton + Connect Instag
     assert.match(read("components/kit-profile.tsx"), /const STAT_GRID = KIT_STAT_GRID_CLASS;/);
   });
 
-  it("noscript fallback keeps connect, sign out and delete working without JS", () => {
+  it("noscript fallback keeps connect, sign out and the delete link working without JS", () => {
     const noscript = page.slice(page.indexOf("<noscript>"), page.indexOf("</noscript>"));
     assert.match(noscript, new RegExp(`action="${AUTH_CONNECT_PATH}"`));
     assert.match(noscript, /action=\{AUTH_SIGNOUT_PATH\}/);
-    assert.match(noscript, /action=\{AUTH_DISCONNECT_PATH\}/);
-    assert.match(noscript, /name="confirm" value="delete" required/);
+    assert.match(noscript, /href="\/delete"/);
+    assert.doesNotMatch(noscript, /AUTH_DISCONNECT_PATH/);
   });
 
   it("dev connect preview is development-only", async () => {

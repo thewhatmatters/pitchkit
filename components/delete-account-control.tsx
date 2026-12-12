@@ -28,16 +28,23 @@ import {
  * past 3b75f96 (SectionCaption isn't in the pinned build).
  */
 export function DeleteAccountControl({
-  handle,
+  confirmWord,
+  confirmLine = DELETE_ACCOUNT_CONFIRM,
   onBeforeDelete,
 }: {
-  handle: string;
+  /**
+   * What the creator types to confirm, shown in bold: `@handle` for a kit owner; for an email-only
+   * account (no Instagram yet) the sign-in email, or `DELETE` when there's no email.
+   */
+  confirmWord: string;
+  /** Consequence line above the field. Email-only accounts pass `EMAIL_ACCOUNT_DELETE_CONFIRM`. */
+  confirmLine?: string;
   onBeforeDelete?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const inputId = useId();
-  const matches = deleteConfirmMatches(typed, handle);
+  const matches = deleteConfirmMatches(typed, confirmWord);
 
   const sectionRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -71,11 +78,11 @@ export function DeleteAccountControl({
         title={DELETE_ACCOUNT_TITLE}
         description={
           <span className="flex flex-col gap-4">
-            <span>{DELETE_ACCOUNT_CONFIRM}</span>
+            <span>{confirmLine}</span>
             <span className="flex flex-col gap-2">
               <label htmlFor={inputId}>
                 {DELETE_ACCOUNT_TYPE_PREFIX}
-                <strong>@{handle}</strong>
+                <strong className="break-all">{confirmWord}</strong>
                 {DELETE_ACCOUNT_TYPE_SUFFIX}
               </label>
               <Input
