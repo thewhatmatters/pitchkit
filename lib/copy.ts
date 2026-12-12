@@ -524,8 +524,9 @@ export const LANDING_HOW = {
 export const LANDING_PRO_BADGE = "Pro";
 export const LANDING_RATES = {
   eyebrow: "Data-backed rates · Pro",
-  /** `{range}` is the sample Reel range from lib/rate-model.ts. */
-  heading: (range: string) => `What’s a Reel worth? Your reach says ${range}.`,
+  /** Then the sample Reel range (lib/landing-sample.ts), kept on one line. */
+  heading: "What’s a Reel worth? Your reach says",
+  headingRange: (range: string) => `${range}.`,
   /** Spec v2 §7: saves are not a rate input (lib/rate-model.ts `suggestRate`), so "and saves" is out. */
   body: "Stop guessing in the DMs. Pitchkit suggests a range for each format from your typical reach and engagement, shows you how it got there, and moves with your numbers.",
 } as const;

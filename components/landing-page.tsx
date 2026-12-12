@@ -38,7 +38,7 @@ const SIGN_IN_PATH = "/signin";
  */
 
 /** Content container: 1312px max, 16 / 32 / 64px side padding (spec §1). */
-const CONTAINER = "col-[1/-1] mx-auto w-full max-w-[1440px] px-4 md:px-8 min-[1200px]:px-16";
+const CONTAINER = "col-[1/-1] mx-auto w-full max-w-[1440px] px-4 md:px-8 min-[80rem]:px-16";
 /** Band holds its own `grid-page`; let the landing container own width and side padding instead. */
 const BAND_RESET = "[--grid-max:none] [--grid-margin:0px]";
 const EYEBROW = "type-eyebrow font-mono text-xs uppercase tracking-[0.12em] text-muted";
@@ -69,18 +69,18 @@ export function LandingPage() {
 }
 
 function Mark() {
-  return <span aria-hidden="true" className="size-[22px] shrink-0 rounded-md bg-primary min-[1200px]:size-6 min-[1200px]:rounded-[7px]" />;
+  return <span aria-hidden="true" className="size-[22px] shrink-0 rounded-md bg-primary min-[75rem]:size-6 min-[75rem]:rounded-[7px]" />;
 }
 
 function LandingNav() {
   return (
     <header className={`border-b ${RULE} border-b-[color-mix(in_srgb,var(--color-fg)_12%,transparent)]`}>
-      <div className={`${CONTAINER} flex h-[60px] items-center justify-between gap-4 min-[1200px]:h-[72px]`}>
+      <div className={`${CONTAINER} flex h-[60px] items-center justify-between gap-4 min-[75rem]:h-[72px]`}>
         <a href="/" className="flex min-h-11 items-center gap-2.5 text-fg no-underline">
           <Mark />
-          <span className="text-base font-semibold min-[1200px]:text-[17px]">Pitchkit</span>
+          <span className="text-base font-semibold min-[75rem]:text-[17px]">Pitchkit</span>
         </a>
-        <nav aria-label="Main" className="hidden min-[1200px]:block">
+        <nav aria-label="Main" className="hidden min-[75rem]:block">
           <ul className="flex items-center gap-8 text-[15px]">
             {LANDING_NAV.map((link) => (
               <li key={link.href}>
@@ -95,7 +95,7 @@ function LandingNav() {
           <TextLink href={SIGN_IN_PATH} variant="quiet" className={`${TAP} text-[15px] font-medium`}>
             {LANDING_SIGN_IN}
           </TextLink>
-          <span className="hidden min-[1200px]:inline-flex">
+          <span className="hidden min-[75rem]:inline-flex">
             <Button role="primary" size="md" render={<a href={SIGN_IN_PATH} />}>
               {LANDING_CTA}
             </Button>
@@ -110,20 +110,20 @@ function Hero() {
   return (
     <section aria-labelledby="landing-h1" className="overflow-clip">
       <div
-        className={`${CONTAINER} grid gap-10 pb-14 pt-10 md:gap-12 min-[1200px]:min-h-[760px] min-[1200px]:grid-cols-[minmax(0,1fr)_620px] min-[1200px]:pb-16 min-[1200px]:pt-20`}
+        className={`${CONTAINER} grid gap-10 pb-14 pt-10 md:gap-12 min-[75rem]:min-h-[760px] min-[75rem]:grid-cols-[minmax(0,1fr)_620px] min-[75rem]:pb-16 min-[75rem]:pt-20`}
       >
-        <div className="flex min-w-0 flex-col gap-6 min-[1200px]:gap-7 min-[1200px]:pt-6">
+        <div className="flex min-w-0 flex-col gap-6 min-[75rem]:gap-7 min-[75rem]:pt-6">
           <p className={`${EYEBROW} flex items-center gap-2`}>
             <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
             {LANDING_HERO.eyebrow}
           </p>
           <h1
             id="landing-h1"
-            className={`${SERIF} text-balance text-[44px] leading-none tracking-[-0.02em] min-[360px]:text-[48px] min-[420px]:text-[52px] md:text-[72px] min-[1200px]:text-[84px] min-[1200px]:leading-[0.98] min-[1200px]:tracking-[-0.025em] min-[1440px]:text-[92px]`}
+            className={`${SERIF} text-balance text-[min(48px,12.2vw)] leading-none tracking-[-0.02em] min-[26.25rem]:text-[52px] md:text-[72px] min-[75rem]:text-[60px] min-[75rem]:leading-[0.98] min-[75rem]:tracking-[-0.025em] min-[80rem]:text-[64px] min-[90rem]:text-[84px]`}
           >
             {LANDING_HERO.headline}
           </h1>
-          <p className="max-w-[540px] text-[17px] text-muted min-[1200px]:text-[19px]">{LANDING_HERO.supporting}</p>
+          <p className="max-w-[540px] text-[17px] text-muted min-[75rem]:text-[19px]">{LANDING_HERO.supporting}</p>
           <div className="flex flex-col items-stretch gap-3 pt-2 md:flex-row md:items-center md:gap-6">
             <Button role="primary" size="lg" className="h-14 px-7 text-[17px]" render={<a href={SIGN_IN_PATH} />}>
               {LANDING_CTA}
@@ -153,7 +153,7 @@ function HeroKit() {
   return (
     <figure
       aria-label={S.figureLabel}
-      className="relative mt-2 h-[430px] w-full min-w-0 max-w-[620px] min-[420px]:h-[470px] md:h-[640px] min-[1200px]:mt-0"
+      className="relative mt-2 h-[430px] w-full min-w-0 max-w-[620px] min-[26.25rem]:h-[470px] md:h-[640px] min-[75rem]:mt-0"
     >
       <div aria-hidden="true" className="contents">
         <div className="absolute inset-x-0 top-0 flex flex-col gap-4 rounded-[22px] bg-card p-5 shadow-[0_2px_6px_rgb(42_36_28/0.06),0_24px_60px_rgb(42_36_28/0.14)] md:left-[60px] md:right-auto md:w-[540px] md:max-w-[calc(100%-60px)] md:gap-5 md:rounded-3xl md:p-7">
@@ -230,12 +230,12 @@ function HeroKit() {
 
 function WhyBand() {
   return (
-    <Band tone="inverse" spacing="none" aria-labelledby="why-heading" className={`${BAND_RESET} py-16 min-[1200px]:py-28`}>
+    <Band tone="inverse" spacing="none" aria-labelledby="why-heading" className={`${BAND_RESET} py-16 min-[75rem]:py-28`}>
       <div className={`${CONTAINER} flex flex-col gap-8 md:gap-14`}>
         <p className={EYEBROW_ON_INK}>{LANDING_WHY.eyebrow}</p>
         <h2
           id="why-heading"
-          className={`${SERIF} max-w-[1180px] text-[34px] leading-[1.1] tracking-[-0.02em] md:text-5xl md:leading-[1.08] min-[1200px]:text-[64px]`}
+          className={`${SERIF} max-w-[1180px] text-[34px] leading-[1.1] tracking-[-0.02em] md:text-5xl md:leading-[1.08] min-[75rem]:text-[64px]`}
         >
           {LANDING_WHY.lead} <span className="opacity-55 md:opacity-[0.42]">{LANDING_WHY.rest}</span>
         </h2>
@@ -331,28 +331,28 @@ function HowItWorks() {
     </StepCard>,
   ];
   return (
-    <section id="how-it-works" aria-labelledby="how-heading" className="scroll-mt-4 py-16 min-[1200px]:pb-24 min-[1200px]:pt-28">
+    <section id="how-it-works" aria-labelledby="how-heading" className="scroll-mt-4 py-16 min-[75rem]:pb-24 min-[75rem]:pt-28">
       <div className={CONTAINER}>
-        <div className="grid gap-12 pb-10 min-[1200px]:grid-cols-2 min-[1200px]:pb-14">
+        <div className="grid gap-12 pb-10 min-[75rem]:grid-cols-2 min-[75rem]:pb-14">
           <div className="flex flex-col gap-3">
             <p className={EYEBROW}>{LANDING_HOW.eyebrow}</p>
-            <h2 id="how-heading" className={`${SERIF} text-[38px] leading-[1.05] tracking-[-0.02em] min-[1200px]:text-[56px] min-[1200px]:leading-[1.02]`}>
+            <h2 id="how-heading" className={`${SERIF} text-[38px] leading-[1.05] tracking-[-0.02em] min-[75rem]:text-[56px] min-[75rem]:leading-[1.02]`}>
               {LANDING_HOW.heading}
             </h2>
           </div>
-          <p className="hidden max-w-[460px] self-end text-lg leading-[1.55] text-muted min-[1200px]:block">{LANDING_HOW.intro}</p>
+          <p className="hidden max-w-[460px] self-end text-lg leading-[1.55] text-muted min-[75rem]:block">{LANDING_HOW.intro}</p>
         </div>
-        <ol className="flex flex-col gap-8 min-[1200px]:gap-0">
+        <ol className="flex flex-col gap-8 min-[75rem]:gap-0">
           {LANDING_HOW.steps.map((step, i) => (
             <li
               key={step.title}
               id={step.pro ? "pitch-links" : undefined}
-              className={`grid scroll-mt-4 gap-3 border-t pt-5 ${RULE} min-[1200px]:grid-cols-[120px_minmax(0,1fr)_620px] min-[1200px]:gap-10 min-[1200px]:py-12 min-[1200px]:last:border-b`}
+              className={`grid scroll-mt-4 gap-3 border-t pt-5 ${RULE} min-[75rem]:grid-cols-[120px_minmax(0,1fr)_620px] min-[75rem]:gap-10 min-[75rem]:py-12 min-[75rem]:last:border-b`}
             >
-              <span className="font-mono text-[13px] tracking-[0.1em] min-[1200px]:text-sm">{String(i + 1).padStart(2, "0")}</span>
+              <span className="font-mono text-[13px] tracking-[0.1em] min-[75rem]:text-sm">{String(i + 1).padStart(2, "0")}</span>
               <div className="flex flex-col gap-3">
                 <div className="flex items-center gap-3">
-                  <h3 className="text-[22px] font-semibold leading-[1.2] min-[1200px]:text-[28px]">{step.title}</h3>
+                  <h3 className="text-[22px] font-semibold leading-[1.2] min-[75rem]:text-[28px]">{step.title}</h3>
                   {step.pro ? (
                     <Badge variant="neutral" emphasis="solid">
                       {LANDING_PRO_BADGE}
@@ -361,11 +361,11 @@ function HowItWorks() {
                 </div>
                 <p className="max-w-[400px] text-base leading-[1.55] text-muted">{step.body}</p>
               </div>
-              <div className="hidden min-[1200px]:block">{visuals[i]}</div>
+              <div className="hidden min-[75rem]:block">{visuals[i]}</div>
             </li>
           ))}
         </ol>
-        <div className="mt-8 min-[1200px]:hidden">
+        <div className="mt-8 min-[75rem]:hidden">
           <AudienceCard compact />
         </div>
       </div>
@@ -376,12 +376,13 @@ function HowItWorks() {
 function RatesBand() {
   const scale = sampleScale();
   return (
-    <section id="rates" aria-labelledby="rates-heading" className="scroll-mt-4 bg-muted-surface py-16 min-[1200px]:py-28">
-      <div className={`${CONTAINER} grid gap-7 min-[1200px]:grid-cols-[minmax(0,1fr)_640px] min-[1200px]:gap-16`}>
+    <section id="rates" aria-labelledby="rates-heading" className="scroll-mt-4 bg-muted-surface py-16 min-[75rem]:py-28">
+      <div className={`${CONTAINER} grid gap-7 min-[75rem]:grid-cols-[minmax(0,1fr)_640px] min-[75rem]:gap-16`}>
         <div className="flex flex-col gap-6">
           <p className={EYEBROW}>{LANDING_RATES.eyebrow}</p>
-          <h2 id="rates-heading" className={`${SERIF} text-[40px] leading-[1.02] tracking-[-0.02em] min-[1200px]:text-[64px]`}>
-            {LANDING_RATES.heading(SAMPLE_REEL_RANGE)}
+          <h2 id="rates-heading" className={`${SERIF} text-[40px] leading-[1.02] tracking-[-0.02em] min-[75rem]:text-[64px]`}>
+            {LANDING_RATES.heading}{" "}
+            <span className="whitespace-nowrap">{LANDING_RATES.headingRange(SAMPLE_REEL_RANGE)}</span>
           </h2>
           <p className="hidden max-w-[500px] text-lg leading-[1.55] text-muted md:block">{LANDING_RATES.body}</p>
         </div>
@@ -431,11 +432,11 @@ function RatesBand() {
 
 function Pricing() {
   return (
-    <section id="pricing" aria-labelledby="pricing-heading" className="scroll-mt-4 py-16 min-[1200px]:py-28">
+    <section id="pricing" aria-labelledby="pricing-heading" className="scroll-mt-4 py-16 min-[75rem]:py-28">
       <div className={`${CONTAINER} flex flex-col gap-10 md:gap-14`}>
         <div className="flex flex-col gap-3 md:items-center md:text-center">
           <p className={EYEBROW}>{LANDING_PRICING.eyebrow}</p>
-          <h2 id="pricing-heading" className={`${SERIF} text-[38px] leading-[1.05] tracking-[-0.02em] min-[1200px]:text-[56px]`}>
+          <h2 id="pricing-heading" className={`${SERIF} text-[38px] leading-[1.05] tracking-[-0.02em] min-[75rem]:text-[56px]`}>
             {LANDING_PRICING.heading}
           </h2>
         </div>
@@ -492,17 +493,17 @@ function Pricing() {
 function LandingFooter() {
   const links: { href: string; label: string }[] = LANDING_FOOTER.columns.flatMap((c) => [...c.links]);
   return (
-    <Band as="footer" tone="inverse" spacing="none" className={`${BAND_RESET} overflow-clip pt-14 min-[1200px]:pt-24`}>
+    <Band as="footer" tone="inverse" spacing="none" className={`${BAND_RESET} overflow-clip pt-14 min-[75rem]:pt-24`}>
       <div className={CONTAINER}>
-        <div className="grid gap-10 pb-10 min-[1200px]:grid-cols-[1.4fr_1fr_1fr] min-[1200px]:pb-16">
+        <div className="grid gap-10 pb-10 min-[75rem]:grid-cols-[1.4fr_1fr_1fr] min-[75rem]:pb-16">
           <div className="flex flex-col items-start gap-5">
-            <h2 className={`${SERIF} text-[32px] leading-[1.08] min-[1200px]:text-[40px]`}>{LANDING_FOOTER.heading}</h2>
+            <h2 className={`${SERIF} text-[32px] leading-[1.08] min-[75rem]:text-[40px]`}>{LANDING_FOOTER.heading}</h2>
             <Button role="primary" size="lg" render={<a href={SIGN_IN_PATH} />}>
               {LANDING_CTA}
             </Button>
           </div>
           {LANDING_FOOTER.columns.map((column) => (
-            <nav key={column.label} aria-label={column.label} className="hidden flex-col gap-3 min-[1200px]:flex">
+            <nav key={column.label} aria-label={column.label} className="hidden flex-col gap-3 min-[75rem]:flex">
               <p className={`${MONO_LABEL} pb-1 opacity-70`}>{column.label}</p>
               <ul className="flex flex-col gap-3">
                 {column.links.map((link) => (
@@ -515,7 +516,7 @@ function LandingFooter() {
               </ul>
             </nav>
           ))}
-          <nav aria-label="Footer" className="min-[1200px]:hidden">
+          <nav aria-label="Footer" className="min-[75rem]:hidden">
             <ul className="grid grid-cols-2 gap-x-4">
               {links.map((link) => (
                 <li key={link.label}>
