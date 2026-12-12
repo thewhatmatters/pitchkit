@@ -28,6 +28,7 @@ import {
   cardTitleClasses,
   chartSeriesConfigFromKeys,
 } from "@/components/wmds";
+import { MAKE_YOUR_OWN_KIT } from "@/lib/copy";
 import { creatorIdentityFromUser } from "@/lib/creator-identity";
 import { formatEngagementRate } from "@/lib/engagement";
 import type { KitAudience } from "@/lib/kit";
@@ -165,7 +166,7 @@ export type KitProfileLayoutProps = {
   extras?: KitExtras;
   /** Pitch link: "Prepared for {brand}" and the rates card becomes "Quote for {brand}". */
   pitch?: KitPitch | null;
-  /** Unsigned visitor: Create your Pitchkit at the end. */
+  /** Unsigned visitor: a Make your own kit link in the footer line. */
   showCreateBand?: boolean;
   /** Below the contact card (the pitch page's views note). */
   footnote?: ReactNode;
@@ -789,24 +790,6 @@ function Contact({
   );
 }
 
-function CreateBand() {
-  return (
-    <Card variant="outlined" shape="rounded" bodyTerminal>
-      <Card.Header start={<h2 className={cardTitleClasses}>Create your Pitchkit</h2>} />
-      <Card.Body>
-        <div className={`${PATTERN_CARD_WELL_CLASS} sm:flex-row sm:items-center sm:justify-between`}>
-          <p className={PATTERN_SUPPORTING_CLASS}>Turn your Instagram into a shareable media kit.</p>
-          <form action="/auth/instagram" method="post">
-            <Button type="submit" role="primary">
-              Continue with Instagram
-            </Button>
-          </form>
-        </div>
-      </Card.Body>
-    </Card>
-  );
-}
-
 function latestStamp(posts: Media[]): string | null {
   let latest: string | null = null;
   for (const post of posts) {
@@ -949,11 +932,18 @@ export function KitProfileLayout({
           />
         ) : null}
         {footnote}
-        {showCreateBand && !isOwner ? <CreateBand /> : null}
         {isOwner ? null : (
-          <p className={PATTERN_SUPPORTING_CLASS}>
-            Media kit by <TextLink href="/">Pitchkit</TextLink>
-          </p>
+          <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+            <p className={PATTERN_SUPPORTING_CLASS}>
+              Media kit by <TextLink href="/">Pitchkit</TextLink>
+            </p>
+            {/* Unsigned visitors: a plain link to the sign-in page (fix 3; new accounts start with email). */}
+            {showCreateBand ? (
+              <p className="type-supporting font-medium">
+                <TextLink href="/">{MAKE_YOUR_OWN_KIT}</TextLink>
+              </p>
+            ) : null}
+          </div>
         )}
       </div>
 

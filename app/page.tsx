@@ -1,12 +1,11 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
-import { AppFrame } from "@/components/app-frame";
 import { ConnectButton } from "@/components/connect-button";
 import { ConnectInstagramDialog } from "@/components/connect-instagram-dialog";
 import { OwnerAdminSkeleton } from "@/components/owner-admin-skeleton";
 import { DeletedToast } from "@/components/deleted-toast";
-import { PageCard, PageCopy } from "@/components/page-card";
-import { SupportFooter } from "@/components/support-footer";
+import { PageCopy } from "@/components/page-card";
+import { SignInLayout } from "@/components/sign-in-layout";
 import { EmailConfirmForm } from "@/components/email-confirm";
 import { EmailCodeForm, EmailStartForm } from "@/components/email-sign-in";
 import { resolveAccountStore } from "@/lib/account-store";
@@ -20,7 +19,7 @@ import {
   DISCLOSURE,
   DISCLOSURE_V2,
   EMAIL_CODE_PROMPT,
-  EMAIL_SIGNIN_PROMPT,
+  EMAIL_SIGNIN_NOTE,
   landingErrorCopy,
   PROFESSIONAL_NOTE,
   SIGN_OUT_ACTION,
@@ -47,7 +46,13 @@ type LandingProps = {
   searchParams: Promise<{ error?: string; deleted?: string; step?: string; token_hash?: string; preview?: string }>;
 };
 
-/** M1 email sign-in landing: email → code (or link). Signed in → `ConnectInstagramScreen`. */
+/** The sign-in error alert; the email or code field points at it (`aria-describedby`). */
+const SIGN_IN_ERROR_ID = "sign-in-error";
+
+/**
+ * M1 email sign-in landing: email → code (or link), in the sample-kit sign-in layout. Signed in →
+ * `ConnectInstagramScreen`.
+ */
 function EmailLanding({
   hasPending,
   step,
@@ -61,38 +66,41 @@ function EmailLanding({
 }) {
   const alert = failCopy ? (
     <PageCopy>
-      <span role="alert">{failCopy}</span>
+      <span id={SIGN_IN_ERROR_ID} role="alert" className="text-error">
+        {failCopy}
+      </span>
     </PageCopy>
   ) : null;
+  const errorId = failCopy ? SIGN_IN_ERROR_ID : undefined;
   if (step === "confirm" && tokenHash) {
     return (
-      <PageCard title="Pitchkit">
+      <>
         {alert}
         <EmailConfirmForm tokenHash={tokenHash} />
-      </PageCard>
+      </>
     );
   }
   if (step === "code" && hasPending) {
     return (
-      <PageCard title="Pitchkit">
+      <>
         <PageCopy>{EMAIL_CODE_PROMPT}</PageCopy>
         {alert}
-        <EmailCodeForm />
-        <PageCopy>
-          <a href="/" className="underline">
+        <EmailCodeForm errorId={errorId} />
+        <p className="type-supporting">
+          {/* 44px hit area (20px line + 12px above and below); the bottom tucks into the card padding. */}
+          <a href="/" className="inline-block py-3 -mb-3 underline underline-offset-[3px]">
             Use a different email
           </a>
-        </PageCopy>
-      </PageCard>
+        </p>
+      </>
     );
   }
   return (
-    <PageCard title="Pitchkit">
-      <PageCopy>Send brands a live media kit with your real numbers.</PageCopy>
-      <PageCopy>{EMAIL_SIGNIN_PROMPT}</PageCopy>
+    <>
       {alert}
-      <EmailStartForm />
-    </PageCard>
+      <EmailStartForm errorId={errorId} />
+      <p className="type-supporting text-[13px] text-muted">{EMAIL_SIGNIN_NOTE}</p>
+    </>
   );
 }
 
@@ -162,6 +170,14 @@ export default async function LandingPage({ searchParams }: LandingProps) {
     // Local development only: the email-signed-in connect screen without Supabase + Hyperdrive.
     return <ConnectInstagramScreen email={DEV_CONNECT_PREVIEW_EMAIL} failCopy={landingErrorCopy(params.error)} />;
   }
+  if (devConnectPreviewEnabled() && params.preview === "signin") {
+    // Local development only: the email sign-in page (add `&step=code`, `&error=…`) without Supabase.
+    return (
+      <SignInLayout>
+        <EmailLanding hasPending step={params.step} tokenHash={params.token_hash} failCopy={landingErrorCopy(params.error)} />
+      </SignInLayout>
+    );
+  }
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
   if (insightsGate(session)) {
@@ -179,40 +195,34 @@ export default async function LandingPage({ searchParams }: LandingProps) {
       return <ConnectInstagramScreen email={account.email ?? null} failCopy={failCopy} />;
     }
     return (
-      <AppFrame>
-        {deleted === "1" ? <DeletedToast /> : null}
+      <SignInLayout before={deleted === "1" ? <DeletedToast /> : null}>
         <EmailLanding
           hasPending={cookieStore.get(EMAIL_PENDING_COOKIE) != null}
           step={step}
           tokenHash={tokenHash}
           failCopy={failCopy}
         />
-        <SupportFooter />
-      </AppFrame>
+      </SignInLayout>
     );
   }
 
+  // No email sign-in configured: Instagram is the sign-in, in the same layout.
   return (
-    <AppFrame>
-      {deleted === "1" ? <DeletedToast /> : null}
-      <PageCard title="Pitchkit">
+    <SignInLayout before={deleted === "1" ? <DeletedToast /> : null}>
+      <PageCopy>{DISCLOSURE}</PageCopy>
+      {failCopy ? (
         <PageCopy>
-          Sign in with Instagram, see your numbers, and send brands a link.
+          <span role="alert" className="text-error">
+            {failCopy}
+          </span>
         </PageCopy>
-        <PageCopy>{DISCLOSURE}</PageCopy>
-        {failCopy ? (
-          <PageCopy>
-            <span role="alert">{failCopy}</span>
-          </PageCopy>
-        ) : (
-          <PageCopy>{PROFESSIONAL_NOTE}</PageCopy>
-        )}
-        <form action="/auth/instagram" method="post">
-          <ConnectButton />
-        </form>
-        {showDemoNote ? <PageCopy>{DEMO_SESSION_NOTE}</PageCopy> : null}
-      </PageCard>
-      <SupportFooter />
-    </AppFrame>
+      ) : (
+        <PageCopy>{PROFESSIONAL_NOTE}</PageCopy>
+      )}
+      <form action="/auth/instagram" method="post" className="flex flex-col">
+        <ConnectButton size="lg" />
+      </form>
+      {showDemoNote ? <PageCopy>{DEMO_SESSION_NOTE}</PageCopy> : null}
+    </SignInLayout>
   );
 }

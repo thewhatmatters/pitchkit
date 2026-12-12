@@ -34,7 +34,7 @@ describe("fail-closed: owner grid gutter tokens (WHA-309)", () => {
     assert.match(OWNER_GRID_CLASS, /\bgrid-page\b/);
   });
 
-  it("AppFrame and landing keep the exported owner class / max SoT", () => {
+  it("AppFrame keeps the exported owner class / max SoT; landing uses the sign-in layout", () => {
     const frame = read("components/app-frame.tsx");
     const landing = read("app/page.tsx");
     const settings = read("app/settings/page.tsx");
@@ -42,7 +42,9 @@ describe("fail-closed: owner grid gutter tokens (WHA-309)", () => {
     assert.match(frame, /OWNER_GRID_CLASS/);
     assert.match(frame, /gridMax \? OWNER_GRID_CLASS/);
     assert.doesNotMatch(frame, /style=\{/);
-    assert.match(landing, /<AppFrame/);
+    // Sign-in redesign (fixes 4 + 5): landing is the two-column SignInLayout, not AppFrame.
+    assert.match(landing, /<SignInLayout/);
+    assert.doesNotMatch(landing, /<AppFrame/);
     assert.doesNotMatch(settings, /OWNER_GRID_MAX|<AppFrame/);
     assert.match(read("components/account-settings.tsx"), /PATTERN_PAGE_CLASS/);
   });

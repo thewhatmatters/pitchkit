@@ -130,10 +130,10 @@ describe("critical page contracts", () => {
     assert.match(kit, /border-brand/);
     assert.match(kit, /fixed inset-x-0 bottom-0/);
     assert.match(kit, /BrandLockup/);
-    assert.match(kit, /Create your Pitchkit/);
-    assert.match(kit, /Turn your Instagram into a shareable media kit\./);
-    assert.match(kit, /Continue with Instagram/);
-    assert.match(kit, new RegExp(AUTH_CONNECT_PATH));
+    // Fix 3: unsigned visitors get a "Make your own kit" link to the sign-in page, not an Instagram button.
+    assert.match(kit, /showCreateBand \? \(\s*<p className="type-supporting font-medium">\s*<TextLink href="\/">\{MAKE_YOUR_OWN_KIT\}<\/TextLink>/);
+    assert.doesNotMatch(kit, /Create your Pitchkit|Continue with Instagram/);
+    assert.doesNotMatch(kit, new RegExp(AUTH_CONNECT_PATH));
     assert.doesNotMatch(kit, /biography|heatmap|EXAMPLE %|SEED_AUDIENCE/);
     assert.doesNotMatch(kit, /<MoreMenu|Hide from kit|Coming soon|variant="success"/);
     assert.match(read("components/past-brands.tsx"), /examples-pitchkit--past-brands-public/);
