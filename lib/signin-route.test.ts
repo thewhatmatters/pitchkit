@@ -25,10 +25,12 @@ describe("sign-in lives at /signin; / forwards there", () => {
     assert.equal(signInForwardPath({ a: ["1", "2"], b: undefined }), "/signin?a=1&a=2");
   });
 
-  it("/ sends a kit owner to /insights, everyone else to /signin", () => {
+  it("/ sends a kit owner to /insights, an email account or a sign-in query to /signin, everyone else to the landing", () => {
     const root = read("app/page.tsx");
     assert.match(root, /if \(insightsGate\(session\)\) redirect\("\/insights"\);/);
-    assert.match(root, /redirect\(signInForwardPath\(await searchParams\)\);/);
+    assert.match(root, /forwardsToSignIn\(params\) \|\| \(cookie && \(await resolveAccountSession\(cookie, "page"\)\)\)/);
+    assert.match(root, /redirect\(signInForwardPath\(params\)\);/);
+    assert.match(root, /return <LandingPage \/>;/);
     assert.doesNotMatch(root, /SignInLayout|ConnectInstagramScreen/);
   });
 

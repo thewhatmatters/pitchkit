@@ -1,7 +1,8 @@
 import { Check, Copy, Link as LinkIcon, TrendingUp } from "lucide-react";
 import { InstagramGlyph } from "@/components/connect-instagram-dialog";
 import type { ReactNode } from "react";
-import { Avatar, Badge, Band, Button, SkipLink } from "@/components/wmds";
+import { PlanCard } from "@/components/landing-plan-card";
+import { Avatar, Badge, Band, Button, SkipLink, TextLink } from "@/components/wmds";
 import {
   LANDING_CTA,
   LANDING_FOOTER,
@@ -96,17 +97,17 @@ function LandingNav() {
           <ul className="flex items-center gap-8 text-[15px]">
             {LANDING_NAV.map((link) => (
               <li key={link.href}>
-                <a href={link.href} className={`${TAP} text-fg no-underline hover:underline`}>
+                <TextLink href={link.href} variant="quiet" className={TAP}>
                   {link.label}
-                </a>
+                </TextLink>
               </li>
             ))}
           </ul>
         </nav>
         <div className="flex items-center gap-5">
-          <a href={SIGN_IN_PATH} className={`${TAP} py-3 -my-3 text-[15px] font-medium text-fg no-underline hover:underline`}>
+          <TextLink href={SIGN_IN_PATH} variant="quiet" className="-my-3 inline-block py-3 text-[15px] font-medium">
             {LANDING_SIGN_IN}
-          </a>
+          </TextLink>
           <span className="hidden xl:inline-flex">
             <Button role="primary" size="md" render={<a href={SIGN_IN_PATH} />}>
               {LANDING_CTA}
@@ -131,7 +132,7 @@ function Hero({ reelRange }: { reelRange: string }) {
           </p>
           <h1
             id="landing-h1"
-            className={`${SERIF} text-balance text-[44px] leading-none tracking-[-0.02em] min-[360px]:text-[52px] md:text-[72px] xl:text-[84px] xl:leading-[0.98] xl:tracking-[-0.025em] 2xl:text-[92px]`}
+            className={`${SERIF} text-balance text-[44px] leading-none tracking-[-0.02em] min-[360px]:text-[52px] md:text-[72px] xl:text-[84px] xl:leading-[0.98] xl:tracking-[-0.025em] min-[1440px]:text-[92px]`}
           >
             {LANDING_HERO.headline}
           </h1>
@@ -257,7 +258,7 @@ function WhyBand() {
               key={fact.value}
               className="flex items-baseline justify-between gap-4 border-t border-[color-mix(in_srgb,currentColor_18%,transparent)] py-4 first:border-t-0 md:flex-col md:justify-start md:gap-2 md:border-t-0 md:pb-0 md:pr-10 md:pt-6"
             >
-              <dt className="text-xl font-semibold md:text-[28px]">{fact.value}</dt>
+              <dt className="shrink-0 whitespace-nowrap text-xl font-semibold md:text-[28px]">{fact.value}</dt>
               <dd className="max-w-[320px] text-right text-sm opacity-75 md:text-left md:text-[15px] md:opacity-[0.72]">
                 {fact.label}
               </dd>
@@ -460,14 +461,16 @@ function Pricing() {
           {LANDING_PRICING.plans.map((plan, i) => {
             const pro = i === 1;
             return (
-              <div
+              <PlanCard
                 key={plan.name}
-                className={
-                  pro
-                    ? "flex flex-col gap-6 rounded-[20px] bg-[var(--color-brand-surface)] p-6 text-[var(--color-on-brand-surface)] md:rounded-3xl md:p-9"
-                    : `flex flex-col gap-6 rounded-[20px] border bg-card p-6 md:rounded-3xl md:p-9 ${RULE}`
-                }
+                tone={pro ? "inverse" : "default"}
+                variant={pro ? "surface" : "outlined"}
+                shape="rounded"
+                headerless
+                padding="none"
+                className="rounded-[20px] md:rounded-3xl"
               >
+                <div className="flex h-full flex-col gap-6 p-6 md:p-9">
                 <div className="flex flex-col gap-2">
                   <h3 className="text-xl font-semibold">{plan.name}</h3>
                   <p className="flex items-baseline gap-2">
@@ -494,7 +497,8 @@ function Pricing() {
                     {plan.cta}
                   </Button>
                 </div>
-              </div>
+                </div>
+              </PlanCard>
             );
           })}
         </div>
@@ -521,9 +525,9 @@ function LandingFooter() {
               <ul className="flex flex-col gap-3">
                 {column.links.map((link) => (
                   <li key={link.label}>
-                    <a href={link.href} className={`${TAP} text-[15px] text-inherit underline-offset-4 hover:underline`}>
+                    <TextLink href={link.href} className={`${TAP} text-[15px]`}>
                       {link.label}
-                    </a>
+                    </TextLink>
                   </li>
                 ))}
               </ul>
@@ -533,9 +537,9 @@ function LandingFooter() {
             <ul className="grid grid-cols-2 gap-x-4">
               {links.map((link) => (
                 <li key={link.label}>
-                  <a href={link.href} className="inline-block py-2.5 text-[15px] text-inherit underline-offset-4 hover:underline">
+                  <TextLink href={link.href} className="inline-block py-2.5 text-[15px]">
                     {link.label}
-                  </a>
+                  </TextLink>
                 </li>
               ))}
             </ul>
