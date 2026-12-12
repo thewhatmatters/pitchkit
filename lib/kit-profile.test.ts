@@ -26,6 +26,7 @@ import {
   shouldShowPastBrands,
   shouldShowPublicIntro,
 } from "./kit-profile";
+import { SAMPLE_PAST_BRANDS } from "./kit-sample";
 import type { User } from "./schema";
 import { DEMO_HANDLE, DEMO_USER_ID, seedMedia, seedOwnerMedia, seedReachSeries } from "./seed";
 import { loadOwnerKit, loadPublicKit } from "./store";
@@ -55,6 +56,16 @@ function liveUser(partial: Partial<User> = {}): User {
 
 afterEach(() => {
   setHiddenKitNamespaceForTests(undefined);
+});
+
+describe("fictional brands carry no real logo (QA KP-1)", () => {
+  it("seed /k/demo and the sample kit brands are letter avatars only", () => {
+    for (const brand of [...SEED_PAST_BRANDS, ...SAMPLE_PAST_BRANDS]) {
+      assert.equal(brand.logo_key, undefined, `${brand.name} must not carry a curated mark`);
+      assert.equal(resolvePastBrandLogoKey(brand.logo_key), undefined);
+    }
+    assert.ok(SEED_PAST_BRANDS.some((brand) => brand.name === "Studio Line"));
+  });
 });
 
 describe("kit intro + past brands contract", () => {
@@ -252,7 +263,7 @@ describe("kit intro + past brands contract", () => {
       intro: "I shoot tables for hosts.",
       past_brands: [
         { id: "hearth-home", name: "Hearth & Home", result_label: "3.2x ROAS" },
-        { id: "studio-line", name: "Studio Line", logo_key: "adobe" },
+        { id: "studio-line", name: "Studio Line" },
       ],
       theme: "report" as const,
       details: EMPTY_KIT_DETAILS,
@@ -328,6 +339,22 @@ describe("kit intro + past brands contract", () => {
     assert.equal(shouldShowPublicIntro(omitted?.intro), false);
     assert.equal(shouldShowPastBrands(omitted?.past_brands), false);
     assert.equal(omitted?.theme, "studio");
+
+    // A demo snapshot that still stores a curated mark (written before KP-1) shows a letter avatar.
+    assert.equal(
+      await persistOwnerKitProfile(
+        { handle: DEMO_HANDLE, userId: DEMO_USER_ID },
+        {
+          intro: SEED_INTRO,
+          past_brands: [{ id: "studio-line", name: "Studio Line", logo_key: "adobe" }],
+          theme: "paper",
+          details: EMPTY_KIT_DETAILS,
+        },
+      ),
+      true,
+    );
+    const stale = await loadPublicKit(DEMO_HANDLE, NOW);
+    assert.deepEqual(stale?.past_brands, [{ id: "studio-line", name: "Studio Line" }]);
   });
 
   it("live public kit includes Graph KPIs from the snapshot", async () => {

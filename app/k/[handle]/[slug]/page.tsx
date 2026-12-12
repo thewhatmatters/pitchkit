@@ -17,6 +17,7 @@ import { formatValidUntil, loadPitchPage, pitchTitle } from "@/lib/pitch-page";
 import { pitchPath } from "@/lib/pitches";
 import { toClientUser } from "@/lib/schema";
 import { resolveSession, SESSION_COOKIE } from "@/lib/session";
+import { kitShareMetadata } from "@/lib/kit-metadata";
 
 export const dynamic = "force-dynamic";
 
@@ -47,11 +48,11 @@ export async function generateMetadata({ params }: PitchPageProps): Promise<Meta
     title,
     description,
     robots: NOINDEX,
-    openGraph: {
+    ...kitShareMetadata(page.kit, {
       title,
       description,
       url: page.pitch ? pitchPath(page.kit.user.handle, page.pitch.slug) : kitPath(page.kit.user.handle),
-    },
+    }),
   };
 }
 

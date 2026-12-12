@@ -1,0 +1,125 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { afterEach, describe, it } from "node:test";
+import { EMPTY_AUDIENCE, writeGraphSnapshot } from "./graph-store";
+import { createMemoryHiddenKit, setHiddenKitNamespaceForTests } from "./hidden-kit";
+import { kitShareMetadata } from "./kit-metadata";
+import { kitCardAlt, kitCardData, OG_CARD_SIZE, OG_DEFAULT_PATH, SITE_ORIGIN } from "./og-card";
+import type { User } from "./schema";
+import { DEMO_HANDLE, seedOwnerMedia, seedReachSeries } from "./seed";
+import { loadPublicKit } from "./store";
+
+const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+const NOW = new Date();
+
+function liveUser(partial: Partial<User> = {}): User {
+  return {
+    id: "22222222-2222-4222-8222-222222222222",
+    ig_user_id: "ig-noor",
+    handle: "noor.eats",
+    name: "Noor Haddad",
+    avatar_r2_key: null,
+    followers: 18_400,
+    media_count: 10,
+    token_encrypted: "enc-token",
+    refresh_encrypted: null,
+    token_expires_at: null,
+    connected_at: "2026-09-01T00:00:00.000Z",
+    disconnected_at: null,
+    consent_index: false,
+    ig_account_type: "BUSINESS",
+    disclosure_version: 1,
+    ...partial,
+  };
+}
+
+async function writeLive(user: User) {
+  const recent = seedOwnerMedia.map((row, i) => ({
+    ...row,
+    id: `${user.id}-${i}`,
+    user_id: user.id,
+    posted_at: new Date(NOW.getTime() - (i + 1) * 86_400_000).toISOString(),
+  }));
+  assert.equal(
+    await writeGraphSnapshot({ user, media: recent, reach_series: seedReachSeries, audience: EMPTY_AUDIENCE, polled_at: NOW.toISOString() }),
+    true,
+  );
+}
+
+async function cardRoute(handle: string): Promise<Response> {
+  const { GET } = await import("../app/k/[handle]/og.png/route");
+  return GET(new Request(`https://pitchkit.app/k/${handle}/og.png`), { params: Promise.resolve({ handle }) });
+}
+
+afterEach(() => setHiddenKitNamespaceForTests(undefined));
+
+describe("kit share card (QA KP-7)", () => {
+  it("a live kit's metadata carries an absolute https og:image with size and alt, and a large twitter card", async () => {
+    setHiddenKitNamespaceForTests(createMemoryHiddenKit());
+    const user = liveUser();
+    await writeLive(user);
+    const kit = await loadPublicKit(user.handle, NOW);
+    assert.ok(kit);
+    const meta = kitShareMetadata(kit, { title: "Noor Haddad (@noor.eats)", description: "d", url: "/k/noor.eats" });
+    const og = meta.openGraph as { url: string; images: { url: string; width: number; height: number; alt: string }[] };
+    assert.equal(og.url, "https://pitchkit.app/k/noor.eats");
+    assert.equal(og.images.length, 1);
+    assert.equal(og.images[0].url, "https://pitchkit.app/k/noor.eats/og.png");
+    assert.match(og.images[0].url, /^https:\/\//);
+    assert.equal(og.images[0].width, 1200);
+    assert.equal(og.images[0].height, 630);
+    assert.match(og.images[0].alt, /^Noor Haddad \(@noor\.eats\) on Pitchkit: 18\.4K followers/);
+    const twitter = meta.twitter as { card: string; images: { url: string }[] };
+    assert.equal(twitter.card, "summary_large_image");
+    assert.equal(twitter.images[0].url, og.images[0].url);
+  });
+
+  it("the card shows only public kit numbers, omitting what the kit omits", async () => {
+    const kit = await loadPublicKit(DEMO_HANDLE, NOW);
+    assert.ok(kit);
+    // Public /k/demo has no Insights: no reach, no Engagement rate.
+    const data = kitCardData(kit);
+    assert.deepEqual(data.stats.map((s) => s.label), ["Followers"]);
+    assert.equal(kitCardAlt(data), "Demo Creator (@demo) on Pitchkit: 10K followers.");
+  });
+
+  it("serves a PNG card for a live kit", async () => {
+    setHiddenKitNamespaceForTests(createMemoryHiddenKit());
+    const user = liveUser();
+    await writeLive(user);
+    const res = await cardRoute(user.handle);
+    assert.equal(res.status, 200);
+    assert.equal(res.headers.get("content-type"), "image/png");
+    assert.equal(res.headers.get("cache-control"), "public, max-age=3600");
+    const png = Buffer.from(await res.arrayBuffer());
+    assert.equal(png.subarray(1, 4).toString(), "PNG");
+    assert.equal(png.readUInt32BE(16), OG_CARD_SIZE.width);
+    assert.equal(png.readUInt32BE(20), OG_CARD_SIZE.height);
+  });
+
+  it("an offline kit (disconnected or missing) serves no card, like the page", async () => {
+    setHiddenKitNamespaceForTests(createMemoryHiddenKit());
+    const user = liveUser({ disconnected_at: "2026-12-01T00:00:00.000Z", token_encrypted: null });
+    await writeLive(user);
+    assert.equal(await loadPublicKit(user.handle, NOW), null);
+    const offline = await cardRoute(user.handle);
+    assert.equal(offline.status, 404);
+    assert.equal(offline.headers.get("content-type")?.startsWith("image/"), false);
+    const missing = await cardRoute("nobody-here");
+    assert.equal(missing.status, 404);
+  });
+
+  it("both kit pages use the share metadata; the layout has a default card for every other page", () => {
+    assert.match(read("app/k/[handle]/page.tsx"), /\.\.\.kitShareMetadata\(kit, \{ title, description, url: kitPath\(kit\.user\.handle\) \}\)/);
+    assert.match(read("app/k/[handle]/[slug]/page.tsx"), /\.\.\.kitShareMetadata\(page\.kit, \{/);
+    const layout = read("app/layout.tsx");
+    assert.match(layout, /metadataBase: new URL\(SITE_ORIGIN\)/);
+    assert.match(layout, /images: \[\{ url: OG_DEFAULT_PATH, \.\.\.OG_CARD_SIZE, alt: OG_DEFAULT_ALT/);
+    assert.match(layout, /twitter: \{ card: "summary_large_image"/);
+    assert.equal(SITE_ORIGIN, "https://pitchkit.app");
+    const png = readFileSync(join(process.cwd(), "public", OG_DEFAULT_PATH));
+    assert.equal(png.readUInt32BE(16), 1200);
+    assert.equal(png.readUInt32BE(20), 630);
+  });
+});

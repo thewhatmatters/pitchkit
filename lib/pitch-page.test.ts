@@ -54,7 +54,8 @@ describe("pitch page contract", () => {
   it("noindex, Open Graph, Prepared for only on a live pitch", () => {
     assert.match(page, /index: false/);
     assert.match(page, /robots: NOINDEX/);
-    assert.match(page, /openGraph:/);
+    // Open Graph + the kit share card (QA KP-7).
+    assert.match(page, /\.\.\.kitShareMetadata\(page\.kit, \{/);
     assert.match(page, /<KitProfileLayout/);
     assert.match(page, /pitch=\{\s*pitch\s*\?\s*\{\s*brandName: pitch\.brand_name/);
     assert.match(page, /data-theme=\{PITCHKIT_WMDS_THEME\[kit\.theme\]\}/);
