@@ -356,6 +356,28 @@ export function toastThemeSavedDescription(theme: string): string {
   return `Your public kit and pitch links now use ${theme}.`;
 }
 
+/**
+ * Owner PitchKit banner when the kit has no contact email. An email account is offered its sign-in
+ * email (one confirm; nothing is saved until they press it, because brands see it). Legacy
+ * Instagram-only sessions have no sign-in email and keep the plain "Add your email" banner.
+ */
+export const CONTACT_MISSING_TITLE = "Brands can’t reach you yet";
+export const CONTACT_MISSING_BODY =
+  "Add a contact email so your kit gets a Work with button. Rates, brands and your growth chart are optional.";
+export const CONTACT_MISSING_ACTION = "Add your email";
+export function contactOfferBody(email: string): string {
+  return `Use the email you sign in with? Brands will see ${email} on your public kit and pitch links.`;
+}
+export function contactOfferUse(email: string): string {
+  return `Use ${email}`;
+}
+export const CONTACT_OFFER_OTHER = "Use a different email";
+export const CONTACT_OFFER_SAVING = "Saving…";
+export const TOAST_CONTACT_ADDED_TITLE = "Contact email added";
+export function toastContactAddedDescription(email: string): string {
+  return `Brands can now email ${email} from your kit.`;
+}
+
 /** State — insufficient reach data (`examples-pitchkit--insufficient-reach-data`). */
 export const REACH_INSUFFICIENT_TITLE = "No reach data yet";
 export const REACH_INSUFFICIENT_BODY =

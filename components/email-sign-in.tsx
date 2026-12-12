@@ -68,6 +68,12 @@ const RESEND_LABELS = {
   locked: resendAvailable,
 };
 
+/** A field's current value from the form itself (what the person sees), not from React state. */
+function formValue(form: HTMLFormElement, name: string): string {
+  const value = new FormData(form).get(name);
+  return typeof value === "string" ? value : "";
+}
+
 /** WMDS ResendButton writes the reset time the same way the send-limit Notice does. */
 const formatLockTime = (date: Date) => formatResetTime(date) ?? "";
 
@@ -183,6 +189,8 @@ export function EmailSignInFlow({ initialStep, initialEmail, failCopy, previewSt
 
   const emailRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
+  // One request at a time, even when Enter and auto-submit (or two Enters) land before a re-render.
+  const inFlight = useRef(false);
   const focusNext = useRef<"email" | "code" | null>(step === "code" ? "code" : null);
 
   // Initial focus and focus after each swap / resend.
@@ -210,9 +218,15 @@ export function EmailSignInFlow({ initialStep, initialEmail, failCopy, previewSt
 
   const onEmailSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (sending) return;
+    if (sending || inFlight.current) return;
+    // Send what the field shows, read from the form itself: a value typed before hydration or filled
+    // by a password manager without an input event is on screen but never reached `email` state.
+    const typed = formValue(event.currentTarget, "email").trim();
+    setEmail(typed);
+    inFlight.current = true;
     setSending(true);
-    const outcome = sendOutcome(await postEmailStep(EMAIL_PATH, { email }));
+    const outcome = sendOutcome(await postEmailStep(EMAIL_PATH, { email: typed }));
+    inFlight.current = false;
     setSending(false);
     if (outcome.kind === "sent") {
       if (outcome.email) setEmail(outcome.email);
@@ -229,14 +243,16 @@ export function EmailSignInFlow({ initialStep, initialEmail, failCopy, previewSt
   };
 
   const verify = async (value: string) => {
-    if (status === "verifying") return;
+    if (status === "verifying" || inFlight.current) return;
     if (value.length < CODE_LENGTH) {
       setStatus("wrong");
       codeRef.current?.focus();
       return;
     }
+    inFlight.current = true;
     setStatus("verifying");
     const outcome = verifyOutcome(await postEmailStep(VERIFY_PATH, { code: value }));
+    inFlight.current = false;
     if (outcome.kind === "signed-in") {
       window.location.assign(outcome.redirect);
       return;
@@ -295,7 +311,10 @@ export function EmailSignInFlow({ initialStep, initialEmail, failCopy, previewSt
       void resend(false);
       return;
     }
-    void verify(code);
+    // The field's own value (see onEmailSubmit): digits typed before hydration count too.
+    const typed = formValue(event.currentTarget, "code").replace(/\D/g, "");
+    if (typed !== code) setCode(typed);
+    void verify(typed);
   };
 
   const onChangeEmail = (event: MouseEvent<HTMLAnchorElement>) => {
