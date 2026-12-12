@@ -28,6 +28,18 @@ export const AUTH_SIGNOUT_PATH = "/auth/sign-out";
 
 /** FE posts here; persist disconnect + cookie clear stay here. */
 export const AUTH_DISCONNECT_PATH = "/auth/disconnect";
+/** The sign-in screen (every email step, errors, Connect Instagram). `/` forwards here until a landing page exists. */
+export const SIGN_IN_PATH = "/signin";
+
+/** `/` → `/signin` keeping the query, so old links and emails (`/?error=…`, `/?step=…`, `/?deleted=1`) still land. */
+export function signInForwardPath(params: Record<string, string | string[] | undefined>): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    for (const v of Array.isArray(value) ? value : value === undefined ? [] : [value]) query.append(key, v);
+  }
+  const qs = query.toString();
+  return qs ? `${SIGN_IN_PATH}?${qs}` : SIGN_IN_PATH;
+}
 
 /** Form field the delete confirm step sets. Without it, POST deletes nothing. */
 export const DELETE_CONFIRM_FIELD = "confirm";
@@ -255,12 +267,12 @@ export async function stubConnect(request: Request): Promise<Response> {
     isHttpsRequest(request),
   );
   if (!cookie) {
-    return sessionRedirect(request, "/?error=persist", sessionClearCookieHeader(isHttpsRequest(request)));
+    return sessionRedirect(request, "/signin?error=persist", sessionClearCookieHeader(isHttpsRequest(request)));
   }
   return sessionRedirect(request, "/insights", cookie);
 }
 
-function signOutResponse(request: Request, path = "/"): Response {
+function signOutResponse(request: Request, path = SIGN_IN_PATH): Response {
   const secure = isHttpsRequest(request);
   const headers = new Headers({
     Location: new URL(path, request.url).toString(),
@@ -294,7 +306,7 @@ export async function disconnectOwner(request: Request): Promise<Response> {
   }
   if (isCrossSiteRequest(request)) {
     // A foreign page cannot delete a signed-in creator's account.
-    return signOutResponse(request, "/");
+    return signOutResponse(request, SIGN_IN_PATH);
   }
   const value = readRequestCookie(request, SESSION_COOKIE);
   const session = await resolveSession(value, "route");
@@ -308,5 +320,5 @@ export async function disconnectOwner(request: Request): Promise<Response> {
     }
   }
   await deleteServerSession(value, "route");
-  return signOutResponse(request, "/?deleted=1");
+  return signOutResponse(request, "/signin?deleted=1");
 }

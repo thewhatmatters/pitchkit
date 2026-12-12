@@ -940,7 +940,7 @@ export function KitProfileLayout({
             {/* Unsigned visitors: a plain link to the sign-in page (fix 3; new accounts start with email). */}
             {showCreateBand ? (
               <p className="type-supporting font-medium">
-                <TextLink href="/">{MAKE_YOUR_OWN_KIT}</TextLink>
+                <TextLink href="/signin">{MAKE_YOUR_OWN_KIT}</TextLink>
               </p>
             ) : null}
           </div>

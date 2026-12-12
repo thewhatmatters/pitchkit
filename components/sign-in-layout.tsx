@@ -4,8 +4,6 @@
 import type { ReactNode } from "react";
 import { Avatar, Badge, Card, TextLink } from "@/components/wmds";
 import {
-  SAMPLE_KIT_LINE,
-  SAMPLE_KIT_LINK,
   SAMPLE_KIT_NOTE,
   SIGN_IN_HEADLINE,
   SIGN_IN_SAMPLE,
@@ -20,18 +18,15 @@ import {
  */
 const TAP_TARGET_CLASS = "inline-block py-3 -my-3";
 
-/** The public demo kit: what "See a sample kit" opens. */
-export const SAMPLE_KIT_HREF = "/k/demo";
-
 /**
  * Sign-in page, Product Designer's sample-kit layout (Wonder "01 Sign in", fixes 4 + 5): the form
- * column (460px max) on the light page beside a sample kit in the kit's own paper theme. Phones
- * stack the form first, then a paper strip with a "See a sample kit" row and Privacy / Support.
+ * column (460px max) on the light page beside a sample kit in the kit's own paper theme (lg+ only).
+ * Phones show the form column alone, with Privacy / Support under the form Card.
  * Every sign-in step (email, code, link confirm, Instagram fallback) renders its form in `children`.
  */
 export function SignInLayout({ children, before }: { children: ReactNode; before?: ReactNode }) {
   return (
-    <main className="grid min-h-dvh grid-rows-[auto_1fr] bg-body lg:grid-cols-2 lg:grid-rows-none">
+    <main className="grid min-h-dvh bg-body lg:grid-cols-2">
       {before}
       <div className="flex min-w-0 flex-col gap-6 px-4 pb-6 pt-7 sm:px-10 lg:justify-center lg:gap-9 lg:px-24 lg:py-12">
         <p className="flex items-center gap-2 text-fg">
@@ -50,62 +45,30 @@ export function SignInLayout({ children, before }: { children: ReactNode; before
             <div className="flex flex-col gap-3 p-4 lg:gap-3.5 lg:p-5">{children}</div>
           </Card.Body>
         </Card>
-        <nav aria-label="Pitchkit" className="type-body hidden gap-5 text-sm lg:flex">
-          <TextLink href={SAMPLE_KIT_HREF} className={TAP_TARGET_CLASS}>
-            {SAMPLE_KIT_LINK}
+        <nav aria-label="Pitchkit" className="type-body flex gap-5 text-sm">
+          <TextLink href="/privacy" className={TAP_TARGET_CLASS}>
+            Privacy
           </TextLink>
-          <FooterLinks />
+          <TextLink href={`mailto:${SUPPORT_EMAIL}`} className={TAP_TARGET_CLASS}>
+            Support
+          </TextLink>
         </nav>
       </div>
 
-      <div data-theme="paper" className="flex min-w-0 flex-col gap-3 bg-body px-4 py-5 text-fg lg:justify-center lg:gap-4 lg:p-14">
-        <SampleKitRow />
-        <nav aria-label="Pitchkit" className="type-body flex justify-center gap-5 text-sm lg:hidden">
-          <FooterLinks />
-        </nav>
+      <div data-theme="paper" className="hidden min-w-0 flex-col justify-center bg-body p-14 text-fg lg:flex">
         <SampleKitCard />
       </div>
     </main>
   );
 }
 
-function FooterLinks() {
-  return (
-    <>
-      <TextLink href="/privacy" className={TAP_TARGET_CLASS}>
-        Privacy
-      </TextLink>
-      <TextLink href={`mailto:${SUPPORT_EMAIL}`} className={TAP_TARGET_CLASS}>
-        Support
-      </TextLink>
-    </>
-  );
-}
-
-/** Phones: one tappable row to the sample kit. */
-function SampleKitRow() {
-  return (
-    <a
-      href={SAMPLE_KIT_HREF}
-      className="flex items-center gap-3 rounded-2xl bg-surface p-3 text-fg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-focus-ring focus-visible:ring-offset-2 focus-visible:ring-offset-body lg:hidden"
-    >
-      <img src={SIGN_IN_SAMPLE.thumb} alt="" width={56} height={70} className="h-[70px] w-14 shrink-0 rounded-[10px] object-cover" />
-      <span className="flex min-w-0 flex-col gap-0.5">
-        <span className="type-label font-semibold">{SAMPLE_KIT_LINK}</span>
-        <span className="type-supporting text-[13px] text-muted">{SAMPLE_KIT_LINE}</span>
-      </span>
-    </a>
-  );
-}
-
 /**
- * Desktop: an illustration of a kit (SAMPLE data, labelled). Nothing in it is interactive; the
- * "See a sample kit" link in the form column opens the real demo kit.
+ * Desktop: an illustration of a kit (SAMPLE data, labelled). Nothing in it is interactive.
  */
 function SampleKitCard() {
   const s = SIGN_IN_SAMPLE;
   return (
-    <figure className="hidden flex-col gap-4 lg:flex" aria-label={SAMPLE_KIT_NOTE}>
+    <figure className="flex flex-col gap-4" aria-label={SAMPLE_KIT_NOTE}>
       <Card variant="surface" shape="rounded" headerless padding="none" className="shadow-[0_24px_60px_rgb(42_36_28/0.12)]">
         <Card.Body>
           <div className="flex flex-col gap-5 p-6">

@@ -143,7 +143,7 @@ describe("insights gate", () => {
         }),
       );
       assert.equal(signOut.status, 303);
-      assert.equal(signOut.headers.get("location"), "http://localhost/");
+      assert.equal(signOut.headers.get("location"), "http://localhost/signin");
       assert.match(signOut.headers.get("set-cookie") ?? "", /Max-Age=0/);
       assert.equal(await resolveSession(token, "route"), null, "sign-out deletes the server session");
     }
@@ -153,7 +153,7 @@ describe("insights gate", () => {
     setSecretsForTests(emptySecrets());
     setHiddenKitNamespaceForTests(null);
     const connect = await stubConnect(new Request("http://localhost/auth/instagram"));
-    assert.equal(connect.headers.get("location"), "http://localhost/?error=persist");
+    assert.equal(connect.headers.get("location"), "http://localhost/signin?error=persist");
     assert.equal(sessionTokenFromSetCookie(connect.headers.get("set-cookie")), null);
   });
 
@@ -249,7 +249,7 @@ describe("disconnect vs sign out", () => {
       }),
     );
     assert.equal(response.status, 303);
-    assert.equal(response.headers.get("location"), "http://localhost/?deleted=1");
+    assert.equal(response.headers.get("location"), "http://localhost/signin?deleted=1");
     const cookies = response.headers.getSetCookie();
     assert.ok(cookies.some((row) => row.includes(`${SESSION_COOKIE}=`) && row.includes("Max-Age=0")));
     assert.ok(cookies.some((row) => row.includes(`${HIDDEN_COOKIE}=`) && row.includes("Max-Age=0")));
@@ -276,7 +276,7 @@ describe("disconnect vs sign out", () => {
     assert.equal(await persistOwnerDisconnect({ handle: user.handle, userId: user.id }, "route", NOW), true);
     assert.equal((await readGraphSnapshot(user.id))?.user.disconnected_at, NOW);
     assert.equal(await persistOwnerDisconnect({ handle: DEMO_HANDLE, userId: DEMO_USER_ID }), false);
-    assert.equal(readRequestCookie(new Request("http://localhost/"), SESSION_COOKIE), null);
+    assert.equal(readRequestCookie(new Request("http://localhost/signin"), SESSION_COOKIE), null);
   });
 });
 

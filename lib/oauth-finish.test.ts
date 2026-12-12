@@ -166,12 +166,12 @@ describe("cookie after persist", () => {
 
 describe("oauth landing errors", () => {
   it("uses distinct query params", () => {
-    assert.equal(oauthLandingPath("oauth_state"), "/?error=oauth_state");
-    assert.equal(oauthLandingPath("oauth_exchange"), "/?error=oauth_exchange");
-    assert.equal(oauthLandingPath("oauth_me"), "/?error=oauth_me");
-    assert.equal(oauthLandingPath("personal"), "/?error=personal");
-    assert.equal(oauthLandingPath("oauth_poll"), "/?error=oauth_poll");
-    assert.equal(oauthLandingPath("persist"), "/?error=persist");
+    assert.equal(oauthLandingPath("oauth_state"), "/signin?error=oauth_state");
+    assert.equal(oauthLandingPath("oauth_exchange"), "/signin?error=oauth_exchange");
+    assert.equal(oauthLandingPath("oauth_me"), "/signin?error=oauth_me");
+    assert.equal(oauthLandingPath("personal"), "/signin?error=personal");
+    assert.equal(oauthLandingPath("oauth_poll"), "/signin?error=oauth_poll");
+    assert.equal(oauthLandingPath("persist"), "/signin?error=persist");
     assert.match(landingErrorCopy("oauth_state") ?? "", /expired/);
     assert.match(landingErrorCopy("oauth_exchange") ?? "", /did not finish/);
     assert.match(landingErrorCopy("oauth_me") ?? "", /profile/);
@@ -292,7 +292,7 @@ describe("finishLiveOAuth", () => {
       secrets: liveSecrets(),
     });
     assert.equal(response.status, 303);
-    assert.equal(response.headers.get("location"), "http://localhost/?error=persist");
+    assert.equal(response.headers.get("location"), "http://localhost/signin?error=persist");
     const cookies = response.headers.getSetCookie();
     assert.equal(cookies.length, 1);
     assert.ok(cookies.every((row) => !row.includes(`${SESSION_COOKIE}=rxndy.dxniel`)));
@@ -308,7 +308,7 @@ describe("finishLiveOAuth", () => {
       secrets: liveSecrets(),
     });
     assert.equal(response.status, 303);
-    assert.equal(response.headers.get("location"), "http://localhost/?error=oauth_state");
+    assert.equal(response.headers.get("location"), "http://localhost/signin?error=oauth_state");
     const abortCookies = response.headers.getSetCookie();
     assert.equal(abortCookies.length, 1);
     assert.ok(abortCookies[0].includes(`${SESSION_COOKIE}=`) && abortCookies[0].includes("Max-Age=0"));
@@ -323,7 +323,7 @@ describe("finishLiveOAuth", () => {
       state: STATE,
       secrets: liveSecrets(),
     });
-    assert.equal(response.headers.get("location"), "http://localhost/?error=oauth_exchange");
+    assert.equal(response.headers.get("location"), "http://localhost/signin?error=oauth_exchange");
   });
 
   it("surfaces oauth_me when /me fails", async () => {
@@ -334,7 +334,7 @@ describe("finishLiveOAuth", () => {
       state: STATE,
       secrets: liveSecrets(),
     });
-    assert.equal(response.headers.get("location"), "http://localhost/?error=oauth_me");
+    assert.equal(response.headers.get("location"), "http://localhost/signin?error=oauth_me");
   });
 });
 

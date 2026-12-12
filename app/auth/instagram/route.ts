@@ -26,6 +26,7 @@ import {
   serializeSessionCookie,
   SESSION_COOKIE,
   stubConnect,
+  SIGN_IN_PATH,
 } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
@@ -65,15 +66,15 @@ async function beginOAuth(request: Request): Promise<Response> {
   const state = newOAuthState();
   if (await emailAccountMode(secrets)) {
     if (request.method === "POST" && !isSameOriginPost(request)) {
-      return redirectWithCookies(request, "/", []);
+      return redirectWithCookies(request, SIGN_IN_PATH, []);
     }
     const boundTo = await oauthStateOwner(readRequestCookie(request, SESSION_COOKIE));
     if (!boundTo) {
       // Sign in with email first; Instagram is not the login any more.
-      return redirectWithCookies(request, "/", []);
+      return redirectWithCookies(request, SIGN_IN_PATH, []);
     }
     if (!(await bindOAuthState(state, boundTo, "route"))) {
-      return redirectWithCookies(request, "/?error=persist", []);
+      return redirectWithCookies(request, "/signin?error=persist", []);
     }
   }
   const secure = isHttpsRequest(request);
@@ -101,7 +102,7 @@ export async function GET(request: Request) {
     const cookies = keep ? [] : oauthFinishAbortCookies(request);
     return redirectWithCookies(
       request,
-      denied === "personal" ? oauthLandingPath("personal") : "/",
+      denied === "personal" ? oauthLandingPath("personal") : SIGN_IN_PATH,
       cookies,
     );
   }

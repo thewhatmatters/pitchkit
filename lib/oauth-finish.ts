@@ -56,7 +56,7 @@ export const OAUTH_LANDING_ERRORS = [
 export type OauthLandingError = (typeof OAUTH_LANDING_ERRORS)[number];
 
 export function oauthLandingPath(error: OauthLandingError): string {
-  return `/?error=${error}`;
+  return `/signin?error=${error}`;
 }
 
 export type PersistCookieResult =
