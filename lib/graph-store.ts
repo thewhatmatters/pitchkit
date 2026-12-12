@@ -12,6 +12,7 @@
 
 import type { RankedShare } from "./audience";
 import {
+  hiddenKitKey,
   readHiddenKitBinding,
   resolveHiddenKitStore,
   type HiddenKitAccess,
@@ -44,6 +45,8 @@ export const GRAPH_USER_PREFIX = "graph:id:";
 export const GRAPH_HANDLE_PREFIX = "graph:handle:";
 export const GRAPH_IG_PREFIX = "graph:ig:";
 export const GRAPH_PAYLOAD_PREFIX = "graph:payload:";
+/** Switch Instagram: `graph:parked:<accountId>` → JSON array of parked kit user ids (KV twin of `users.parked_by`). */
+export const GRAPH_PARKED_PREFIX = "graph:parked:";
 
 export type AudienceMixes = {
   country: RankedShare[];
@@ -287,6 +290,11 @@ async function kvSnapshotMigratingToSql(
 ): Promise<GraphSnapshot | null> {
   if (!snapshot) {
     return null;
+  }
+  if (snapshot.user.parked_by) {
+    // A parked kit stays where it is until it is restored (the SQL upsert
+    // does not write `parked_by`, so moving it would lose the link).
+    return snapshot;
   }
   try {
     const sql = await resolveSqlStore(access);
@@ -754,4 +762,151 @@ export async function persistOwnerRateCard(
   }
   const created = await readGraphSnapshot(session.userId, access);
   return created ? writeGraphSnapshot({ ...created, rate_card: clean }, access) : false;
+}
+
+function parkedKey(accountId: string): string {
+  return `${GRAPH_PARKED_PREFIX}${accountId}`;
+}
+
+async function removeKvKey(ns: HiddenKitNamespace, key: string): Promise<void> {
+  if (ns.delete) await ns.delete(key);
+  else await ns.put(key, "");
+}
+
+function parseIdList(raw: string | null): string[] {
+  if (!raw) return [];
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.filter((id): id is string => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Parked kit user ids for this email account: SQL `users.parked_by` plus the KV
+ * index `graph:parked:<accountId>`. Delete account erases each one.
+ */
+export async function readParkedUserIds(
+  accountId: string,
+  access: HiddenKitAccess = "route",
+): Promise<string[]> {
+  const ids = new Set<string>();
+  try {
+    const sql = await resolveSqlStore(access);
+    if (sql) for (const id of await sql.listParkedUserIds(accountId)) ids.add(id);
+  } catch {
+    // KV index below still answers.
+  }
+  const ns = await readHiddenKitBinding(access);
+  if (ns) {
+    try {
+      for (const id of parseIdList(await ns.get(parkedKey(accountId)))) ids.add(id);
+    } catch {
+      // Nothing more to add.
+    }
+  }
+  ids.delete(accountId);
+  return [...ids];
+}
+
+/**
+ * Move one kit's KV keys from `from` to `to`: the `graph:id:` snapshot (user id,
+ * media `user_id`, `parked_by` set or cleared), the `graph:handle:` /
+ * `graph:ig:` pointers that point at `from`, `graph:payload:` and `hidden:`.
+ */
+async function moveKvKit(
+  ns: HiddenKitNamespace,
+  from: string,
+  to: string,
+  identity: { handle: string; ig_user_id: string } | null,
+  parkedBy: string | null,
+): Promise<void> {
+  const snapshot = parseSnapshot(await ns.get(snapshotKey(from)));
+  if (snapshot) {
+    const { parked_by: _previous, ...user } = snapshot.user;
+    void _previous;
+    const moved: GraphSnapshot = {
+      ...snapshot,
+      user: { ...user, id: to, ...(parkedBy ? { parked_by: parkedBy } : {}) },
+      media: snapshot.media.map((row) => ({ ...row, user_id: to })),
+    };
+    await ns.put(snapshotKey(to), JSON.stringify(moved));
+    await removeKvKey(ns, snapshotKey(from));
+  }
+  const handles = new Set([identity?.handle, snapshot?.user.handle].filter((h): h is string => !!h));
+  const igs = new Set([identity?.ig_user_id, snapshot?.user.ig_user_id].filter((i): i is string => !!i));
+  for (const key of [...[...handles].map(handleKey), ...[...igs].map(igKey)]) {
+    if ((await ns.get(key)) === from) await ns.put(key, to);
+  }
+  for (const key of [payloadKey, hiddenKitKey]) {
+    const raw = await ns.get(key(from));
+    if (raw) {
+      await ns.put(key(to), raw);
+      await removeKvKey(ns, key(from));
+    }
+  }
+}
+
+/**
+ * Switch Instagram (keep the account). Called by the OAuth finish once
+ * `resolveConnectTarget` allowed it, before the new snapshot is written:
+ * - Park: the account's current Instagram — only when it is disconnected —
+ *   moves with its whole kit (history, kit profile, rates, pitches, hidden
+ *   posts, payload) to a new parked row linked by `parked_by`. Never shown
+ *   (disconnected → `/k/<old>` 404s), never polled (no token), handle stays reserved.
+ * - Restore: a parked kit of this account (`restoreUserId`) moves back onto the
+ *   account row, so reconnecting that Instagram resumes its history.
+ * SQL rows move in one transaction (`SqlStore.switchInstagram`); KV keys
+ * (`graph:` snapshot + pointers, `graph:payload:`, `hidden:`) move too, so a
+ * KV-only kit switches the same way. False = refused (still connected) or failed.
+ */
+export async function switchInstagram(
+  input: { accountId: string; restoreUserId: string | null },
+  access: HiddenKitAccess = "route",
+): Promise<boolean> {
+  const { accountId, restoreUserId } = input;
+  const parkedId = crypto.randomUUID();
+  const ns = await readHiddenKitBinding(access);
+  const current = await readGraphSnapshot(accountId, access);
+  if (current && !current.user.disconnected_at) {
+    return false;
+  }
+  const restoring = restoreUserId ? await readGraphSnapshot(restoreUserId, access) : null;
+  if (restoreUserId && restoring?.user.parked_by !== accountId) {
+    return false;
+  }
+
+  try {
+    const sql = await resolveSqlStore(access);
+    if (sql) {
+      const sqlRestore = restoreUserId && (await sql.findUserById(restoreUserId)) ? restoreUserId : null;
+      const sqlHasKit = (await sql.findUserById(accountId)) != null;
+      if ((sqlHasKit || sqlRestore) && !(await sql.switchInstagram({ accountId, parkedId, restoreUserId: sqlRestore }))) {
+        return false;
+      }
+    }
+  } catch {
+    return false;
+  }
+
+  if (!ns) {
+    // SQL moved (or there was nothing to move); no KV keys to follow.
+    return true;
+  }
+  try {
+    const parked = new Set(parseIdList(await ns.get(parkedKey(accountId))));
+    if (current) {
+      await moveKvKit(ns, accountId, parkedId, current.user, accountId);
+      parked.add(parkedId);
+    }
+    if (restoreUserId && restoring) {
+      await moveKvKit(ns, restoreUserId, accountId, restoring.user, null);
+      parked.delete(restoreUserId);
+    }
+    await ns.put(parkedKey(accountId), JSON.stringify([...parked]));
+    return true;
+  } catch {
+    return false;
+  }
 }

@@ -29,6 +29,7 @@ describe("schema SQL one-shot apply", () => {
       "017_kit_theme.sql",
       "018_rate_cards.sql",
       "019_pitch_quote.sql",
+      "020_users_parked_by.sql",
     ]);
 
     const texts = Object.fromEntries(
@@ -43,6 +44,10 @@ describe("schema SQL one-shot apply", () => {
     assert.match(texts["004_weekly_counts.sql"]!, /CREATE TABLE IF NOT EXISTS weekly_counts/);
     assert.match(texts["005_media_hidden_from_kit.sql"]!, /ADD COLUMN IF NOT EXISTS hidden_from_kit_at/);
     assert.match(texts["017_kit_theme.sql"]!, /SET DEFAULT 'paper'/);
+    assert.match(
+      texts["020_users_parked_by.sql"]!,
+      /ADD COLUMN IF NOT EXISTS parked_by uuid REFERENCES users \(id\) ON DELETE CASCADE/,
+    );
     assert.match(texts["017_kit_theme.sql"]!, /CHECK \(theme IN \('paper', 'studio', 'report'\)\)/);
 
     for (const [name, text] of Object.entries(texts)) {
