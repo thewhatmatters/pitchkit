@@ -78,40 +78,64 @@ export async function consumeOAuthState(
 }
 
 export type ConnectTarget =
-  | { ok: true; userId: string }
+  | {
+      ok: true;
+      userId: string;
+      /**
+       * Switch Instagram: park the account's current (disconnected) Instagram
+       * and/or restore one of its parked kits (`switchInstagram`) before the
+       * snapshot lands. Absent = no move.
+       */
+      switch?: { restoreUserId: string | null };
+    }
   | { ok: false; error: "oauth_account" };
 
 /**
  * Which `users.id` the Instagram snapshot lands on.
  * - New Instagram account → the signed-in account's row.
  * - Already on this account (reconnect) → same row.
+ * - A different Instagram while the account's Instagram is still connected →
+ *   refuse (one kit at a time).
+ * - A different Instagram after Disconnect Instagram → switch: the old kit is
+ *   parked (kept, hidden, not polled); a parked kit of this account comes back.
  * - On a pre-M1 Instagram-login row with no email → adopt it (email moves
- *   onto that row, the empty fresh row goes), so the kit URL and history stay.
- * - On another email account → refuse.
- * - This account already has a different Instagram → refuse.
+ *   onto that row, the empty fresh row goes), so the kit URL and history stay —
+ *   only while this account has no Instagram of its own.
+ * - On another email account (its kit or one it parked) → refuse.
  */
 export async function resolveConnectTarget(input: {
   account: Account;
-  existingUser: Pick<User, "id"> | null | undefined;
+  /** Kit row found by the incoming Instagram user id. */
+  existingUser: Pick<User, "id" | "parked_by"> | null | undefined;
+  /** The kit currently on this account (`readGraphSnapshot(account.id)`), if any. */
+  current?: Pick<User, "ig_user_id" | "disconnected_at"> | null;
   store: AccountStore;
   /** Instagram user id coming back from this OAuth. */
   incomingIgUserId: string;
 }): Promise<ConnectTarget> {
-  const { account, existingUser, store } = input;
-  // One Instagram per account: a different one would swap the frozen kit URL
-  // and mix two accounts' history under one user id. Refuse.
-  if (account.igUserId && account.igUserId !== input.incomingIgUserId) {
+  const { account, existingUser, store, current } = input;
+  const currentIg = current?.ig_user_id ?? account.igUserId;
+  const currentConnected = current ? current.disconnected_at == null : account.disconnectedAt == null;
+  const switching = currentIg != null && currentIg !== input.incomingIgUserId;
+  // One kit at a time: a different Instagram only after Disconnect Instagram.
+  if (switching && currentConnected) {
     return { ok: false, error: "oauth_account" };
   }
   if (!existingUser || existingUser.id === account.id) {
-    return { ok: true, userId: account.id };
+    return switching ? { ok: true, userId: account.id, switch: { restoreUserId: null } } : { ok: true, userId: account.id };
+  }
+  if (existingUser.parked_by) {
+    // A kit this account parked comes back; one parked by another account never moves.
+    return existingUser.parked_by === account.id
+      ? { ok: true, userId: account.id, switch: { restoreUserId: existingUser.id } }
+      : { ok: false, error: "oauth_account" };
   }
   const owner = await store.findById(existingUser.id);
   if (owner?.authUserId) {
     return { ok: false, error: "oauth_account" };
   }
-  if (account.igUserId) {
-    // This account already has a different Instagram; one per platform.
+  if (currentIg) {
+    // This account already has an Instagram (connected or parked-to-be); no legacy adopt.
     return { ok: false, error: "oauth_account" };
   }
   return (await store.adoptLegacyUser(account.id, existingUser.id))

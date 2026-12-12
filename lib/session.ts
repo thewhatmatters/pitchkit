@@ -183,15 +183,7 @@ export async function resolveSession(
   }
   if (record.handle === "") {
     // Email-signed-in account (M1). It owns a kit once Instagram is connected.
-    const account = await resolveAccountRecord(record.userId, access);
-    if (!account?.handle) {
-      return null;
-    }
-    const snapshot = await readGraphSnapshotByHandle(account.handle, access);
-    if (!snapshot || snapshot.user.disconnected_at || snapshot.user.id !== record.userId) {
-      return null;
-    }
-    return { handle: snapshot.user.handle, userId: snapshot.user.id };
+    return resolveAccountKit(record.userId, access);
   }
   const seed = parseSessionValue(record.handle);
   if (seed) {
@@ -208,6 +200,24 @@ export async function resolveSession(
   }
   const snapshot = await readGraphSnapshotByHandle(record.handle, access);
   if (!snapshot || snapshot.user.disconnected_at || snapshot.user.id !== record.userId) {
+    // Switch Instagram moved this email account to another handle; a session
+    // minted for the old one follows the account (never a legacy row).
+    if (snapshot && snapshot.user.id !== record.userId) {
+      const account = await resolveAccountRecord(record.userId, access);
+      if (account?.authUserId) return resolveAccountKit(record.userId, access);
+    }
+    return null;
+  }
+  return { handle: snapshot.user.handle, userId: snapshot.user.id };
+}
+
+async function resolveAccountKit(userId: string, access: HiddenKitAccess): Promise<Session | null> {
+  const account = await resolveAccountRecord(userId, access);
+  if (!account?.handle) {
+    return null;
+  }
+  const snapshot = await readGraphSnapshotByHandle(account.handle, access);
+  if (!snapshot || snapshot.user.disconnected_at || snapshot.user.id !== userId) {
     return null;
   }
   return { handle: snapshot.user.handle, userId: snapshot.user.id };

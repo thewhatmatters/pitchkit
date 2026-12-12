@@ -46,6 +46,19 @@ export type SqlStore = {
    * email connect) is visible to the hourly cron. Never throws.
    */
   upsertInstagramConnection(user: User): Promise<boolean>;
+  /**
+   * Switch Instagram (keep the account), one transaction:
+   * 1. Park: when the account row holds a *disconnected* Instagram, move its kit
+   *    (`KIT_COLUMNS`, `ig_user_id`, `handle` and every `CREATOR_TABLES` row) to a
+   *    new row `parkedId` with `parked_by = accountId`. A still-connected
+   *    Instagram refuses (false, nothing changes).
+   * 2. Restore (optional): move the parked row `restoreUserId` (must be
+   *    `parked_by = accountId`) back onto the account row and delete it.
+   * Never throws; false = refused or failed (rolled back).
+   */
+  switchInstagram(input: { accountId: string; parkedId: string; restoreUserId: string | null }): Promise<boolean>;
+  /** Parked kit rows of this email account (db/020). [] when none or the column is missing. */
+  listParkedUserIds(accountId: string): Promise<string[]>;
 };
 
 /**
@@ -66,6 +79,30 @@ export const CREATOR_TABLES = [
 ] as const;
 
 export type CreatorTable = (typeof CREATOR_TABLES)[number];
+
+/**
+ * `users` columns that belong to the Instagram account's kit, not the email
+ * account: they move with a parked kit (Switch Instagram). `ig_user_id` and
+ * `handle` move too, in a separate step (both UNIQUE). Everything else on the
+ * row stays with the email account: `id`, `email`, `auth_user_id`, `plan`,
+ * `stripe_customer_id`, `consent_index`, `disclosure_version`, `created_at`.
+ */
+export const KIT_COLUMNS = [
+  "name",
+  "avatar_r2_key",
+  "followers",
+  "media_count",
+  "token_encrypted",
+  "refresh_encrypted",
+  "token_expires_at",
+  "connected_at",
+  "disconnected_at",
+  "ig_account_type",
+  "contact_email",
+  "token_status",
+  "last_snapshot_at",
+  "history_started_at",
+] as const;
 
 export function deleteCreatorTableSql(table: CreatorTable): string {
   return `DELETE FROM ${table} WHERE user_id = $1`;
@@ -128,7 +165,10 @@ function mediaType(value: unknown): MediaType {
 }
 
 function mapUser(row: SqlQueryRow): User {
+  // `SELECT *` carries `parked_by` once db/020 is applied; absent before.
+  const parked = row.parked_by == null ? {} : { parked_by: String(row.parked_by) };
   return {
+    ...parked,
     id: String(row.id),
     ig_user_id: String(row.ig_user_id),
     handle: String(row.handle),
@@ -378,6 +418,66 @@ ON CONFLICT (user_id, deliverable) DO UPDATE SET
 
 export const UPDATE_CONTACT_EMAIL_SQL = `UPDATE users SET contact_email = $2 WHERE id = $1`;
 
+export const SELECT_SWITCH_ACCOUNT_SQL = `
+SELECT id, ig_user_id, handle, disconnected_at FROM users WHERE id = $1 AND parked_by IS NULL FOR UPDATE
+`.trim();
+export const SELECT_PARKED_FOR_RESTORE_SQL = `
+SELECT id, ig_user_id, handle FROM users WHERE id = $1 AND parked_by = $2 FOR UPDATE
+`.trim();
+export const INSERT_PARKED_USER_SQL = `INSERT INTO users (id, parked_by) VALUES ($1, $2)`;
+/** $1 = to, $2 = from. */
+export const COPY_KIT_COLUMNS_SQL = `
+UPDATE users AS t SET
+${KIT_COLUMNS.map((c) => `  ${c} = f.${c}`).join(",\n")}
+FROM users AS f
+WHERE t.id = $1 AND f.id = $2
+`.trim();
+export const CLEAR_KIT_COLUMNS_SQL = `
+UPDATE users SET
+  ig_user_id = NULL,
+  handle = NULL,
+${KIT_COLUMNS.map((c) => `  ${c} = ${c === "followers" || c === "media_count" ? "0" : c === "token_status" ? "'ok'" : "NULL"}`).join(",\n")}
+WHERE id = $1
+`.trim();
+export const SET_KIT_IDENTITY_SQL = `UPDATE users SET ig_user_id = $2, handle = $3 WHERE id = $1`;
+export function moveCreatorTableSql(table: CreatorTable): string {
+  return `UPDATE ${table} SET user_id = $1 WHERE user_id = $2`;
+}
+export const DELETE_PARKED_USER_SQL = `DELETE FROM users WHERE id = $1 AND parked_by = $2`;
+export const SELECT_PARKED_USER_IDS_SQL = `SELECT id FROM users WHERE parked_by = $1`;
+
+class SwitchRefused extends Error {}
+
+/** Move one kit (columns + every creator table) from `from` onto `to`, whose kit columns are clear. */
+async function moveKit(tx: SqlExecutor, to: string, from: string, ig: unknown, handle: unknown): Promise<void> {
+  await tx.query(COPY_KIT_COLUMNS_SQL, [to, from]);
+  await tx.query(CLEAR_KIT_COLUMNS_SQL, [from]);
+  await tx.query(SET_KIT_IDENTITY_SQL, [to, ig, handle]);
+  for (const table of CREATOR_TABLES) {
+    await tx.query(moveCreatorTableSql(table), [to, from]);
+  }
+}
+
+async function switchInstagramTx(
+  tx: SqlExecutor,
+  input: { accountId: string; parkedId: string; restoreUserId: string | null },
+): Promise<void> {
+  const [account] = await tx.query(SELECT_SWITCH_ACCOUNT_SQL, [input.accountId]);
+  if (!account) throw new SwitchRefused();
+  if (account.ig_user_id != null) {
+    // One kit at a time: only a disconnected Instagram can be parked.
+    if (account.disconnected_at == null) throw new SwitchRefused();
+    await tx.query(INSERT_PARKED_USER_SQL, [input.parkedId, input.accountId]);
+    await moveKit(tx, input.parkedId, input.accountId, account.ig_user_id, account.handle);
+  }
+  if (input.restoreUserId) {
+    const [parked] = await tx.query(SELECT_PARKED_FOR_RESTORE_SQL, [input.restoreUserId, input.accountId]);
+    if (!parked) throw new SwitchRefused();
+    await moveKit(tx, input.accountId, input.restoreUserId, parked.ig_user_id, parked.handle);
+    await tx.query(DELETE_PARKED_USER_SQL, [input.restoreUserId, input.accountId]);
+  }
+}
+
 export const DELETE_USER_SQL = `
 DELETE FROM users
 WHERE id = $1
@@ -609,6 +709,29 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
       }
     },
 
+    async switchInstagram(input) {
+      try {
+        if (executor.transaction) {
+          await executor.transaction((tx) => switchInstagramTx(tx, input));
+        } else {
+          await switchInstagramTx(executor, input);
+        }
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
+    async listParkedUserIds(accountId) {
+      try {
+        const rows = await executor.query(SELECT_PARKED_USER_IDS_SQL, [accountId]);
+        return rows.map((row) => String(row.id));
+      } catch {
+        // Column missing (db/020 not applied yet) → nothing can be parked.
+        return [];
+      }
+    },
+
     async upsertKitProfile(userId, profile) {
       try {
         const clean = kitProfileFromUnknown(profile.intro, profile.past_brands, profile.theme, profile.details);
@@ -675,9 +798,13 @@ export function createMemorySqlStore(
   return {
     async upsertUser(user) {
       const previous = users.get(user.id);
+      // Like SQL, a Graph write never touches `parked_by`.
+      const { parked_by: _ignored, ...row } = user;
+      void _ignored;
       users.set(user.id, {
-        ...user,
+        ...row,
         connected_at: previous?.connected_at ?? user.connected_at,
+        ...(previous?.parked_by ? { parked_by: previous.parked_by } : {}),
       });
       return true;
     },
@@ -805,6 +932,44 @@ export function createMemorySqlStore(
       const rows = (other.get("connections") ?? []).filter((id) => id !== user.id);
       other.set("connections", [...rows, user.id]);
       return true;
+    },
+
+    async switchInstagram({ accountId, parkedId, restoreUserId }) {
+      const account = users.get(accountId);
+      const restore = restoreUserId ? users.get(restoreUserId) : undefined;
+      if (account?.parked_by) return false;
+      if (account && !account.disconnected_at) return false;
+      if (restoreUserId && restore?.parked_by !== accountId) return false;
+      const move = (to: string, from: string) => {
+        for (const row of [...media.values()]) {
+          if (row.user_id === from) media.set(row.id, { ...row, user_id: to });
+        }
+        for (const map of [kitProfiles, rateCards] as Map<string, unknown>[]) {
+          if (map.has(from)) {
+            map.set(to, map.get(from));
+            map.delete(from);
+          }
+        }
+        for (const [table, ids] of other) other.set(table, ids.map((id) => (id === from ? to : id)));
+      };
+      if (account) {
+        // The memory store keeps only kit rows, so the account row "clears" by leaving.
+        users.delete(accountId);
+        users.set(parkedId, { ...account, id: parkedId, parked_by: accountId });
+        move(parkedId, accountId);
+      }
+      if (restore && restoreUserId) {
+        users.delete(restoreUserId);
+        const { parked_by: _parked, ...rest } = restore;
+        void _parked;
+        users.set(accountId, { ...rest, id: accountId });
+        move(accountId, restoreUserId);
+      }
+      return true;
+    },
+
+    async listParkedUserIds(accountId) {
+      return [...users.values()].filter((row) => row.parked_by === accountId).map((row) => row.id);
     },
 
     countRowsForUser(userId) {

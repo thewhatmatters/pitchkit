@@ -24,7 +24,7 @@ export const OAUTH_POLL_FAIL =
   "We could not load Instagram Insights. Try Continue with Instagram again.";
 
 export const OAUTH_ACCOUNT_FAIL =
-  "That Instagram account can’t be connected here. It is already on another Pitchkit account, or this account already has a different Instagram.";
+  "That Instagram account can’t be connected here. It is already on another Pitchkit account, or a different Instagram is still connected to this one.";
 
 export const EMAIL_OFF_FAIL = "Email sign-in is not available yet.";
 export const EMAIL_INVALID_FAIL = "Enter a valid email address.";
@@ -301,7 +301,7 @@ export function disconnectConsequences(handle: string): { title: string; body: s
   return [
     { title: "Your kit link goes offline", body: `Anyone opening /k/${handle} sees “Not found.”` },
     { title: "Updates stop", body: "No more refreshes, and we delete the Instagram access we\u00a0stored." },
-    { title: "Your history is kept", body: "Connect the same account again and it picks up where it left\u00a0off." },
+    { title: "Your history is kept", body: "Connect the same account again and it picks up where it left off. A different account starts its own\u00a0kit." },
   ];
 }
 /**
@@ -320,7 +320,7 @@ export const DISCONNECT_ERROR = "Couldn’t disconnect. Nothing changed. Try\u00
 /** Connect screen, returning variant (after a disconnect). */
 export const RECONNECT_DIALOG_TITLE = "Connect Instagram to bring your kit back";
 export function reconnectDialogSubtitle(handle: string): string {
-  return `Your history is saved. Connect @${handle} again and Pitchkit picks up where it left\u00a0off.`;
+  return `Your history is saved. Connect @${handle} again and Pitchkit picks up where it left off, or connect a different account to start a new\u00a0kit.`;
 }
 export const DISCONNECTED_NOTICE_TITLE = "Instagram disconnected";
 export const DISCONNECTED_NOTICE_BODY = "Your kit link is offline and updates have stopped. Your history is\u00a0kept.";

@@ -60,6 +60,13 @@ export type User = {
   consent_index: boolean;
   ig_account_type: string | null;
   disclosure_version: number;
+  /**
+   * Switch Instagram (db/020): set on a parked kit row — an Instagram account the
+   * email account `parked_by` disconnected and then replaced. Never shown, never
+   * polled; reconnecting that Instagram moves it back. Absent/null on live rows.
+   * Not in USER_COLUMNS (the seed and Graph never write it).
+   */
+  parked_by?: string | null;
 };
 
 export type Media = {

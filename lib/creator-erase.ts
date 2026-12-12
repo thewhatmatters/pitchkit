@@ -16,6 +16,10 @@
  * - Account Insights (reach_series), audience breakdowns, intro, past brands,
  *   theme when SQL owns the rows: `graph:payload:<userId>`.
  * - Hidden-post overlay: `hidden:<userId>` (`lib/hidden-kit-kv.ts`).
+ * - Parked Instagram kits (Switch Instagram): every row with
+ *   `users.parked_by = <userId>` (db/020) and every id in KV
+ *   `graph:parked:<userId>` is erased exactly like the current kit (all of the
+ *   above under its own id), then the index key goes.
  * - Sessions: `session:<sha256(token)>` via `session-index:<userId>`
  *   (`lib/session-store.ts`). Cookies (`pitchkit_session`, `pitchkit_hidden`)
  *   are cleared by the route.
@@ -31,9 +35,11 @@
 import {
   GRAPH_HANDLE_PREFIX,
   GRAPH_IG_PREFIX,
+  GRAPH_PARKED_PREFIX,
   GRAPH_PAYLOAD_PREFIX,
   GRAPH_USER_PREFIX,
   readGraphSnapshot,
+  readParkedUserIds,
   readGraphSnapshotByHandle,
   readGraphSnapshotByIgUserId,
 } from "./graph-store";
@@ -129,6 +135,18 @@ async function resolveIdentity(
     igUserIds.add(snapshot.user.ig_user_id);
   }
 
+  // Instagram kits this account parked (Switch Instagram) go with it.
+  for (const accountId of [...userIds]) {
+    for (const parkedId of await readParkedUserIds(accountId, access)) {
+      userIds.add(parkedId);
+      const parked = await readGraphSnapshot(parkedId, access);
+      if (parked) {
+        handles.add(parked.user.handle);
+        igUserIds.add(parked.user.ig_user_id);
+      }
+    }
+  }
+
   // KV pointers can outlive a snapshot (e.g. a half-written persist).
   const ns = await readHiddenKitBinding(access);
   if (ns) {
@@ -157,7 +175,8 @@ export async function eraseCreatorData(
   try {
     const sql = await resolveSqlStore(access);
     if (sql) {
-      for (const userId of userIds) {
+      // Parked kits first (they reference the account row through `parked_by`).
+      for (const userId of [...userIds].reverse()) {
         if (await sql.findUserById(userId)) found = true;
         if (!(await sql.deleteUser(userId))) ok = false;
       }
@@ -179,6 +198,7 @@ export async function eraseCreatorData(
       keys.push(
         `${GRAPH_USER_PREFIX}${userId}`,
         `${GRAPH_PAYLOAD_PREFIX}${userId}`,
+        `${GRAPH_PARKED_PREFIX}${userId}`,
         hiddenKitKey(userId),
       );
     }
