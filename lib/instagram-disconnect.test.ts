@@ -388,14 +388,24 @@ describe("reconnect after disconnect", () => {
     assert.equal(await loadPublicKit(user.handle, new Date(NOW)), null);
   });
 
-  it("an email account refuses a different Instagram than the one it disconnected", async () => {
-    const target = await resolveConnectTarget({
-      account: { id: "acct", email: "a@example.com", authUserId: "auth", handle: "keep.me", igUserId: IG_A, disconnectedAt: NOW },
+  it("an email account may switch to a different Instagram only after the old one is disconnected", async () => {
+    const account = { id: "acct", email: "a@example.com", authUserId: "auth", handle: "keep.me", igUserId: IG_A, disconnectedAt: null };
+    const connected = await resolveConnectTarget({
+      account,
       existingUser: null,
+      current: { ig_user_id: IG_A, disconnected_at: null },
       store: {} as AccountStore,
       incomingIgUserId: IG_B,
     });
-    assert.deepEqual(target, { ok: false, error: "oauth_account" });
+    assert.deepEqual(connected, { ok: false, error: "oauth_account" }, "one kit at a time");
+    const disconnected = await resolveConnectTarget({
+      account,
+      existingUser: null,
+      current: { ig_user_id: IG_A, disconnected_at: NOW },
+      store: {} as AccountStore,
+      incomingIgUserId: IG_B,
+    });
+    assert.deepEqual(disconnected, { ok: true, userId: "acct", switch: { restoreUserId: null } });
   });
 });
 

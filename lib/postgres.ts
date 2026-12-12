@@ -22,6 +22,11 @@ export type SqlExecutor = {
     text: string,
     values?: readonly unknown[],
   ): Promise<T[]>;
+  /**
+   * Run `fn` in one transaction (BEGIN … COMMIT, ROLLBACK on throw). Optional:
+   * callers without it (test executors) run `fn` on the executor itself.
+   */
+  transaction?<R>(fn: (tx: SqlExecutor) => Promise<R>): Promise<R>;
 };
 
 export const POSTGRES_CLIENT = "postgres.js";
@@ -44,15 +49,27 @@ export function asQueryRows<T extends SqlQueryRow = SqlQueryRow>(
   return rows as unknown as T[];
 }
 
+type Unsafe = Pick<postgres.Sql, "unsafe">;
+
+function queryOn(sql: Unsafe) {
+  return async <T extends SqlQueryRow = SqlQueryRow>(
+    text: string,
+    values: readonly unknown[] = [],
+  ): Promise<T[]> => {
+    const rows = await sql.unsafe(text, values as never[]);
+    return asQueryRows<T>([...rows]);
+  };
+}
+
 export function createPostgresExecutor(connectionString: string): SqlExecutor {
   const sql = postgres(connectionString, HYPERDRIVE_POSTGRES_OPTIONS);
   return {
-    async query<T extends SqlQueryRow = SqlQueryRow>(
-      text: string,
-      values: readonly unknown[] = [],
-    ): Promise<T[]> {
-      const rows = await sql.unsafe(text, values as never[]);
-      return asQueryRows<T>([...rows]);
+    query: queryOn(sql),
+    async transaction<R>(fn: (tx: SqlExecutor) => Promise<R>): Promise<R> {
+      // postgres.js reserves one connection for the block; Hyperdrive keeps a
+      // transaction on one origin connection.
+      const result = await sql.begin((tx) => fn({ query: queryOn(tx) }));
+      return result as R;
     },
   };
 }

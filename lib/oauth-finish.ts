@@ -17,7 +17,9 @@ import {
 } from "./graph";
 import {
   listTakenHandles,
+  readGraphSnapshot,
   readGraphSnapshotByIgUserId,
+  switchInstagram,
   writeGraphSnapshot,
 } from "./graph-store";
 import {
@@ -223,21 +225,34 @@ export async function finishLiveOAuth(input: {
     return redirectWithCookies(request, oauthLandingPath("oauth_me"), failCookies);
   }
 
-  const existing = await readGraphSnapshotByIgUserId(igUserId, "route");
+  let existing = await readGraphSnapshotByIgUserId(igUserId, "route");
   let targetUserId = existing?.user.id;
+  if (!account && existing?.user.parked_by) {
+    // A kit parked under an email account only comes back through that account.
+    return redirectWithCookies(request, oauthLandingPath("oauth_account"), failCookies);
+  }
   if (legacyUserId && existing?.user.id !== legacyUserId) {
     // Reconnect only re-authorizes the same Instagram on the same kit.
     return redirectWithCookies(request, oauthLandingPath("oauth_account"), failCookies);
   }
   if (account && accountStore) {
+    const current = await readGraphSnapshot(account.id, "route");
     const target = await resolveConnectTarget({
       account,
       existingUser: existing?.user,
+      current: current?.user,
       store: accountStore,
       incomingIgUserId: igUserId,
     });
     if (!target.ok) {
       return redirectWithCookies(request, oauthLandingPath(target.error), failCookies);
+    }
+    if (target.switch) {
+      // Switch Instagram: park the disconnected kit, bring back a parked one.
+      if (!(await switchInstagram({ accountId: account.id, restoreUserId: target.switch.restoreUserId }, "route"))) {
+        return redirectWithCookies(request, oauthLandingPath("persist"), failCookies);
+      }
+      existing = target.switch.restoreUserId ? await readGraphSnapshotByIgUserId(igUserId, "route") : null;
     }
     targetUserId = target.userId;
   }
