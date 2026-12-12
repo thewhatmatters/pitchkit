@@ -79,9 +79,9 @@ Live for the signed-out rows; **Dev** `/signin?preview=signin` for anything that
 | SI-12 | Send failure: an email containing `fail`. **Dev** | "We could not send your code. Try again." |
 | SI-13 | `/signin?error=<code>` for `oauth_state`, `oauth_exchange`, `oauth_me`, `personal`, `oauth_poll`, `persist`, `oauth_account`, `oauth_account_taken`, and junk. | Each known code shows its own plain message (`personal`: the Professional, Business or Creator, copy); the raw code never shows; junk shows nothing. |
 | SI-14 | `/signin?deleted=1`. | "Your account was deleted." toast once; reload doesn't show it again. |
-| SI-15 | **Pending email, typed over.** After a code was requested (`pitchkit_email` cookie set; on live set it yourself in the test browser), open `/signin`: the field is prefilled with that address. Replace it (select all + type, fill, and type before hydration), press Enter. Also from `/signin?step=code` → **Use a different email**. **Dev** / live with POSTs blocked | The POST body carries the typed address, never the cookie's; the code step names the typed address. |
+| SI-15 | **Pending email, typed over.** After a code was requested (`pitchkit_email` cookie set; on live set it yourself in the test browser), open `/signin`: the field is prefilled with that address. Replace it (select all + type, fill, and type before hydration), press Enter. Also from `/signin?step=code` → **Use a different email**. Live with POSTs blocked; on **Dev** the preview prefills `noor@example.com` itself (no cookie). | The POST body carries the typed address, never the cookie's; the code step names the typed address. |
 | SI-16 | Signed in with a kit, open `/` and `/signin`. **Demo** | Both go to `/insights`. `/signin?error=oauth_account_connected` goes to `/settings?error=…`. |
-| SI-17 | Instagram-only sign-in page (`next dev` without the preview flag, or any build without email sign-in). | Disclosure + Professional note + **Continue with Instagram** + "Opens the demo Insights session." |
+| SI-17 | Instagram-only sign-in page. **Dev** (`next dev` without the preview flag, or any build without email sign-in) | Disclosure + Professional note + **Continue with Instagram** + "Opens the demo Insights session." |
 
 ## SC. Sign in: code step
 
@@ -100,7 +100,7 @@ Live for the signed-out rows; **Dev** `/signin?preview=signin` for anything that
 | SC-9 | Press **Resend code**. | "Sending…", then "New code sent to {email}." replaces the hint for about 6 s; countdown restarts at 60; cells clear. |
 | SC-10 | **Use a different email**. | Back to the email step with the old email in the field; URL drops `?step=code`. |
 | SC-11 | Phone. | `inputmode=numeric`, `autocomplete=one-time-code`. |
-| SC-12 | Reload on `?step=code`. | Code step again, naming the pending email. |
+| SC-12 | Reload the code step (Dev: open `/signin?preview=signin&step=code`, since the code step drops `preview` from the URL; live: `/signin?step=code` with the pending cookie). | Code step again, naming the pending email. |
 | SC-13 | Correct code. **Inbox** | New account: the Connect Instagram dialog (CI). Account with a kit: `/insights`. |
 | SC-14 | Open the emailed link instead; also in another browser. **Inbox** | `/auth/email/confirm` → "Finish signing in to Pitchkit." → same landing as SC-13; another browser shows the device message, not an error page. |
 | SC-15 | VoiceOver on the code input. | One field, read "Sign-in code, 6 digits"; errors announced. |
@@ -208,7 +208,7 @@ Use a test Instagram, never Randy's main kit, for disconnect and switch.
 |---|---|---|
 | AS-1 | Open it both ways. | Dialog "Account settings": Connected Instagram card (Connected badge, name, @handle, followers, "Last synced …", **Reconnect**, **Disconnect Instagram…**), then Danger zone last. |
 | AS-2 | `/settings#danger-zone`. | Scrolls to the Danger zone. |
-| AS-3 | Phone. | Sheet fits, scrolls inside; X-1/X-2 hold. |
+| AS-3 | Phone. | Centred dialog fits and scrolls inside; X-1/X-2 hold. |
 | AS-4 | Esc. | From the avatar menu: closes, stays on Insights, focus back on the Avatar. From `/settings`: closes and leaves the bare `/settings` page (header, avatar, footer). |
 
 ## DA. Delete account
