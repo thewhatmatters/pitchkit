@@ -103,7 +103,7 @@ cp .dev.vars.example .dev.vars
 npm run dev
 ```
 
-Local dev with no database stays on KV + `lib/seed.ts`: the `wrangler.jsonc` Hyperdrive `localConnectionString` is a loopback placeholder that `lib/hyperdrive.ts` treats as no binding. For a real local Postgres, set `HYPERDRIVE_LOCAL_CONNECTION_STRING`.
+Local dev with no database stays on KV + `lib/seed.ts`: the `wrangler.jsonc` Hyperdrive `localConnectionString` is a loopback placeholder that `lib/hyperdrive.ts` treats as no binding. `npm run preview` (OpenNext on workerd, which proxies that placeholder as `<hex>.hyperdrive.local`) sets `PITCHKIT_LOCAL_PREVIEW=1` so the proxy host is no binding too; deployed Workers never have it. For a real local Postgres, set `HYPERDRIVE_LOCAL_CONNECTION_STRING`.
 
 Open [http://localhost:3000](http://localhost:3000). Routes: `/` (kit owner → `/insights`, else → `/signin` with the same query), `/signin`, `/signin?error=personal`, `/signin?error=persist`, `/signin?error=oauth_state`, `/signin?error=oauth_exchange`, `/signin?error=oauth_me`, `/signin?error=oauth_poll`, `/auth/instagram` (stub or live OAuth), `/auth/sign-out`, `/auth/disconnect`, `POST /auth/instagram/disconnect`, `/signin?preview=connect&returning=1&disconnected=1` (dev, `PITCHKIT_DEV_CONNECT_PREVIEW=1`), `/insights`, `/insights?refresh=1`, `/insights?grid=pulling`, `/insights?grid=retrieving`, `/settings`, `/k/demo`, `/k/nope` (404), `POST /api/media/hide`, `POST /api/media/restore`, `POST /api/kit/profile`, `/privacy`, `/delete`, `/data-deletion`, `/data-deletion/status?code=`, `POST /api/meta/data-deletion`.
 
