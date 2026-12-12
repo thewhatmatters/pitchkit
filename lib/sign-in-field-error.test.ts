@@ -33,8 +33,8 @@ describe("sign-in error is tied to its field", () => {
     const forms = read("components/email-sign-in.tsx");
     assert.match(forms, /export function EmailStartForm\(\{\s*errorId,/);
     assert.equal(forms.match(/\{\.\.\.fieldErrorProps\(errorId\)\}/g)?.length, 1);
-    assert.match(forms, /aria-describedby=\{message \? CODE_MESSAGE_ID : undefined\}/);
-    assert.match(read("components/code-input.tsx"), /aria-invalid=\{invalid \|\| undefined\}/);
+    // WMDS CodeInput sets aria-invalid and links its message for status="error".
+    assert.match(forms, /status=\{invalid \? "error" : undefined\}\s+message=\{message \?\? undefined\}/);
   });
 
   it("the sign-in alert keeps its id and the email form points at it", () => {

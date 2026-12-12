@@ -2,9 +2,8 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ConnectBenefitCarousel } from "@/components/connect-benefit-carousel";
-import { ConnectionList } from "@/components/connection-list";
-import { DialogOutside } from "@/components/dialog-outside";
-import { Button, Dialog, Notice, Sheet, TextLink } from "@/components/wmds";
+import { SheetOutside } from "@/components/sheet-outside";
+import { Button, ConnectionList, Dialog, Notice, Sheet, TextLink } from "@/components/wmds";
 import {
   CONNECT_ACTION,
   CONNECT_DIALOG_SUBTITLE,
@@ -29,8 +28,8 @@ import {
 const DESKTOP_QUERY = "(min-width: 40rem)";
 
 /**
- * Desktop panel: 600px, radius 20. `relative overflow-visible` lets the links pill sit outside the
- * panel while staying in the focus trap. Horizontal insets (32px / 20px) live on our own rows so the
+ * Desktop panel: 600px, radius 20 (the links pill is WMDS Dialog.Outside, below the panel).
+ * Horizontal insets (32px / 20px) live on our own rows so the
  * carousel can run to the panel's right edge; the WMDS header and body insets are zeroed. Layout-only.
  */
 const DIALOG_PANEL_CLASS = [
@@ -198,7 +197,7 @@ export function ConnectInstagramDialog({
             description={PROFESSIONAL_NOTE}
             status={failCopy ? "error" : pending ? "pending" : "idle"}
             error={failCopy}
-            action={(describedBy) => (
+            action={({ "aria-describedby": describedBy }) => (
               <form action={paths.connect} method="post" onSubmit={() => setPending(true)}>
                 <div ref={connectRef}>
                   {/* Plain Button, not the status morph: the morph reserves the pending label's width. */}
@@ -244,14 +243,9 @@ export function ConnectInstagramDialog({
           </form>
         </div>
       </div>
-
-      <DialogOutside aria-label={LEGAL_LINKS_LABEL}>
-        <a href="/privacy">Privacy</a>
-        <a href={`mailto:${SUPPORT_EMAIL}`}>Support</a>
-        <a href="/delete">{DELETE_YOUR_DATA_LINK}</a>
-      </DialogOutside>
     </div>
   );
+
 
   if (!desktop) {
     return (
@@ -265,6 +259,11 @@ export function ConnectInstagramDialog({
           description={description}
         >
           {body}
+          <SheetOutside aria-label={LEGAL_LINKS_LABEL}>
+            <a href="/privacy">Privacy</a>
+            <a href={`mailto:${SUPPORT_EMAIL}`}>Support</a>
+            <a href="/delete">{DELETE_YOUR_DATA_LINK}</a>
+          </SheetOutside>
         </Sheet.Content>
       </Sheet>
     );
@@ -281,6 +280,11 @@ export function ConnectInstagramDialog({
       >
         {body}
       </Dialog.Content>
+      <Dialog.Outside as="nav" aria-label={LEGAL_LINKS_LABEL}>
+        <TextLink href="/privacy">Privacy</TextLink>
+        <TextLink href={`mailto:${SUPPORT_EMAIL}`}>Support</TextLink>
+        <TextLink href="/delete">{DELETE_YOUR_DATA_LINK}</TextLink>
+      </Dialog.Outside>
     </Dialog>
   );
 }

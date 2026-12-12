@@ -22,14 +22,6 @@ export const DISCONNECT_INSTAGRAM_ENDPOINT = "/auth/instagram/disconnect";
 const ICONS = [Unlink, RefreshCwOff, Archive];
 
 /**
- * Layout-only. 44px actions everywhere (WMDS AlertDialog hard-codes `size="sm"`, 36px), and on phones
- * stacked full-width actions, destructive on top (Product Designer's phone artboard).
- * TODO(wmds): replace with an AlertDialog action size prop and a phone placement (sheet + stacked footer).
- */
-const FOOTER_LAYOUT_CLASS =
-  "[&_footer>button]:min-h-11 [&_footer>button]:px-5 max-sm:[&_footer]:flex-col-reverse max-sm:[&_footer]:items-stretch max-sm:[&_footer>button]:w-full";
-
-/**
  * Disconnect Instagram confirm (Product Designer, Wonder "08 Account and delete": Disconnect Confirm
  * Desktop / Phone). WMDS AlertDialog, Keep connected focused first (WMDS default), destructive
  * Disconnect Instagram. Three consequence rows (32px icon tile + title + one line; phones show titles
@@ -37,8 +29,7 @@ const FOOTER_LAYOUT_CLASS =
  * Pending: the confirm button loads with "Disconnecting…"; Escape and the scrim do nothing. Error:
  * stays open with an error Notice above the buttons, focused. Success: full navigation to the Connect
  * screen (`/signin?disconnected=1`).
- * WMDS gap: AlertDialog has no phone bottom-sheet placement or stacked footer, so phones get the
- * centred dialog.
+ * Phones (below WMDS `md`): a bottom sheet (`placement="sheet-on-mobile"`).
  */
 export function DisconnectInstagramDialog({
   open,
@@ -102,7 +93,7 @@ export function DisconnectInstagramDialog({
       confirmRole="destructive"
       confirmStatus={pending ? "loading" : undefined}
       dismissOnEscape={!pending}
-      className={FOOTER_LAYOUT_CLASS}
+      placement="sheet-on-mobile"
       onConfirm={() => void confirm()}
     >
       <div className="flex flex-col gap-4" data-disconnect-confirm="">

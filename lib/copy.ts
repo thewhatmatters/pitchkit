@@ -90,10 +90,14 @@ export const CODE_STEP_VERIFY_FAIL = "We could not check your code. Try again.";
 export const RESEND_CODE = "Resend code";
 export const RESEND_SENDING = "Sending…";
 export const RESEND_READY_ANNOUNCEMENT = "You can resend the code now.";
+/** "Resend code in 0:58" (`time` is WMDS ResendButton's formatted wait). */
+export function resendCountdownLabel(time: string): string {
+  return `Resend code in ${time}`;
+}
 /** "Resend code in 0:58". */
 export function resendCountdown(seconds: number): string {
   const s = Math.max(0, Math.ceil(seconds));
-  return `Resend code in ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+  return resendCountdownLabel(`${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`);
 }
 export function codeResent(email: string): string {
   return `New code sent to ${email}.`;

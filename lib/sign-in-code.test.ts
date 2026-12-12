@@ -1,52 +1,22 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { codeResent, resendAvailable, resendCountdown, sendLimitNotice } from "./copy";
 import {
-  activeCell,
   CODE_LENGTH,
   CODE_MAX_LENGTH,
   postEmailStep,
   sendOutcome,
-  shouldAutoSubmit,
-  stripCodeDigits,
   verifyOutcome,
 } from "./sign-in-code";
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 
-describe("sign-in code field rules", () => {
-  it("strips non-digits on input and paste", () => {
-    assert.equal(stripCodeDigits("123 456"), "123456");
-    assert.equal(stripCodeDigits("123-456"), "123456");
-    assert.equal(stripCodeDigits(" 12a3 4-5 6\n"), "123456");
-    assert.equal(stripCodeDigits("abc"), "");
-  });
-
-  it("keeps 6–8 digits; more than 8 are cut at 8", () => {
+describe("sign-in code length", () => {
+  it("6 cells, up to 8 digits kept", () => {
     assert.equal(CODE_LENGTH, 6);
     assert.equal(CODE_MAX_LENGTH, 8);
-    assert.equal(stripCodeDigits("1234567"), "1234567");
-    assert.equal(stripCodeDigits("12345678"), "12345678");
-    assert.equal(stripCodeDigits("123456789"), "12345678");
-  });
-
-  it("auto-submits when one change reaches 6 digits: the 6th typed, or a 6–8 digit paste, once", () => {
-    assert.equal(shouldAutoSubmit("12345", "123456"), true, "6th digit typed");
-    assert.equal(shouldAutoSubmit("", "123456"), true, "6-digit paste");
-    assert.equal(shouldAutoSubmit("", "12345678"), true, "8-digit paste submits whole");
-    assert.equal(shouldAutoSubmit("1234", "12345"), false, "5 digits wait");
-    assert.equal(shouldAutoSubmit("123456", "1234567"), false, "typing past a full code doesn't resubmit");
-    assert.equal(shouldAutoSubmit("123456", "12345"), false, "backspace");
-  });
-
-  it("the highlighted cell follows the caret and stops at the last cell", () => {
-    assert.equal(activeCell(0), 0);
-    assert.equal(activeCell(3), 3);
-    assert.equal(activeCell(6), 5);
-    assert.equal(activeCell(8), 5);
-    assert.equal(activeCell(null), 0);
   });
 });
 
@@ -97,8 +67,6 @@ describe("sign-in code step outcomes", () => {
 
 describe("sign-in code step markup (no-JS fallback + accessibility contract)", () => {
   const flow = read("components/email-sign-in.tsx");
-  const input = read("components/code-input.tsx");
-  const resend = read("components/resend-button.tsx");
 
   it("both cards stay real POST forms, so the steps work without JS", () => {
     assert.match(flow, /<form action=\{EMAIL_PATH\} method="post"/);
@@ -108,37 +76,34 @@ describe("sign-in code step markup (no-JS fallback + accessibility contract)", (
     assert.match(flow, /name="email"/);
     assert.match(flow, /name="code"/);
     assert.match(flow, /<a\s+href=\{SIGN_IN_PATH\}\s+onClick=\{onChangeEmail\}/, "Use a different email is a real link");
-    // Without JS the cells hide and the one input shows as a plain field; the resend row hides.
-    assert.match(input, /\[@media\(scripting:none\)\]:hidden/);
-    assert.match(input, /\[@media\(scripting:none\)\]:static/);
-    assert.match(flow, /\[@media\(scripting:none\)\]:hidden/);
+    // Without JS the WMDS cells hide and the one input shows as a plain field; the resend row hides.
+    assert.match(flow, /\[@media\(scripting:none\)\]:\[&_span\[aria-hidden\]\]:hidden/);
+    assert.match(flow, /\[@media\(scripting:none\)\]:\[&_input\]:static!/);
+    assert.match(flow, /<div className="\[@media\(scripting:none\)\]:hidden">/);
   });
 
-  it("one real input: numeric, one-time-code autofill, 8 max, labelled, error linked", () => {
-    assert.equal(input.match(/<input\s/g)?.length, 1);
-    assert.match(input, /inputMode="numeric"/);
-    assert.match(input, /autoComplete="one-time-code"/);
-    assert.match(input, /pattern="\[0-9\]\*"/);
-    assert.match(input, /maxLength=\{maxLength\}/);
-    assert.match(input, /aria-invalid=\{invalid \|\| undefined\}/);
-    assert.match(input, /<div\s+aria-hidden="true"/, "drawn cells are decorative");
+  it("WMDS CodeInput: 6 cells as 3 · 3, 8 max, labelled; wrong/error via status + message; expired alert linked", () => {
+    assert.match(flow, /import \{ Button, CodeInput, Input, Notice, ResendButton \} from "@\/components\/wmds";/);
+    assert.match(flow, /length=\{CODE_LENGTH\}\s+maxLength=\{CODE_MAX_LENGTH\}\s+groups=\{\[3, 3\]\}/);
+    assert.match(flow, /status=\{invalid \? "error" : undefined\}\s+message=\{message \?\? undefined\}/);
+    assert.match(flow, /readOnly=\{status === "verifying"\}/);
     assert.match(flow, /<label htmlFor=\{CODE_INPUT_ID\}/);
     assert.match(flow, /aria-label=\{CODE_STEP_INPUT_LABEL\}/);
-    assert.match(flow, /aria-describedby=\{message \? CODE_MESSAGE_ID : undefined\}/);
-    assert.match(flow, /<p id=\{CODE_MESSAGE_ID\} role="alert"/);
+    assert.match(flow, /aria-describedby=\{status === "expired" \? CODE_EXPIRED_ID : undefined\}/);
+    assert.match(flow, /<p id=\{CODE_EXPIRED_ID\} role="alert"/);
     assert.match(read("lib/copy.ts"), /CODE_STEP_INPUT_LABEL = "Sign-in code, 6 digits"/);
   });
 
-  it("countdown is not a live region; 'You can resend the code now.' is announced once", () => {
-    assert.match(resend, /<span className="sr-only" aria-live="polite">/);
-    const countdownRow = resend.slice(resend.indexOf("} else if (!ready)"), resend.indexOf("} else {"));
-    assert.doesNotMatch(countdownRow, /aria-live|role=/);
-    assert.match(resend, /const announcement = ready && !lockedUntil \? RESEND_READY_ANNOUNCEMENT : "";/);
+  it("WMDS ResendButton with lib/copy words; a sent code remounts it, a refused one rejects", () => {
+    assert.match(flow, /resend: RESEND_CODE,\s+pending: RESEND_SENDING,\s+countdown: resendCountdownLabel,\s+ready: RESEND_READY_ANNOUNCEMENT,\s+locked: resendAvailable,/);
+    assert.match(flow, /<ResendButton\s+key=\{countdown\}\s+seconds=\{resendSeconds\}\s+onResend=\{onResend\}\s+lockedUntil=\{lockedUntil\}/);
+    assert.match(flow, /if \(!sent\) throw new Error\("resend not sent"\);/);
   });
 
-  it("app-side stand-ins carry the WMDS TODO", () => {
-    assert.match(input, /^\/\/ TODO\(wmds\): replace with WMDS <CodeInput>/);
-    assert.match(resend, /^\/\/ TODO\(wmds\): replace with WMDS <ResendButton>/);
+  it("the stand-ins are gone", () => {
+    for (const file of ["components/code-input.tsx", "components/resend-button.tsx"]) {
+      assert.equal(existsSync(join(process.cwd(), file)), false, file);
+    }
   });
 
   it("buttons use WMDS Button's loading state (spinner + aria-disabled, focus kept)", () => {
@@ -147,15 +112,14 @@ describe("sign-in code step markup (no-JS fallback + accessibility contract)", (
     assert.match(flow, /pending=\{status === "verifying"\}\s+label=\{CODE_STEP_SUBMIT\}\s+pendingLabel=\{CODE_STEP_VERIFYING\}/);
   });
 
-  it("the submit buttons are not live regions; the pending label is announced from a region that starts empty", () => {
-    assert.match(flow, /ref\.current\?\.removeAttribute\("aria-live"\)/);
-    assert.match(flow, /<span role="status" className="sr-only">\s*\{pending \? pendingLabel : ""\}\s*<\/span>/);
+  it("the submit buttons rely on WMDS Button's own status line (no app-side aria-live strip or extra region)", () => {
+    assert.doesNotMatch(flow, /removeAttribute\("aria-live"\)/);
+    assert.doesNotMatch(flow, /\{pending \? pendingLabel : ""\}/);
     assert.match(flow, /<Notice tone="info" live="status"/);
   });
 
   it("reduced motion: the card swap animates only under motion-safe", () => {
     assert.match(flow, /motion-safe:animate-\[signin-card-in_150ms_ease-out\]/);
     assert.match(read("app/globals.css"), /@keyframes signin-card-in/);
-    assert.match(resend, /animate-spin[^"]*motion-reduce:animate-none/);
   });
 });
