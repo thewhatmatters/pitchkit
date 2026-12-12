@@ -32,6 +32,7 @@ import {
   consumeOAuthState,
   LEGACY_STATE_PREFIX,
   legacySessionOwns,
+  logConnectRefusal,
   resolveConnectTarget,
 } from "./oauth-account";
 import { pollInsights, snapshotFromMe } from "./poll";
@@ -243,10 +244,12 @@ export async function finishLiveOAuth(input: {
   const refusedHandle = me.data.username ?? null;
   if (!account && existing?.user.parked_by) {
     // A kit parked under an email account only comes back through that account.
+    logConnectRefusal("parked_needs_email_account", legacyUserId, igUserId);
     return redirectWithCookies(request, oauthLandingPath("oauth_account_taken", refusedHandle), failCookies);
   }
   if (legacyUserId && existing?.user.id !== legacyUserId) {
     // Reconnect only re-authorizes the same Instagram on the same kit.
+    logConnectRefusal("legacy_session_mismatch", legacyUserId, igUserId);
     return redirectWithCookies(request, oauthLandingPath("oauth_account_connected", refusedHandle), failCookies);
   }
   if (account && accountStore) {
@@ -259,6 +262,7 @@ export async function finishLiveOAuth(input: {
       incomingIgUserId: igUserId,
     });
     if (!target.ok) {
+      logConnectRefusal(target.reason, account.id, igUserId);
       return redirectWithCookies(
         request,
         target.error === "persist" ? oauthLandingPath("persist") : oauthLandingPath(target.error, refusedHandle),
@@ -267,10 +271,12 @@ export async function finishLiveOAuth(input: {
     }
     if (target.switch) {
       // Switch Instagram: park the disconnected kit, bring back a parked one.
-      if (!(await switchInstagram({ accountId: account.id, restoreUserId: target.switch.restoreUserId }, "route"))) {
+      const { restoreUserId, claimUserId = null } = target.switch;
+      if (!(await switchInstagram({ accountId: account.id, restoreUserId, claimUserId }, "route"))) {
+        logConnectRefusal("switch_failed", account.id, igUserId);
         return redirectWithCookies(request, oauthLandingPath("persist"), failCookies);
       }
-      existing = target.switch.restoreUserId ? await readGraphSnapshotByIgUserId(igUserId, "route") : null;
+      existing = restoreUserId || claimUserId ? await readGraphSnapshotByIgUserId(igUserId, "route") : null;
     }
     targetUserId = target.userId;
   }

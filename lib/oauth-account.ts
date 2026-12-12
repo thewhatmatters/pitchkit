@@ -86,17 +86,43 @@ export type ConnectTarget =
        * and/or restore one of its parked kits (`switchInstagram`) before the
        * snapshot lands. Absent = no move.
        */
-      switch?: { restoreUserId: string | null };
+      switch?: { restoreUserId: string | null; claimUserId?: string | null };
     }
-  | { ok: false; error: ConnectRefusal | "persist" };
+  | { ok: false; error: ConnectRefusalCode | "persist"; reason: ConnectRefusal };
 
 /**
- * Why a connect is refused (each has its own copy on the Connect screen):
- * - `oauth_account_taken`: that Instagram is on (or parked by) another Pitchkit account.
- * - `oauth_account_connected`: a different Instagram is still connected to this account.
+ * The landing code a refusal shows (each has its own copy):
+ * - `oauth_account_taken`: that Instagram is on (or parked by) another Pitchkit account (`/signin`).
+ * - `oauth_account_connected`: a different Instagram is still connected to this account (`/settings`).
  * Neither ever names or describes the other account.
  */
-export type ConnectRefusal = "oauth_account_taken" | "oauth_account_connected";
+export type ConnectRefusalCode = "oauth_account_taken" | "oauth_account_connected";
+
+/** Which refusal fired (logged as `pitchkit.connect_refused`; never shown). */
+export type ConnectRefusal =
+  | "still_connected"
+  | "parked_by_other_account"
+  | "owned_by_other_account"
+  | "legacy_while_connected"
+  | "legacy_adopt_failed";
+
+/** Logged reason → what the person is told. A failed legacy adopt is a write failure (`persist`). */
+const REFUSAL_LANDING: Record<ConnectRefusal, ConnectRefusalCode | "persist"> = {
+  still_connected: "oauth_account_connected",
+  parked_by_other_account: "oauth_account_taken",
+  owned_by_other_account: "oauth_account_taken",
+  legacy_while_connected: "oauth_account_taken",
+  legacy_adopt_failed: "persist",
+};
+
+function refuse(reason: ConnectRefusal): ConnectTarget {
+  return { ok: false, error: REFUSAL_LANDING[reason], reason };
+}
+
+/** One Workers log line per refused connect: stable reason, ids only (no token, no email). */
+export function logConnectRefusal(reason: string, accountId: string | null, igUserId: string | null): void {
+  console.warn("pitchkit.connect_refused", JSON.stringify({ reason, account_id: accountId, ig_user_id: igUserId }));
+}
 
 /**
  * Which `users.id` the Instagram snapshot lands on.
@@ -108,7 +134,10 @@ export type ConnectRefusal = "oauth_account_taken" | "oauth_account_connected";
  *   parked (kept, hidden, not polled); a parked kit of this account comes back.
  * - On a pre-M1 Instagram-login row with no email → adopt it (email moves
  *   onto that row, the empty fresh row goes), so the kit URL and history stay —
- *   only while this account has no Instagram of its own.
+ *   while this account has no Instagram of its own. When this account's own
+ *   Instagram is disconnected, it is a switch instead: park ours, claim that
+ *   row's kit onto the account, drop the no-login row (`claimUserId`). This
+ *   covers the leftover seed-id row (`DEMO_USER_ID`) an early live connect wrote.
  * - On another email account (its kit or one it parked) → refuse.
  */
 export async function resolveConnectTarget(input: {
@@ -127,7 +156,7 @@ export async function resolveConnectTarget(input: {
   const switching = currentIg != null && currentIg !== input.incomingIgUserId;
   // One kit at a time: a different Instagram only after Disconnect Instagram.
   if (switching && currentConnected) {
-    return { ok: false, error: "oauth_account_connected" };
+    return refuse("still_connected");
   }
   if (!existingUser || existingUser.id === account.id) {
     return switching ? { ok: true, userId: account.id, switch: { restoreUserId: null } } : { ok: true, userId: account.id };
@@ -136,17 +165,19 @@ export async function resolveConnectTarget(input: {
     // A kit this account parked comes back; one parked by another account never moves.
     return existingUser.parked_by === account.id
       ? { ok: true, userId: account.id, switch: { restoreUserId: existingUser.id } }
-      : { ok: false, error: "oauth_account_taken" };
+      : refuse("parked_by_other_account");
   }
   const owner = await store.findById(existingUser.id);
   if (owner?.authUserId) {
-    return { ok: false, error: "oauth_account_taken" };
+    return refuse("owned_by_other_account");
   }
   if (currentIg) {
-    // This account already has an Instagram (connected or parked-to-be); no legacy adopt.
-    return { ok: false, error: "oauth_account_taken" };
+    // No-login row holding this Instagram while ours is disconnected: switch onto it.
+    return switching
+      ? { ok: true, userId: account.id, switch: { restoreUserId: null, claimUserId: existingUser.id } }
+      : refuse("legacy_while_connected");
   }
   return (await store.adoptLegacyUser(account.id, existingUser.id))
     ? { ok: true, userId: existingUser.id }
-    : { ok: false, error: "persist" };
+    : refuse("legacy_adopt_failed");
 }

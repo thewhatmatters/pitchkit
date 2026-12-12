@@ -56,7 +56,13 @@ export type SqlStore = {
    *    `parked_by = accountId`) back onto the account row and delete it.
    * Never throws; false = refused or failed (rolled back).
    */
-  switchInstagram(input: { accountId: string; parkedId: string; restoreUserId: string | null }): Promise<boolean>;
+  switchInstagram(input: {
+    accountId: string;
+    parkedId: string;
+    restoreUserId: string | null;
+    /** A no-login, unparked kit row holding the incoming Instagram: move onto the account, drop its row. */
+    claimUserId?: string | null;
+  }): Promise<boolean>;
   /** Parked kit rows of this email account (db/020). [] when none or the column is missing. */
   listParkedUserIds(accountId: string): Promise<string[]>;
 };
@@ -424,6 +430,10 @@ SELECT id, ig_user_id, handle, disconnected_at FROM users WHERE id = $1 AND park
 export const SELECT_PARKED_FOR_RESTORE_SQL = `
 SELECT id, ig_user_id, handle FROM users WHERE id = $1 AND parked_by = $2 FOR UPDATE
 `.trim();
+export const SELECT_CLAIM_USER_SQL = `
+SELECT id, ig_user_id, handle FROM users WHERE id = $1 AND auth_user_id IS NULL AND parked_by IS NULL FOR UPDATE
+`.trim();
+export const DELETE_CLAIMED_USER_SQL = `DELETE FROM users WHERE id = $1 AND auth_user_id IS NULL AND parked_by IS NULL`;
 export const INSERT_PARKED_USER_SQL = `INSERT INTO users (id, parked_by) VALUES ($1, $2)`;
 /** $1 = to, $2 = from. */
 export const COPY_KIT_COLUMNS_SQL = `
@@ -460,7 +470,7 @@ async function moveKit(tx: SqlExecutor, to: string, from: string, ig: unknown, h
 
 async function switchInstagramTx(
   tx: SqlExecutor,
-  input: { accountId: string; parkedId: string; restoreUserId: string | null },
+  input: { accountId: string; parkedId: string; restoreUserId: string | null; claimUserId?: string | null },
 ): Promise<void> {
   const [account] = await tx.query(SELECT_SWITCH_ACCOUNT_SQL, [input.accountId]);
   if (!account) throw new SwitchRefused();
@@ -475,6 +485,13 @@ async function switchInstagramTx(
     if (!parked) throw new SwitchRefused();
     await moveKit(tx, input.accountId, input.restoreUserId, parked.ig_user_id, parked.handle);
     await tx.query(DELETE_PARKED_USER_SQL, [input.restoreUserId, input.accountId]);
+  }
+  if (input.claimUserId) {
+    if (input.restoreUserId) throw new SwitchRefused();
+    const [legacy] = await tx.query(SELECT_CLAIM_USER_SQL, [input.claimUserId]);
+    if (!legacy) throw new SwitchRefused();
+    await moveKit(tx, input.accountId, input.claimUserId, legacy.ig_user_id, legacy.handle);
+    await tx.query(DELETE_CLAIMED_USER_SQL, [input.claimUserId]);
   }
 }
 
@@ -934,12 +951,14 @@ export function createMemorySqlStore(
       return true;
     },
 
-    async switchInstagram({ accountId, parkedId, restoreUserId }) {
+    async switchInstagram({ accountId, parkedId, restoreUserId, claimUserId }) {
       const account = users.get(accountId);
       const restore = restoreUserId ? users.get(restoreUserId) : undefined;
+      const claim = claimUserId ? users.get(claimUserId) : undefined;
       if (account?.parked_by) return false;
       if (account && !account.disconnected_at) return false;
       if (restoreUserId && restore?.parked_by !== accountId) return false;
+      if (claimUserId && (restoreUserId || !claim || claim.parked_by)) return false;
       const move = (to: string, from: string) => {
         for (const row of [...media.values()]) {
           if (row.user_id === from) media.set(row.id, { ...row, user_id: to });
@@ -964,6 +983,11 @@ export function createMemorySqlStore(
         void _parked;
         users.set(accountId, { ...rest, id: accountId });
         move(accountId, restoreUserId);
+      }
+      if (claim && claimUserId) {
+        users.delete(claimUserId);
+        users.set(accountId, { ...claim, id: accountId });
+        move(accountId, claimUserId);
       }
       return true;
     },
