@@ -1,10 +1,12 @@
-// Writes lib/og-fonts.ts: the share card's two faces, subset to Latin (Basic, Latin-1, Extended-A,
-// general punctuation, €, ™) and base64-embedded, so the card renders with no network or fs read on
+// Writes lib/og-fonts.ts: the share card's two faces, subset to Latin (Basic, Latin-1, Extended-A
+// and -B, combining marks, Extended Additional incl. Vietnamese, general punctuation, €, ™) and
+// base64-embedded, so the card renders with no network or fs read on
 // Workers and adds little to the worker (Satori reads woff/ttf, not woff2):
 // - Geist Regular from next/og (passing `fonts` to ImageResponse drops its default),
 // - Geist Serif 400 from WMDS dist/files (paper's display face).
 // It also writes OG_FONT_COVERAGE: the code point ranges BOTH faces draw, so the card can tell when a
-// name would need a glyph we don't have (lib/og-card.tsx `kitCardTitle`).
+// name would need a glyph we don't have (lib/og-card.tsx `kitCardTitle`), and OG_FONT_METRICS: each
+// face's advance widths, so the card fits text by measured width (no text cut off by overflow).
 // Needs fontTools (`pip install fonttools`): pyftsubset, and python with fontTools for the cmap.
 // Re-run after a WMDS or Next bump: `node scripts/og-font.mjs` (env PYFTSUBSET / OG_PYTHON to point
 // at a venv). Both fonts OFL.
@@ -13,7 +15,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-const UNICODES = "U+0020-007E,U+00A0-017F,U+2010-2027,U+2030-203A,U+20AC,U+2122";
+const UNICODES = "U+0020-007E,U+00A0-024F,U+0300-036F,U+1E00-1EFF,U+2010-2027,U+2030-203A,U+20AC,U+2122";
 const dir = mkdtempSync(path.join(tmpdir(), "og-fonts-"));
 const subset = (src, name) => {
   const out = path.join(dir, name);
@@ -29,17 +31,20 @@ const subset = (src, name) => {
 const sansPath = subset("node_modules/next/dist/compiled/@vercel/og/Geist-Regular.ttf", "geist.woff");
 const serifPath = subset("node_modules/@whatmatters/wmds/dist/files/geist-serif-latin-400-normal.woff", "geist-serif.woff");
 
-// Code points both faces map, as [start, end] ranges.
-const cmap = (file) =>
+// Each face: units per em and [code point, advance width] pairs.
+const metrics = (file) =>
   JSON.parse(
     execFileSync(process.env.OG_PYTHON ?? "python3", [
       "-c",
-      "import sys,json;from fontTools.ttLib import TTFont;print(json.dumps(sorted(TTFont(sys.argv[1]).getBestCmap().keys())))",
+      "import sys,json;from fontTools.ttLib import TTFont;f=TTFont(sys.argv[1]);m=f['hmtx'].metrics;c=f.getBestCmap();print(json.dumps({'upm':f['head'].unitsPerEm,'w':[[cp,m[g][0]] for cp,g in sorted(c.items())]}))",
       file,
     ]).toString(),
   );
-const serifSet = new Set(cmap(serifPath));
-const both = cmap(sansPath).filter((cp) => serifSet.has(cp));
+const sansMetrics = metrics(sansPath);
+const serifMetrics = metrics(serifPath);
+const cmap = (m) => m.w.map(([cp]) => cp);
+const serifSet = new Set(cmap(serifMetrics));
+const both = cmap(sansMetrics).filter((cp) => serifSet.has(cp));
 const ranges = [];
 for (const cp of both) {
   const last = ranges.at(-1);
@@ -57,5 +62,7 @@ export const GEIST_SERIF_WOFF_BASE64 =
   "${b64(serifPath)}";
 /** Code point ranges [start, end] that both faces draw. */
 export const OG_FONT_COVERAGE: readonly (readonly [number, number])[] = ${JSON.stringify(ranges)};
+/** Advance widths per face: units per em and [code point, advance] pairs. */
+export const OG_FONT_METRICS: Record<"sans" | "serif", { upm: number; w: readonly (readonly [number, number])[] }> = ${JSON.stringify({ sans: sansMetrics, serif: serifMetrics })};
 `,
 );

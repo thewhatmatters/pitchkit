@@ -12,7 +12,7 @@ import { formatEngagementRate } from "./engagement";
 import type { PublicKit } from "./kit";
 import { compactCount } from "./kit-layout";
 import type { PitchKitTheme } from "./kit-profile";
-import { GEIST_REGULAR_WOFF_BASE64, GEIST_SERIF_WOFF_BASE64, OG_FONT_COVERAGE } from "./og-fonts";
+import { GEIST_REGULAR_WOFF_BASE64, GEIST_SERIF_WOFF_BASE64, OG_FONT_COVERAGE, OG_FONT_METRICS } from "./og-fonts";
 
 export const OG_CARD_SIZE = { width: 1200, height: 630 } as const;
 export const OG_CARD_CONTENT_TYPE = "image/png";
@@ -94,6 +94,144 @@ function clip(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max - 1).trimEnd()}…` : text;
 }
 
+// ---------------------------------------------------------------------------------------------------
+// Fitting by measured width (QA 12-12 r2): nothing on the card is cut by overflow without an ellipsis.
+// Widths come from the embedded faces' advance widths (OG_FONT_METRICS), without kerning (Geist's kerns
+// are mostly negative, so this errs wide) and with a 2% margin, so Satori's own layout is never wider
+// than ours. Text that fits keeps exactly the signed-off size and string.
+
+export type OgFace = "sans" | "serif";
+
+/** Card content width: 1200 minus 72px padding each side. */
+export const OG_CONTENT_WIDTH = OG_CARD_SIZE.width - 2 * 72;
+const FIT = 0.98;
+const ELLIPSIS = "…";
+
+const advanceTables: Partial<Record<OgFace, Map<number, number>>> = {};
+function advances(face: OgFace): Map<number, number> {
+  return (advanceTables[face] ??= new Map(OG_FONT_METRICS[face].w.map(([cp, w]) => [cp, w] as [number, number])));
+}
+
+/** Measured width in px of `text` in `face` at `size`, with `letterSpacing` in em. Unknown glyphs count 1em. */
+export function measureText(text: string, face: OgFace, size: number, letterSpacing = 0): number {
+  const table = advances(face);
+  const upm = OG_FONT_METRICS[face].upm;
+  let units = 0;
+  let count = 0;
+  for (const ch of text) {
+    units += table.get(ch.codePointAt(0)!) ?? upm;
+    count++;
+  }
+  return (units / upm) * size + letterSpacing * size * Math.max(0, count - 1);
+}
+
+type Measure = (text: string) => number;
+
+/** `text` as is when it fits `max`, else the longest prefix + "…" that does (by measured width). */
+export function ellipsizeToWidth(text: string, max: number, measure: Measure): string {
+  if (measure(text) <= max) return text;
+  const chars = Array.from(text);
+  for (let n = chars.length - 1; n > 0; n--) {
+    const candidate = `${chars.slice(0, n).join("").replace(/[\s\-–—,.]+$/u, "")}${ELLIPSIS}`;
+    if (measure(candidate) <= max) return candidate;
+  }
+  return ELLIPSIS;
+}
+
+/** Greedy word wrap by measured width; Infinity when a single word is wider than the line. */
+export function countLines(text: string, max: number, measure: Measure): number {
+  const words = text.split(" ").filter(Boolean);
+  let lines = 0;
+  let line = "";
+  for (const word of words) {
+    if (measure(word) > max) return Infinity;
+    const next = line ? `${line} ${word}` : word;
+    if (line && measure(next) > max) {
+      lines++;
+      line = word;
+    } else {
+      line = next;
+    }
+  }
+  return lines + (line ? 1 : 0);
+}
+
+/** The display title's face and tracking per theme (KitCard's title style). */
+export function titleFace(theme: PitchKitTheme): { face: OgFace; letterSpacing: number } {
+  return { face: THEME[theme].serif ? "serif" : "sans", letterSpacing: theme === "studio" ? -0.03 : -0.01 };
+}
+
+/** Handle-as-title sizes, largest first; 48px still reads at a 360px-wide preview (14px). */
+const HANDLE_TITLE_STEPS = [84, 76, 68, 60, 52, 48];
+
+/**
+ * The title's string and size. Names: at most two lines; past that, one size step smaller if that
+ * fits two lines, else line two ends in an ellipsis placed by width. Handles (one unbroken word):
+ * one line, shrinking step by step to 48px, then an ellipsis by width.
+ */
+export function fitTitle(title: string, isHandle: boolean, theme: PitchKitTheme): { text: string; size: number } {
+  const { face, letterSpacing } = titleFace(theme);
+  const max = OG_CONTENT_WIDTH * FIT;
+  const base = title.length > 22 ? 68 : 84;
+  const at = (size: number): Measure => (t) => measureText(t, face, size, letterSpacing);
+  if (isHandle) {
+    for (const size of HANDLE_TITLE_STEPS.filter((s) => s <= base)) {
+      if (at(size)(title) <= max) return { text: title, size };
+    }
+    const floor = HANDLE_TITLE_STEPS.at(-1)!;
+    return { text: ellipsizeToWidth(title, max, at(floor)), size: floor };
+  }
+  if (countLines(title, max, at(base)) <= 2) return { text: title, size: base };
+  const smaller = base === 84 ? 68 : 60;
+  if (countLines(title, max, at(smaller)) <= 2) return { text: title, size: smaller };
+  const chars = Array.from(title);
+  for (let n = chars.length - 1; n > 0; n--) {
+    const candidate = `${chars.slice(0, n).join("").replace(/[\s\-–—,.]+$/u, "")}${ELLIPSIS}`;
+    if (countLines(candidate, max, at(base)) <= 2) return { text: candidate, size: base };
+  }
+  return { text: ELLIPSIS, size: base };
+}
+
+/** Stat tile text width: the tile minus 28px padding each side and the 2px border. */
+export function statTextWidth(count: number): number {
+  const tile = count === 1 ? 336 : (OG_CONTENT_WIDTH - 20 * (count - 1)) / count;
+  return tile - 2 * 28 - 2 * 2;
+}
+
+const STAT_VALUE_STEPS = [76, 68, 60, 52];
+
+/** A stat value at 76px, smaller steps when it would not fit its tile, then an ellipsis by width. */
+export function fitStatValue(value: string, count: number): { text: string; size: number } {
+  const max = statTextWidth(count) * FIT;
+  for (const size of STAT_VALUE_STEPS) {
+    if (measureText(value, "sans", size) <= max) return { text: value, size };
+  }
+  const floor = STAT_VALUE_STEPS.at(-1)!;
+  return { text: ellipsizeToWidth(value, max, (t) => measureText(t, "sans", floor)), size: floor };
+}
+
+/** A stat label (32px) or the secondary handle line (40px): one line, an ellipsis by width if needed. */
+export function fitLine(text: string, size: number, max: number): string {
+  return ellipsizeToWidth(text, max * FIT, (t) => measureText(t, "sans", size));
+}
+
+/** Everything KitCard draws as text, fitted. Tests check every width against the content box. */
+export function kitCardLayout(data: KitCardData) {
+  const { title: full, handleLine } = kitCardTitle(data.name, data.handle);
+  const isHandle = !handleLine;
+  const title = fitTitle(isHandle ? full : clip(full, OG_TITLE_MAX), isHandle, data.theme);
+  const n = data.stats.length;
+  return {
+    title,
+    handleLine: handleLine ? fitLine(`@${data.handle}`, 40, OG_CONTENT_WIDTH) : null,
+    stats: data.stats.map((stat) => ({
+      key: stat.label,
+      label: fitLine(stat.label, 32, statTextWidth(n)),
+      value: fitStatValue(stat.value, n),
+    })),
+  };
+}
+
 function fontData(base64: string): ArrayBuffer {
   const bytes = Uint8Array.from(atob(base64), (c) => c.charCodeAt(0));
   return bytes.buffer;
@@ -122,10 +260,10 @@ function Mark({ ink, size = 44, fill = MARK_FILL }: { ink: string; size?: number
 /** One kit's card. Sizes hold up at Slack's ~360px and iMessage's ~300px previews. */
 export function KitCard({ data }: { data: KitCardData }): ReactElement {
   const t = THEME[data.theme];
-  const { title: full, handleLine } = kitCardTitle(data.name, data.handle);
-  const title = clip(full, OG_TITLE_MAX);
-  // One line at 84px up to ~22 characters; longer names wrap to two lines at 68px.
-  const titleSize = title.length > 22 ? 68 : 84;
+  // One line at 84px up to ~22 characters; longer names wrap to two lines at 68px. Anything that would
+  // overflow shrinks or ends in an ellipsis by measured width (kitCardLayout).
+  const layout = kitCardLayout(data);
+  const { text: title, size: titleSize } = layout.title;
   const single = data.stats.length === 1;
   return (
     <div
@@ -160,14 +298,14 @@ export function KitCard({ data }: { data: KitCardData }): ReactElement {
         >
           {title}
         </div>
-        {handleLine ? (
-          <div style={{ fontSize: 40, color: t.muted, whiteSpace: "nowrap", overflow: "hidden" }}>{`@${clip(data.handle, 40)}`}</div>
+        {layout.handleLine ? (
+          <div style={{ fontSize: 40, color: t.muted, whiteSpace: "nowrap", overflow: "hidden" }}>{layout.handleLine}</div>
         ) : null}
       </div>
       <div style={{ display: "flex", gap: 20 }}>
-        {data.stats.map((stat) => (
+        {layout.stats.map((stat) => (
           <div
-            key={stat.label}
+            key={stat.key}
             style={{
               // Two or three tiles share the row; a single stat stays one tile.
               ...(single ? { width: 336 } : { flex: 1 }),
@@ -181,8 +319,8 @@ export function KitCard({ data }: { data: KitCardData }): ReactElement {
             }}
           >
             <div style={{ fontSize: 32, color: t.muted, whiteSpace: "nowrap" }}>{stat.label}</div>
-            <div style={{ fontSize: 76, lineHeight: 1, color: data.theme === "paper" ? t.ink : t.accent, whiteSpace: "nowrap" }}>
-              {stat.value}
+            <div style={{ fontSize: stat.value.size, lineHeight: 1, color: data.theme === "paper" ? t.ink : t.accent, whiteSpace: "nowrap" }}>
+              {stat.value.text}
             </div>
           </div>
         ))}

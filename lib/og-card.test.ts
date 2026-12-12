@@ -5,8 +5,16 @@ import { afterEach, describe, it } from "node:test";
 import { EMPTY_AUDIENCE, writeGraphSnapshot } from "./graph-store";
 import { createMemoryHiddenKit, setHiddenKitNamespaceForTests } from "./hidden-kit";
 import { kitShareMetadata } from "./kit-metadata";
+import { inflateSync } from "node:zlib";
 import {
+  countLines,
+  fitTitle,
   KitCard,
+  kitCardLayout,
+  measureText,
+  OG_CONTENT_WIDTH,
+  statTextWidth,
+  titleFace,
   kitCardAlt,
   kitCardData,
   kitCardTitle,
@@ -192,5 +200,139 @@ describe("kit card title: emoji and names the embedded fonts can't draw", () => 
       }
       assert.deepEqual(network, [], "no font fetched from the network");
     });
+  }
+});
+
+/** Minimal PNG decoder (8-bit RGBA, non-interlaced: what resvg writes) → pixel at (x, y). */
+function decodePng(png: Buffer) {
+  const width = png.readUInt32BE(16);
+  const height = png.readUInt32BE(20);
+  assert.equal(png[24], 8, "8-bit");
+  assert.equal(png[25], 6, "RGBA");
+  const chunks: Buffer[] = [];
+  for (let at = 8; at < png.length; ) {
+    const len = png.readUInt32BE(at);
+    const type = png.toString("latin1", at + 4, at + 8);
+    if (type === "IDAT") chunks.push(png.subarray(at + 8, at + 8 + len));
+    at += 12 + len;
+  }
+  const raw = inflateSync(Buffer.concat(chunks));
+  const stride = width * 4;
+  const out = Buffer.alloc(height * stride);
+  for (let y = 0; y < height; y++) {
+    const filter = raw[y * (stride + 1)];
+    for (let x = 0; x < stride; x++) {
+      const cur = raw[y * (stride + 1) + 1 + x];
+      const a = x >= 4 ? out[y * stride + x - 4] : 0;
+      const b = y > 0 ? out[(y - 1) * stride + x] : 0;
+      const c = x >= 4 && y > 0 ? out[(y - 1) * stride + x - 4] : 0;
+      const p = a + b - c;
+      const pa = Math.abs(p - a), pb = Math.abs(p - b), pc = Math.abs(p - c);
+      const pred = filter === 0 ? 0 : filter === 1 ? a : filter === 2 ? b : filter === 3 ? (a + b) >> 1 : pa <= pb && pa <= pc ? a : pb <= pc ? b : c;
+      out[y * stride + x] = (cur + pred) & 0xff;
+    }
+  }
+  return { width, height, at: (x: number, y: number) => out.readUInt32BE(y * stride + x * 4) };
+}
+
+describe("kit card fits text by measured width (QA 12-12 r2)", () => {
+  const THEMES = ["paper", "studio", "report"] as const;
+  const stats = [
+    { label: "Followers", value: "18.4K" },
+    { label: "Typical reach", value: "2.2K" },
+    { label: "Engagement rate", value: "12.5%" },
+  ];
+
+  for (const theme of THEMES) {
+    it(`a 30-character wide handle as the title fits one line on ${theme} (shrink, then ellipsis)`, () => {
+      const { face, letterSpacing } = titleFace(theme);
+      for (const handle of ["abcdefghijklmnopqrstuvwxyz_12", "m".repeat(30), "W".repeat(30), "_".repeat(30)]) {
+        const fit = fitTitle(`@${handle}`, true, theme);
+        assert.ok(fit.size >= 48 && fit.size <= 84, `${handle}: size ${fit.size}`);
+        assert.ok(measureText(fit.text, face, fit.size, letterSpacing) <= OG_CONTENT_WIDTH, `${handle} fits`);
+        assert.ok(fit.text === `@${handle}` || (fit.size === 48 && fit.text.endsWith("…")), `${handle}: shrinks before it clips`);
+      }
+      // A plain 30-character handle only shrinks; nothing is cut.
+      assert.equal(fitTitle("@abcdefghijklmnopqrstuvwxyz_12", true, theme).text, "@abcdefghijklmnopqrstuvwxyz_12");
+    });
+  }
+
+  it("a 56-character name that needs three lines ends line two with an ellipsis", () => {
+    const name = "Alexandria Catherine Montgomery-Whitfield of Northumberland";
+    for (const theme of THEMES) {
+      const { face, letterSpacing } = titleFace(theme);
+      const fit = fitTitle(name, false, theme);
+      const measure = (t: string) => measureText(t, face, fit.size, letterSpacing);
+      assert.ok(fit.text.endsWith("…"), `${theme}: ${fit.text}`);
+      assert.ok(countLines(fit.text, OG_CONTENT_WIDTH, measure) <= 2);
+    }
+  });
+
+  it("a 40-character unbroken name never clips mid-letter", () => {
+    const name = "Wolfeschlegelsteinhausenbergerdorffvorals";
+    for (const theme of THEMES) {
+      const { face, letterSpacing } = titleFace(theme);
+      const fit = fitTitle(name, false, theme);
+      assert.ok(fit.text.endsWith("…"));
+      assert.ok(measureText(fit.text, face, fit.size, letterSpacing) <= OG_CONTENT_WIDTH);
+    }
+  });
+
+  it("names that fit keep the signed-off size and text", () => {
+    assert.deepEqual(fitTitle("Noor Haddad", false, "paper"), { text: "Noor Haddad", size: 84 });
+    assert.deepEqual(fitTitle("Maria Fernanda de la Cruz Villalobos", false, "studio"), { text: "Maria Fernanda de la Cruz Villalobos", size: 68 });
+    assert.deepEqual(fitTitle("@noor.haddad", true, "paper"), { text: "@noor.haddad", size: 84 });
+  });
+
+  it("Vietnamese (Latin Extended Additional) names show as names", () => {
+    assert.deepEqual(kitCardTitle("Nguyễn Thị Minh", "minh"), { title: "Nguyễn Thị Minh", handleLine: true });
+    assert.equal(kitCardTitle("Trần Văn Ơn", "on").title, "Trần Văn Ơn");
+  });
+
+  it("the handle line, stat labels and values never exceed their box", () => {
+    for (const theme of THEMES) {
+      const layout = kitCardLayout({
+        name: "Noor Haddad",
+        handle: "m".repeat(30),
+        theme,
+        stats: [
+          { label: "Followers", value: "999.9M" },
+          { label: "Typical reach", value: "888.8M" },
+          { label: "Engagement rate", value: "1234.5%" },
+        ],
+      });
+      assert.ok(layout.handleLine?.endsWith("…"));
+      assert.ok(measureText(layout.handleLine!, "sans", 40) <= OG_CONTENT_WIDTH);
+      for (const stat of layout.stats) {
+        assert.ok(measureText(stat.label, "sans", 32) <= statTextWidth(3));
+        assert.ok(measureText(stat.value.text, "sans", stat.value.size) <= statTextWidth(3), `${stat.value.text}@${stat.value.size}`);
+      }
+    }
+  });
+
+  const overflow: [string, Omit<KitCardData, "theme">][] = [
+    ["30-character handle", { name: null, handle: "abcdefghijklmnopqrstuvwxyz_12", stats }],
+    ["30 wide characters", { name: null, handle: "W".repeat(30), stats }],
+    ["56-character three-line name", { name: "Alexandria Catherine Montgomery-Whitfield of Northumberland", handle: "alexandria", stats }],
+    ["40-character unbroken name", { name: "Wolfeschlegelsteinhausenbergerdorffvorals", handle: "wolfe", stats }],
+    ["30-character secondary handle", { name: "Noor Haddad", handle: "m".repeat(30), stats }],
+  ];
+  for (const theme of THEMES) {
+    for (const [label, base] of overflow) {
+      it(`renders the ${label} on ${theme} with no text reaching the content edge`, async () => {
+        const { createElement } = await import("react");
+        const { ImageResponse } = await import("next/og");
+        const res = new ImageResponse(createElement(KitCard, { data: { ...base, theme } }), { ...OG_CARD_SIZE, fonts: ogFonts() });
+        const png = decodePng(Buffer.from(await res.arrayBuffer()));
+        // Title and handle rows (below "Media kit", above the stat tiles): the last 16px before the
+        // content edge (x 1112–1127) stay the ground colour, so nothing ran into the edge and got cut.
+        const ground = png.at(1150, 200);
+        for (let y = 130; y < 380; y++) {
+          for (let x = 72 + OG_CONTENT_WIDTH - 16; x < 72 + OG_CONTENT_WIDTH; x++) {
+            assert.equal(png.at(x, y), ground, `ink at (${x}, ${y})`);
+          }
+        }
+      });
+    }
   }
 });
