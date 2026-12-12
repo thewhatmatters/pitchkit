@@ -12,6 +12,7 @@ import { emptySecrets, setSecretsForTests } from "./env";
 import { GRAPH_HOST } from "./graph";
 import {
   EMPTY_AUDIENCE,
+  GRAPH_IG_PREFIX,
   GRAPH_PARKED_PREFIX,
   GRAPH_USER_PREFIX,
   persistOwnerRateCard,
@@ -32,7 +33,7 @@ import { resolveAccessToken } from "./poll";
 import type { SqlExecutor, SqlQueryRow } from "./postgres";
 import { normalizeRateCard } from "./rate-card";
 import type { Media, User } from "./schema";
-import { seedMedia } from "./seed";
+import { DEMO_USER_ID, seedMedia } from "./seed";
 import {
   AUTH_DISCONNECT_PATH,
   AUTH_INSTAGRAM_DISCONNECT_PATH,
@@ -341,10 +342,60 @@ for (const mode of ["sql", "kv"] as const) {
       assert.deepEqual(await readParkedUserIds(ACCOUNT, "route"), [parkedB], "only B is parked");
     });
 
+    // Production 2026-12-12: an early live connect left a no-login row on the
+    // seed id (handle `demo`) holding the Instagram being switched to.
+    async function assertSwitchedOntoAccount(response: Response): Promise<void> {
+      assert.equal(response.headers.get("location"), "https://pitchkit.app/insights");
+      const session = await resolveSession(sessionTokenFromSetCookie(response.headers.get("set-cookie")), "route");
+      assert.deepEqual(session, { handle: "new.one", userId: ACCOUNT });
+      const now = (await readGraphSnapshot(ACCOUNT, "route"))!;
+      assert.equal(now.user.ig_user_id, IG_B);
+      assert.equal(now.user.handle, "new.one", "never lands on /k/demo");
+      assert.equal((await readGraphSnapshotByIgUserId(IG_B, "route"))?.user.id, ACCOUNT);
+      assert.equal(await readGraphSnapshot(DEMO_USER_ID, "route"), null, "leftover row gone, not resurrected");
+      assert.notEqual(kv.raw(`${GRAPH_IG_PREFIX}${IG_B}`), DEMO_USER_ID, "no KV index left on the leftover row");
+      await parkedIdFor(IG_A);
+      assert.ok(await loadPublicKit("new.one", new Date(NOW)));
+    }
+
+    function leftoverDemo(): GraphSnapshot {
+      return snapshotOf(
+        kitUser({ id: DEMO_USER_ID, ig_user_id: IG_B, handle: "demo", token_encrypted: null, refresh_encrypted: null }),
+        "dddd",
+      );
+    }
+
+    it("a no-login leftover row holding the new Instagram does not block the switch", async () => {
+      await setup(mode);
+      accounts.accounts.set(DEMO_USER_ID, {
+        id: DEMO_USER_ID, email: null, authUserId: null, handle: "demo", igUserId: IG_B, disconnectedAt: null,
+      });
+      assert.equal(await writeGraphSnapshot(leftoverDemo(), "route"), true);
+      await disconnect();
+      await assertSwitchedOntoAccount(await connect(IG_B, "new.one"));
+    });
+
+    if (mode === "sql") {
+      it("the leftover row deleted from SQL but still in KV (graph:ig index) does not block the switch", async () => {
+        await setup(mode);
+        // KV keys from before Hyperdrive; the SQL row was deleted by hand.
+        await kv.put(`${GRAPH_USER_PREFIX}${DEMO_USER_ID}`, JSON.stringify(leftoverDemo()));
+        await kv.put(`${GRAPH_IG_PREFIX}${IG_B}`, DEMO_USER_ID);
+        assert.equal(await sql!.findUserById(DEMO_USER_ID), null);
+        await disconnect();
+        await assertSwitchedOntoAccount(await connect(IG_B, "new.one"));
+      });
+    }
+
     it("connecting a different Instagram while one is still connected stays refused", async () => {
       const user = await setup(mode);
+      const warn = mock.method(console, "warn", () => {});
       const response = await connect(IG_B, "new.one");
       assert.equal(response.headers.get("location"), "https://pitchkit.app/signin?error=oauth_account");
+      // Workers logs name the refusal branch with ids only.
+      const line = warn.mock.calls.find((call) => call.arguments[0] === "pitchkit.connect_refused");
+      assert.ok(line, "refusal logged");
+      assert.deepEqual(JSON.parse(String(line.arguments[1])), { reason: "still_connected", account_id: ACCOUNT, ig_user_id: IG_B });
       assert.equal(response.headers.get("set-cookie"), null, "email session kept");
       const still = (await readGraphSnapshot(ACCOUNT, "route"))!;
       assert.equal(still.user.ig_user_id, IG_A);
