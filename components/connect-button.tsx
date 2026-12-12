@@ -13,7 +13,10 @@ export function ConnectButton({
   pending,
   size,
   className,
+  children = "Continue with Instagram",
 }: {
+  /** Label; defaults to "Continue with Instagram" (the Connect dialog's no-JS card says Connect). */
+  children?: React.ReactNode;
   pending?: boolean;
   size?: "md" | "lg";
   className?: string;
@@ -28,7 +31,7 @@ export function ConnectButton({
         : { status: pending ? ("loading" as const) : ("idle" as const), statusLabels: { loading: CONNECT_INSTAGRAM_PENDING } })}
       className={className}
     >
-      Continue with Instagram
+      {children}
     </Button>
   );
 }

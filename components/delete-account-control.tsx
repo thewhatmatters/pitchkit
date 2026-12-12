@@ -28,16 +28,23 @@ import {
  * past 3b75f96 (SectionCaption isn't in the pinned build).
  */
 export function DeleteAccountControl({
-  handle,
+  confirmWord,
+  confirmLine = DELETE_ACCOUNT_CONFIRM,
   onBeforeDelete,
 }: {
-  handle: string;
+  /**
+   * What the creator types to confirm, shown in bold: `@handle` for a kit owner; for an email-only
+   * account (no Instagram yet) the sign-in email, or `DELETE` when there's no email.
+   */
+  confirmWord: string;
+  /** Consequence line above the field. Email-only accounts pass `EMAIL_ACCOUNT_DELETE_CONFIRM`. */
+  confirmLine?: string;
   onBeforeDelete?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [typed, setTyped] = useState("");
   const inputId = useId();
-  const matches = deleteConfirmMatches(typed, handle);
+  const matches = deleteConfirmMatches(typed, confirmWord);
 
   const sectionRef = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -69,27 +76,7 @@ export function DeleteAccountControl({
         open={open}
         onOpenChange={setDialogOpen}
         title={DELETE_ACCOUNT_TITLE}
-        description={
-          <span className="flex flex-col gap-4">
-            <span>{DELETE_ACCOUNT_CONFIRM}</span>
-            <span className="flex flex-col gap-2">
-              <label htmlFor={inputId}>
-                {DELETE_ACCOUNT_TYPE_PREFIX}
-                <strong>@{handle}</strong>
-                {DELETE_ACCOUNT_TYPE_SUFFIX}
-              </label>
-              <Input
-                id={inputId}
-                size="md"
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                value={typed}
-                onChange={(event) => setTyped(event.target.value)}
-              />
-            </span>
-          </span>
-        }
+        description={confirmLine}
         confirmDisabled={!matches}
         cancelLabel={DELETE_ACCOUNT_CANCEL}
         confirmLabel={DELETE_ACCOUNT_ACTION}
@@ -100,7 +87,25 @@ export function DeleteAccountControl({
           onBeforeDelete?.();
           formRef.current?.requestSubmit();
         }}
-      />
+      >
+        {/* The field goes in children, outside the description <p> (a <div> can't sit in a <p>). */}
+        <Input
+          id={inputId}
+          size="md"
+          label={
+            <>
+              {DELETE_ACCOUNT_TYPE_PREFIX}
+              <strong className="break-all">{confirmWord}</strong>
+              {DELETE_ACCOUNT_TYPE_SUFFIX}
+            </>
+          }
+          autoComplete="off"
+          autoCapitalize="none"
+          spellCheck={false}
+          value={typed}
+          onChange={(event) => setTyped(event.target.value)}
+        />
+      </AlertDialog>
       <form ref={formRef} action="/auth/disconnect" method="post" hidden>
         {/* Set only by this confirm step; the route refuses deletes without it. */}
         <input type="hidden" name="confirm" value="delete" />

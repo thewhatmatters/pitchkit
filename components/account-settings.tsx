@@ -249,7 +249,7 @@ export function AccountSettingsDialog({
               </div>
             </Card.Body>
           </Card>
-          <DeleteAccountControl handle={identity.handle} onBeforeDelete={() => onOpenChange(false)} />
+          <DeleteAccountControl confirmWord={`@${identity.handle}`} onBeforeDelete={() => onOpenChange(false)} />
         </div>
       </Dialog.Content>
     </Dialog>

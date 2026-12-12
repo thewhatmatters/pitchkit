@@ -1,0 +1,366 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import Module from "node:module";
+import { join } from "node:path";
+import { after, before, describe, it } from "node:test";
+import { JSDOM } from "jsdom";
+
+/**
+ * Connect Instagram dialog restyle (Product Designer, Wonder "02b Connect Instagram dialog"): rendered
+ * in jsdom with the real WMDS Dialog, plus the `/delete` path an email-only account now uses.
+ */
+
+// The components import WMDS statically, and tsx runs them as CommonJS here; WMDS exports only an
+// `import` condition, so point `require("@whatmatters/wmds")` at its ESM entry (Node loads it as ESM).
+const WMDS_ENTRY = join(process.cwd(), "node_modules/@whatmatters/wmds/dist/index.js");
+type Resolver = (request: string, ...rest: unknown[]) => string;
+const moduleWithResolver = Module as unknown as { _resolveFilename: Resolver };
+const resolveFilename = moduleWithResolver._resolveFilename;
+moduleWithResolver._resolveFilename = function (this: unknown, request: string, ...rest: unknown[]) {
+  return request === "@whatmatters/wmds" ? WMDS_ENTRY : resolveFilename.call(this, request, ...rest);
+};
+
+const JSDOM_KEYS = [
+  "window",
+  "document",
+  "navigator",
+  "HTMLElement",
+  "HTMLButtonElement",
+  "HTMLFormElement",
+  "SVGElement",
+  "Node",
+  "Element",
+  "HTMLDivElement",
+  "DocumentFragment",
+  "Text",
+  "Comment",
+  "Document",
+  "Event",
+  "CustomEvent",
+  "KeyboardEvent",
+  "MouseEvent",
+  "PointerEvent",
+  "FocusEvent",
+  "MutationObserver",
+  "PageTransitionEvent",
+] as const;
+
+function defineGlobal(name: string, value: unknown) {
+  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
+}
+
+let dom: JSDOM;
+
+function installJsdom() {
+  dom = new JSDOM("<!doctype html><html><body><main></main></body></html>", {
+    url: "http://localhost",
+    pretendToBeVisual: true,
+  });
+  const { window } = dom;
+  for (const key of JSDOM_KEYS) {
+    const value = (window as unknown as Record<string, unknown>)[key];
+    if (value !== undefined) defineGlobal(key, value);
+  }
+  defineGlobal("requestAnimationFrame", (cb: FrameRequestCallback) => setTimeout(() => cb(Date.now()), 16));
+  defineGlobal("cancelAnimationFrame", (id: number) => clearTimeout(id));
+  window.requestAnimationFrame = globalThis.requestAnimationFrame;
+  window.cancelAnimationFrame = globalThis.cancelAnimationFrame;
+  defineGlobal(
+    "ResizeObserver",
+    class {
+      observe() {}
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+  const matchMedia = (query: string) => ({
+    // Desktop layout, motion allowed.
+    matches: query.includes("min-width"),
+    media: query,
+    onchange: null,
+    addListener() {},
+    removeListener() {},
+    addEventListener() {},
+    removeEventListener() {},
+    dispatchEvent() {
+      return false;
+    },
+  });
+  defineGlobal("matchMedia", matchMedia);
+  window.matchMedia = matchMedia as unknown as typeof window.matchMedia;
+  defineGlobal("getComputedStyle", window.getComputedStyle.bind(window));
+  (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+}
+
+const PATHS = { connect: "/auth/instagram", signOut: "/auth/sign-out" };
+
+async function mount(props: { email: string | null; failCopy: string | null }) {
+  const { createElement, act } = await import("react");
+  const { createRoot } = await import("react-dom/client");
+  const { ConnectInstagramDialog } = await import("../components/connect-instagram-dialog");
+  const host = document.createElement("div");
+  document.body.appendChild(host);
+  const root = createRoot(host);
+  await act(async () => root.render(createElement(ConnectInstagramDialog, { ...props, paths: PATHS })));
+  // Mount + the two-frame initial focus.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 120));
+  });
+  const dialog = document.querySelector<HTMLElement>('[role="dialog"]');
+  assert.ok(dialog, "WMDS Dialog mounted");
+  return {
+    dialog,
+    act,
+    unmount: async () => {
+      await act(async () => root.unmount());
+      host.remove();
+    },
+  };
+}
+
+function slides(dialog: HTMLElement) {
+  return [...dialog.querySelectorAll<HTMLElement>("[data-carousel-item]")];
+}
+
+function button(dialog: HTMLElement, name: string) {
+  const found = [...dialog.querySelectorAll<HTMLButtonElement>("button")].find(
+    (el) => (el.getAttribute("aria-label") ?? el.textContent?.trim()) === name,
+  );
+  assert.ok(found, `button ${name}`);
+  return found;
+}
+
+describe("Connect Instagram dialog (restyle)", () => {
+  before(installJsdom);
+  after(() => dom.window.close());
+
+  it("title, subtitle, platform list, disclosure, account row; no Delete account", async () => {
+    const copy = await import("./copy");
+    const { dialog, unmount } = await mount({ email: "noor@example.com", failCopy: null });
+    const titleId = dialog.getAttribute("aria-labelledby");
+    const descId = dialog.getAttribute("aria-describedby");
+    assert.equal(document.getElementById(titleId!)?.textContent, copy.CONNECT_DIALOG_TITLE);
+    assert.equal(document.getElementById(descId!)?.textContent, copy.CONNECT_DIALOG_SUBTITLE);
+    assert.doesNotMatch(dialog.textContent ?? "", /Delete account/);
+    assert.equal(dialog.querySelector('button[aria-label="Close dialog"]'), null, "no close button");
+
+    const list = dialog.querySelector("ul");
+    assert.ok(list);
+    assert.equal(list.getAttribute("aria-label"), copy.CONNECT_PLATFORMS_LABEL);
+    assert.equal(list.querySelectorAll(":scope > li").length, 1);
+    const form = list.querySelector("form");
+    assert.equal(form?.getAttribute("action"), "/auth/instagram");
+    assert.equal(form?.getAttribute("method"), "post");
+    const connect = form!.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    assert.equal(connect.textContent, "Connect Instagram", "accessible name");
+    assert.equal(connect.querySelector(".sr-only")?.textContent, " Instagram", "visible label is Connect");
+    assert.match(list.textContent ?? "", new RegExp(copy.PROFESSIONAL_NOTE.replace(/[()]/g, "\\$&")));
+    assert.equal(list.querySelector('[role="alert"]'), null);
+
+    assert.match(dialog.textContent ?? "", new RegExp(copy.DISCLOSURE_V2.slice(0, 40)));
+    assert.match(dialog.textContent ?? "", /Signed in as noor@example\.com/);
+    const signOut = dialog.querySelector<HTMLFormElement>('form[action="/auth/sign-out"]');
+    assert.equal(signOut?.getAttribute("method"), "post");
+    assert.equal(signOut?.textContent, copy.SIGN_OUT_ACTION);
+    await unmount();
+  });
+
+  it("initial focus is Connect; tab order Connect → Sign out → Privacy → Support → Delete your data", async () => {
+    const { dialog, unmount } = await mount({ email: "noor@example.com", failCopy: null });
+    assert.equal(document.activeElement?.textContent, "Connect Instagram");
+    const tabbables = [...dialog.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].map(
+      (el) => el.getAttribute("aria-label") ?? el.textContent,
+    );
+    assert.deepEqual(tabbables.slice(-5), ["Connect Instagram", "Sign out", "Privacy", "Support", "Delete your data"]);
+    await unmount();
+  });
+
+  it("Privacy / Support / Delete your data pill sits inside the dialog (focus trap), after the panel content", async () => {
+    const copy = await import("./copy");
+    const { dialog, unmount } = await mount({ email: null, failCopy: null });
+    const nav = dialog.querySelector<HTMLElement>(`nav[aria-label="${copy.LEGAL_LINKS_LABEL}"]`);
+    assert.ok(nav, "pill is inside role=dialog");
+    const links = [...nav.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
+    assert.deepEqual(links, [
+      ["Privacy", "/privacy"],
+      ["Support", `mailto:${copy.SUPPORT_EMAIL}`],
+      [copy.DELETE_YOUR_DATA_LINK, "/delete"],
+    ]);
+    assert.equal(nav.closest("[inert]"), null, "links are not inert");
+    await unmount();
+  });
+
+  it("carousel: WMDS Carousel region with 3 slides; prev/next aria-disabled at the ends", async () => {
+    const copy = await import("./copy");
+    const { dialog, act, unmount } = await mount({ email: null, failCopy: null });
+    try {
+      const region = dialog.querySelector<HTMLElement>(`[role="region"][aria-label="${copy.CONNECT_CAROUSEL_LABEL}"]`);
+      assert.ok(region, "WMDS Carousel region named What you get");
+      assert.ok(region.closest("[data-carousel]"), "the WMDS Carousel, not a second carousel");
+      assert.deepEqual(
+        slides(dialog).map((slide) => [slide.getAttribute("role"), slide.getAttribute("aria-label")]),
+        [
+          ["group", "1 of 3"],
+          ["group", "2 of 3"],
+          ["group", "3 of 3"],
+        ],
+      );
+      copy.CONNECT_SLIDES.forEach((slide, i) => assert.match(slides(dialog)[i].textContent ?? "", new RegExp(slide.title)));
+      for (const slide of slides(dialog)) {
+        assert.equal(slide.querySelector('[aria-hidden="true"]')?.textContent?.length ? true : false, true, "slide art is decorative");
+      }
+      assert.ok(dialog.querySelector("[data-carousel-counter]"), "WMDS counter");
+      assert.ok(dialog.querySelector("[data-carousel-progress]"), "WMDS scrubber replaces the dots");
+
+      const prev = button(dialog, copy.CONNECT_CAROUSEL_PREV);
+      const next = button(dialog, copy.CONNECT_CAROUSEL_NEXT);
+      assert.equal(prev.getAttribute("aria-disabled"), "true");
+      assert.equal(next.getAttribute("aria-disabled"), null);
+      await act(async () => next.click());
+      assert.equal(prev.getAttribute("aria-disabled"), null);
+      assert.equal(next.getAttribute("aria-disabled"), null);
+      await act(async () => next.click());
+      assert.equal(next.getAttribute("aria-disabled"), "true", "next is aria-disabled on slide 3");
+      await act(async () => next.click());
+      assert.equal(next.getAttribute("aria-disabled"), "true");
+      await act(async () => prev.click());
+      assert.equal(next.getAttribute("aria-disabled"), null);
+    } finally {
+      await unmount();
+    }
+  });
+
+  it("error state: failCopy replaces the note as an alert and the list border turns error", async () => {
+    const copy = await import("./copy");
+    const failCopy = copy.landingErrorCopy("oauth_exchange")!;
+    assert.ok(failCopy);
+    const { dialog, unmount } = await mount({ email: "noor@example.com", failCopy });
+    const list = dialog.querySelector("ul")!;
+    const alerts = [...list.querySelectorAll('[role="alert"]')];
+    assert.ok(alerts.length >= 1);
+    for (const alert of alerts) {
+      assert.equal(alert.textContent, failCopy);
+      assert.match(alert.className, /text-error/);
+    }
+    assert.doesNotMatch(list.textContent ?? "", /Professional accounts/);
+    assert.match(list.className, /border-error/);
+    await unmount();
+  });
+
+  it("source keeps the undismissable skeleton dialog and the light-ground pill", () => {
+    const source = readFileSync(join(process.cwd(), "components/connect-instagram-dialog.tsx"), "utf8");
+    assert.match(source, /dismissOnBackdrop=\{false\} dismissOnEscape=\{false\}/);
+    assert.match(source, /showClose=\{false\}/);
+    assert.match(source, /const title = <span className=\{TITLE_CLASS\}>\{CONNECT_DIALOG_TITLE\}<\/span>;/);
+    assert.match(source, /const description = <span className=\{SUBTITLE_CLASS\}>\{CONNECT_DIALOG_SUBTITLE\}<\/span>;/);
+    assert.match(source, /<Sheet open onOpenChange=\{\(\) => \{\}\} dismissOnBackdrop=\{false\} dismissOnEscape=\{false\}>/, "phone sheet can't be dismissed");
+    assert.equal(source.match(/showClose=\{false\}/g)?.length, 2);
+    assert.match(source, /max-w-\[600px\]/);
+    const outside = readFileSync(join(process.cwd(), "components/dialog-outside.tsx"), "utf8");
+    assert.match(outside, /bg-fg/, "pill ground is --color-text");
+    assert.match(outside, /text-primary-foreground/, "pill text is --color-on-primary");
+    for (const file of ["components/dialog-outside.tsx", "components/connection-list.tsx", "components/connect-benefit-carousel.tsx"]) {
+      assert.match(readFileSync(join(process.cwd(), file), "utf8"), /TODO\(wmds\): replace with WMDS /, `${file} names its WMDS replacement`);
+    }
+    assert.doesNotMatch(source, /AlertDialog|\/auth\/disconnect|DELETE_ACCOUNT/);
+    assert.doesNotMatch(source, /CONNECT_INSTAGRAM_PROMPT/);
+    const carousel = readFileSync(join(process.cwd(), "components/connect-benefit-carousel.tsx"), "utf8");
+    assert.match(carousel, /<Carousel\s+aria-label=\{CONNECT_CAROUSEL_LABEL\}\s+itemWidth=\{\{ base: 88, sm: 84 \}\}\s+snap\s+fade=\{false\}\s+progress="start"\s+counter/);
+    assert.doesNotMatch(carousel, /autoplay[=:{]|setInterval/, "no autoplay");
+  });
+});
+
+describe("Connect dialog error copy names the Connect button", () => {
+  it("OAuth retries say Press Connect to try again; other errors are unchanged", async () => {
+    const copy = await import("./copy");
+    for (const error of ["persist", "oauth_state", "oauth_exchange", "oauth_me", "oauth_poll"]) {
+      const text = copy.connectDialogErrorCopy(error)!;
+      assert.match(text, /Press Connect to try again\.$/, error);
+      assert.doesNotMatch(text, /Continue with Instagram/, error);
+      assert.equal(copy.landingErrorCopy(error), text.replace(copy.CONNECT_DIALOG_RETRY, "Try Continue with Instagram again."));
+    }
+    assert.equal(copy.connectDialogErrorCopy("personal"), copy.PERSONAL_FAIL);
+    assert.equal(copy.connectDialogErrorCopy(undefined), null);
+    const page = readFileSync(join(process.cwd(), "app/signin/page.tsx"), "utf8");
+    assert.equal(page.match(/<ConnectInstagramScreen [^>]*failCopy=\{connectDialogErrorCopy\(/g)?.length, 2);
+  });
+});
+
+describe("/delete for an email-only account (no Instagram)", () => {
+  before(installJsdom);
+  after(() => dom.window.close());
+
+  it("type-to-confirm takes the email, or DELETE without one; never a handle", async () => {
+    const { deleteConfirmMatches, emailAccountConfirmWord } = await import("./copy");
+    assert.equal(emailAccountConfirmWord("noor@example.com"), "noor@example.com");
+    assert.equal(emailAccountConfirmWord(" "), "DELETE");
+    assert.equal(emailAccountConfirmWord(null), "DELETE");
+    assert.equal(deleteConfirmMatches("Noor@Example.com ", emailAccountConfirmWord("noor@example.com")), true);
+    assert.equal(deleteConfirmMatches("noor", emailAccountConfirmWord("noor@example.com")), false);
+    assert.equal(deleteConfirmMatches("delete", emailAccountConfirmWord(null)), true);
+    assert.equal(deleteConfirmMatches("@demo", "@demo"), true, "kit owners still type @handle");
+  });
+
+  it("page resolves kit owners and email-only accounts and mounts the delete control", () => {
+    const page = readFileSync(join(process.cwd(), "app/delete/page.tsx"), "utf8");
+    assert.match(page, /resolveSession\(value, "page"\)/);
+    assert.match(page, /confirmWord: `@\$\{session\.handle\}`/);
+    assert.match(page, /resolveAccountSession\(value, "page"\)/);
+    assert.match(page, /confirmWord: emailAccountConfirmWord\(account\.email\)/);
+    assert.match(page, /<DeleteAccountControl/);
+    assert.match(page, /EMAIL_ACCOUNT_DELETE_CONFIRM/);
+    assert.match(page, /action="\/auth\/disconnect" method="post"/, "noscript fallback");
+    assert.match(page, /<TextLink href=\{SIGN_IN_PATH\} className="inline-flex min-h-11 items-center">\s+\{BACK_ACTION\}/, "Back to /signin, 44px");
+    assert.match(page, /deleter\?\.kind === "email" \? null : <>Removing Pitchkit from your Instagram settings/, "no Instagram line for email-only");
+    const control = readFileSync(join(process.cwd(), "components/delete-account-control.tsx"), "utf8");
+    assert.match(control, /action="\/auth\/disconnect" method="post"/);
+    assert.match(control, /name="confirm" value="delete"/);
+  });
+
+  it("Delete account confirm in the control posts confirm=delete once the email is typed", async () => {
+    const { createElement, act } = await import("react");
+    const { createRoot } = await import("react-dom/client");
+    const { DeleteAccountControl } = await import("../components/delete-account-control");
+    const copy = await import("./copy");
+    const host = document.createElement("div");
+    document.body.appendChild(host);
+    const root = createRoot(host);
+    await act(async () =>
+      root.render(
+        createElement(DeleteAccountControl, {
+          confirmWord: copy.emailAccountConfirmWord("noor@example.com"),
+          confirmLine: copy.EMAIL_ACCOUNT_DELETE_CONFIRM,
+        }),
+      ),
+    );
+    const form = host.querySelector<HTMLFormElement>('form[action="/auth/disconnect"]')!;
+    let submitted: FormData | null = null;
+    form.requestSubmit = () => {
+      submitted = new dom.window.FormData(form) as unknown as FormData;
+    };
+    const trigger = [...host.querySelectorAll("button")].find((b) => b.textContent === copy.DELETE_ACCOUNT_TRIGGER)!;
+    await act(async () => trigger.click());
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 60));
+    });
+    const alert = document.querySelector<HTMLElement>('[role="alertdialog"]')!;
+    assert.ok(alert);
+    assert.match(alert.textContent ?? "", /Type noor@example\.com to confirm/);
+    assert.match(alert.textContent ?? "", new RegExp(copy.EMAIL_ACCOUNT_DELETE_CONFIRM.slice(0, 30)));
+    const confirm = [...alert.querySelectorAll("button")].find((b) => b.textContent === copy.DELETE_ACCOUNT_ACTION)!;
+    await act(async () => confirm.click());
+    assert.equal(submitted, null, "gated until the email matches");
+
+    const input = alert.querySelector("input")!;
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(dom.window.HTMLInputElement.prototype, "value")!.set!;
+      setter.call(input, "noor@example.com");
+      input.dispatchEvent(new dom.window.Event("input", { bubbles: true }));
+    });
+    await act(async () => confirm.click());
+    assert.ok(submitted, "submits the delete form");
+    assert.equal((submitted as unknown as FormData).get("confirm"), "delete");
+    await act(async () => root.unmount());
+    host.remove();
+  });
+});
