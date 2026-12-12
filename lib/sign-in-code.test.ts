@@ -142,8 +142,14 @@ describe("sign-in code step markup (no-JS fallback + accessibility contract)", (
   });
 
   it("buttons use WMDS Button's loading state (spinner + aria-disabled, focus kept)", () => {
-    assert.match(flow, /statusLabels=\{\{ idle: EMAIL_SEND_ACTION, loading: EMAIL_SENDING \}\}/);
-    assert.match(flow, /statusLabels=\{\{ idle: CODE_STEP_SUBMIT, loading: CODE_STEP_VERIFYING \}\}/);
+    assert.match(flow, /statusLabels=\{\{ idle: label, loading: pendingLabel \}\}/);
+    assert.match(flow, /<SubmitButton pending=\{sending\} label=\{EMAIL_SEND_ACTION\} pendingLabel=\{EMAIL_SENDING\} \/>/);
+    assert.match(flow, /pending=\{status === "verifying"\}\s+label=\{CODE_STEP_SUBMIT\}\s+pendingLabel=\{CODE_STEP_VERIFYING\}/);
+  });
+
+  it("the submit buttons are not live regions; the pending label is announced from a region that starts empty", () => {
+    assert.match(flow, /ref\.current\?\.removeAttribute\("aria-live"\)/);
+    assert.match(flow, /<span role="status" className="sr-only">\s*\{pending \? pendingLabel : ""\}\s*<\/span>/);
     assert.match(flow, /<Notice tone="info" live="status"/);
   });
 

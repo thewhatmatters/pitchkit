@@ -1,7 +1,7 @@
 "use client";
 
 import { CircleAlert } from "lucide-react";
-import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent, type MouseEvent } from "react";
 import { CodeInput } from "@/components/code-input";
 import { ResendButton } from "@/components/resend-button";
 import { freezeSignInColumn } from "@/components/sign-in-layout";
@@ -56,6 +56,38 @@ const READ_ONLY_INPUT_CLASS =
 /** 150 ms fade + 8px rise when a card swaps in place; no motion under reduced motion. */
 const CARD_IN_CLASS = "motion-safe:animate-[signin-card-in_150ms_ease-out]";
 
+/**
+ * Full-width submit pill with WMDS Button's loading state (spinner, `aria-disabled`, focus kept).
+ * WMDS makes a `status` Button itself `aria-live="polite"` (not overridable), so the idle label
+ * ("Sign in") is a non-empty live region the moment the card swaps in, and screen readers read it
+ * out. We drop that attribute and announce the pending label from our own region, which is empty
+ * until the button is loading.
+ * TODO(wmds): drop once WMDS Button is only live while its status is not idle.
+ */
+function SubmitButton({ pending, label, pendingLabel }: { pending: boolean; label: string; pendingLabel: string }) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(() => {
+    ref.current?.removeAttribute("aria-live");
+  });
+  return (
+    <>
+      <Button
+        ref={ref}
+        type="submit"
+        size="lg"
+        className="w-full"
+        status={pending ? "loading" : "idle"}
+        statusLabels={{ idle: label, loading: pendingLabel }}
+      >
+        {label}
+      </Button>
+      <span role="status" className="sr-only">
+        {pending ? pendingLabel : ""}
+      </span>
+    </>
+  );
+}
+
 /** Step 1: email → POST /auth/email (sends code + backup link). Posts as a plain form without JS. */
 export function EmailStartForm({
   errorId,
@@ -97,15 +129,7 @@ export function EmailStartForm({
           />
         </span>
       </label>
-      <Button
-        type="submit"
-        size="lg"
-        className="w-full"
-        status={sending ? "loading" : "idle"}
-        statusLabels={{ idle: EMAIL_SEND_ACTION, loading: EMAIL_SENDING }}
-      >
-        {EMAIL_SEND_ACTION}
-      </Button>
+      <SubmitButton pending={sending} label={EMAIL_SEND_ACTION} pendingLabel={EMAIL_SENDING} />
       <p className="type-supporting text-[13px] text-muted">{EMAIL_SIGNIN_NOTE}</p>
     </form>
   );
@@ -357,25 +381,14 @@ export function EmailSignInFlow({ initialStep, initialEmail, failCopy, previewSt
       </div>
 
       {status === "expired" ? (
-        <Button
-          type="submit"
-          size="lg"
-          className="w-full"
-          status={resending ? "loading" : "idle"}
-          statusLabels={{ idle: CODE_STEP_SEND_NEW, loading: EMAIL_SENDING }}
-        >
-          {CODE_STEP_SEND_NEW}
-        </Button>
+        <SubmitButton key="send-new" pending={resending} label={CODE_STEP_SEND_NEW} pendingLabel={EMAIL_SENDING} />
       ) : (
-        <Button
-          type="submit"
-          size="lg"
-          className="w-full"
-          status={status === "verifying" ? "loading" : "idle"}
-          statusLabels={{ idle: CODE_STEP_SUBMIT, loading: CODE_STEP_VERIFYING }}
-        >
-          {CODE_STEP_SUBMIT}
-        </Button>
+        <SubmitButton
+          key="sign-in"
+          pending={status === "verifying"}
+          label={CODE_STEP_SUBMIT}
+          pendingLabel={CODE_STEP_VERIFYING}
+        />
       )}
 
       <div className="flex flex-col gap-1">
