@@ -397,7 +397,7 @@ describe("reconnect after disconnect", () => {
       store: {} as AccountStore,
       incomingIgUserId: IG_B,
     });
-    assert.deepEqual(connected, { ok: false, error: "oauth_account" }, "one kit at a time");
+    assert.deepEqual(connected, { ok: false, error: "oauth_account_connected" }, "one kit at a time");
     const disconnected = await resolveConnectTarget({
       account,
       existingUser: null,

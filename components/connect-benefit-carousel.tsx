@@ -132,18 +132,25 @@ function slideArt(index: number, desktop: boolean): ReactNode {
 }
 
 /**
+ * Slide width as a share of the carousel row (panel minus its left inset): 504px of 568 on the 600px
+ * desktop panel and 343px of 370 on a 390px phone, then the gap (24px / 16px) and a 40px / 11px peek of the next slide, as before.
+ */
+const SLIDE_WIDTH = { base: 92.75, sm: 88.75 };
+
+/**
  * WMDS Carousel row inside the panel: starts at the panel inset and runs to the panel's right edge so
- * the next slide peeks. The footer (scrubber, "1 of 3", Previous / Next) keeps the panel's right inset.
- * Layout only.
+ * the next slide peeks, clipped by the carousel's own viewport at that edge. The root's width is the
+ * panel minus its left inset (never `w-full` plus a margin: that overhangs the scrolling dialog body and
+ * gives the panel a sideways scrollbar). The footer (scrubber, "1 of 3", Previous / Next) keeps the
+ * panel's right inset. Layout only.
  */
 const CAROUSEL_CLASS = [
-  "ml-5 sm:ml-8",
+  "ml-5 w-[calc(100%-1.25rem)]! sm:ml-8 sm:w-[calc(100%-2rem)]!",
   // Desktop: 12px between the slides and the controls row.
   "sm:[&>div:first-child]:mb-3",
   "[&_[data-carousel-progress]]:w-24! sm:[&_[data-carousel-progress]]:w-40!",
-  // The root is full width plus its left inset, so it overhangs the panel by that inset: Previous / Next
-  // sit 12px (phones) / 32px (desktop) in from the panel's edge, as before.
-  "[&_[data-carousel-nav]]:me-8 sm:[&_[data-carousel-nav]]:me-16",
+  // The root ends at the panel's edge: Previous / Next sit 12px (phones) / 32px (desktop) in from it.
+  "[&_[data-carousel-nav]]:me-3 sm:[&_[data-carousel-nav]]:me-8",
 ].join(" ");
 
 /**
@@ -156,7 +163,7 @@ export function ConnectBenefitCarousel({ desktop }: { desktop: boolean }) {
     <div className="relative" data-connect-carousel="">
       <Carousel
         aria-label={CONNECT_CAROUSEL_LABEL}
-        itemWidth={{ base: 88, sm: 84 }}
+        itemWidth={SLIDE_WIDTH}
         snap
         fade={false}
         progress="start"

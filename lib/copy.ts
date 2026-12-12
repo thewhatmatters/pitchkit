@@ -23,8 +23,30 @@ export const OAUTH_ME_FAIL =
 export const OAUTH_POLL_FAIL =
   "We could not load Instagram Insights. Try Continue with Instagram again.";
 
+/** Legacy `?error=oauth_account` links (before the two refusal reasons got their own codes). */
 export const OAUTH_ACCOUNT_FAIL =
   "That Instagram account can’t be connected here. It is already on another Pitchkit account, or a different Instagram is still connected to this one.";
+
+/**
+ * Refused connect, `oauth_account_taken`: that Instagram is on (or parked by) another Pitchkit
+ * account. Connecting it again can never work here, so the copy says what to do instead. Never
+ * names or describes the other account.
+ */
+export function oauthAccountTakenFail(handle: string | null): string {
+  const who = handle ? `@${handle}` : "That Instagram account";
+  return `${who} is already on another Pitchkit account, so it can’t be connected here. To use a different Instagram, switch accounts in the Instagram app first, then try another account.`;
+}
+/** Refused connect, `oauth_account_connected`: a different Instagram is still connected to this account. */
+export function oauthAccountConnectedFail(handle: string | null): string {
+  const who = handle ? `@${handle}` : "That Instagram account";
+  return `${who} can’t be connected while a different Instagram is still connected to this account. Disconnect that one in Account settings first, then connect again.`;
+}
+/** "If @handle is yours, contact support" lead-in; the support address follows as a link. */
+export function oauthAccountSupportLead(handle: string | null): string {
+  return handle ? `If @${handle} is yours, contact support:` : "If it’s yours, contact support:";
+}
+export const CONNECT_REFUSED_TAKEN_ACTION = "Try another account";
+export const CONNECT_REFUSED_CONNECTED_ACTION = "Try again";
 
 export const EMAIL_OFF_FAIL = "Email sign-in is not available yet.";
 export const EMAIL_INVALID_FAIL = "Enter a valid email address.";
@@ -208,16 +230,54 @@ export const DISCLOSURE_V2 =
 const CONTINUE_RETRY = "Try Continue with Instagram again.";
 export const CONNECT_DIALOG_RETRY = "Press Connect to try again.";
 
-/** `landingErrorCopy` for the Connect Instagram dialog: the retry line names its Connect button. */
-export function connectDialogErrorCopy(error: string | undefined): string | null {
+/** A refused connect on the Connect Instagram dialog: its message, support lead-in and button label. */
+export type ConnectRefusalCopy = {
+  message: string;
+  /** "If @handle is yours, contact support:" (taken only); the support address follows. */
+  supportLead: string | null;
+  action: string;
+};
+
+/**
+ * The refusal reasons (`oauth_account_taken`, `oauth_account_connected`) as the dialog shows them;
+ * null for every other error. `handle` must already be sanitised (`sanitizeIgHandle`).
+ */
+export function connectRefusalCopy(error: string | undefined, handle: string | null): ConnectRefusalCopy | null {
+  switch (error) {
+    case "oauth_account_taken":
+      return {
+        message: oauthAccountTakenFail(handle),
+        supportLead: oauthAccountSupportLead(handle),
+        action: CONNECT_REFUSED_TAKEN_ACTION,
+      };
+    case "oauth_account_connected":
+      return { message: oauthAccountConnectedFail(handle), supportLead: null, action: CONNECT_REFUSED_CONNECTED_ACTION };
+    default:
+      return null;
+  }
+}
+
+/**
+ * `landingErrorCopy` for the Connect Instagram dialog (and its no-JS card): the retry line names its
+ * Connect button; a refusal names the refused `@handle` (sanitised) and, when taken, the support address.
+ */
+export function connectDialogErrorCopy(error: string | undefined, handle: string | null = null): string | null {
+  const refusal = connectRefusalCopy(error, handle);
+  if (refusal) {
+    return refusal.supportLead ? `${refusal.message} ${refusal.supportLead} ${SUPPORT_EMAIL}.` : refusal.message;
+  }
   const copy = landingErrorCopy(error);
   return copy?.endsWith(CONTINUE_RETRY) ? `${copy.slice(0, -CONTINUE_RETRY.length)}${CONNECT_DIALOG_RETRY}` : copy;
 }
 
-export function landingErrorCopy(error: string | undefined): string | null {
+export function landingErrorCopy(error: string | undefined, handle: string | null = null): string | null {
   switch (error) {
     case "oauth_account":
       return OAUTH_ACCOUNT_FAIL;
+    case "oauth_account_taken":
+      return `${oauthAccountTakenFail(handle)} ${oauthAccountSupportLead(handle)} ${SUPPORT_EMAIL}.`;
+    case "oauth_account_connected":
+      return oauthAccountConnectedFail(handle);
     case "email_off":
       return EMAIL_OFF_FAIL;
     case "email_invalid":

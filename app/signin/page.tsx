@@ -19,6 +19,8 @@ import {
   DISCLOSURE,
   DISCLOSURE_V2,
   connectDialogErrorCopy,
+  connectRefusalCopy,
+  type ConnectRefusalCopy,
   landingErrorCopy,
   PROFESSIONAL_NOTE,
   SIGN_OUT_ACTION,
@@ -33,6 +35,7 @@ import {
   readSecrets,
 } from "@/lib/env";
 import { EMAIL_PENDING_COOKIE, pendingEmailFromCookie } from "@/lib/email-signin";
+import { sanitizeIgHandle } from "@/lib/handle";
 import {
   AUTH_CONNECT_PATH,
   AUTH_SIGNOUT_PATH,
@@ -52,6 +55,8 @@ type LandingProps = {
     state?: string;
     disconnected?: string;
     returning?: string;
+    /** The refused Instagram's own `@handle` on a refused connect; sanitised before use. */
+    handle?: string;
   }>;
 };
 
@@ -108,11 +113,14 @@ function EmailLanding({
 function ConnectInstagramScreen({
   email,
   failCopy,
+  refusal = null,
   returningHandle = null,
   justDisconnected = false,
 }: {
   email: string | null;
   failCopy: string | null;
+  /** A refused connect (taken / still connected): its own copy and button label. */
+  refusal?: ConnectRefusalCopy | null;
   /** Disconnected kit (history kept): the dialog's returning variant. */
   returningHandle?: string | null;
   /** `?disconnected=1` right after Disconnect Instagram: the success Notice. */
@@ -124,6 +132,7 @@ function ConnectInstagramScreen({
       <ConnectInstagramDialog
         email={email}
         failCopy={failCopy}
+        refusal={refusal}
         paths={{ connect: AUTH_CONNECT_PATH, signOut: AUTH_SIGNOUT_PATH }}
         returningHandle={returningHandle}
         justDisconnected={justDisconnected && returningHandle != null}
@@ -142,8 +151,14 @@ function ConnectInstagramScreen({
             )}
             <form action="/auth/instagram" method="post">
               <ConnectButton>
-                {CONNECT_ACTION}
-                <span className="sr-only"> {CONNECT_PLATFORM_INSTAGRAM}</span>
+                {refusal ? (
+                  refusal.action
+                ) : (
+                  <>
+                    {CONNECT_ACTION}
+                    <span className="sr-only"> {CONNECT_PLATFORM_INSTAGRAM}</span>
+                  </>
+                )}
               </ConnectButton>
             </form>
             <p className="text-muted">{DISCLOSURE_V2}</p>
@@ -177,13 +192,16 @@ function ConnectInstagramScreen({
  */
 export default async function SignInPage({ searchParams }: LandingProps) {
   const params = await searchParams;
+  const refusedHandle = sanitizeIgHandle(params.handle);
   if (devConnectPreviewEnabled() && params.preview === "connect") {
     // Local development only: the email-signed-in connect screen without Supabase + Hyperdrive.
-    // `&returning=1` (+ `&disconnected=1`): the after-Disconnect variant.
+    // `&returning=1` (+ `&disconnected=1`): the after-Disconnect variant. Refusals:
+    // `&error=oauth_account_taken|oauth_account_connected` (+ `&handle=…`).
     return (
       <ConnectInstagramScreen
         email={DEV_CONNECT_PREVIEW_EMAIL}
-        failCopy={connectDialogErrorCopy(params.error)}
+        failCopy={connectDialogErrorCopy(params.error, refusedHandle)}
+        refusal={connectRefusalCopy(params.error, refusedHandle)}
         returningHandle={params.returning === "1" ? DEV_CONNECT_PREVIEW_HANDLE : null}
         justDisconnected={params.disconnected === "1"}
       />
@@ -198,7 +216,7 @@ export default async function SignInPage({ searchParams }: LandingProps) {
           pendingEmail={DEV_CONNECT_PREVIEW_EMAIL}
           step={params.step}
           tokenHash={params.token_hash}
-          failCopy={landingErrorCopy(params.error)}
+          failCopy={landingErrorCopy(params.error, refusedHandle)}
           previewState={params.state}
         />
       </SignInLayout>
@@ -211,7 +229,7 @@ export default async function SignInPage({ searchParams }: LandingProps) {
   }
 
   const { error, deleted, step, token_hash: tokenHash } = params;
-  const failCopy = landingErrorCopy(error);
+  const failCopy = landingErrorCopy(error, refusedHandle);
   const secrets = await readSecrets("page");
   const showDemoNote = !hasLiveAuthSecrets(secrets);
 
@@ -222,7 +240,8 @@ export default async function SignInPage({ searchParams }: LandingProps) {
       return (
         <ConnectInstagramScreen
           email={account.email ?? null}
-          failCopy={connectDialogErrorCopy(error)}
+          failCopy={connectDialogErrorCopy(error, refusedHandle)}
+          refusal={connectRefusalCopy(error, refusedHandle)}
           returningHandle={returningHandle}
           justDisconnected={params.disconnected === "1"}
         />

@@ -21,6 +21,7 @@ import {
   SIGN_OUT_ACTION,
   SIGNED_IN_AS,
   SUPPORT_EMAIL,
+  type ConnectRefusalCopy,
 } from "@/lib/copy";
 
 /** Desktop gets the centred WMDS Dialog; phones (under WMDS `sm`) the WMDS bottom Sheet. */
@@ -101,12 +102,19 @@ function useDesktop(): boolean {
 export function ConnectInstagramDialog({
   email,
   failCopy,
+  refusal = null,
   paths,
   returningHandle = null,
   justDisconnected = false,
 }: {
   email: string | null;
   failCopy: string | null;
+  /**
+   * A refused connect (`oauth_account_taken` / `oauth_account_connected`): the error names the refused
+   * @handle and the reason, the button says what to do instead ("Try another account"), and initial
+   * focus lands on the error rather than on the button.
+   */
+  refusal?: ConnectRefusalCopy | null;
   /** Handle of the disconnected kit; null for a first connect. */
   returningHandle?: string | null;
   /** First render after Disconnect Instagram. */
@@ -121,6 +129,7 @@ export function ConnectInstagramDialog({
   const [pending, setPending] = useState(false);
   const connectRef = useRef<HTMLDivElement>(null);
   const noticeRef = useRef<HTMLDivElement>(null);
+  const refusalRef = useRef<HTMLSpanElement>(null);
   // Snapshot the flag: the URL is cleaned below, the Notice stays for this visit.
   const [showDisconnected] = useState(justDisconnected);
 
@@ -152,6 +161,10 @@ export function ConnectInstagramDialog({
           noticeRef.current.focus();
           return;
         }
+        if (refusalRef.current) {
+          refusalRef.current.focus();
+          return;
+        }
         connectRef.current?.querySelector<HTMLButtonElement>("button[type=submit]")?.focus();
       });
     });
@@ -159,7 +172,7 @@ export function ConnectInstagramDialog({
       window.cancelAnimationFrame(first);
       window.cancelAnimationFrame(second);
     };
-  }, [hydrated, desktop, showDisconnected]);
+  }, [hydrated, desktop, showDisconnected, refusal]);
 
   if (!hydrated) return null;
 
@@ -195,7 +208,21 @@ export function ConnectInstagramDialog({
             name={CONNECT_PLATFORM_INSTAGRAM}
             description={PROFESSIONAL_NOTE}
             status={failCopy ? "error" : pending ? "pending" : "idle"}
-            error={failCopy}
+            error={
+              refusal ? (
+                <span ref={refusalRef} tabIndex={-1} className="outline-none" data-connect-refusal="">
+                  {refusal.message}
+                  {refusal.supportLead ? (
+                    <>
+                      {" "}
+                      {refusal.supportLead} <TextLink href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</TextLink>
+                    </>
+                  ) : null}
+                </span>
+              ) : (
+                failCopy
+              )
+            }
             action={({ "aria-describedby": describedBy }) => (
               <form action={paths.connect} method="post" onSubmit={() => setPending(true)}>
                 <div ref={connectRef}>
@@ -210,6 +237,8 @@ export function ConnectInstagramDialog({
                   >
                     {pending ? (
                       CONNECT_INSTAGRAM_PENDING
+                    ) : refusal ? (
+                      refusal.action
                     ) : (
                       <>
                         {CONNECT_ACTION}

@@ -490,7 +490,7 @@ describe("Instagram as a connection (state bound to the account)", () => {
       secrets: secrets(),
       bindToAccount: true,
     });
-    assert.equal(response.headers.get("location"), "http://localhost/signin?error=oauth_account");
+    assert.equal(response.headers.get("location"), "http://localhost/signin?error=oauth_account_connected&handle=creator.one");
     assert.equal(await readGraphSnapshotByHandle("creator.one", "route"), null);
   });
 

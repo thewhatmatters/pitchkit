@@ -88,7 +88,15 @@ export type ConnectTarget =
        */
       switch?: { restoreUserId: string | null };
     }
-  | { ok: false; error: "oauth_account" };
+  | { ok: false; error: ConnectRefusal | "persist" };
+
+/**
+ * Why a connect is refused (each has its own copy on the Connect screen):
+ * - `oauth_account_taken`: that Instagram is on (or parked by) another Pitchkit account.
+ * - `oauth_account_connected`: a different Instagram is still connected to this account.
+ * Neither ever names or describes the other account.
+ */
+export type ConnectRefusal = "oauth_account_taken" | "oauth_account_connected";
 
 /**
  * Which `users.id` the Instagram snapshot lands on.
@@ -119,7 +127,7 @@ export async function resolveConnectTarget(input: {
   const switching = currentIg != null && currentIg !== input.incomingIgUserId;
   // One kit at a time: a different Instagram only after Disconnect Instagram.
   if (switching && currentConnected) {
-    return { ok: false, error: "oauth_account" };
+    return { ok: false, error: "oauth_account_connected" };
   }
   if (!existingUser || existingUser.id === account.id) {
     return switching ? { ok: true, userId: account.id, switch: { restoreUserId: null } } : { ok: true, userId: account.id };
@@ -128,17 +136,17 @@ export async function resolveConnectTarget(input: {
     // A kit this account parked comes back; one parked by another account never moves.
     return existingUser.parked_by === account.id
       ? { ok: true, userId: account.id, switch: { restoreUserId: existingUser.id } }
-      : { ok: false, error: "oauth_account" };
+      : { ok: false, error: "oauth_account_taken" };
   }
   const owner = await store.findById(existingUser.id);
   if (owner?.authUserId) {
-    return { ok: false, error: "oauth_account" };
+    return { ok: false, error: "oauth_account_taken" };
   }
   if (currentIg) {
     // This account already has an Instagram (connected or parked-to-be); no legacy adopt.
-    return { ok: false, error: "oauth_account" };
+    return { ok: false, error: "oauth_account_taken" };
   }
   return (await store.adoptLegacyUser(account.id, existingUser.id))
     ? { ok: true, userId: existingUser.id }
-    : { ok: false, error: "oauth_account" };
+    : { ok: false, error: "persist" };
 }

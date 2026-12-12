@@ -5,6 +5,19 @@
 
 import { DEMO_HANDLE } from "./seed";
 
+/** Instagram usernames: letters, numbers, periods and underscores, 1–30 characters. */
+const IG_USERNAME = /^[A-Za-z0-9._]{1,30}$/;
+
+/**
+ * A handle that came through a URL (`/signin?handle=…`): one optional leading `@` dropped, then kept
+ * only when it is a valid Instagram username. Anything else (HTML, spaces, slashes, too long) → null.
+ */
+export function sanitizeIgHandle(value: string | null | undefined): string | null {
+  if (typeof value !== "string") return null;
+  const bare = value.startsWith("@") ? value.slice(1) : value;
+  return IG_USERNAME.test(bare) ? bare : null;
+}
+
 export const HANDLE_UPDATE_LABEL_PREFIX = "Update kit URL to @";
 
 export function pitchkitHandleFromUsername(username: string): string {

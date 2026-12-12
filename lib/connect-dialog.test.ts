@@ -97,6 +97,7 @@ const PATHS = { connect: "/auth/instagram", signOut: "/auth/sign-out" };
 async function mount(props: {
   email: string | null;
   failCopy: string | null;
+  refusal?: import("./copy").ConnectRefusalCopy | null;
   returningHandle?: string | null;
   justDisconnected?: boolean;
 }) {
@@ -272,6 +273,41 @@ describe("Connect Instagram dialog (restyle)", () => {
     await unmount();
   });
 
+  it("refused connect (taken): names @handle and the reason, support link, Try another account, focus on the alert", async () => {
+    const copy = await import("./copy");
+    const refusal = copy.connectRefusalCopy("oauth_account_taken", "creator.two")!;
+    const failCopy = copy.connectDialogErrorCopy("oauth_account_taken", "creator.two");
+    const { dialog, unmount } = await mount({ email: "noor@example.com", failCopy, refusal, returningHandle: "noor.eats" });
+    const list = dialog.querySelector("ul")!;
+    const alert = list.querySelector('[role="alert"]')!;
+    assert.ok(alert, "announced as an alert");
+    assert.match(alert.textContent ?? "", /@creator\.two is already on another Pitchkit account/);
+    assert.match(alert.textContent ?? "", /switch accounts in the Instagram app first/);
+    const support = alert.querySelector<HTMLAnchorElement>("a[href^='mailto:']");
+    assert.equal(support?.getAttribute("href"), `mailto:${copy.SUPPORT_EMAIL}`);
+    assert.match(list.className, /border-error/);
+    const submit = list.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    assert.equal(submit.textContent?.trim(), copy.CONNECT_REFUSED_TAKEN_ACTION);
+    assert.ok(document.activeElement?.hasAttribute("data-connect-refusal"), "focus lands on the error");
+    assert.ok(alert.contains(document.activeElement), "inside the alert");
+    await unmount();
+  });
+
+  it("refused connect (still connected): its own copy and button; no support lead", async () => {
+    const copy = await import("./copy");
+    const refusal = copy.connectRefusalCopy("oauth_account_connected", "creator.two")!;
+    const { dialog, unmount } = await mount({
+      email: "noor@example.com",
+      failCopy: copy.connectDialogErrorCopy("oauth_account_connected", "creator.two"),
+      refusal,
+    });
+    const alert = dialog.querySelector("ul [role='alert']")!;
+    assert.match(alert.textContent ?? "", /@creator\.two can’t be connected while a different Instagram is still connected/);
+    assert.equal(alert.querySelector("a"), null);
+    assert.equal(dialog.querySelector<HTMLButtonElement>("ul button[type=submit]")!.textContent?.trim(), copy.CONNECT_REFUSED_CONNECTED_ACTION);
+    await unmount();
+  });
+
   it("source keeps the undismissable skeleton dialog and the light-ground pill", () => {
     const source = readFileSync(join(process.cwd(), "components/connect-instagram-dialog.tsx"), "utf8");
     assert.match(source, /dismissOnBackdrop=\{false\} dismissOnEscape=\{false\}/);
@@ -292,7 +328,14 @@ describe("Connect Instagram dialog (restyle)", () => {
     assert.doesNotMatch(source, /AlertDialog|\/auth\/disconnect|DELETE_ACCOUNT/);
     assert.doesNotMatch(source, /CONNECT_INSTAGRAM_PROMPT/);
     const carousel = readFileSync(join(process.cwd(), "components/connect-benefit-carousel.tsx"), "utf8");
-    assert.match(carousel, /<Carousel\s+aria-label=\{CONNECT_CAROUSEL_LABEL\}\s+itemWidth=\{\{ base: 88, sm: 84 \}\}\s+snap\s+fade=\{false\}\s+progress="start"\s+counter\s+controls/);
+    // QA 2026-12-12: the root must not be full width plus its left inset (it overhung the scrolling
+    // dialog body by 32px / 20px and gave the panel a sideways scrollbar). Width = panel minus the inset.
+    assert.match(carousel, /"ml-5 w-\[calc\(100%-1\.25rem\)\]! sm:ml-8 sm:w-\[calc\(100%-2rem\)\]!"/);
+    assert.match(carousel, /\[&_\[data-carousel-nav\]\]:me-3 sm:\[&_\[data-carousel-nav\]\]:me-8/);
+    assert.doesNotMatch(carousel, /me-16|overhangs the panel/);
+    // Same slide box as before the fix: 504px of the 568px desktop row, 343px of 370 on a 390px phone.
+    assert.match(carousel, /const SLIDE_WIDTH = \{ base: 92\.75, sm: 88\.75 \};/);
+    assert.match(carousel, /<Carousel\s+aria-label=\{CONNECT_CAROUSEL_LABEL\}\s+itemWidth=\{SLIDE_WIDTH\}\s+snap\s+fade=\{false\}\s+progress="start"\s+counter\s+controls/);
     assert.doesNotMatch(carousel, /TODO\(wmds\)|IconButton/, "WMDS Carousel controls, no app-side prev/next");
     assert.doesNotMatch(carousel, /autoplay[=:{]|setInterval/, "no autoplay");
   });
@@ -311,6 +354,56 @@ describe("Connect dialog error copy names the Connect button", () => {
     assert.equal(copy.connectDialogErrorCopy(undefined), null);
     const page = readFileSync(join(process.cwd(), "app/signin/page.tsx"), "utf8");
     assert.equal(page.match(/<ConnectInstagramScreen\s[^>]*?failCopy=\{connectDialogErrorCopy\(/g)?.length, 2);
+  });
+});
+
+describe("Refused connect: each reason has its own code and copy; the handle is sanitised", () => {
+  it("taken and still-connected map to distinct copy; the legacy code keeps its copy; others are not refusals", async () => {
+    const copy = await import("./copy");
+    const taken = copy.connectRefusalCopy("oauth_account_taken", "a.b_c")!;
+    const connected = copy.connectRefusalCopy("oauth_account_connected", "a.b_c")!;
+    assert.notEqual(taken.message, connected.message);
+    assert.notEqual(taken.action, connected.action);
+    assert.match(taken.message, /^@a\.b_c is already on another Pitchkit account/);
+    assert.match(connected.message, /^@a\.b_c can’t be connected while a different Instagram is still connected/);
+    assert.equal(taken.action, "Try another account");
+    assert.match(taken.supportLead ?? "", /If @a\.b_c is yours, contact support:/);
+    assert.equal(connected.supportLead, null);
+    // No handle: the copy still reads, without an empty "@".
+    assert.match(copy.connectRefusalCopy("oauth_account_taken", null)!.message, /^That Instagram account is already on another Pitchkit account/);
+    assert.doesNotMatch(copy.connectDialogErrorCopy("oauth_account_taken", null)!, /@ /);
+    // Dialog and landing strings carry the support address for the taken case.
+    assert.match(copy.connectDialogErrorCopy("oauth_account_taken", "a.b_c")!, new RegExp(`${copy.SUPPORT_EMAIL.replace(".", "\\.")}\\.$`));
+    assert.match(copy.landingErrorCopy("oauth_account_taken", "a.b_c")!, /^@a\.b_c is already on another Pitchkit account/);
+    assert.match(copy.landingErrorCopy("oauth_account_connected", "a.b_c")!, /still connected/);
+    assert.equal(copy.landingErrorCopy("oauth_account"), copy.OAUTH_ACCOUNT_FAIL, "old links still read");
+    for (const error of ["oauth_account", "persist", "oauth_state", "oauth_exchange", "oauth_me", "oauth_poll", "personal", undefined]) {
+      assert.equal(copy.connectRefusalCopy(error, "a.b_c"), null, String(error));
+    }
+  });
+
+  it("sanitizeIgHandle keeps only Instagram username characters (1-30), one leading @ dropped", async () => {
+    const { sanitizeIgHandle } = await import("./handle");
+    assert.equal(sanitizeIgHandle("creator.two"), "creator.two");
+    assert.equal(sanitizeIgHandle("@Creator_2"), "Creator_2");
+    for (const bad of ["<script>alert(1)</script>", "a b", "a/b", "@@x", "", "x".repeat(31), "é", "a\"b", null, undefined]) {
+      assert.equal(sanitizeIgHandle(bad), null, String(bad));
+    }
+  });
+
+  it("oauthLandingPath carries only a sanitised handle, URL-encoded, and nothing else", async () => {
+    const { oauthLandingPath } = await import("./oauth-finish");
+    assert.equal(oauthLandingPath("oauth_account_taken", "creator.two"), "/signin?error=oauth_account_taken&handle=creator.two");
+    assert.equal(oauthLandingPath("oauth_account_connected", "<img src=x>"), "/signin?error=oauth_account_connected");
+    assert.equal(oauthLandingPath("oauth_account_taken", null), "/signin?error=oauth_account_taken");
+    assert.equal(oauthLandingPath("persist"), "/signin?error=persist");
+  });
+
+  it("the sign-in page sanitises ?handle= before any copy uses it and passes the refusal to the dialog", () => {
+    const page = readFileSync(join(process.cwd(), "app/signin/page.tsx"), "utf8");
+    assert.match(page, /const refusedHandle = sanitizeIgHandle\(params\.handle\);/);
+    assert.doesNotMatch(page, /params\.handle(?!\))/, "raw ?handle= is never used directly");
+    assert.equal(page.match(/refusal=\{connectRefusalCopy\(/g)?.length, 2, "live and dev preview");
   });
 });
 
