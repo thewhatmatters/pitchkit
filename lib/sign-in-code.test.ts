@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { codeResent, resendAvailable, resendCountdown, sendLimitNotice } from "./copy";
@@ -76,9 +76,12 @@ describe("sign-in code step markup (no-JS fallback + accessibility contract)", (
     assert.match(flow, /name="email"/);
     assert.match(flow, /name="code"/);
     assert.match(flow, /<a\s+href=\{SIGN_IN_PATH\}\s+onClick=\{onChangeEmail\}/, "Use a different email is a real link");
-    // Without JS the WMDS cells hide and the one input shows as a plain field; the resend row hides.
-    assert.match(flow, /\[@media\(scripting:none\)\]:\[&_span\[aria-hidden\]\]:hidden/);
-    assert.match(flow, /\[@media\(scripting:none\)\]:\[&_input\]:static!/);
+    // Without JS WMDS CodeInput shows its real input as a plain field itself (theme `code-input-row`,
+    // WMDS #162), so no app-side wrapper; the resend row hides.
+    assert.doesNotMatch(flow, /CODE_INPUT_NO_SCRIPT_CLASS|\[&_span\[aria-hidden\]\]|TODO\(wmds\)/);
+    const theme = read("node_modules/@whatmatters/wmds/dist/theme.css");
+    assert.match(theme, /@import "\.\/codeInput\.css";/, "theme.css brings code-input-row");
+    assert.match(read("app/globals.css"), /@import "@whatmatters\/wmds\/theme\.css";/);
     assert.match(flow, /<div className="\[@media\(scripting:none\)\]:hidden">/);
   });
 
@@ -104,6 +107,18 @@ describe("sign-in code step markup (no-JS fallback + accessibility contract)", (
     for (const file of ["components/code-input.tsx", "components/resend-button.tsx"]) {
       assert.equal(existsSync(join(process.cwd(), file)), false, file);
     }
+  });
+
+  it("no WMDS stand-ins left: no TODO(wmds) in components/, app/ or lib/", () => {
+    const hits: string[] = [];
+    for (const dir of ["components", "app", "lib"]) {
+      for (const entry of readdirSync(join(process.cwd(), dir), { recursive: true, withFileTypes: true })) {
+        if (!entry.isFile() || !/\.(tsx?|css)$/.test(entry.name) || entry.name.endsWith(".test.ts")) continue;
+        const path = join(entry.parentPath, entry.name);
+        if (readFileSync(path, "utf8").includes("TODO(wmds)")) hits.push(path);
+      }
+    }
+    assert.deepEqual(hits, []);
   });
 
   it("buttons use WMDS Button's loading state (spinner + aria-disabled, focus kept)", () => {

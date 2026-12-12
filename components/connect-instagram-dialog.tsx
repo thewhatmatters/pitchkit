@@ -2,7 +2,6 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { ConnectBenefitCarousel } from "@/components/connect-benefit-carousel";
-import { SheetOutside } from "@/components/sheet-outside";
 import { Button, ConnectionList, Dialog, Notice, Sheet, TextLink } from "@/components/wmds";
 import {
   CONNECT_ACTION,
@@ -39,12 +38,12 @@ const DIALOG_PANEL_CLASS = [
 ].join(" ");
 
 /**
- * Phone sheet: 20px insets (the WMDS sheet panel adds 16px on top), no hairline under the header,
- * and a height cap that leaves room for the links pill above it on short phones. The body is the last
- * child and scrolls. Layout-only.
+ * Phone sheet: 20px insets (the WMDS sheet panel adds 16px on top), no hairline under the header.
+ * The links pill is WMDS Sheet.Outside (12px above the panel; the sheet shrinks to keep it in view).
+ * The body is the last child and scrolls. Layout-only.
  */
 const SHEET_CONTENT_CLASS = [
-  "gap-0! pb-0! max-h-[calc(100dvh-88px)]",
+  "gap-0! pb-0!",
   "[&>div:first-child]:px-0 [&>div:first-child]:pt-2 [&_hr[aria-hidden]]:hidden",
   "[&>div:first-child>[role=presentation]]:px-5 [&>div:first-child>[role=presentation]]:pb-0",
   "[&>div:last-child]:px-0 [&>div:last-child]:pb-0",
@@ -259,12 +258,12 @@ export function ConnectInstagramDialog({
           description={description}
         >
           {body}
-          <SheetOutside aria-label={LEGAL_LINKS_LABEL}>
-            <a href="/privacy">Privacy</a>
-            <a href={`mailto:${SUPPORT_EMAIL}`}>Support</a>
-            <a href="/delete">{DELETE_YOUR_DATA_LINK}</a>
-          </SheetOutside>
         </Sheet.Content>
+        <Sheet.Outside as="nav" aria-label={LEGAL_LINKS_LABEL}>
+          <TextLink href="/privacy">Privacy</TextLink>
+          <TextLink href={`mailto:${SUPPORT_EMAIL}`}>Support</TextLink>
+          <TextLink href="/delete">{DELETE_YOUR_DATA_LINK}</TextLink>
+        </Sheet.Outside>
       </Sheet>
     );
   }
