@@ -74,8 +74,8 @@ function installJsdom() {
     },
   );
   const matchMedia = (query: string) => ({
-    // Desktop layout, motion allowed.
-    matches: query.includes("min-width"),
+    // Desktop layout (unless a test sets `phoneLayout`), motion allowed.
+    matches: query.includes("min-width") && !phoneLayout,
     media: query,
     onchange: null,
     addListener() {},
@@ -135,6 +135,9 @@ function button(dialog: HTMLElement, name: string) {
   return found;
 }
 
+/** Phone tests flip this to mount the WMDS bottom Sheet instead of the Dialog. */
+let phoneLayout = false;
+
 describe("Connect Instagram dialog (restyle)", () => {
   before(installJsdom);
   after(() => dom.window.close());
@@ -193,6 +196,27 @@ describe("Connect Instagram dialog (restyle)", () => {
     ]);
     assert.equal(nav.closest("[inert]"), null, "links are not inert");
     await unmount();
+  });
+
+  it("phone: WMDS Sheet.Outside pill is inside role=dialog, outside the sliding panel (its first child), last in tab order", async () => {
+    const copy = await import("./copy");
+    phoneLayout = true;
+    try {
+      const { dialog, unmount } = await mount({ email: "noor@example.com", failCopy: null });
+      const panel = dialog.firstElementChild as HTMLElement;
+      assert.ok(panel.querySelector("[data-connect-dialog]"), "the panel is the dialog column's first child");
+      const nav = dialog.querySelector<HTMLElement>(`nav[aria-label="${copy.LEGAL_LINKS_LABEL}"]`);
+      assert.ok(nav, "pill is inside role=dialog (focus trap)");
+      assert.equal(panel.contains(nav), false, "pill is outside the panel");
+      assert.ok(nav.closest("[data-sheet-outside]"), "WMDS Sheet.Outside slot");
+      const tabbables = [...dialog.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].map(
+        (el) => el.getAttribute("aria-label") ?? el.textContent,
+      );
+      assert.deepEqual(tabbables.slice(-5), ["Connect Instagram", "Sign out", "Privacy", "Support", "Delete your data"]);
+      await unmount();
+    } finally {
+      phoneLayout = false;
+    }
   });
 
   it("carousel: WMDS Carousel region with 3 slides; prev/next aria-disabled at the ends", async () => {
@@ -257,15 +281,12 @@ describe("Connect Instagram dialog (restyle)", () => {
     assert.match(source, /<Sheet open onOpenChange=\{\(\) => \{\}\} dismissOnBackdrop=\{false\} dismissOnEscape=\{false\}>/, "phone sheet can't be dismissed");
     assert.equal(source.match(/showClose=\{false\}/g)?.length, 2);
     assert.match(source, /max-w-\[600px\]/);
-    // Desktop: WMDS Dialog.Outside; phones: the Sheet stand-in until WMDS ships Sheet.Outside.
+    // Desktop: WMDS Dialog.Outside; phones: WMDS Sheet.Outside (beside Sheet.Content).
     assert.match(source, /<Dialog\.Outside as="nav" aria-label=\{LEGAL_LINKS_LABEL\}>/);
-    assert.match(source, /<SheetOutside aria-label=\{LEGAL_LINKS_LABEL\}>/);
+    assert.match(source, /<\/Sheet\.Content>\s*<Sheet\.Outside as="nav" aria-label=\{LEGAL_LINKS_LABEL\}>/);
     assert.match(source, /import \{ Button, ConnectionList, Dialog, Notice, Sheet, TextLink \} from "@\/components\/wmds";/);
-    const outside = readFileSync(join(process.cwd(), "components/sheet-outside.tsx"), "utf8");
-    assert.match(outside, /bg-fg/, "pill ground is --color-text");
-    assert.match(outside, /text-primary-foreground/, "pill text is --color-on-primary");
-    assert.match(outside, /^\/\/ TODO\(wmds\): replace with WMDS Sheet\.Outside/);
-    for (const file of ["components/dialog-outside.tsx", "components/connection-list.tsx"]) {
+    assert.doesNotMatch(source, /SheetOutside|TODO\(wmds\)/);
+    for (const file of ["components/dialog-outside.tsx", "components/connection-list.tsx", "components/sheet-outside.tsx"]) {
       assert.equal(existsSync(join(process.cwd(), file)), false, `${file} stand-in is gone`);
     }
     assert.doesNotMatch(source, /AlertDialog|\/auth\/disconnect|DELETE_ACCOUNT/);

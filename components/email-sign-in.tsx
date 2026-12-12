@@ -72,18 +72,6 @@ const RESEND_LABELS = {
 const formatLockTime = (date: Date) => formatResetTime(date) ?? "";
 
 /**
- * No JS: the WMDS CodeInput cells only draw the value once React runs, so hide them and show its one
- * real input as a plain field (the form still posts). Layout-only, from outside the component.
- * TODO(wmds): drop once WMDS CodeInput has its own no-script fallback.
- */
-const CODE_INPUT_NO_SCRIPT_CLASS = [
-  "[@media(scripting:none)]:[&_span[aria-hidden]]:hidden",
-  "[@media(scripting:none)]:[&_input]:static! [@media(scripting:none)]:[&_input]:h-12! [@media(scripting:none)]:[&_input]:rounded-xl!",
-  "[@media(scripting:none)]:[&_input]:border! [@media(scripting:none)]:[&_input]:border-border-control!",
-  "[@media(scripting:none)]:[&_input]:px-3.5! [@media(scripting:none)]:[&_input]:text-fg! [@media(scripting:none)]:[&_input]:caret-auto!",
-].join(" ");
-
-/**
  * Full-width submit pill with WMDS Button's loading state (spinner, `aria-disabled`, focus kept).
  * WMDS announces "Sending…" / "Checking…" from its own status line after the button, which stays
  * empty while idle, so the card swapping in says nothing.
@@ -370,27 +358,25 @@ export function EmailSignInFlow({ initialStep, initialEmail, failCopy, previewSt
         <label htmlFor={CODE_INPUT_ID} className="w-fit text-sm font-medium text-fg">
           {CODE_STEP_LABEL}
         </label>
-        <div className={CODE_INPUT_NO_SCRIPT_CLASS}>
-          <CodeInput
-            ref={codeRef}
-            id={CODE_INPUT_ID}
-            name="code"
-            length={CODE_LENGTH}
-            maxLength={CODE_MAX_LENGTH}
-            groups={[3, 3]}
-            value={code}
-            onChange={(next) => {
-              setCode(next);
-              if (status !== "idle" && status !== "verifying" && next.length > 0) setStatus("idle");
-            }}
-            onComplete={(next) => void verify(next)}
-            status={invalid ? "error" : undefined}
-            message={message ?? undefined}
-            readOnly={status === "verifying"}
-            aria-label={CODE_STEP_INPUT_LABEL}
-            aria-describedby={status === "expired" ? CODE_EXPIRED_ID : undefined}
-          />
-        </div>
+        <CodeInput
+          ref={codeRef}
+          id={CODE_INPUT_ID}
+          name="code"
+          length={CODE_LENGTH}
+          maxLength={CODE_MAX_LENGTH}
+          groups={[3, 3]}
+          value={code}
+          onChange={(next) => {
+            setCode(next);
+            if (status !== "idle" && status !== "verifying" && next.length > 0) setStatus("idle");
+          }}
+          onComplete={(next) => void verify(next)}
+          status={invalid ? "error" : undefined}
+          message={message ?? undefined}
+          readOnly={status === "verifying"}
+          aria-label={CODE_STEP_INPUT_LABEL}
+          aria-describedby={status === "expired" ? CODE_EXPIRED_ID : undefined}
+        />
         {/* Expired is not a wrong code (the cells stay plain) but still an alert, as before. */}
         {status === "expired" ? (
           <p id={CODE_EXPIRED_ID} role="alert" className="flex items-start gap-2 pt-1 text-sm leading-[1.45] text-error">
