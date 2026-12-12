@@ -79,6 +79,7 @@ export function OwnerChrome({
       <section className={PATTERN_HEADER_SECTION_CLASS}>
         <PageHeader
           variant="page"
+          as="h1"
           title="Insights"
           end={
             <form action="/insights" method="get" onSubmit={() => setRefreshing(true)}>

@@ -494,6 +494,13 @@ describe("critical page contracts", () => {
     assert.match(read("components/pattern-tokens.ts"), /examples-pitchkit--past-brands-owner/);
     assert.match(page, /OwnerWorkspace/);
     assert.match(read("components/owner-workspace.tsx"), /CREATOR_INSIGHTS_PAGE_CLASS/);
+    // One <main> per segment; no nested <header> (axe landmark-* / region on the PitchKit tab).
+    assert.doesNotMatch(read("components/owner-workspace.tsx"), /<header className/);
+    assert.equal(read("components/owner-workspace.tsx").match(/<main /g)?.length, 2);
+    // Each segment's PageHeader is the page h1 (axe page-has-heading-one).
+    for (const file of ["owner-chrome", "owner-history", "owner-pitches"]) {
+      assert.match(read(`components/${file}.tsx`), /<PageHeader[^>]*as="h1"/);
+    }
     assert.match(read("components/owner-workspace.tsx"), /CREATOR_INSIGHTS_HEADER_BAND_CLASS/);
     assert.match(read("components/owner-workspace.tsx"), /CREATOR_INSIGHTS_BODY_BAND_CLASS/);
     assert.match(read("components/owner-workspace.tsx"), /CREATOR_INSIGHTS_BODY_INNER_CLASS/);
@@ -760,6 +767,8 @@ describe("critical page contracts", () => {
     assert.match(read("components/support-footer.tsx"), />Support</);
     assert.match(read("components/support-footer.tsx"), /PATTERN_FOOTER_BAND_CLASS/);
     assert.match(read("components/support-footer.tsx"), /TextLink/);
+    // 44px hit area on the 24px links without moving the footer (a11y leftovers).
+    assert.match(read("components/support-footer.tsx"), /"inline-block py-2\.5 -my-2\.5"/);
     assert.doesNotMatch(read("components/support-footer.tsx"), /Reconnect Instagram|scroll-to-top|Vercel|Cloudflare/);
     assert.equal(identityBlocks.length, 2);
     for (const block of identityBlocks) {

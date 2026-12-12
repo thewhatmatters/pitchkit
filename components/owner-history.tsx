@@ -257,7 +257,7 @@ export function OwnerHistoryView({ history }: { history: OwnerHistory }) {
   return (
     <>
       <section className={PATTERN_HEADER_SECTION_CLASS}>
-        <PageHeader variant="page" title="History" />
+        <PageHeader variant="page" as="h1" title="History" />
         <div className={PATTERN_HEADER_COPY_CLASS}>
           <p className={PATTERN_SUPPORTING_CLASS}>
             {history.dailyRange
