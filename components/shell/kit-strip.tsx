@@ -22,10 +22,10 @@ function NameButton({ kit, onMenu, compact }: { kit: ShellKit; onMenu: () => voi
       size="lg"
       align="start"
       aria-haspopup="dialog"
-      className="h-auto min-h-11 min-w-0 flex-1 px-0"
+      className="h-auto min-h-11 min-w-0 flex-1 overflow-hidden px-0 [&>span]:min-w-0 [&>span]:max-w-full"
       onClick={onMenu}
     >
-      <span className="flex min-w-0 flex-col text-start">
+      <span className="flex w-full min-w-0 flex-col text-start">
         <span className={`truncate text-fg ${compact ? "type-label" : "type-heading-5"}`}>
           {compact ? kit.name : shellKitTitle(kit.name)}
         </span>

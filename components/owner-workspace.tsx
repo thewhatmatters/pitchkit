@@ -382,9 +382,8 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   return (
     <>
       {/* AppShell owns <main> and the skip link to it, which jumps past the rail to the tabs. */}
-      {/* TODO(wmds-gap): `!h-dvh` until AppShell lets a layout height replace its root h-full (WMDS #164). */}
       <AppShell
-        className="!h-dvh"
+        height="viewport"
         labels={{ rail: SHELL_RAIL_LABEL, skipToContent: SHELL_SKIP_TO_TABS }}
         rail={rail}
         railStrip={strip}
@@ -392,7 +391,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
         <div className={`[--font-display:var(--font-serif)] ${editing ? "min-w-0" : "flex min-w-0 flex-col"}`}>
           {editing ? null : (
             <div
-              className={`flex min-w-0 items-end justify-between gap-4 border-b border-border ${view === "account" ? "max-lg:hidden" : ""}`}
+              className={`flex min-w-0 items-end justify-between gap-4 border-b border-border bg-surface max-lg:sticky max-lg:top-[60px] max-lg:z-10 ${view === "account" ? "max-lg:hidden" : ""}`}
             >
               {/* Account is not a tab: the row stays on desktop with no tab selected. */}
               {tabList(view === "account" ? "" : view, view !== "account")}
