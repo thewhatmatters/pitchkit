@@ -1,0 +1,123 @@
+- document:
+  - main:
+    - text: Pitchkit
+    - radiogroup "Pitchkit primary navigation":
+      - radio "Insights"
+      - radio "Pitchkit" [checked]
+      - radio "History"
+    - button "My account":
+      - img "Demo Creator"
+    - heading "Your Pitchkit" [level=2]
+    - paragraph: Brands see this at pitchkit.app/k/demo. Changes save as you go.
+    - radiogroup "Kit theme":
+      - radio "Paper" [checked]
+      - radio "Studio"
+      - radio "Report"
+    - button "Preview"
+    - button "Share kit"
+    - paragraph: Brands can’t reach you yet
+    - text: Add a contact email so your kit gets a Work with button. Rates, brands and your growth chart are optional.
+    - button "Add your email"
+    - complementary:
+      - img "Demo Creator"
+      - heading "Demo Creator" [level=1]
+      - paragraph: "@demo"
+      - paragraph: I create sunlit home stories for people who host — tables, rooms, and weekend rituals.
+      - button "Edit profile"
+      - region "Rates":
+        - heading "Rates" [level=2]
+        - text: Only you see this
+        - paragraph: No rates yet
+        - paragraph: Brands see your Email button instead. Add a price for each kind of post; Pitchkit suggests a range from your reach.
+        - button "Set your rates"
+    - text: From Instagram
+    - paragraph: The sentence, numbers, audience, posts and growth update from Instagram every day. You can’t edit them; you can hide a post.
+    - paragraph:
+      - strong: 10K people⁠
+      - text: follow Demo on Instagram. A typical post reaches
+      - strong: 2.2K people⁠
+      - text: .
+    - group "Instagram summary":
+      - article: Followers 10K
+      - article:
+        - text: Typical reach 2.2K
+        - paragraph: Median of 6 posts
+      - article:
+        - text: Engagement rate 9.5%
+        - paragraph: Of the people reached
+    - paragraph: 42 saves on a typical post
+    - region "Recent posts":
+      - heading "Recent posts" [level=2]
+      - text: From Instagram
+      - paragraph: Most saved, last 30 days
+      - list:
+        - listitem:
+          - article:
+            - paragraph: Reel · Aug 24
+            - 'button "Hide from kit: selected post 1, Aug 24, 2026"'
+            - paragraph: 160 likes · 16 comments
+        - listitem:
+          - article:
+            - paragraph: Photo · Aug 28
+            - 'button "Hide from kit: selected post 2, Aug 28, 2026"'
+            - paragraph: 200 likes · 20 comments
+        - listitem:
+          - article:
+            - paragraph: Carousel · Aug 26
+            - 'button "Hide from kit: selected post 3, Aug 26, 2026"'
+            - paragraph: 180 likes · 18 comments
+        - listitem:
+          - article:
+            - paragraph: Photo · Aug 22
+            - 'button "Hide from kit: selected post 4, Aug 22, 2026"'
+            - paragraph: 140 likes · 14 comments
+        - listitem:
+          - article:
+            - paragraph: Photo · Aug 20
+            - 'button "Hide from kit: selected post 5, Aug 20, 2026"'
+            - paragraph: 120 likes · 12 comments
+        - listitem:
+          - article:
+            - paragraph: Photo · Aug 18
+            - 'button "Hide from kit: selected post 6, Aug 18, 2026"'
+            - paragraph: 100 likes · 10 comments
+    - region "Follower history":
+      - heading "Follower history" [level=2]
+      - text: Only you see this
+      - paragraph: Your growth chart starts after two full months
+      - paragraph: Instagram only keeps 90 days, so Pitchkit saves each month’s close. The chart shows once two full months are saved.
+    - region "Brands Demo has worked with":
+      - heading "Brands Demo has worked with" [level=2]
+      - button "Edit brands": Edit
+      - list:
+        - listitem:
+          - img "Hearth & Home"
+          - heading "Hearth & Home" [level=3]
+          - text: 3.2x ROAS
+        - listitem:
+          - img "Studio Line"
+          - heading "Studio Line" [level=3]
+        - listitem:
+          - img "Market Co."
+          - heading "Market Co." [level=3]
+          - text: +12% CTR
+    - region "How these numbers were checked":
+      - heading "How these numbers were checked" [level=2]
+      - text: Written by Pitchkit
+      - term: Source
+      - definition: Straight from Instagram. Connected Aug 1, 2026. Last refreshed Sep 2, 2026.
+      - term: Engagement rate
+      - definition: Likes, comments, saves and shares ÷ the people each post reached. Never ÷ followers.
+    - region "Work with Demo":
+      - heading "Work with Demo" [level=2]
+      - text: Only you see this
+      - paragraph: No contact email
+      - paragraph: "Without one, brands can’t reach you: your kit has no Email button."
+      - button "Add your email"
+    - link "Privacy":
+      - /url: /privacy
+    - link "Support":
+      - /url: mailto:randy@whatmatters.so
+  - alert
+  - region "Notifications":
+    - list

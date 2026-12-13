@@ -1,0 +1,126 @@
+- document:
+  - link "Skip to content":
+    - /url: "#main"
+  - banner:
+    - link "Pitchkit":
+      - /url: /
+    - navigation "Main":
+      - list:
+        - listitem:
+          - link "How it works":
+            - /url: "#how-it-works"
+        - listitem:
+          - link "Rates":
+            - /url: "#rates"
+        - listitem:
+          - link "Pricing":
+            - /url: "#pricing"
+        - listitem:
+          - link "Live kit":
+            - /url: /k/demo
+    - link "Sign in":
+      - /url: /signin
+    - link "Make my free kit":
+      - /url: /signin
+  - main:
+    - region "Pitch brands the numbers they actually buy.":
+      - paragraph: Media kits that update themselves
+      - heading "Pitch brands the numbers they actually buy." [level=1]
+      - paragraph: Pitchkit reads your Instagram Insights every day and turns them into a live media kit, rates priced from your real reach, and a pitch link for every brand.
+      - link "Make my free kit":
+        - /url: /signin
+      - link "See a live kit":
+        - /url: /k/demo
+      - paragraph: Free kit · No card · Instagram Professional accounts
+      - figure "Sample media kit for Noor Haddad"
+    - region "Brands don’t pay for followers. They pay for the people a post reaches and what those people do next. A PDF from March can’t show that. Your kit can, every morning.":
+      - paragraph: Why a live kit
+      - heading "Brands don’t pay for followers. They pay for the people a post reaches and what those people do next. A PDF from March can’t show that. Your kit can, every morning." [level=2]
+      - term: Daily
+      - definition: Your kit refreshes from Instagram Insights every morning
+      - term: 1 link
+      - definition: One live link replaces the PDF you resend each season
+      - term: 0 DMs read
+      - definition: Public posts and Insights only. Never DMs or who you follow
+    - region "From Insights to a booked post in three moves.":
+      - paragraph: How it works
+      - heading "From Insights to a booked post in three moves." [level=2]
+      - paragraph: No templates to fill in. Connect once and the kit writes itself from what your posts actually did.
+      - list:
+        - listitem:
+          - text: "01"
+          - heading "Connect Instagram" [level=3]
+          - paragraph: Sign in with your email, then connect a Professional account. Pitchkit reads public posts and Insights, nothing else.
+        - listitem:
+          - text: "02"
+          - heading "Your kit writes itself" [level=3]
+          - paragraph: Reach, engagement, audience and your best posts, in plain sentences a brand manager reads in ten seconds. Free, forever.
+        - listitem:
+          - text: "03"
+          - heading "Price it, pitch it" [level=3]
+          - text: Pro
+          - paragraph: Rates suggested from your real reach, and a link for each brand that opens your kit with the offer you made them.
+    - region "What’s a Reel worth? Your reach says $170–$370.":
+      - paragraph: Data-backed rates · Pro
+      - heading "What’s a Reel worth? Your reach says $170–$370." [level=2]
+      - paragraph: Stop guessing in the DMs. Pitchkit suggests a range for each format from your typical reach and engagement, shows you how it got there, and moves with your numbers.
+    - region "The kit is free. Pay when it starts earning.":
+      - paragraph: Pricing
+      - heading "The kit is free. Pay when it starts earning." [level=2]
+      - heading "Kit" [level=3]
+      - paragraph: $0 forever
+      - list:
+        - listitem: Live media kit with your own link
+        - listitem: Insights and 1 month of history
+        - listitem: Audience, top posts and the kit sentence
+        - listitem: Themes for your kit
+      - link "Make my free kit":
+        - /url: /signin
+      - heading "Pro" [level=3]
+      - paragraph: $9 a month
+      - list:
+        - listitem: Everything in Kit, plus your full history
+        - listitem: Suggested rates for every format
+        - listitem: A pitch link for each brand, with your offer
+      - link "Start with the free kit":
+        - /url: /signin
+  - contentinfo:
+    - heading "Your next pitch could open with real numbers." [level=2]
+    - link "Make my free kit":
+      - /url: /signin
+    - navigation "Product":
+      - paragraph: Product
+      - list:
+        - listitem:
+          - link "How it works":
+            - /url: "#how-it-works"
+        - listitem:
+          - link "Rates":
+            - /url: "#rates"
+        - listitem:
+          - link "Pitch links":
+            - /url: "#pitch-links"
+        - listitem:
+          - link "Pricing":
+            - /url: "#pricing"
+        - listitem:
+          - link "See a live kit":
+            - /url: /k/demo
+    - navigation "Pitchkit":
+      - paragraph: Pitchkit
+      - list:
+        - listitem:
+          - link "Privacy":
+            - /url: /privacy
+        - listitem:
+          - link "Delete your data":
+            - /url: /delete
+        - listitem:
+          - link "Support":
+            - /url: mailto:randy@whatmatters.so
+        - listitem:
+          - link "Sign in":
+            - /url: /signin
+  - alert
+  - region "Notifications":
+    - list

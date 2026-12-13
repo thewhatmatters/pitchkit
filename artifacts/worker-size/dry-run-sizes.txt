@@ -1,0 +1,16 @@
+file raw gzip-9 (before)
+77d9faebf7af9e421806970ce10a58e9d83116d7-resvg.wasm  1378357   527032
+8a4c78e86e13dbf6e741a84f526dd79481b679db-Geist-Regular.ttf.bin   125956    58874
+README.md      109      126
+a5d4d0ae9bf0a18b666f06b1864089d3fe4057cc-yoga.wasm    71736    28571
+worker.js  10767088  2455933
+
+file raw gzip-9 (after)
+77d9faebf7af9e421806970ce10a58e9d83116d7-resvg.wasm  1378357   527032
+8a4c78e86e13dbf6e741a84f526dd79481b679db-Geist-Regular.ttf.bin   125956    58874
+README.md      109      124
+a5d4d0ae9bf0a18b666f06b1864089d3fe4057cc-yoga.wasm    71736    28571
+worker.js  8105360  1785855
+
+wrangler before: Total Upload: 12053.84 KiB / gzip: 3025.42 KiB
+wrangler after:  Total Upload: 9454.50 KiB / gzip: 2365.41 KiB

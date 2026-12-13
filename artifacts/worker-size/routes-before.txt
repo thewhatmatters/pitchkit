@@ -1,0 +1,49 @@
+landing-root                 GET  /                                                200 - text/html; charset=utf-8 bytes=101690
+landing-direct               GET  /landing                                         200 - text/html; charset=utf-8 bytes=101697
+signin                       GET  /signin                                          200 - text/html; charset=utf-8 bytes=18361
+signin-code                  GET  /signin?preview=signin&step=code                 200 - text/html; charset=utf-8 bytes=18480
+signin-error                 GET  /signin?error=oauth_cancelled                    200 - text/html; charset=utf-8 bytes=18503
+root-forward                 GET  /?error=persist                                  307 /signin?error=persist text/html; charset=utf-8 bytes=8959
+privacy                      GET  /privacy                                         200 - text/html; charset=utf-8 bytes=15354
+delete                       GET  /delete                                          200 - text/html; charset=utf-8 bytes=14980
+data-deletion                GET  /data-deletion                                   200 - text/html; charset=utf-8 bytes=13676
+data-deletion-status         GET  /data-deletion/status                            200 - text/html; charset=utf-8 bytes=13006
+insights-anon                GET  /insights                                        307 /signin text/html; charset=utf-8 bytes=8727
+settings-anon                GET  /settings                                        307 /signin text/html; charset=utf-8 bytes=8355
+kit-demo                     GET  /k/demo                                          200 - text/html; charset=utf-8 bytes=30681
+kit-sample                   GET  /k/demo?sample=kit&theme=studio                  200 - text/html; charset=utf-8 bytes=64221
+kit-pitch-sample             GET  /k/demo?sample=pitch&theme=report                200 - text/html; charset=utf-8 bytes=63814
+og-demo                      GET  /k/demo/og.png                                   200 - image/png bytes=27599
+kit-missing                  GET  /k/no-such-handle-xyz                            404 - text/html; charset=utf-8 bytes=9324
+pitch-missing                GET  /k/demo/no-such-pitch                            404 - text/html; charset=utf-8 bytes=9922
+og-missing                   GET  /k/no-such-handle-xyz/og.png                     404 - text/plain;charset=UTF-8 bytes=9
+not-found                    GET  /no/such/page                                    404 - text/html; charset=utf-8 bytes=11561
+stale-cookie                 GET  /                                                307 /auth/session/clear text/html; charset=utf-8 bytes=8897
+session-clear                GET  /auth/session/clear                              303 / - bytes=0
+email-form                   POST /auth/email                                      303 http://localhost:8799/signin?error=email_off - bytes=0
+email-verify-bad             POST /auth/email/verify                               303 http://localhost:8799/signin?error=email_off - bytes=0
+api-hide-anon                POST /api/media/hide                                  401 - application/json bytes=27
+api-hide-xorigin             POST /api/media/hide                                  403 - application/json bytes=21
+api-pitches-anon             GET  /api/pitches                                     401 - application/json bytes=27
+api-v-missing                POST /api/v/nope                                      204 - - bytes=0
+meta-deletion                POST /api/meta/data-deletion                          503 - application/json bytes=43
+cron                         GET  /__scheduled?cron=0+*+*+*+*                      200 - text/plain;charset=UTF-8 bytes=19
+connect                      POST /auth/instagram                                  303 http://localhost:8799/insights - bytes=0
+root-signed-in               GET  /                                                307 /insights text/html; charset=utf-8 bytes=8887
+signin-signed-in             GET  /signin                                          307 /insights text/html; charset=utf-8 bytes=8601
+insights                     GET  /insights                                        200 - text/html; charset=utf-8 bytes=46080
+insights-pitchkit            GET  /insights?view=pitchkit                          200 - text/html; charset=utf-8 bytes=72070
+insights-pitches             GET  /insights?view=pitches                           200 - text/html; charset=utf-8 bytes=46137
+settings                     GET  /settings                                        200 - text/html; charset=utf-8 bytes=15362
+kit-demo-owner               GET  /k/demo                                          200 - text/html; charset=utf-8 bytes=30246
+api-pitches                  GET  /api/pitches                                     503 - application/json bytes=23
+api-pitch-create             POST /api/pitches                                     503 - application/json bytes=23
+api-pitch-bad                POST /api/pitches                                     503 - application/json bytes=23
+pitch-page                   GET  /k/demo/                                         308 /k/demo - bytes=0
+pitch-preview                GET  /k/demo/?preview=1                               308 /k/demo?preview=1 - bytes=0
+pitch-beacon                 POST /api/v/                                          404 - text/html; charset=utf-8 bytes=11555
+api-hide                     POST /api/media/hide                                  200 - application/json bytes=95
+api-restore                  POST /api/media/restore                               200 - application/json bytes=73
+api-profile-bad              POST /api/kit/profile                                 400 - application/json bytes=24
+sign-out                     POST /auth/sign-out                                   303 http://localhost:8799/signin - bytes=0
+insights-after-signout       GET  /insights                                        307 /signin text/html; charset=utf-8 bytes=8727

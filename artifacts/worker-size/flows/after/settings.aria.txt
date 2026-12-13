@@ -1,0 +1,30 @@
+- document:
+  - main:
+    - text: Pitchkit
+    - button "My account":
+      - img "Demo Creator"
+    - link "Privacy":
+      - /url: /privacy
+    - link "Support":
+      - /url: mailto:randy@whatmatters.so
+  - alert
+  - dialog "Account settings":
+    - heading "Account settings" [level=2]
+    - button "Close dialog"
+    - banner:
+      - heading "Connected Instagram" [level=2]
+      - text: Connected
+    - img "Demo Creator"
+    - paragraph: Demo Creator
+    - text: Business
+    - paragraph: "@demo · 10K followers"
+    - paragraph: Last synced Sep 2 at 12:00 PM
+    - button "Reconnect"
+    - button "Disconnect Instagram…"
+    - region "Danger zone":
+      - separator
+      - heading "Danger zone" [level=2]
+      - paragraph: Permanently delete your Pitchkit account and kit.
+      - button "Delete account…"
+  - region "Notifications":
+    - list
