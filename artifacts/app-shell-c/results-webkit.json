@@ -128,6 +128,22 @@
     "errors": []
   },
   {
+    "name": "C History Empty (HI-2)",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=empty",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Kit menu flag",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?menu=open&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
     "name": "C Kit Rail (Today first run)",
     "width": 1024,
     "url": "http://bos-mac-mini.local:3113/insights?state=first&history=sample",
@@ -251,6 +267,22 @@
     "name": "Old Settings link",
     "width": 1024,
     "url": "http://bos-mac-mini.local:3113/insights?view=account",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C History Empty (HI-2)",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=empty",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Kit menu flag",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?menu=open&history=sample",
     "overflow": 0,
     "axe": [],
     "errors": []
@@ -392,6 +424,22 @@
     "errors": []
   },
   {
+    "name": "C History Empty (HI-2)",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=empty",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Kit menu flag",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?menu=open&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
     "name": "C Kit Rail (Today first run)",
     "width": 390,
     "url": "http://bos-mac-mini.local:3113/insights?state=first&history=sample",
@@ -528,6 +576,22 @@
     "errors": []
   },
   {
+    "name": "C History Empty (HI-2)",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=empty",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Kit menu flag",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?menu=open&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
     "name": "C Kit Rail (Today first run)",
     "width": 320,
     "url": "http://bos-mac-mini.local:3113/insights?state=first&history=sample",
@@ -659,6 +723,22 @@
     "name": "Old Settings link",
     "width": 320,
     "url": "http://bos-mac-mini.local:3113/insights?view=account",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C History Empty (HI-2)",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=empty",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Kit menu flag",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?menu=open&history=sample",
     "overflow": 0,
     "axe": [],
     "errors": []

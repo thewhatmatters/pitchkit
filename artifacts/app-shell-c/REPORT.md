@@ -42,3 +42,28 @@
 - Live data / Randy-only flows (real Instagram connect, switch Instagram, email sign-in with Supabase): the shell only changes where Account lives; the routes are unchanged.
 - Delete account and Disconnect confirms were opened, not executed, on the demo.
 - Workers preview URL (tested on `next dev`).
+
+## QA round 1 (PR #108 at 557c11a) — fixes
+
+Checks for each item are in `verify/` (`shots.mjs` overflow on every scroll container, `focus.mjs`, `align.mjs`, `probe.mjs`); results in `results-*.json`, `focus-checks.txt`, `align-checks.txt`.
+
+| # | Item | Before | After |
+|---|---|---|---|
+| 1 | Range control at 320 | AppShell scroller +25px at 320, +5px at 340 (my old probe read only the document, which does not scroll in AppShell: the page scrolls inside AppShell's own scroller) | 0px at 320/340/360/390, both engines; phone control fills the column (272px in 272px at 320), labels 7d / 30d / 90d / 1y under 360px with the full names as accessible names, lock icons kept; items are 40px with WMDS's 44px coarse-pointer tap area (`pointer-coarse:after:h-11`) |
+| 2 | Edit kit focus | body after Enter on Edit and after Done | Edit → "Look" heading (desktop) / "Edit your kit" bar (phone); Done → rail Edit (desktop) / Kit menu (phone); Preview and Back to editing on phones land on the control that remains |
+| 3 | AS-3 focus | QA read focus after `page.reload()`; the query is dropped on first view, so after reload there is no Notice by design | Before reload: refusal Notice focused (`div "@x wasn’t connected"`) in both engines at 1440 and 390; cancelled note in `role=status`, not focused (as on main). QA.md AS-3 now says so |
+| 4 | `?menu=open` hydration error | Hydration failed, both engines | Menu opens after mount; 0 console errors (also swept as a screen) |
+| 5 | Stat labels / figures | ER label 8px low; figures 20px apart at 1024 and 320 (wrapped labels) | 0px at 1440/1024/390/320: the formula tooltip moved from the label row to the Engagement rate context line (still on that Stat); four-up only from 1200px (two-up at 1024–1199 beside the rail), one column under 360px |
+| 6 | Refreshed vs tabs | +6px | 0px (row centred) |
+| 7 | Live chip vs name | +4px | 0px (chip on the name's line) |
+| 8 | See what drove it | text 20px in | 0px (WMDS TextLink, 44px tall) |
+| 9 | Tab labels 12px in from the column edge | WMDS Tab padding | unchanged; for Product Designer |
+| 10 | Strip Copy kit link at 320 | 56px, two lines | 48px, one line: "Copy link" under 360px and Share icon-only there (name kept) |
+| 11 | Empty band under Do next | last row border + numbers border 33px apart | last row has no border (one rule) |
+| 12 | Delete my data | 85×20 | 169×48 (WMDS Button ghost lg) |
+| 13 | CopyField confirmation | QA.md IN-8 named the toast | IN-8 corrected (rail field confirms inline "Copied"; strip, Do next and Account toast). **WMDS gap:** CopyField's copied state is not announced (its `role=status` line only carries the fallback hint; "Copied" is a button-label change). Reported, not worked around. Also: the http preview is not a secure origin, so every copy there falls back. |
+| 14 | HI-2 empty state | not reachable | `/insights?view=insights&history=empty` (preview builds only) |
+
+Sign-in (SI-5, code step): unchanged by this PR (`git diff origin/main -- app/signin components/sign-in-layout.tsx components/email-sign-in.tsx app/auth lib/email-signin.ts` is empty). On a `next dev` with `PITCHKIT_DEV_CONNECT_PREVIEW=1`, QA reaches them with `/signin?preview=signin[&step=code&state=sending|verifying|wrong|expired|resend|limit][&error=…]` (docs/QA.md Dev setup).
+
+Alignment notes against the artboards: 5–8 and 11 now match the artboards (shared label/figure lines, chip on the name line, link on the column edge, one rule). 9 does not (the artboard has tab text on the edge). 10 differs at 320 only (the artboard shows the full label at 390).
