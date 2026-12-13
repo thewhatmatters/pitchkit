@@ -32,7 +32,8 @@ pitchkit.app
 |---|---|---|
 | `/` Continue | Only Instagram door. Signup = login. Professional copy lives here. | Logged out. `/insights` with no cookie. |
 | `/insights` owner | Trust Graph objects before Share. **Stats only** — no contact / past brands. | Continue succeeded. Brands never see this URL. |
-| Settings | Account only: reconnect / sign out / disconnect. Not showcase fields. | From Insights. Not a second product. |
+| `/insights` shell C | Kit rail (desktop) / kit strip (phone) beside tabs Today, Insights (range 7 / 30 / 90 / Year + week table; History lives here), Pitches. Account and Edit kit are views of the same shell. | Continue succeeded. `?view=today|insights|pitches|account|edit`; old `?view=history` → Insights Year, `?view=pitchkit` → Edit. |
+| Settings | Account only: reconnect / sign out / disconnect / delete. Not showcase fields. | `/settings` redirects to `/insights?view=account`. Not a second product. |
 | `/k/[handle]` full | Brand 30s spend/pass. Owner grid-checks what a brand will see. Showcase lives here. | Creator Share (opens **view**). Direct link. |
 | `/k/[handle]` 404 | Unknown is not someone else’s kit. | Bad or disconnected handle. |
 

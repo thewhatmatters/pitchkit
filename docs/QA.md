@@ -149,28 +149,42 @@ Use a test Instagram, never Randy's main kit, for disconnect and switch.
 | IG-12 | Switch refused by leftover data (a no-login row holding that Instagram). **Unit** `lib/switch-instagram.test.ts` | Connect succeeds onto the account (claim), never refused or signed in as `demo`. |
 | IG-13 | Token banners. **Demo** `?token=expiring|dead` | "Your Instagram connection expires soon" / "Your stats stopped updating" + **Reconnect Instagram**; public kit keeps the last snapshot. |
 
+## SH. Owner shell C "Kit rail" (`/insights`)
+
+**Demo**; `&history=sample` for weeks, preview flags `?state=first|long|offline`, `?grid=pulling` for first sync.
+
+| ID | Steps | Expected |
+|---|---|---|
+| SH-1 | 1440 and 1024. | Kit rail 440px on the paper ground: brand row + plan label, kit card (status chip, sentence, three numbers, three posts), CopyField, Share / Open / Edit, meta line, Account at the bottom. Private side to its right. |
+| SH-2 | 1023, 390, 320. | No rail; the kit strip on top: on Today avatar, "<Name>’s kit", live line, ⋯, Copy kit link + Share. Scroll down or switch tab: one 60px row (name, live line, Copy, Share, 44px each). Reduced motion: the swap is instant. |
+| SH-3 | Tab from the address bar. | First stop is the skip link ("Skip to your tabs"); Enter moves focus past the rail to the tabs. Without it: rail controls, then the tabs. |
+| SH-4 | Headings. | One h1 per view: the tab name (visually hidden), Account's own "Account", Pitches' "Pitches". |
+| SH-5 | Today first run (`?state=first`), returning (default), first sync (`?grid=pulling`). | Sentence + Do next rows (intro / send link / rates; while reading: intro, look) + four numbers; first sync shows skeleton numbers, a progress line and the Reading chip. Do next never shows a follow-up or "waiting on you" row. |
+| SH-6 | Kit offline (`?state=offline`, preview only). | Offline chip; error Notice with **Reconnect Instagram**; last numbers; "Delete my data" opens Account. |
+| SH-7 | Long content (`?state=long`). | Name truncates in the strip and rail; 7-digit numbers fit; X-1 holds at 320. |
+
 ## IN. Insights (`/insights`)
 
 **Demo** for display; real data is **Randy-only**.
 
 | ID | Steps | Expected |
 |---|---|---|
-| IN-1 | Open `/insights`. | Header: Pitchkit label, segmented control (Insights · Pitchkit · History, plus Pitches when pitch links are available), Avatar. Switching segments changes the view, not the URL; `?view=` only deep-links on load. |
-| IN-2 | Stats. | Four Stats: followers, Engagement rate, reach, saves. Spelled "Engagement rate", never "ER"; its info tooltip shows the formula. Missing reach hides Engagement rate. |
+| IN-1 | Open `/insights?view=insights`. | Shell C (see SH): tabs Today · Insights · Pitches (Pitches only with pitch links; Pro tag display only). The address bar follows the tab (`?view=`, `&range=`). |
+| IN-2 | Numbers and range. | Range 7 days · 30 days · 90 days (lock) · Year (lock); every range opens for everyone. Sentence + four numbers: Reach for the range (change vs the window before only when both are complete), Typical reach, Followers (+change), Engagement rate (spelled out; info tooltip shows the formula; missing reach → —). |
 | IN-3 | Reach chart and Audience. | Chart from the series; thin/zero series → "No data" band, never zeros. Empty audience → "No audience data yet". Both can show at once. |
 | IN-4 | Recent proof tabs. | Read-only, no kebab; six posts, saves then reach then likes. |
 | IN-5 | Loading `?grid=pulling` and `?grid=retrieving`; Refresh. | Skeleton for first connect; header + chart loading for refresh; no layout jump. |
-| IN-6 | Avatar menu (`?menu=open`). | Account settings, Share kit, Disconnect Instagram…, Sign out. Enter opens it; Esc closes and returns focus. Arrow keys: check first (hand-built `role=menu`) before filing. |
+| IN-6 | Phone kit menu (strip name or ⋯; `?menu=open`). | Sheet: Open kit, Edit kit, Account, Sign out. Esc closes and returns focus. |
 | IN-7 | Sign out. | No confirm; `/signin`; `/k/<handle>` still public; `/insights` now goes to `/signin`. |
-| IN-8 | Share kit (avatar menu or owner bar). | Copies `{current origin}/k/<handle>`; toast "Kit link copied" / "The public kit URL is ready to paste." |
+| IN-8 | Copy link (rail CopyField, strip Copy, Today Do next) and Share. | Copies `{current origin}/k/<handle>`; toast "Kit link copied" / "The public kit URL is ready to paste." Share: popover (sheet on phone) with Copy link, Email a brand (mail app), Add to your Instagram bio (copies + where to paste). |
 
 ## HI. History
 
 | ID | Steps | Expected |
 |---|---|---|
-| HI-1 | `?view=history&history=sample`. **Demo** | Follower/reach history from stored days only; partial months marked; no invented trends or deltas. |
-| HI-2 | Account under 2 months. **Demo** | Honest empty state, not zeros. |
-| HI-3 | Phone. | Charts fit (X-1); axis labels readable. |
+| HI-1 | `?view=history&history=sample`. **Demo** | Lands on Insights, range Year. "Week by week" table under Insights from stored days only; a week with a missing day shows — for reach; no invented trends. |
+| HI-2 | No stored days (KV demo without `history=sample`). **Demo** | "Weeks show up here after Pitchkit has a full week of your numbers." Lock note says older numbers are kept and open with 90 days / Year on Pro. |
+| HI-3 | Phone. | Weeks are stacked rows (week, posts · followers · rate, reach); table from 768px. |
 
 ## PK. Your Pitchkit (owner kit editor)
 
@@ -178,7 +192,7 @@ Use a test Instagram, never Randy's main kit, for disconnect and switch.
 
 | ID | Steps | Expected |
 |---|---|---|
-| PK-1 | Open the Pitchkit segment. | Kit in its theme in edit mode: Edit buttons (profile, rates, brands, contact), "From Instagram" badges, "Only you see this" cards for missing pieces. Owner bar: theme control, Preview, Share kit (phone: Share icon on top, Theme/Preview bottom bar). |
+| PK-1 | Rail **Edit** (or `?view=edit`, old `?view=pitchkit`). | Desktop: the rail becomes the form (Look, sections: Intro topics and city, Rates, Past brands, Contact; Done, Preview); the private side is the kit in edit mode with Edit buttons, "From Instagram" badges, "Only you see this" cards. Phone: an "Edit your kit" bar with close, Theme/Preview bottom bar. |
 | PK-2 | No contact email, email account: `&contact=offer` and `offer-long`. | "Brands can’t reach you yet" with **Use {sign-in email}** and **Use a different email**. A long email wraps inside the banner (X-1). |
 | PK-3 | **Use {email}**. | "Saving…", then toast "Contact email added" / "Brands can now email {email} from your kit."; banner gone; focus on the contact section's Edit. Nothing saved before the press. |
 | PK-4 | **Use a different email**. | "Contact" sheet opens with focus on **Close sheet**. Invalid address: "Enter an email like name@example.com."; valid: "Saved" toast. |
@@ -186,7 +200,7 @@ Use a test Instagram, never Randy's main kit, for disconnect and switch.
 | PK-6 | Edit profile, rates, brands. | Sheet (side on desktop, bottom on phone). Profile and contact sheets: Cancel/Save, "Saved" toast; Esc closes and returns focus. Rates and brands editors save on their own. Rates: suggested range owner-only; Story locked until 14 days of Stories. Brands max 8, result label max 24. |
 | PK-7 | Hide a post from the kit, then Undo / Restore. | AlertDialog confirm, toast with Undo; "N shown" updates; the public kit drops/regains it after reload. |
 | PK-8 | Theme paper/studio/report. | Kit repaints; public kit matches after reload. |
-| PK-9 | Preview. | Visitor view with "Back to editing"; no edit marks. |
+| PK-9 | Preview (rail or phone bottom bar). | Visitor view; "Back to editing" in the rail (desktop) or the edit bar (phone); no edit marks. |
 
 ## PT. Pitches
 
@@ -200,16 +214,16 @@ Use a test Instagram, never Randy's main kit, for disconnect and switch.
 | PT-4 | Archive → "Keep pitch" / "Archive" → Restore. | Toast "Pitch archived". Today the archived link shows the plain kit and opens aren't tracked (**gap raised with Randy 2026-12-12:** should it 404?). Restore shows the pitch again. |
 | PT-5 | Quote. | "Quote for {brand}" with the total (creator's number or the sum); no quote → kit rates under "Rates". |
 
-## AS. Account settings (`/settings`, Avatar → Account settings)
+## AS. Account (`/insights?view=account`; rail Account, phone kit menu → Account; `/settings` redirects here)
 
-**Demo**; Dev `/settings?preview=settings`.
+**Demo**; Dev `/settings?preview=settings` still shows the old dialog.
 
 | ID | Steps | Expected |
 |---|---|---|
-| AS-1 | Open it both ways. | Dialog "Account settings": Connected Instagram card (Connected badge, name, @handle, followers, "Last synced …", **Reconnect**, **Disconnect Instagram…**), then Danger zone last. |
+| AS-1 | Open it every way. | "Account" page: Email (email accounts), Instagram (@handle, connected date, **Reconnect**, **Disconnect Instagram…**), Plan (Free, no buy button), Kit address (Copy link), Signed in on this device (Sign out), then Danger zone last. Desktop keeps the tab row with no tab selected; phone shows **Back to Today**. |
 | AS-2 | `/settings#danger-zone`. | Scrolls to the Danger zone. |
-| AS-3 | Phone. | Centred dialog fits and scrolls inside; X-1/X-2 hold. |
-| AS-4 | Esc. | From the avatar menu: closes, stays on Insights, focus back on the Avatar. From `/settings`: closes and leaves the bare `/settings` page (header, avatar, footer). |
+| AS-3 | `/settings?error=oauth_account_connected&handle=x` and `?error=oauth_cancelled`. | Redirects to Account; the refusal Notice (focused) or the neutral cancelled note shows once, then the query is dropped. |
+| AS-4 | Phone. | Rows stack; buttons 44px; X-1 holds. |
 
 ## DA. Delete account
 
