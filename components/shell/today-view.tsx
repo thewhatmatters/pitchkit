@@ -7,6 +7,7 @@ import {
   STAT_ENGAGEMENT,
   TODAY_DO_NEXT,
   TODAY_READING_BODY,
+  TODAY_READING_NEXT,
   TODAY_READING_PROGRESS,
   TODAY_SEE_INSIGHTS,
   TODAY_WHILE_READING,
@@ -95,7 +96,7 @@ export function TodayView({
         {reading ? (
           <>
             <p className="type-lead max-w-xl text-muted">{TODAY_READING_BODY}</p>
-            <Progress label={TODAY_READING_PROGRESS} className="max-w-xl" />
+            <Progress label={TODAY_READING_PROGRESS} timeLeft={TODAY_READING_NEXT} className="max-w-xl" />
           </>
         ) : null}
       </div>

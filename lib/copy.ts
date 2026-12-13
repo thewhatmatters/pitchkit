@@ -707,7 +707,10 @@ export const TODAY_LOOK_ACTION = "Pick a look";
 export const TODAY_SEE_INSIGHTS = "See what drove it in Insights";
 export const TODAY_READING_SENTENCE = "You’re connected. Pitchkit is reading your last 30 days from Instagram.";
 export const TODAY_READING_BODY = "This page and your kit fill in by themselves. You can stay, or close it and come back.";
-export const TODAY_READING_PROGRESS = "Reading posts. Audience and reach come next.";
+// WMDS Progress keeps its label to one line (truncate, no wrap prop), so the label stays short and the
+// rest goes on Progress's own wrapping status line (`timeLeft`), which screen readers get in the value text.
+export const TODAY_READING_PROGRESS = "Reading your posts";
+export const TODAY_READING_NEXT = "Audience and reach come next.";
 export const todayFirstSentence = (first: string, reach: string | null) =>
   reach
     ? `You’re connected, ${first}. Your posts reached ${reach} people in the last 30 days, and your kit already says so.`

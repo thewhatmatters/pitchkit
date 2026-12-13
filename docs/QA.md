@@ -159,7 +159,7 @@ Use a test Instagram, never Randy's main kit, for disconnect and switch.
 | SH-2 | 1023, 390, 320. | No rail; the kit strip on top: on Today avatar, "<Name>’s kit", live line, ⋯, Copy kit link + Share. Scroll down or switch tab: one 60px row (name, live line, Copy, Share, 44px each). Reduced motion: the swap is instant. |
 | SH-3 | Tab from the address bar. | First stop is the skip link ("Skip to your tabs"); Enter moves focus past the rail to the tabs. Without it: rail controls, then the tabs. |
 | SH-4 | Headings. | One h1 per view: the tab name (visually hidden), Account's own "Account", Pitches' "Pitches". |
-| SH-5 | Today first run (`?state=first`), returning (default), first sync (`?grid=pulling`). | Sentence + Do next rows (intro / send link / rates; while reading: intro, look) + four numbers; first sync shows skeleton numbers, a progress line and the Reading chip. Do next never shows a follow-up or "waiting on you" row. |
+| SH-5 | Today first run (`?state=first`), returning (default), first sync (`?grid=pulling`). | Sentence + Do next rows (intro / send link / rates; while reading: intro, look) + four numbers; first sync shows skeleton numbers, the progress "Reading your posts" / "Working…" with "Audience and reach come next." under the bar (nothing cut off at 320), and the Reading chip. The weekday sentence ("Friday’s Reel is already at …") shows with `?state=midnight` (a hot post two days ago). Do next never shows a follow-up or "waiting on you" row. |
 | SH-6 | Kit offline (`?state=offline`, preview only). | Offline chip; error Notice with **Reconnect Instagram**; last numbers; "Delete my data" opens Account. |
 | SH-7 | Long content (`?state=long`). | Name truncates in the strip and rail; 7-digit numbers fit; X-1 holds at 320. |
 
@@ -170,7 +170,7 @@ Use a test Instagram, never Randy's main kit, for disconnect and switch.
 | ID | Steps | Expected |
 |---|---|---|
 | IN-1 | Open `/insights?view=insights`. | Shell C (see SH): tabs Today · Insights · Pitches (Pitches only with pitch links; Pro tag display only). The address bar follows the tab (`?view=`, `&range=`). |
-| IN-2 | Numbers and range. | Range 7 days · 30 days · 90 days (lock) · Year (lock); every range opens for everyone. Sentence + four numbers: Reach for the range (change vs the window before only when both are complete), Typical reach, Followers (+change), Engagement rate (spelled out; info tooltip shows the formula; missing reach → —). |
+| IN-2 | Numbers and range. | Range 7 days · 30 days · 90 days (lock) · Year (lock); every range opens for everyone. Phones (below 1024): the control hugs its labels, 7d / 30d / 90d / 1y when the column is under 416px; each item is drawn 40px high and WMDS gives it a 44px touch target on coarse pointers (`pointer-coarse` ::after layer) — measure with `elementFromPoint` under a touch context (`verify/tap.mjs`), not the box height. Sentence + four numbers: Reach for the range (change vs the window before only when both are complete), Typical reach, Followers (+change), Engagement rate (spelled out; info tooltip shows the formula; missing reach → —). |
 | IN-3 | Reach chart and Audience. | Chart from the series; thin/zero series → "No data" band, never zeros. Empty audience → "No audience data yet". Both can show at once. |
 | IN-4 | Recent proof tabs. | Read-only, no kebab; six posts, saves then reach then likes. |
 | IN-5 | Loading `?grid=pulling` and `?grid=retrieving`; Refresh. | Skeleton for first connect; header + chart loading for refresh; no layout jump. |

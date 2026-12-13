@@ -47,10 +47,10 @@ export function RailKitCard({ kit }: { kit: ShellKit }) {
         <div className="flex min-w-0 flex-1 flex-col">
           {/* The status chip shares the name's line (centred on it), the subline runs under both. */}
           <div className="flex min-w-0 items-center justify-between gap-2">
-            <p className="truncate type-heading-5 text-fg">{kit.name}</p>
+            <p data-allow-truncate="" className="truncate type-heading-5 text-fg">{kit.name}</p>
             <KitStatusBadge status={kit.status} />
           </div>
-          <p className="truncate type-caption text-muted">{kit.subline}</p>
+          <p data-allow-truncate="" className="truncate type-caption text-muted">{kit.subline}</p>
         </div>
       </div>
       <p className="type-heading-3 font-serif font-normal text-pretty text-fg">{kit.sentence}</p>

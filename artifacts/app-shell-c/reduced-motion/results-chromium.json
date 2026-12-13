@@ -1,0 +1,42 @@
+[
+  {
+    "name": "C Today Returning",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Today Returning",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Today Returning",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Today Returning",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Today Returning",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  }
+]

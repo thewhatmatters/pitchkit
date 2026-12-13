@@ -1,5 +1,5 @@
 // No label in a SegmentedControl, Tab, Button or Badge is cut off, at every width, every screen, both engines.
-// Also lists (as INFO) every other truncated text, so intentional truncation stays visible in the report.
+// Any other truncated text fails too, unless marked data-allow-truncate (listed as INFO with counts).
 import { chromium, webkit } from "playwright";
 const [base = "http://Bos-Mac-mini.local:3113", engines = "chromium,webkit", widthsArg = "320,340,359,360,375,390,414,430,768,1023,1024,1440", filter = ""] = process.argv.slice(2);
 const SCREENS = [
@@ -39,7 +39,8 @@ for (const name of engines.split(",")) {
       });
       for (const f of found) {
         const key = `${name} ${w} ${screen}: ${f.kind} "${f.text}" +${f.over}px`;
-        if (f.kind !== "text" && !f.allowed) { fails++; console.log("FAIL " + key); }
+        // Any truncated text fails unless marked data-allow-truncate (spec'd Long content truncation).
+        if (!f.allowed) { fails++; console.log("FAIL " + key); }
         else infos.set(`${f.kind}${f.allowed ? " (allowed)" : ""} "${f.text}"`, (infos.get(`${f.kind}${f.allowed ? " (allowed)" : ""} "${f.text}"`) || 0) + 1);
       }
     }
