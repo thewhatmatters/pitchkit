@@ -1,0 +1,45 @@
+- document:
+  - main:
+    - text: Pitchkit
+    - radiogroup "Pitchkit primary navigation":
+      - radio "Insights" [checked]
+      - radio "Pitchkit"
+      - radio "History"
+    - button "My account":
+      - img "Demo Creator"
+    - heading "Insights" [level=1]
+    - button "Refresh"
+    - paragraph: Verified Instagram performance, refreshed Sep 2, 12:00 PM. Private to you.
+    - group "Instagram performance summary":
+      - article: Followers 10,000
+      - article:
+        - text: Engagement rate
+        - button "Engagement rate formula"
+        - text: 9.5%
+      - article: Typical reach 2,175
+      - article: Saves 42
+    - heading "Reach over 30 days" [level=2]
+    - paragraph: Typical performance with unusual spikes left visible.
+    - list:
+      - listitem: Typical reach
+      - listitem: Daily reach
+    - heading "Audience fit" [level=2]
+    - paragraph: Ranked Instagram percentages.
+    - text: No data
+    - heading "No audience data yet" [level=3]
+    - paragraph: Connect Instagram Insights demographics when available.
+    - heading "Recent proof" [level=2]
+    - paragraph: Ranked by Instagram reach.
+    - text: 6 shown
+    - tablist "Rank recent proof posts by":
+      - tab "Reach" [selected]
+      - tab "Engagement"
+      - tab "Saves"
+    - tabpanel: "#1 Aug 24, 2026 Saves 61 Reach 3.2K Likes 160 #2 Aug 28, 2026 Saves 55 Reach 2.8K Likes 200 #3 Aug 26, 2026 Saves 48 Reach 2.5K Likes 180 #4 Aug 22, 2026 Saves 36 Reach 1.9K Likes 140 #5 Aug 20, 2026 Saves 28 Reach 1.7K Likes 120 #6 Aug 18, 2026 Saves 22 Reach 1.5K Likes 100"
+    - link "Privacy":
+      - /url: /privacy
+    - link "Support":
+      - /url: mailto:randy@whatmatters.so
+  - alert
+  - region "Notifications":
+    - list

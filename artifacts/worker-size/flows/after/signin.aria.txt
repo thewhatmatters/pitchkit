@@ -1,0 +1,34 @@
+- document:
+  - main:
+    - paragraph: Pitchkit
+    - heading "A media kit that keeps itself up to date." [level=1]
+    - paragraph: Pitchkit reads your Instagram Insights every day, so brands see your real reach, audience and rates on one link.
+    - paragraph: We only use your public posts and Instagram Insights to build your media kit. We don’t read DMs, who you follow, or unfollowers. Deleting your account erases your kit and the copies we stored.
+    - paragraph: Pitchkit works with Instagram Professional accounts (Business or Creator).
+    - button "Continue with Instagram"
+    - paragraph: Opens the demo Insights session.
+    - navigation "Pitchkit":
+      - link "Privacy":
+        - /url: /privacy
+      - link "Support":
+        - /url: mailto:randy@whatmatters.so
+    - figure "Sample kit. Yours fills in once Instagram is connected.":
+      - img "Noor Haddad"
+      - paragraph: Noor Haddad
+      - paragraph: "@noor.eats · Austin, Texas"
+      - text: Live from Instagram
+      - paragraph: A typical post reaches 11.2K people, and 71% of them don’t follow yet.
+      - term: Followers
+      - definition: 18.4K
+      - term: Typical reach
+      - definition: 11.2K
+      - term: Engagement rate
+      - definition: 6.1%
+      - img "Tacos with lime and chickpeas"
+      - img "Rice bowl with lemon and herbs"
+      - img "Salad with red onion and carrot"
+      - paragraph: Rates from $180
+      - text: Sample kit. Yours fills in once Instagram is connected.
+  - alert
+  - region "Notifications":
+    - list
