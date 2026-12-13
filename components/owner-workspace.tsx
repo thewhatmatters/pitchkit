@@ -379,6 +379,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   return (
     <>
       {/* AppShell owns <main> and the skip link to it, which jumps past the rail to the tabs. */}
+      {/* TODO(wmds-gap): `!h-dvh` until AppShell lets a layout height replace its root h-full (WMDS #164). */}
       <AppShell
         className="!h-dvh"
         labels={{ rail: SHELL_RAIL_LABEL, skipToContent: SHELL_SKIP_TO_TABS }}
