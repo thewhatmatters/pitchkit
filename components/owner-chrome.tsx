@@ -15,6 +15,7 @@ import { InsightsStats } from "@/components/insights-stats";
 import { ProofPosts } from "@/components/proof-posts";
 import { ReachChart } from "@/components/reach-chart";
 import { resolveOwnerAudience } from "@/lib/audience";
+import { utcMonthDayTime } from "@/lib/date-format";
 import { INSIGHTS_PRIVATE } from "@/lib/copy";
 import { inventoryLastUpdated } from "@/lib/inventory";
 import type { KitAudience } from "@/lib/kit";
@@ -49,13 +50,8 @@ function formatRefreshedAt(iso: string | null): string | null {
   if (Number.isNaN(date.getTime())) {
     return null;
   }
-  return date.toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
+  // Fixed parts, not toLocaleString: WebKit and V8 join date and time differently ("," vs " at").
+  return utcMonthDayTime(date);
 }
 
 export function OwnerChrome({

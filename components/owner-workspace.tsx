@@ -32,6 +32,7 @@ import {
   toastThemeSavedDescription,
   type RefusalNoticeCopy,
 } from "@/lib/copy";
+import { utcMonthDay } from "@/lib/date-format";
 import { hasInsightsReach } from "@/lib/engagement";
 import { creatorIdentityFromUser } from "@/lib/creator-identity";
 import type { InsightsRange } from "@/lib/insights-range";
@@ -88,6 +89,8 @@ type OwnerWorkspaceProps = {
   accountEmail?: string | null;
   /** Account plan, display only (the plan label and Account row). Nothing is gated on it; not loaded yet, so Free. */
   plan?: string | null;
+  /** The server's render time (ISO); every relative time in the shell is measured from it. */
+  nowIso: string;
   /** `https://pitchkit.app` (the request origin), so copy works the same on previews. */
   origin: string;
   defaultView?: ShellView;
@@ -112,7 +115,7 @@ function relativeAgo(iso: string | null, now: number): string | null {
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours} h ago`;
-  return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+  return utcMonthDay(iso);
 }
 
 /**
@@ -151,7 +154,9 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   const [preview, setPreview] = useState(false);
   const [theme, setTheme] = useState<PitchKitTheme>(props.theme ?? PITCHKIT_THEME_DEFAULT);
   const [intro, setIntro] = useState(normalizeIntro(props.intro ?? null));
-  const [now] = useState(() => new Date());
+  // The server's clock, so "6 min ago" and the Today numbers render the same on the server and in the
+  // browser (a fresh `new Date()` in each could land on different minutes and break hydration).
+  const now = useMemo(() => new Date(props.nowIso), [props.nowIso]);
 
   useEffect(() => setPosts(ownerPosts), [ownerPosts]);
 

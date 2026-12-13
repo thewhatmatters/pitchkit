@@ -2,6 +2,7 @@
 
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { utcMonthDay } from "@/lib/date-format";
 import { DeleteAccountControl } from "@/components/delete-account-control";
 import { DisconnectInstagramDialog } from "@/components/disconnect-instagram-dialog";
 import { RefusalNotice } from "@/components/refusal-notice";
@@ -84,7 +85,7 @@ export function AccountView({
   }, [shownRefusal, shownCancelled]);
 
   const connected = connectedAt
-    ? new Date(connectedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
+    ? utcMonthDay(connectedAt)
     : null;
 
   return (

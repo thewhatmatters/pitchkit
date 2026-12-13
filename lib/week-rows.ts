@@ -6,6 +6,7 @@
  * shows a dash.
  */
 
+import { utcDayOfMonth, utcMonthDay } from "./date-format";
 import { engagementRate } from "./engagement";
 import { addDay } from "./owner-history";
 import type { ReachPoint } from "./reach-series";
@@ -51,14 +52,11 @@ export function dailyPoints(daily: readonly Pick<AccountDaily, "day" | "reach" |
     .sort((a, b) => a.day.localeCompare(b.day));
 }
 
-const fmt = (day: string, opts: Intl.DateTimeFormatOptions) =>
-  new Date(`${day}T00:00:00.000Z`).toLocaleString("en-US", { ...opts, timeZone: "UTC" });
-
 /** `Aug 28 to Sep 3`, `Aug 21 to 27`. */
 export function weekLabel(from: string, to: string): string {
   const sameMonth = from.slice(0, 7) === to.slice(0, 7);
-  const start = fmt(from, { month: "short", day: "numeric" });
-  const end = sameMonth ? fmt(to, { day: "numeric" }) : fmt(to, { month: "short", day: "numeric" });
+  const start = utcMonthDay(from);
+  const end = sameMonth ? utcDayOfMonth(to) : utcMonthDay(to);
   return `${start} to ${end}`;
 }
 

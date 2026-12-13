@@ -172,6 +172,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       tokenBanner={banner}
       accountEmail={accountEmail}
       origin={`${proto}://${host}`}
+      nowIso={now.toISOString()}
       defaultView={shell.view}
       defaultRange={shell.range}
       refusal={settingsRefusalCopy(errorParam, sanitizeIgHandle(refusedHandle))}

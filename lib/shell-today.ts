@@ -36,6 +36,7 @@ import {
   todayRatesBody,
   todayReachSentence,
 } from "./copy";
+import { utcWeekday } from "./date-format";
 import { formatCount, formatEngagementRate, hasInsightsReach } from "./engagement";
 import { compactCount } from "./kit-layout";
 import type { RangeSummary } from "./week-rows";
@@ -103,7 +104,7 @@ export function todaySentence(input: {
   }
   const hot = hotPost(input.posts, input.typicalReach, input.now);
   if (hot) {
-    const weekday = new Date(hot.post.posted_at).toLocaleDateString("en-US", { weekday: "long", timeZone: "UTC" });
+    const weekday = utcWeekday(hot.post.posted_at);
     return todayHotPostSentence(weekday, kindWord(hot.post), timesWord(hot.ratio));
   }
   if (input.reach7 != null) return todayReachSentence(formatCount(input.reach7), 7);
