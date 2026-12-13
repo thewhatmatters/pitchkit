@@ -32,7 +32,6 @@ import {
   landingErrorCopy,
   sendLimitNotice,
 } from "@/lib/copy";
-import { fieldErrorProps } from "@/lib/field-error";
 import {
   CODE_LENGTH,
   CODE_MAX_LENGTH,
@@ -50,7 +49,7 @@ const SIGN_IN_PATH = "/signin";
 const EMAIL_INPUT_ID = "pitchkit-email";
 const CODE_INPUT_ID = "pitchkit-code";
 const CODE_EXPIRED_ID = "pitchkit-code-expired";
-/** The sign-in error alert's id (PR #89): the email field points at it. */
+/** The link-confirm step's error alert id (PR #89). The email step's error sits in the field's own message slot. */
 export const SIGN_IN_ERROR_ID = "sign-in-error";
 
 const READ_ONLY_INPUT_CLASS =
@@ -98,14 +97,15 @@ function SubmitButton({ pending, label, pendingLabel }: { pending: boolean; labe
 
 /** Step 1: email → POST /auth/email (sends code + backup link). Posts as a plain form without JS. */
 export function EmailStartForm({
-  errorId,
+  error,
   email,
   onEmailChange,
   sending = false,
   onSubmit,
   inputRef,
 }: {
-  errorId?: string;
+  /** Server error for the email step (shown under the field). */
+  error?: string | null;
   email?: string;
   onEmailChange?: (email: string) => void;
   sending?: boolean;
@@ -114,8 +114,10 @@ export function EmailStartForm({
 } = {}) {
   return (
     <form action={EMAIL_PATH} method="post" className="flex flex-col gap-3" onSubmit={onSubmit}>
-      <label htmlFor={EMAIL_INPUT_ID} className="flex flex-col gap-2">
-        <span className="type-label font-medium">Email</span>
+      <div className="flex flex-col gap-2">
+        <label htmlFor={EMAIL_INPUT_ID} className="type-label w-fit font-medium">
+          Email
+        </label>
         {/* Sending: read-only on the fill ground (WMDS Input has no read-only look yet; WMDS has no
             --color-fill token, so 6% text on the surface stands in). */}
         <span className={sending ? READ_ONLY_INPUT_CLASS : undefined}>
@@ -133,10 +135,12 @@ export function EmailStartForm({
             spellCheck={false}
             readOnly={sending}
             {...(onEmailChange ? { value: email ?? "", onChange: (e) => onEmailChange(e.target.value) } : {})}
-            {...fieldErrorProps(errorId)}
+            // Server error (JS or the no-JS `?error=`) under the field in WMDS Input's message slot:
+            // aria-invalid, aria-describedby → `${id}-message`, role="alert" come from WMDS.
+            {...(error ? { status: "error" as const, message: error } : {})}
           />
         </span>
-      </label>
+      </div>
       <SubmitButton pending={sending} label={EMAIL_SEND_ACTION} pendingLabel={EMAIL_SENDING} />
       <p className="type-supporting text-[13px] text-muted">{EMAIL_SIGNIN_NOTE}</p>
     </form>
@@ -223,6 +227,8 @@ export function EmailSignInFlow({ initialStep, initialEmail, failCopy, previewSt
     // by a password manager without an input event is on screen but never reached `email` state.
     const typed = formValue(event.currentTarget, "email").trim();
     setEmail(typed);
+    // Clear the last error so the same error, sent back again, is a new alert (announced again).
+    setEmailError(null);
     inFlight.current = true;
     setSending(true);
     const outcome = sendOutcome(await postEmailStep(EMAIL_PATH, { email: typed }));
@@ -326,17 +332,15 @@ export function EmailSignInFlow({ initialStep, initialEmail, failCopy, previewSt
   if (step === "email") {
     return (
       <div key="email" className={`flex flex-col gap-3 lg:gap-3.5 ${animate ? CARD_IN_CLASS : ""}`}>
-        {emailError ? (
-          <p className="type-body">
-            <span id={SIGN_IN_ERROR_ID} role="alert" className="text-error">
-              {emailError}
-            </span>
-          </p>
-        ) : null}
         <EmailStartForm
-          errorId={emailError ? SIGN_IN_ERROR_ID : undefined}
+          error={emailError}
           email={email}
-          onEmailChange={setEmail}
+          onEmailChange={(next) => {
+            setEmail(next);
+            // Like the code step (a typed digit clears "wrong"): editing the address clears the error
+            // and aria-invalid; the next submit checks it again.
+            if (emailError) setEmailError(null);
+          }}
           sending={sending}
           onSubmit={onEmailSubmit}
           inputRef={emailRef}

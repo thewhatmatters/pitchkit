@@ -106,7 +106,10 @@ async function resolveDemoKitProfile(access: HiddenKitAccess = "page"): Promise<
       details: { ...EMPTY_KIT_DETAILS, topics: [] },
     };
   }
-  return snapshotKitProfile(snapshot);
+  // The demo creator and its brands are invented: never show a real company's curated mark on them,
+  // even from a demo snapshot written before the seed dropped its logo (QA KP-1).
+  const profile = snapshotKitProfile(snapshot);
+  return { ...profile, past_brands: profile.past_brands.map(({ logo_key: _logo, ...brand }) => brand) };
 }
 
 export async function loadPublicKit(

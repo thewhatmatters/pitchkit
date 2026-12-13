@@ -7,6 +7,7 @@ import { SupportFooter } from "@/components/support-footer";
 import { hasLiveAuthSecrets, readSecrets } from "@/lib/env";
 import { assemblePublicKit, kitPath } from "@/lib/kit";
 import { followerHistoryPoints, kitExtrasFromStored } from "@/lib/kit-layout";
+import { kitShareMetadata } from "@/lib/kit-metadata";
 import { PITCHKIT_WMDS_THEME } from "@/lib/kit-profile";
 import { publicRates } from "@/lib/rate-card";
 import {
@@ -37,13 +38,12 @@ export async function generateMetadata({ params }: KitPageProps): Promise<Metada
     return { title: "Not found" };
   }
 
+  const title = `${kit.user.name} (@${kit.user.handle})`;
+  const description = "Instagram media kit on Pitchkit.";
   return {
-    title: `${kit.user.name} (@${kit.user.handle})`,
-    description: "Instagram media kit on Pitchkit.",
-    openGraph: {
-      title: `${kit.user.name} (@${kit.user.handle})`,
-      url: kitPath(kit.user.handle),
-    },
+    title,
+    description,
+    ...kitShareMetadata(kit, { title, description, url: kitPath(kit.user.handle) }),
   };
 }
 

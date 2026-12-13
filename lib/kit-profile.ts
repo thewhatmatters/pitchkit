@@ -207,10 +207,13 @@ export function normalizeKitDetails(value: unknown): KitDetails {
 export const SEED_INTRO =
   "I create sunlit home stories for people who host — tables, rooms, and weekend rituals.";
 
-/** Pattern — past brands (owner/public) filled example. Mixed chips + one curated mark. */
+/**
+ * Pattern — past brands (owner/public) filled example: invented brands, so letter avatars only — a
+ * made-up brand never carries a real company's curated mark (QA KP-1: "Studio Line" showed Adobe's).
+ */
 export const SEED_PAST_BRANDS: PastBrand[] = [
   { id: "hearth-home", name: "Hearth & Home", result_label: "3.2x ROAS" },
-  { id: "studio-line", name: "Studio Line", logo_key: "adobe" },
+  { id: "studio-line", name: "Studio Line" },
   { id: "market-co", name: "Market Co.", result_label: "+12% CTR" },
 ];
 

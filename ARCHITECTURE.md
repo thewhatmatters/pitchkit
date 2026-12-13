@@ -44,6 +44,7 @@ Creator → Workers (OpenNext)
          → /k/[handle]                   (anyone; Postgres + R2; no Graph)
 
 Brand  → /k/[handle] → same Worker → rows + public photos
+Link unfurl → /k/[handle]/og.png → same Worker → next/og share card (resvg wasm, ~0.9 MB gzip of the bundle)
 ```
 
 **Postgres = index cards. R2 = photos. Never store image bytes in SQL.**
