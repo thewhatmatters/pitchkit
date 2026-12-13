@@ -189,7 +189,6 @@ describe("critical page contracts", () => {
   });
 
   it("owner views use hug SegmentedControl Insights | PitchKit on the Pattern shell", () => {
-    const nav = read("components/owner-nav.tsx");
     const tokens = read("components/pattern-tokens.ts");
     const frame = read("components/app-frame.tsx");
     const barrel = read("components/wmds.ts");
@@ -204,18 +203,10 @@ describe("critical page contracts", () => {
     assert.match(barrel, /Dialog/);
     assert.match(barrel, /Dropdown/);
     assert.match(barrel, /TextLink/);
-    assert.match(nav, /SegmentedControl/);
-    assert.match(nav, />Insights</);
-    assert.match(nav, />Pitchkit</);
-    assert.match(nav, /aria-label="Pitchkit primary navigation"/);
-    assert.match(nav, /onViewChange/);
-    assert.doesNotMatch(nav, /router\.push|kitPath|usePathname|useRouter/);
     assert.match(tokens, /PATTERN_TOPBAR_CLASS/);
     assert.match(tokens, /grid-cols-\[1fr_auto_1fr\]/);
     assert.match(tokens, /PATTERN_BRAND_CLASS = "type-heading-4 text-fg"/);
     assert.match(tokens, /PATTERN_TOPBAR_END_CLASS = "justify-self-end"/);
-    assert.match(nav, /AccountMenu/);
-    assert.match(nav, /PATTERN_TOPBAR_END_CLASS/);
     assert.match(read("components/account-settings.tsx"), /<Avatar/);
     assert.match(read("components/account-settings.tsx"), /size="md"/);
     assert.match(read("components/account-settings.tsx"), /ACCOUNT_MENU_LABEL|My account/);
@@ -228,8 +219,6 @@ describe("critical page contracts", () => {
     assert.doesNotMatch(read("components/account-settings.tsx"), /Unlock Pro|Security|Integrations/);
     assert.match(read("components/account-settings.tsx"), /aria-label=\{ACCOUNT_MENU_LABEL\}/);
     assert.match(read("components/account-settings.tsx"), /PATTERN_ACCOUNT_MENU_TRIGGER_CLASS/);
-    assert.doesNotMatch(nav, /^\s*layout="stretch"/m);
-    assert.doesNotMatch(nav, /className="[^"]*w-full/);
     assert.match(frame, /OWNER_GRID_MAX = "1140px"/);
     assert.match(frame, /OWNER_GRID_COLUMN_GAP = "8px"/);
     assert.match(frame, /OWNER_GRID_CLASS/);
@@ -252,17 +241,8 @@ describe("critical page contracts", () => {
     assert.doesNotMatch(frame, /col-span-full flex flex-col/);
     assert.match(frame, /<div className="band">\{children\}<\/div>/);
     assert.doesNotMatch(frame, /["']use client["']/);
-    assert.match(workspace, /CREATOR_INSIGHTS_PAGE_CLASS/);
-    assert.match(workspace, /CREATOR_INSIGHTS_HEADER_BAND_CLASS/);
-    assert.match(workspace, /CREATOR_INSIGHTS_BODY_BAND_CLASS/);
-    assert.match(workspace, /CREATOR_INSIGHTS_BODY_INNER_CLASS/);
-    assert.match(workspace, /OwnerNav/);
-    assert.match(workspace, /useState<OwnerView>\(defaultView\)/);
-    assert.match(workspace, /defaultView = "insights"/);
-    assert.match(workspace, /<OwnerNav[\s\S]*if \(view === "pitchkit"\)/);
     assert.match(workspace, /OwnerPitchKit/);
     assert.doesNotMatch(workspace, /KitEdit|ShareableKit|PitchKitComingSoon|Coming soon/);
-    assert.doesNotMatch(workspace, /router\.(push|replace)|useRouter|usePathname|kitPath/);
     assert.match(insights, /OwnerWorkspace/);
     assert.doesNotMatch(insights, /loadPublicKit/);
     assert.match(insights, /insightsGate/);
@@ -277,7 +257,27 @@ describe("critical page contracts", () => {
     assert.doesNotMatch(workspace, /OwnerShell|AppShell|AppShell\.Mobile|NavRail/);
     assert.doesNotMatch(kit, /OwnerShell|AppShell|AppShell\.Mobile|NavRail/);
     assert.doesNotMatch(settings, /OwnerShell|AppShell|AppShell\.Mobile|NavRail/);
-    assert.doesNotMatch(nav, /AppShell|NavRail/);
+  });
+
+  it("Shell C kit rail: rail + strip + tabs from one config, skip link to the tabs, no plan gating", () => {
+    const workspace = read("components/owner-workspace.tsx");
+    const frame = read("components/shell/kit-rail-frame.tsx");
+    const strip = read("components/shell/kit-strip.tsx");
+    assert.match(workspace, /<SkipLink target="shell-tabs">/);
+    assert.match(workspace, /id="shell-tabs"/);
+    assert.match(workspace, /shellTabs\(\{ pitches: pitches != null \}\)/);
+    assert.match(workspace, /<Tab\.Group/);
+    assert.match(workspace, /<h1 className="sr-only">\{shellTabLabel\(view\)\}<\/h1>/, "H1 is the tab name");
+    assert.equal(workspace.match(/<main /g)?.length, 1);
+    assert.doesNotMatch(workspace, /router\.(push|replace)|useRouter|usePathname/);
+    assert.match(frame, /TODO\(wmds-gap\)/);
+    assert.match(frame, /lg:grid-cols-\[440px_minmax\(0,1fr\)\]/);
+    assert.match(frame, /<aside/);
+    assert.match(strip, /TODO\(wmds-gap\)/);
+    assert.match(strip, /size="lg"/, "44px strip buttons");
+    for (const file of ["components/owner-workspace.tsx", "components/shell/insights-view.tsx", "components/shell/account-view.tsx"]) {
+      assert.doesNotMatch(read(file), /checkout|stripe|users\.plan/i, `${file}: no checkout, no plan read`);
+    }
   });
 
   it("does not ship GridOverlay as product chrome", () => {
@@ -493,20 +493,11 @@ describe("critical page contracts", () => {
     assert.match(read("components/pattern-tokens.ts"), /examples-pitchkit--intro-owner/);
     assert.match(read("components/pattern-tokens.ts"), /examples-pitchkit--past-brands-owner/);
     assert.match(page, /OwnerWorkspace/);
-    assert.match(read("components/owner-workspace.tsx"), /CREATOR_INSIGHTS_PAGE_CLASS/);
-    // One <main> per segment; no nested <header> (axe landmark-* / region on the PitchKit tab).
-    assert.doesNotMatch(read("components/owner-workspace.tsx"), /<header className/);
-    assert.equal(read("components/owner-workspace.tsx").match(/<main /g)?.length, 2);
     // Each segment's PageHeader is the page h1 (axe page-has-heading-one).
-    for (const file of ["owner-chrome", "owner-history", "owner-pitches"]) {
+    for (const file of ["owner-chrome", "owner-pitches"]) {
       assert.match(read(`components/${file}.tsx`), /<PageHeader[^>]*as="h1"/);
     }
-    assert.match(read("components/owner-workspace.tsx"), /CREATOR_INSIGHTS_HEADER_BAND_CLASS/);
-    assert.match(read("components/owner-workspace.tsx"), /CREATOR_INSIGHTS_BODY_BAND_CLASS/);
-    assert.match(read("components/owner-workspace.tsx"), /CREATOR_INSIGHTS_BODY_INNER_CLASS/);
     assert.doesNotMatch(page, /<AppFrame|layout="stretch"|min-h-dvh/);
-    assert.doesNotMatch(read("components/owner-nav.tsx"), /^\s*layout="stretch"/m);
-    assert.doesNotMatch(read("components/owner-nav.tsx"), /className="[^"]*w-full/);
     assert.doesNotMatch(page, /Owner Insights\. Brands never see this page/);
     assert.match(read("components/pattern-tokens.ts"), /examples-pitchkit--creator-insights/);
     assert.match(read("components/pattern-tokens.ts"), /examples-pitchkit--creator-insights-loading/);
@@ -703,7 +694,6 @@ describe("critical page contracts", () => {
   it("settings is account only", () => {
     const page = read("app/settings/page.tsx");
     const settings = read("components/account-settings.tsx");
-    const nav = read("components/owner-nav.tsx");
     const disconnect = read("components/delete-account-control.tsx");
     const chrome = read("components/owner-chrome.tsx");
     const workspace = read("components/owner-workspace.tsx");
@@ -741,7 +731,6 @@ describe("critical page contracts", () => {
     assert.match(copy, /Delete your Pitchkit account\?/);
     assert.match(copy, /DANGER_ZONE_CAPTION = "Danger zone"/);
     assert.match(copy, /Your Instagram account itself isn.t touched\. This can.t be\\u00a0undone\./);
-    assert.match(nav, /AccountMenu/);
     assert.match(settings, /AccountSettingsDialog/);
     assert.match(settings, /defaultSettingsOpen/);
     assert.doesNotMatch(workspace, /href="\/settings"|Account<\/a>/);

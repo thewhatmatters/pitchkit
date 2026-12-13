@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { AudienceFit } from "@/components/audience-fit";
 import { InsightsLoading } from "@/components/insights-loading";
 import {
@@ -33,6 +33,12 @@ type OwnerChromeProps = {
   audience?: KitAudience | null;
   gridReady: boolean;
   retrieving?: boolean;
+  /**
+   * Shell C Insights tab: replaces the page header and the four Stats (the tab owns its H1, the
+   * range sentence and the range numbers); `bottom` follows the posts (the week table).
+   */
+  top?: ReactNode;
+  bottom?: ReactNode;
 };
 
 function formatRefreshedAt(iso: string | null): string | null {
@@ -64,6 +70,8 @@ export function OwnerChrome({
   audience,
   gridReady,
   retrieving: retrievingProp = false,
+  top,
+  bottom,
 }: OwnerChromeProps) {
   const [refreshing, setRefreshing] = useState(false);
   const retrieving = retrievingProp || refreshing;
@@ -72,6 +80,20 @@ export function OwnerChrome({
 
   if (!gridReady) {
     return <InsightsLoading />;
+  }
+
+  if (top !== undefined) {
+    return (
+      <>
+        {top}
+        <div className={PATTERN_DASHBOARD_GRID_CLASS}>
+          <ReachChart series={reachSeries} typicalReach={typicalReach} hasInsights={hasInsights} retrieving={retrieving} />
+          <AudienceFit country={mixes.country} city={mixes.city} age={mixes.age} gender={mixes.gender} retrieving={retrieving} />
+        </div>
+        <ProofPosts posts={posts} hasInsights={hasInsights} onPostsChange={onPostsChange} />
+        {bottom}
+      </>
+    );
   }
 
   return (

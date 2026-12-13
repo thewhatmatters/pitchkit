@@ -1,3 +1,4 @@
+import { shellTabs } from "./shell-tabs";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -76,10 +77,10 @@ describe("owner pitch rows", () => {
     assert.equal((await loadOwnerPitches("u1", "m", NOW))?.length, 1);
   });
 
-  it("the Pitches segment only renders when pitch rows are loaded", () => {
-    const nav = readFileSync(join(process.cwd(), "components/owner-nav.tsx"), "utf8");
-    assert.match(nav, /\{showPitches \? <SegmentedControl\.Item value="pitches">Pitches<\/SegmentedControl\.Item> : null\}/);
+  it("the Pitches tab only renders when pitch rows are loaded", () => {
+    assert.deepEqual(shellTabs({ pitches: false }).map((t) => t.id), ["today", "insights"]);
+    assert.deepEqual(shellTabs({ pitches: true }).map((t) => t.id), ["today", "insights", "pitches"]);
     const workspace = readFileSync(join(process.cwd(), "components/owner-workspace.tsx"), "utf8");
-    assert.match(workspace, /showPitches=\{pitches != null\}/);
+    assert.match(workspace, /shellTabs\(\{ pitches: pitches != null \}\)/);
   });
 });

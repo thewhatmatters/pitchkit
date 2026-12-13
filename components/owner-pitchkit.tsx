@@ -118,6 +118,16 @@ type OwnerPitchKitProps = {
    * contact email, the banner offers it with one confirm; nothing is saved until the owner presses it.
    */
   signInEmail?: string | null;
+  /**
+   * Shell C edit mode: the rail holds Look, Preview and the section buttons, so the owner bar is not
+   * drawn; the shell owns which sheet is open, preview, and saving the look.
+   */
+  inShell?: boolean;
+  sheet?: KitSheet | null;
+  onSheetChange?: (sheet: KitSheet | null) => void;
+  preview?: boolean;
+  onPreviewChange?: (preview: boolean) => void;
+  onThemeChange?: (theme: PitchKitTheme) => void;
 };
 
 /**
@@ -151,6 +161,12 @@ export function OwnerPitchKit({
   sampleRates = null,
   tokenBanner = null,
   signInEmail = null,
+  inShell = false,
+  sheet: sheetProp,
+  onSheetChange,
+  preview: previewProp,
+  onPreviewChange,
+  onThemeChange,
 }: OwnerPitchKitProps) {
   const [rateCard, setRateCard] = useState<RateCard | null>(rateCardProp);
   const [postNotice, setPostNotice] = useState<string | null>(null);
@@ -159,8 +175,12 @@ export function OwnerPitchKit({
   const [brands, setBrands] = useState<PastBrand[]>(() => [...pastBrands]);
   const [savedTheme, setSavedTheme] = useState<PitchKitTheme>(themeProp);
   const [details, setDetails] = useState<KitDetails>(detailsProp);
-  const [sheet, setSheet] = useState<KitSheet | null>(null);
-  const [preview, setPreview] = useState(false);
+  const [sheetState, setSheetState] = useState<KitSheet | null>(null);
+  const [previewState, setPreviewState] = useState(false);
+  const sheet = sheetProp !== undefined ? sheetProp : sheetState;
+  const setSheet = onSheetChange ?? setSheetState;
+  const preview = previewProp ?? previewState;
+  const setPreview = onPreviewChange ?? setPreviewState;
   const [savingOffer, setSavingOffer] = useState(false);
   // After the offer is confirmed the banner (and the focused button) goes: focus moves to the kit's
   // Contact section, which now shows the email, on its "Edit contact" button.
@@ -238,6 +258,10 @@ export function OwnerPitchKit({
 
   async function handleThemeChange(value: string) {
     if (!isPitchKitTheme(value) || value === savedTheme) {
+      return;
+    }
+    if (onThemeChange) {
+      onThemeChange(value);
       return;
     }
     const previous = savedTheme;
@@ -355,7 +379,7 @@ export function OwnerPitchKit({
   return (
     <div className="min-w-0" data-owner-kit={preview ? "preview" : "edit"}>
       {/* Owner bar: app chrome in WMDS light, outside the kit's theme. Sticky on desktop. */}
-      <div
+      {inShell ? null : <div
         data-theme="light"
         className="border-b border-border bg-surface pt-[env(safe-area-inset-top,0px)] lg:sticky lg:top-0 lg:z-20"
       >
@@ -406,7 +430,7 @@ export function OwnerPitchKit({
             )}
           </div>
         </div>
-      </div>
+      </div>}
 
       {!preview && (details.contact_email == null || tokenBanner != null) ? (
         <div data-theme="light" className="bg-body">

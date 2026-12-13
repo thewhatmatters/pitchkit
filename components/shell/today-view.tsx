@@ -1,0 +1,108 @@
+"use client";
+
+import { ArrowRight } from "lucide-react";
+import { EngagementRateFormulaTooltip } from "@/components/engagement-rate-info";
+import { Button, Progress, Stat } from "@/components/wmds";
+import {
+  STAT_ENGAGEMENT,
+  TODAY_DO_NEXT,
+  TODAY_READING_BODY,
+  TODAY_READING_PROGRESS,
+  TODAY_SEE_INSIGHTS,
+  TODAY_WHILE_READING,
+} from "@/lib/copy";
+import type { DoNextAction, DoNextRow, TodayNumber, TodayVariant } from "@/lib/shell-today";
+
+/** The four numbers, ruled, two-up on phones. `loading` = Skeleton numbers (first sync, tab loading). */
+export function NumbersRow({ numbers, loading = false, muted = false }: { numbers: TodayNumber[]; loading?: boolean; muted?: boolean }) {
+  return (
+    <div className={`grid grid-cols-2 gap-x-6 gap-y-6 border-y border-border py-6 md:grid-cols-4 ${muted ? "opacity-60" : ""}`}>
+      {numbers.map((n) => (
+        <Stat
+          key={n.label}
+          variant="plain"
+          size="lg"
+          label={n.label}
+          value={n.value ?? "—"}
+          context={n.context ?? undefined}
+          loading={loading}
+          end={n.label === STAT_ENGAGEMENT && n.value != null && !loading ? <EngagementRateFormulaTooltip /> : undefined}
+        />
+      ))}
+    </div>
+  );
+}
+
+/** One serif paragraph (the H1 is the tab name). */
+export function ShellSentence({ children }: { children: string }) {
+  return <p className="type-display-3 font-normal text-pretty text-fg [--font-display-weight:400]">{children}</p>;
+}
+
+export function DoNextList({ title, rows, onAction }: { title: string; rows: DoNextRow[]; onAction: (id: DoNextAction) => void }) {
+  if (rows.length === 0) return null;
+  return (
+    <section aria-label={title} className="flex flex-col">
+      <h2 className="type-eyebrow pb-3 text-muted">{title}</h2>
+      <ul className="flex flex-col border-t border-border">
+        {rows.map((row) => (
+          <li key={row.id} className="flex items-center justify-between gap-4 border-b border-border py-4">
+            <div className="flex min-w-0 flex-col gap-0.5">
+              <h3 className="type-label text-fg">{row.title}</h3>
+              <p className="type-supporting text-muted">{row.body}</p>
+            </div>
+            <Button role="outline" size="lg" endIcon={<ArrowRight />} onClick={() => onAction(row.id)}>
+              {row.action}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+export function TodayView({
+  variant,
+  sentence,
+  rows,
+  numbers,
+  onAction,
+  onSeeInsights,
+}: {
+  variant: TodayVariant;
+  sentence: string;
+  rows: DoNextRow[];
+  numbers: TodayNumber[];
+  onAction: (id: DoNextAction) => void;
+  onSeeInsights: () => void;
+}) {
+  const reading = variant === "reading";
+  return (
+    <div className="flex flex-col gap-8">
+      <div className="flex flex-col gap-4">
+        <ShellSentence>{sentence}</ShellSentence>
+        {reading ? (
+          <>
+            <p className="type-lead max-w-xl text-muted">{TODAY_READING_BODY}</p>
+            <Progress label={TODAY_READING_PROGRESS} className="max-w-xl" />
+          </>
+        ) : null}
+      </div>
+      {reading ? (
+        <>
+          <NumbersRow numbers={numbers} loading />
+          <DoNextList title={TODAY_WHILE_READING} rows={rows} onAction={onAction} />
+        </>
+      ) : (
+        <>
+          <DoNextList title={TODAY_DO_NEXT} rows={rows} onAction={onAction} />
+          <NumbersRow numbers={numbers} />
+          <div>
+            <Button role="ghost" size="md" endIcon={<ArrowRight />} onClick={onSeeInsights}>
+              {TODAY_SEE_INSIGHTS}
+            </Button>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

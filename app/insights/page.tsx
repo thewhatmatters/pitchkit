@@ -8,12 +8,19 @@ import { loadOwnerHistory } from "@/lib/owner-history-load";
 import { loadOwnerPitches } from "@/lib/pitch-page";
 import { markOwnerBrowser } from "@/lib/pitch-owner-mark";
 import { ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
-import { sampleOwnerHistory } from "@/lib/seed-history";
+import { sampleDailyRows, sampleOwnerHistory } from "@/lib/seed-history";
+import { settingsRefusalCopy } from "@/lib/copy";
+import { sanitizeIgHandle } from "@/lib/handle";
+import { shellViewFromQuery } from "@/lib/shell-tabs";
+import { buildInsightsHistory, dailyPoints } from "@/lib/week-rows";
 import { followerHistoryPoints } from "@/lib/kit-layout";
 import { SAMPLE_AUDIENCE, SAMPLE_EXTRAS, SAMPLE_PAST_BRANDS, sampleFollowerMonths } from "@/lib/kit-sample";
 import { DEMO_HANDLE } from "@/lib/seed";
 import { toClientUser } from "@/lib/schema";
 import { hiddenOverlayForHandle, loadOwnerKit } from "@/lib/store";
+
+/** Dev/preview only (`?state=long`): a long display name for the strip and rail. */
+const PREVIEW_LONG_NAME = "Alessandra Montgomery-Okonkwo de la Fuente";
 
 /** Dev/preview only: a long sign-in email for the contact offer at 390px. */
 const PREVIEW_LONG_EMAIL = "alexandra.konstantinopoulou.collaborations@creative-studio-partners.example.com";
@@ -28,11 +35,30 @@ type InsightsProps = {
     history?: string;
     sample?: string;
     contact?: string;
+    range?: string;
+    /** Preview builds only: `offline` shows the Kit offline state (see OfflineNotice). */
+    state?: string;
+    /** `/settings` forwards a refused connect here (Account shows the Notice). */
+    error?: string;
+    handle?: string;
   }>;
 };
 
 export default async function InsightsPage({ searchParams }: InsightsProps) {
-  const { grid, refresh, menu, view, token, history: historyParam, sample: sampleParam, contact: contactParam } = await searchParams;
+  const {
+    grid,
+    refresh,
+    menu,
+    view,
+    token,
+    history: historyParam,
+    sample: sampleParam,
+    contact: contactParam,
+    range: rangeParam,
+    state: stateParam,
+    error: errorParam,
+    handle: refusedHandle,
+  } = await searchParams;
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
   if (!insightsGate(session)) {
@@ -65,7 +91,15 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   const previewOnly = !hasLiveAuthSecrets(await readSecrets("page"));
   const menuOpenOnLoad = menu === "open" && previewOnly;
   const previewToken = previewOnly && (token === "expiring" || token === "dead") ? token : null;
-  const history = previewOnly && historyParam === "sample" ? sampleOwnerHistory(now) : loaded.history;
+  const sampleHistory = previewOnly && historyParam === "sample";
+  const history = sampleHistory ? sampleOwnerHistory(now) : loaded.history;
+  const insightsHistory = buildInsightsHistory({
+    daily: sampleHistory ? dailyPoints(sampleDailyRows(now)) : loaded.daily,
+    media: ownerKit.posts,
+    reachSeries: ownerKit.reach_series,
+    today: now.toISOString().slice(0, 10),
+  });
+  const shell = shellViewFromQuery(view, rangeParam, { pitches: pitches != null });
   // `?sample=kit`: same gate as `/k/demo?sample=kit` (seed `demo`, no live secrets). Fills the
   // PitchKit tab with the kit sample (display only: saves still go to the demo's real profile).
   const sample = previewOnly && session.handle === DEMO_HANDLE && sampleParam === "kit";
@@ -89,20 +123,31 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   const shownDetails = previewOffer ? { ...details, contact_email: null } : details;
   // Email accounts only (legacy Instagram-only sessions have no sign-in email). Read only when the kit
   // has no contact email, so an account that set one never has the offer looked up.
-  const signInEmail =
-    previewOffer ??
-    (shownDetails.contact_email == null
-      ? ((await resolveAccountSession(cookieStore.get(SESSION_COOKIE)?.value, "page"))?.email ?? null)
-      : null);
+  // Email accounts only (legacy Instagram-only sessions have no sign-in email): the Account row.
+  const accountEmail = (await resolveAccountSession(cookieStore.get(SESSION_COOKIE)?.value, "page"))?.email ?? null;
+  const signInEmail = previewOffer ?? (shownDetails.contact_email == null ? accountEmail : null);
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "pitchkit.app";
+  const proto = requestHeaders.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const banner = tokenBanner(
     previewToken ??
       ownerTokenStatus({ stored: loaded.storedTokenStatus, tokenExpiresAt: ownerKit.user.token_expires_at, now }),
   );
 
+  // Preview builds only: `?state=first` (connected just now → Today first run) and `?state=long`
+  // (a long name, for truncation checks). Display only; nothing is saved.
+  const clientUser = toClientUser(ownerKit.user);
+  const previewUser =
+    previewOnly && stateParam === "first"
+      ? { ...clientUser, connected_at: now.toISOString() }
+      : previewOnly && stateParam === "long"
+        ? { ...clientUser, name: PREVIEW_LONG_NAME, followers: 1_412_906 }
+        : clientUser;
+
   return (
     <OwnerWorkspace
       defaultMenuOpen={menuOpenOnLoad}
-      user={toClientUser(ownerKit.user)}
+      user={previewUser}
       ownerPosts={ownerKit.posts}
       engagementRate={ownerKit.engagementRate}
       typicalReach={ownerKit.typicalReach}
@@ -122,10 +167,14 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       gridReady={gridReady}
       retrieving={retrieving}
       history={history}
+      insightsHistory={insightsHistory}
       tokenBanner={banner}
-      defaultView={
-        view === "history" || view === "pitchkit" || (view === "pitches" && pitches != null) ? view : "insights"
-      }
+      accountEmail={accountEmail}
+      origin={`${proto}://${host}`}
+      defaultView={shell.view}
+      defaultRange={shell.range}
+      refusal={settingsRefusalCopy(errorParam, sanitizeIgHandle(refusedHandle))}
+      offline={previewOnly && stateParam === "offline"}
       pitches={pitches}
     />
   );

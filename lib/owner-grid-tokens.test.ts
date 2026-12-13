@@ -62,10 +62,6 @@ describe("fail-closed: owner grid gutter tokens (WHA-309)", () => {
     assert.equal(CREATOR_INSIGHTS_BODY_BAND_CLASS, "band pt-6 sm:pt-8");
     assert.equal(CREATOR_INSIGHTS_BODY_INNER_CLASS, "band min-w-0 gap-y-6 sm:gap-y-8");
     assert.doesNotMatch(CREATOR_INSIGHTS_PAGE_CLASS, /min-h-dvh|py-6|grid-gutter/);
-    assert.match(workspace, /CREATOR_INSIGHTS_PAGE_CLASS/);
-    assert.match(workspace, /CREATOR_INSIGHTS_HEADER_BAND_CLASS/);
-    assert.match(workspace, /CREATOR_INSIGHTS_BODY_BAND_CLASS/);
-    assert.match(workspace, /CREATOR_INSIGHTS_BODY_INNER_CLASS/);
     assert.match(insights, /OwnerWorkspace/);
     // Public kit: Product Designer's profile layout on the same page grid (left 4 / right 8).
     assert.match(kit, /KIT_PAGE_CLASS/);

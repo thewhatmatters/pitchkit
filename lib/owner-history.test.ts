@@ -58,7 +58,7 @@ describe("owner History view data", () => {
 
   it("loader: no SQL → empty history; with SQL → stored rows and token status", async () => {
     setHistoryStoreForTests(null);
-    assert.deepEqual(await loadOwnerHistory("u1", new Date()), { history: EMPTY_OWNER_HISTORY, storedTokenStatus: null });
+    assert.deepEqual(await loadOwnerHistory("u1", new Date()), { history: EMPTY_OWNER_HISTORY, storedTokenStatus: null, daily: [] });
 
     const store = createMemoryHistoryStore([
       {
@@ -92,19 +92,17 @@ describe("token status banner", () => {
     assert.equal(tokenBanner("expiring")?.status, "expiring");
     assert.match(tokenBanner("dead")!.body, /Days without data stay empty/);
   });
-  it("owner chrome wires the banner and a History segment; Reconnect posts /auth/instagram", () => {
+  it("owner shell wires the banner and the week table under Insights; Reconnect posts /auth/instagram", () => {
     const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
     const banner = read("components/token-status-banner.tsx");
     assert.match(banner, /action="\/auth\/instagram" method="post"/);
     assert.match(banner, /RECONNECT_INSTAGRAM_ACTION/);
-    assert.match(read("components/owner-nav.tsx"), /SegmentedControl\.Item value="history">History/);
+    // History option 2 (Randy 2026-12-13): no History tab; the week table sits under Insights.
+    assert.doesNotMatch(read("lib/shell-tabs.ts"), /id: "history"/);
+    assert.match(read("components/shell/insights-view.tsx"), /<WeekTable/);
     const workspace = read("components/owner-workspace.tsx");
     assert.match(workspace, /<TokenStatusBanner banner=\{tokenBanner\} \/>/);
-    assert.match(workspace, /<OwnerHistoryView history=\{history\} \/>/);
-    const view = read("components/owner-history.tsx");
-    assert.match(view, /Partial/);
-    assert.match(view, /formatDayRange/);
-    assert.doesNotMatch(view, /Math\.random|EXAMPLE/);
+    assert.doesNotMatch(read("components/shell/week-table.tsx"), /Math\.random|EXAMPLE/);
   });
 
   it("dead banner title does not repeat the button label", () => {
@@ -138,9 +136,9 @@ describe("History view polish (seen in the browser)", () => {
     assert.match(page, /previewOnly && \(token === "expiring" \|\| token === "dead"\)/);
   });
 
-  it("phones get stacked month blocks, desktop the table", () => {
-    const view = readFileSync(join(process.cwd(), "components/owner-history.tsx"), "utf8");
+  it("phones get stacked week rows, desktop the table", () => {
+    const view = readFileSync(join(process.cwd(), "components/shell/week-table.tsx"), "utf8");
     assert.match(view, /md:hidden/);
-    assert.match(view, /hidden overflow-x-auto p-3 md:block/);
+    assert.match(view, /max-md:hidden/);
   });
 });

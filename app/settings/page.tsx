@@ -4,11 +4,10 @@ import { AccountSettings } from "@/components/account-settings";
 import { settingsRefusalCopy } from "@/lib/copy";
 import { devConnectPreviewEnabled } from "@/lib/env";
 import { sanitizeIgHandle } from "@/lib/handle";
-import { HIDDEN_COOKIE, parseHiddenOverlay } from "@/lib/hidden-kit";
 import { DEMO_HANDLE } from "@/lib/seed";
 import { insightsGate, resolveSession, SESSION_COOKIE, SIGN_IN_PATH } from "@/lib/session";
 import { toClientUser } from "@/lib/schema";
-import { hiddenOverlayForHandle, loadOwnerKit } from "@/lib/store";
+import { loadOwnerKit } from "@/lib/store";
 
 type SettingsProps = {
   searchParams: Promise<{
@@ -22,7 +21,8 @@ type SettingsProps = {
 
 export default async function SettingsPage({ searchParams }: SettingsProps) {
   const params = await searchParams;
-  const refusal = settingsRefusalCopy(params.error, sanitizeIgHandle(params.handle));
+  const refusedHandle = sanitizeIgHandle(params.handle);
+  const refusal = settingsRefusalCopy(params.error, refusedHandle);
 
   if (devConnectPreviewEnabled() && params.preview === "settings") {
     // Local development only: Account settings for the seed kit, without a session
@@ -31,20 +31,14 @@ export default async function SettingsPage({ searchParams }: SettingsProps) {
     if (kit) return <AccountSettings user={toClientUser(kit.user)} posts={kit.posts} refusal={refusal} />;
   }
 
+  // Shell C: Account lives in the owner shell. Keep the refusal query so Account shows its Notice.
+  const forward = new URLSearchParams({ view: "account" });
+  if (refusal && params.error) forward.set("error", params.error);
+  if (refusal && refusedHandle) forward.set("handle", refusedHandle);
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
   if (!insightsGate(session)) {
     redirect(SIGN_IN_PATH);
   }
-
-  const overlay = await hiddenOverlayForHandle(
-    session.handle,
-    parseHiddenOverlay(cookieStore.get(HIDDEN_COOKIE)?.value),
-  );
-  const kit = await loadOwnerKit(session.handle, new Date(), overlay);
-  if (!kit) {
-    redirect(SIGN_IN_PATH);
-  }
-
-  return <AccountSettings user={toClientUser(kit.user)} posts={kit.posts} refusal={refusal} />;
+  redirect(`/insights?${forward.toString()}`);
 }

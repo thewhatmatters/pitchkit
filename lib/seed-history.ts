@@ -11,7 +11,8 @@ import { closeMonth, monthsToClose, type AccountDaily } from "./snapshots";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-export function sampleOwnerHistory(now: Date, userId = "demo"): OwnerHistory {
+/** The fixture's daily rows (also feeds the Insights week table under `?history=sample`). */
+export function sampleDailyRows(now: Date, userId = "demo"): AccountDaily[] {
   const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
   const start = today - 100 * DAY_MS;
   const daily: AccountDaily[] = [];
@@ -36,6 +37,12 @@ export function sampleOwnerHistory(now: Date, userId = "demo"): OwnerHistory {
       profile_links_taps: null,
     });
   }
+  return daily;
+}
+
+export function sampleOwnerHistory(now: Date, userId = "demo"): OwnerHistory {
+  const daily = sampleDailyRows(now, userId);
+  const start = Date.parse(`${daily[0]!.day}T00:00:00.000Z`);
   const historyStartedAt = new Date(start).toISOString();
   const months = monthsToClose({ now, historyStartedAt, closed: [] });
   const monthly = months.map((month) =>

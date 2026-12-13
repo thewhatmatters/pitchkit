@@ -619,3 +619,148 @@ export const LANDING_SAMPLE = {
   pitchUrl: "pitchkit.app/k/noor.eats/juniper",
   pitchStatus: "Sent",
 } as const;
+
+// ── Shell C "Kit rail" (Product Designer spec-c, Randy picked C 2026-12-13) ──
+// An open means the brand's link was opened, not who opened it. No notifications,
+// no "waiting on you". Pro locks are display only: nothing here is gated.
+
+export const SHELL_SKIP_TO_TABS = "Skip to your tabs";
+export const SHELL_TABS_LABEL = "Your Pitchkit";
+export const SHELL_RAIL_LABEL = "Your kit";
+export const SHELL_PLAN_FREE = "Free plan";
+export const SHELL_PLAN_PRO = "Pro";
+export const SHELL_PRO_TAG = "Pro";
+export const SHELL_STATUS_LIVE = "Live";
+export const SHELL_STATUS_READING = "Reading";
+export const SHELL_STATUS_OFFLINE = "Offline";
+export const SHELL_COPY_LINK = "Copy link";
+export const SHELL_COPY_KIT_LINK = "Copy kit link";
+export const SHELL_COPIED = "Copied";
+export const SHELL_SHARE = "Share";
+export const SHELL_OPEN = "Open";
+export const SHELL_EDIT = "Edit";
+export const SHELL_ACCOUNT = "Account";
+export const SHELL_KIT_LINK_LABEL = "Your kit link";
+export const SHELL_KIT_MENU_LABEL = "Kit menu";
+export const SHELL_RAIL_META_SUFFIX = "This is exactly what brands see.";
+export const SHELL_RAIL_META_READING = "Your link works now; the numbers fill in by themselves.";
+export const shellKitTitle = (name: string) => `${name}’s kit`;
+export const shellLookLabel = (theme: string) => `${theme} look`;
+
+export const SHELL_MENU_OPEN_KIT = "Open kit";
+export const SHELL_MENU_OPEN_KIT_BODY = "See it as a brand does";
+export const SHELL_MENU_EDIT_KIT = "Edit kit";
+export const SHELL_MENU_EDIT_KIT_BODY = "Intro, look and what shows";
+export const SHELL_MENU_ACCOUNT_BODY = "Email, Instagram, plan";
+
+export const SHARE_TITLE = "Share your kit";
+export const SHARE_EMAIL = "Email a brand";
+export const SHARE_EMAIL_BODY = "Opens your mail app with the link in it";
+export const SHARE_EMAIL_SUBJECT = "My media kit";
+export const shareEmailBody = (url: string) => `Hi, here is my media kit with my current numbers: ${url}`;
+export const SHARE_BIO = "Add to your Instagram bio";
+export const SHARE_BIO_BODY = "Copies the link and shows where to paste it";
+export const SHARE_BIO_TOAST_TITLE = "Link copied for your bio";
+export const SHARE_BIO_TOAST_DESCRIPTION = "In Instagram: Edit profile → Links → Add external link, then paste.";
+export const SHARE_FOOTNOTE =
+  "Anyone with the link sees your kit. Nobody sees your Insights, pitches or rates unless you put them on the kit.";
+
+export const TODAY_DO_NEXT = "Do next";
+export const TODAY_WHILE_READING = "While it reads";
+export const TODAY_INTRO_TITLE = "Add a one-line intro";
+export const TODAY_INTRO_BODY = "Brands read it before any number.";
+export const TODAY_INTRO_ACTION = "Add intro";
+export const TODAY_SEND_TITLE_FIRST = "Send your link to one brand";
+export const TODAY_SEND_TITLE = "Send your kit to a brand";
+export const TODAY_SEND_BODY = "Copy it from your kit, or share it straight to a DM.";
+export const TODAY_RATES_TITLE = "Set your rates";
+export const todayRatesBody = (typicalReach: string | null) =>
+  typicalReach ? `Pitchkit suggests a range for each format from your ${typicalReach} typical reach.` : "Pitchkit suggests a range for each format from your reach.";
+export const TODAY_RATES_ACTION = "Set rates";
+export const TODAY_LOOK_TITLE = "Pick a look for your kit";
+export const TODAY_LOOK_BODY = "Paper is on. Studio and Report are one click away.";
+export const TODAY_LOOK_ACTION = "Pick a look";
+export const TODAY_SEE_INSIGHTS = "See what drove it in Insights";
+export const TODAY_READING_SENTENCE = "You’re connected. Pitchkit is reading your last 30 days from Instagram.";
+export const TODAY_READING_BODY = "This page and your kit fill in by themselves. You can stay, or close it and come back.";
+export const TODAY_READING_PROGRESS = "Reading posts. Audience and reach come next.";
+export const todayFirstSentence = (first: string, reach: string | null) =>
+  reach
+    ? `You’re connected, ${first}. Your posts reached ${reach} people in the last 30 days, and your kit already says so.`
+    : `You’re connected, ${first}. Your kit is live and already says what Instagram shows.`;
+export const todayHotPostSentence = (weekday: string, kind: string, times: string) =>
+  `${weekday}’s ${kind} is already at ${times} your typical reach. It’s a good week to send your kit.`;
+export const todayReachSentence = (reach: string, days: number) => `Your posts reached ${reach} people in the last ${days} days.`;
+export const TODAY_QUIET_SENTENCE = "Your kit is live and up to date with Instagram.";
+export const shellRefreshed = (when: string) => `Refreshed ${when}`;
+
+export const STAT_REACH_30 = "Reach, 30 days";
+export const statReachFor = (range: string) => `Reach, ${range.toLowerCase()}`;
+export const STAT_REACH_7 = "Reach, last 7 days";
+export const STAT_TYPICAL_REACH = "Typical reach";
+export const STAT_FOLLOWERS = "Followers";
+export const STAT_ENGAGEMENT = "Engagement rate";
+export const STAT_POSTS_WEEK = "Posts this week";
+export const STAT_NEW_FOLLOWERS = "New followers";
+export const statMedianOf = (n: number) => `median of ${n} ${n === 1 ? "post" : "posts"}`;
+export const STAT_OF_PEOPLE_REACHED = "of people reached";
+export const statFollowersIn = (delta: string, days: number) => `${delta} in ${days} days`;
+export const statInAll = (total: string) => `${total} in all`;
+export const statVsBefore = (pct: string, days: number) => (days === 7 ? `${pct} vs the week before` : `${pct} vs the ${days} days before`);
+
+export const RANGE_LABELS = { "7d": "7 days", "30d": "30 days", "90d": "90 days", year: "Year" } as const;
+export const RANGE_CONTROL_LABEL = "Insights range";
+export const insightsRangeSentence = (reach: string, days: number, change: number | null) => {
+  const span = days === 365 ? "the last year" : `the last ${days} days`;
+  if (change == null || change === 0) return `Your posts reached ${reach} people in ${span}.`;
+  return `Your posts reached ${reach} people in ${span}, ${Math.abs(change)}% ${change > 0 ? "more" : "fewer"} than the ${days === 365 ? "year" : `${days} days`} before.`;
+};
+export const INSIGHTS_RANGE_EMPTY_SENTENCE = "Pitchkit shows your reach here once Instagram has sent a full window of days.";
+export const WEEKS_TITLE = "Week by week";
+export const WEEKS_EMPTY = "Weeks show up here after Pitchkit has a full week of your numbers.";
+export const WEEKS_COL_WEEK = "Week";
+export const WEEKS_COL_REACH = "Reach";
+export const WEEKS_COL_POSTS = "Posts";
+export const WEEKS_COL_FOLLOWERS = "New followers";
+export const WEEKS_COL_ENGAGEMENT = "Engagement rate";
+export const weeksRowMeta = (posts: number, followers: string, rate: string) =>
+  `${posts} ${posts === 1 ? "post" : "posts"} · ${followers} followers · ${rate}`;
+export const WEEKS_REACHED = "reached";
+// Free keeps saving after 1 month (Randy, 2026-12-13); the lock itself is display only for now.
+export const RANGE_LOCK_NOTE = "Pitchkit keeps saving your numbers. Weeks older than a month open with 90 days or Year, on Pro.";
+export const RANGE_LOCK_OPEN_NOTE = "90 days and Year are Pro. They are open to everyone for now.";
+
+export const ACCOUNT_TITLE = "Account";
+export const ACCOUNT_BACK = "Back to Today";
+export const ACCOUNT_EMAIL = "Email";
+export const ACCOUNT_EMAIL_BODY = "You sign in with a code sent here.";
+export const ACCOUNT_INSTAGRAM = "Instagram";
+export const accountInstagramLine = (handle: string, date: string | null) =>
+  date ? `@${handle}, connected ${date}` : `@${handle}`;
+export const ACCOUNT_INSTAGRAM_BODY = "Pitchkit reads your public posts and Insights. Never DMs.";
+export const ACCOUNT_PLAN = "Plan";
+export const ACCOUNT_PLAN_FREE = "Free";
+export const ACCOUNT_PLAN_PRO = "Pro";
+export const ACCOUNT_PLAN_BODY = "Your kit, its link, Insights and pitch links all work on Free.";
+export const ACCOUNT_KIT_ADDRESS = "Kit address";
+export const ACCOUNT_KIT_ADDRESS_BODY = "Follows your Instagram handle.";
+export const ACCOUNT_DEVICE = "Signed in on this device";
+
+export const EDIT_RAIL_LABEL = "Editing your kit";
+export const EDIT_LOOK = "Look";
+export const EDIT_SECTIONS = "On your kit";
+export const EDIT_SECTION_PROFILE = "Intro, topics and city";
+export const EDIT_SECTION_RATES = "Rates";
+export const EDIT_SECTION_BRANDS = "Past brands";
+export const EDIT_SECTION_CONTACT = "Contact";
+export const EDIT_FROM_INSTAGRAM = "Your numbers and posts come from Instagram and can’t be edited here.";
+export const EDIT_PREVIEW = "Preview";
+export const EDIT_BACK = "Back to editing";
+export const EDIT_DONE = "Done";
+export const EDIT_SAVES_AS_YOU_GO = "Changes save as you go.";
+
+export const OFFLINE_TITLE = "Instagram is disconnected, so your kit is offline.";
+export const OFFLINE_BODY = "Your numbers stopped updating. Reconnect and the kit goes live again at the same link, with fresh numbers.";
+export const OFFLINE_RECONNECT = "Reconnect Instagram";
+export const OFFLINE_DELETE_LINE = "Done with Pitchkit? You can delete your kit and every number we hold.";
+export const OFFLINE_DELETE_ACTION = "Delete my data";
