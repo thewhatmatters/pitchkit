@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { KitSheet } from "@/components/kit-edit-sheet";
 import { OwnerPitchKit } from "@/components/owner-pitchkit";
 import { OwnerPitches } from "@/components/owner-pitches";
@@ -142,7 +142,11 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   const [view, setView] = useState<ShellView>(props.defaultView ?? "today");
   const [range, setRange] = useState<InsightsRange>(props.defaultRange ?? "30d");
   const [posts, setPosts] = useState(ownerPosts);
-  const [menuOpen, setMenuOpen] = useState(props.defaultMenuOpen ?? false);
+  // `?menu=open` (preview aid) opens the kit menu after mount, so server and client render the same tree.
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => {
+    if (props.defaultMenuOpen) setMenuOpen(true);
+  }, [props.defaultMenuOpen]);
   const [sheet, setSheet] = useState<KitSheet | null>(null);
   const [preview, setPreview] = useState(false);
   const [theme, setTheme] = useState<PitchKitTheme>(props.theme ?? PITCHKIT_THEME_DEFAULT);
@@ -150,6 +154,31 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   const [now] = useState(() => new Date());
 
   useEffect(() => setPosts(ownerPosts), [ownerPosts]);
+
+  // Edit kit swaps the rail (and the phone strip), so the control that opened it unmounts: move focus
+  // into the editor on open, back to Edit (or the phone kit menu) on Done, and to a control that exists
+  // when Preview / Back to editing swap the buttons.
+  const previous = useRef({ view, preview });
+  useEffect(() => {
+    const before = previous.current;
+    previous.current = { view, preview };
+    if (before.view === view && before.preview === preview) return;
+    let target: string | null = null;
+    if (view === "edit" && before.view !== "edit") target = "[data-edit-focus]";
+    else if (before.view === "edit" && view !== "edit") target = "[data-edit-trigger]";
+    else if (view === "edit" && preview && !before.preview) target = "[data-preview-exit], [data-edit-focus]";
+    else if (view === "edit" && !preview && before.preview) target = "[data-edit-focus]";
+    if (target == null) return;
+    const id = window.requestAnimationFrame(() => {
+      const visible = [...document.querySelectorAll<HTMLElement>(target)].find((el) => el.getClientRects().length > 0);
+      // Only when the swap dropped focus (the pressed control unmounted); a control that stays keeps it.
+      // (A closing Sheet hands focus back to <main> when its trigger is gone: that counts as lost too.)
+      const a = document.activeElement;
+      const lost = a == null || a === document.body || a.tagName === "MAIN";
+      if (visible && lost) visible.focus();
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [view, preview]);
 
   // Keep the open view in the address bar so a reload or a shared link lands on the same tab.
   useEffect(() => {
@@ -395,11 +424,11 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
         <div className={`[--font-display:var(--font-serif)] ${editing ? "min-w-0" : "flex min-w-0 flex-col"}`}>
           {editing ? null : (
             <div
-              className={`flex min-w-0 items-end justify-between gap-4 border-b border-border bg-surface max-lg:sticky max-lg:top-[60px] max-lg:z-10 ${view === "account" ? "max-lg:hidden" : ""}`}
+              className={`flex min-w-0 items-center justify-between gap-4 border-b border-border bg-surface max-lg:sticky max-lg:top-[60px] max-lg:z-10 ${view === "account" ? "max-lg:hidden" : ""}`}
             >
               {/* Account is not a tab: the row stays on desktop with no tab selected. */}
               {tabList(view === "account" ? "" : view, view !== "account")}
-              {tabsEnd ? <div className="shrink-0 pb-2">{tabsEnd}</div> : null}
+              {tabsEnd ? <div className="shrink-0">{tabsEnd}</div> : null}
             </div>
           )}
           {onTab && view !== "pitches" ? <h1 className="sr-only">{shellTabLabel(view)}</h1> : null}

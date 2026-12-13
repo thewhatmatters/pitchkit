@@ -9,6 +9,7 @@ import {
   INSIGHTS_RANGE_EMPTY_SENTENCE,
   RANGE_CONTROL_LABEL,
   RANGE_LABELS,
+  RANGE_SHORT_LABELS,
   STAT_ENGAGEMENT,
   STAT_FOLLOWERS,
   STAT_OF_PEOPLE_REACHED,
@@ -36,11 +37,23 @@ import { signed, type TodayNumber } from "@/lib/shell-today";
 import { weeksForRange, type InsightsHistory } from "@/lib/week-rows";
 
 /** 7 / 30 days free; 90 days and Year with a lock icon (display only). */
-export function RangeControl({ value, onChange, className }: { value: InsightsRange; onChange: (r: InsightsRange) => void; className?: string }) {
+export function RangeControl({
+  value,
+  onChange,
+  className,
+  phone = false,
+}: {
+  value: InsightsRange;
+  onChange: (r: InsightsRange) => void;
+  className?: string;
+  /** Phones: fills the column at 44px, and below 360px shows 7d / 30d / 90d / 1y (full names stay the accessible names). */
+  phone?: boolean;
+}) {
   return (
     <SegmentedControl
       aria-label={RANGE_CONTROL_LABEL}
-      size="md"
+      size={phone ? "lg" : "md"}
+      layout={phone ? "stretch" : undefined}
       value={value}
       className={className}
       onValueChange={(next) => {
@@ -49,7 +62,16 @@ export function RangeControl({ value, onChange, className }: { value: InsightsRa
     >
       {INSIGHTS_RANGES.map((range) => (
         <SegmentedControl.Item key={range} value={range} start={rangeShowsProLock(range) ? <Lock aria-hidden /> : undefined}>
-          {RANGE_LABELS[range]}
+          {phone ? (
+            <>
+              <span className="max-[359px]:sr-only">{RANGE_LABELS[range]}</span>
+              <span aria-hidden className="min-[360px]:hidden">
+                {RANGE_SHORT_LABELS[range]}
+              </span>
+            </>
+          ) : (
+            RANGE_LABELS[range]
+          )}
         </SegmentedControl.Item>
       ))}
     </SegmentedControl>
@@ -131,7 +153,7 @@ export function InsightsView(props: {
       retrieving={props.retrieving}
       top={
         <div className="col-span-full flex min-w-0 flex-col gap-6">
-          <RangeControl value={range} onChange={props.onRangeChange} className="lg:hidden" />
+          <RangeControl phone value={range} onChange={props.onRangeChange} className="lg:hidden" />
           <ShellSentence>{sentence}</ShellSentence>
           <NumbersRow
             loading={props.retrieving}

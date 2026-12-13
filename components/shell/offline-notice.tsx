@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Button, Notice, TextLink } from "@/components/wmds";
+import { Button, Notice } from "@/components/wmds";
 import { OFFLINE_BODY, OFFLINE_DELETE_ACTION, OFFLINE_DELETE_LINE, OFFLINE_RECONNECT, OFFLINE_TITLE } from "@/lib/copy";
 
 /**
@@ -29,7 +29,9 @@ export function OfflineNotice({ children, onDelete }: { children: ReactNode; onD
       {children}
       <p className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-4 type-supporting text-muted">
         <span>{OFFLINE_DELETE_LINE}</span>
-        <TextLink render={<button type="button" onClick={onDelete} />}>{OFFLINE_DELETE_ACTION}</TextLink>
+        <Button role="ghost" size="lg" onClick={onDelete}>
+          {OFFLINE_DELETE_ACTION}
+        </Button>
       </p>
     </div>
   );

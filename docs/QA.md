@@ -176,14 +176,14 @@ Use a test Instagram, never Randy's main kit, for disconnect and switch.
 | IN-5 | Loading `?grid=pulling` and `?grid=retrieving`; Refresh. | Skeleton for first connect; header + chart loading for refresh; no layout jump. |
 | IN-6 | Phone kit menu (strip name or ⋯; `?menu=open`). | Sheet: Open kit, Edit kit, Account, Sign out. Esc closes and returns focus. |
 | IN-7 | Sign out. | No confirm; `/signin`; `/k/<handle>` still public; `/insights` now goes to `/signin`. |
-| IN-8 | Copy link (rail CopyField, strip Copy, Today Do next) and Share. | Copies `{current origin}/k/<handle>`; toast "Kit link copied" / "The public kit URL is ready to paste." Share: popover (sheet on phone) with Copy link, Email a brand (mail app), Add to your Instagram bio (copies + where to paste). |
+| IN-8 | Copy link and Share. | The rail CopyField copies `{current origin}/k/<handle>` and confirms inline: its button reads "Copied" for 2 s (WMDS behaviour; no toast). The strip's Copy kit link / Copy icon, Today's Do next **Copy link** and Account's **Copy link** copy the same URL and show the toast "Kit link copied" / "The public kit URL is ready to paste." Copying needs a secure origin (https or localhost); on the `http://Bos-Mac-mini.local` preview the browser refuses it, so the field shows "Press Cmd/Ctrl+C to copy." and the buttons show "Couldn't copy". Share: popover (sheet on phone) with Copy link, Email a brand (mail app), Add to your Instagram bio (copies + where to paste). |
 
 ## HI. History
 
 | ID | Steps | Expected |
 |---|---|---|
 | HI-1 | `?view=history&history=sample`. **Demo** | Lands on Insights, range Year. "Week by week" table under Insights from stored days only; a week with a missing day shows — for reach; no invented trends. |
-| HI-2 | No stored days (KV demo without `history=sample`). **Demo** | "Weeks show up here after Pitchkit has a full week of your numbers." Lock note says older numbers are kept and open with 90 days / Year on Pro. |
+| HI-2 | No stored days: `/insights?view=insights&history=empty` (preview builds only). **Demo** | "Weeks show up here after Pitchkit has a full week of your numbers." Lock note says older numbers are kept and open with 90 days / Year on Pro. |
 | HI-3 | Phone. | Weeks are stacked rows (week, posts · followers · rate, reach); table from 768px. |
 
 ## PK. Your Pitchkit (owner kit editor)
@@ -222,7 +222,7 @@ Use a test Instagram, never Randy's main kit, for disconnect and switch.
 |---|---|---|
 | AS-1 | Open it every way. | "Account" page: Email (email accounts), Instagram (@handle, connected date, **Reconnect**, **Disconnect Instagram…**), Plan (Free, no buy button), Kit address (Copy link), Signed in on this device (Sign out), then Danger zone last. Desktop keeps the tab row with no tab selected; phone shows **Back to Today**. |
 | AS-2 | `/settings#danger-zone`. | Scrolls to the Danger zone. |
-| AS-3 | `/settings?error=oauth_account_connected&handle=x` and `?error=oauth_cancelled`. | Redirects to Account; the refusal Notice (focused) or the neutral cancelled note shows once, then the query is dropped. |
+| AS-3 | `/settings?error=oauth_account_connected&handle=x` and `?error=oauth_cancelled`. | Redirects to Account. The refusal Notice is focused (`role=alert`); the cancelled note is announced politely (`role=status`), not focused. Both show once: the query is dropped, so after a reload neither shows (and focus is on the page, as on any fresh load). |
 | AS-4 | Phone. | Rows stack; buttons 44px; X-1 holds. |
 
 ## DA. Delete account

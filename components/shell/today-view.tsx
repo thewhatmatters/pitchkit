@@ -2,7 +2,7 @@
 
 import { ArrowRight } from "lucide-react";
 import { EngagementRateFormulaTooltip } from "@/components/engagement-rate-info";
-import { Button, IconButton, Progress, Stat } from "@/components/wmds";
+import { Button, IconButton, Progress, Stat, TextLink } from "@/components/wmds";
 import {
   STAT_ENGAGEMENT,
   TODAY_DO_NEXT,
@@ -16,7 +16,7 @@ import type { DoNextAction, DoNextRow, TodayNumber, TodayVariant } from "@/lib/s
 /** The four numbers, ruled, two-up on phones. `loading` = Skeleton numbers (first sync, tab loading). */
 export function NumbersRow({ numbers, loading = false }: { numbers: TodayNumber[]; loading?: boolean }) {
   return (
-    <div className={`grid grid-cols-2 gap-x-6 gap-y-6 border-y border-border py-6 md:grid-cols-4`}>
+    <div data-numbers-row className={`grid grid-cols-2 gap-x-6 gap-y-6 border-y border-border py-6 max-[359px]:grid-cols-1 md:grid-cols-4 lg:grid-cols-2 min-[1200px]:grid-cols-4`}>
       {numbers.map((n) => (
         <Stat
           key={n.label}
@@ -24,9 +24,19 @@ export function NumbersRow({ numbers, loading = false }: { numbers: TodayNumber[
           size="lg"
           label={n.label}
           value={n.value ?? "—"}
-          context={n.context ?? undefined}
+          // The formula tooltip sits on the context line, not the label row, so all four labels and
+          // figures share one line (an icon button in the label row makes that row taller).
+          context={
+            n.label === STAT_ENGAGEMENT && n.value != null ? (
+              <span className="inline-flex items-center gap-1">
+                {n.context}
+                <EngagementRateFormulaTooltip />
+              </span>
+            ) : (
+              (n.context ?? undefined)
+            )
+          }
           loading={loading}
-          end={n.label === STAT_ENGAGEMENT && n.value != null && !loading ? <EngagementRateFormulaTooltip /> : undefined}
         />
       ))}
     </div>
@@ -45,7 +55,7 @@ export function DoNextList({ title, rows, onAction }: { title: string; rows: DoN
       <h2 className="type-eyebrow pb-3 text-muted">{title}</h2>
       <ul className="flex flex-col border-t border-border">
         {rows.map((row) => (
-          <li key={row.id} className="flex items-center justify-between gap-4 border-b border-border py-4">
+          <li key={row.id} className="flex items-center justify-between gap-4 border-b border-border py-4 last:border-b-0">
             <div className="flex min-w-0 flex-col gap-0.5">
               <h3 className="type-label text-fg">{row.title}</h3>
               <p className="type-supporting text-muted">{row.body}</p>
@@ -99,9 +109,11 @@ export function TodayView({
           <DoNextList title={TODAY_DO_NEXT} rows={rows} onAction={onAction} />
           <NumbersRow numbers={numbers} />
           <div>
-            <Button role="ghost" size="md" endIcon={<ArrowRight />} onClick={onSeeInsights}>
+            {/* A text link, so its words start on the column edge with the sentence, Do next and numbers. */}
+            <TextLink render={<button type="button" onClick={onSeeInsights} className="inline-flex min-h-11 items-center gap-1" />}>
               {TODAY_SEE_INSIGHTS}
-            </Button>
+              <ArrowRight aria-hidden className="size-4" />
+            </TextLink>
           </div>
         </>
       )}

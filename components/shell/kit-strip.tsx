@@ -64,17 +64,20 @@ export function KitStrip({
           <div className="flex min-w-0 items-center gap-3">
             <Avatar name={kit.name} src={kit.avatarUrl} size="lg" />
             <NameButton kit={kit} onMenu={onMenu} compact={false} />
-            <IconButton role="outline" size="lg" icon={<Ellipsis />} aria-label={SHELL_KIT_MENU_LABEL} aria-haspopup="dialog" onClick={onMenu} />
+            <IconButton data-edit-trigger role="outline" size="lg" icon={<Ellipsis />} aria-label={SHELL_KIT_MENU_LABEL} aria-haspopup="dialog" onClick={onMenu} />
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
             <Button data-sticky-key="copy" role="primary" size="lg" icon={<Copy />} onClick={copy}>
-              {SHELL_COPY_KIT_LINK}
+              {/* Under 360px "Copy link" keeps the button on one line at 44px. */}
+              <span className="max-[359px]:hidden">{SHELL_COPY_KIT_LINK}</span>
+              <span className="whitespace-nowrap min-[360px]:hidden">{SHELL_COPY_LINK}</span>
             </Button>
             <SharePopover
               kitUrl={kit.kitUrl}
               trigger={
                 <Button data-sticky-key="share" role="outline" size="lg" icon={<Share2 />}>
-                  {SHELL_SHARE}
+                  {/* Under 360px the icon carries Share (name kept) so Copy link stays on one line. */}
+                  <span className="max-[359px]:sr-only">{SHELL_SHARE}</span>
                 </Button>
               }
             />

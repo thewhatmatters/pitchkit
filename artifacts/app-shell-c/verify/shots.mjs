@@ -27,6 +27,8 @@ const SCREENS = [
   ["C Long Content", "/insights?state=long&history=sample"],
   ["Old History link", "/insights?view=history&history=sample"],
   ["Old Settings link", "/settings"],
+  ["C History Empty (HI-2)", "/insights?view=insights&history=empty", "weeks"],
+  ["Kit menu flag", "/insights?menu=open&history=sample"],
 ];
 
 /**
@@ -88,7 +90,19 @@ for (const width of WIDTHS) {
       await page.waitForTimeout(300);
       await page.screenshot({ path: `${out}/${file.replace(".png", "-end.png")}` });
     }
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    // Sideways overflow on EVERY scroll container, not only the document: AppShell's page scrolls inside
+    // its own scroller below lg, so a document-only probe missed the 320px range control (QA round 1).
+    // Reported as the worst offender in px (0 = none).
+    const overflow = await page.evaluate(() => {
+      let worst = 0;
+      for (const el of [document.documentElement, ...document.querySelectorAll("body *")]) {
+        const cs = getComputedStyle(el);
+        if (el !== document.documentElement && !/(auto|scroll)/.test(cs.overflowX + cs.overflowY)) continue;
+        if (el.clientWidth === 0) continue;
+        worst = Math.max(worst, el.scrollWidth - el.clientWidth);
+      }
+      return worst;
+    });
     let axe = null;
     {
       const a = await new AxeBuilder({ page }).options({ rules: { "label-content-name-mismatch": { enabled: true } } }).analyze();

@@ -733,6 +733,8 @@ export const statInAll = (total: string) => `${total} in all`;
 export const statVsBefore = (pct: string, days: number) => (days === 7 ? `${pct} vs the week before` : `${pct} vs the ${days} days before`);
 
 export const RANGE_LABELS = { "7d": "7 days", "30d": "30 days", "90d": "90 days", year: "Year" } as const;
+/** Under 360px (visible only; the full label stays the accessible name). */
+export const RANGE_SHORT_LABELS = { "7d": "7d", "30d": "30d", "90d": "90d", year: "1y" } as const;
 export const RANGE_CONTROL_LABEL = "Insights range";
 export const insightsRangeSentence = (reach: string, days: number, change: number | null) => {
   const span = days === 365 ? "the last year" : `the last ${days} days`;

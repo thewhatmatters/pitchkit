@@ -7,7 +7,7 @@ import { insightsGate, resolveAccountSession, resolveSession, SESSION_COOKIE, SI
 import { loadOwnerHistory } from "@/lib/owner-history-load";
 import { loadOwnerPitches } from "@/lib/pitch-page";
 import { markOwnerBrowser } from "@/lib/pitch-owner-mark";
-import { ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
+import { EMPTY_OWNER_HISTORY, ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
 import { sampleDailyRows, sampleOwnerHistory } from "@/lib/seed-history";
 import { settingsCancelledNote, settingsRefusalCopy } from "@/lib/copy";
 import { sanitizeIgHandle } from "@/lib/handle";
@@ -92,10 +92,12 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   const menuOpenOnLoad = menu === "open" && previewOnly;
   const previewToken = previewOnly && (token === "expiring" || token === "dead") ? token : null;
   const sampleHistory = previewOnly && historyParam === "sample";
-  const history = sampleHistory ? sampleOwnerHistory(now) : loaded.history;
+  // `?history=empty` (preview builds only): no stored days, for the week table's empty state (QA HI-2).
+  const emptyHistory = previewOnly && historyParam === "empty";
+  const history = sampleHistory ? sampleOwnerHistory(now) : emptyHistory ? EMPTY_OWNER_HISTORY : loaded.history;
   const insightsHistory = buildInsightsHistory({
-    daily: sampleHistory ? dailyPoints(sampleDailyRows(now)) : loaded.daily,
-    media: ownerKit.posts,
+    daily: sampleHistory ? dailyPoints(sampleDailyRows(now)) : emptyHistory ? [] : loaded.daily,
+    media: emptyHistory ? [] : ownerKit.posts,
     reachSeries: ownerKit.reach_series,
     today: now.toISOString().slice(0, 10),
   });

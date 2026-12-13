@@ -53,7 +53,7 @@ export function EditRail({
       <RailBrandRow end={EDIT_RAIL_LABEL} />
       <div className="flex flex-col gap-6 rounded-[var(--radius-surface-md)] bg-surface p-6 shadow-raised">
         <div className="flex flex-col gap-2">
-          <h2 className="type-label text-fg">{EDIT_LOOK}</h2>
+          <h2 data-edit-focus tabIndex={-1} className="type-label text-fg focus-visible:outline-none">{EDIT_LOOK}</h2>
           <SegmentedControl
             aria-label={EDIT_LOOK}
             size="lg"
@@ -113,9 +113,9 @@ export function EditBar({
       className="border-b border-border"
       collapsed={
         <div className="flex h-full w-full min-w-0 items-center gap-2 px-4">
-          <p className="min-w-0 flex-1 truncate type-heading-5 text-fg">{title}</p>
+          <p data-edit-focus tabIndex={-1} className="min-w-0 flex-1 truncate type-heading-5 text-fg focus-visible:outline-none">{title}</p>
           {preview ? (
-            <Button role="outline" size="lg" icon={<Pencil />} onClick={() => onPreviewChange(false)}>
+            <Button data-preview-exit role="outline" size="lg" icon={<Pencil />} onClick={() => onPreviewChange(false)}>
               {EDIT_BACK}
             </Button>
           ) : null}

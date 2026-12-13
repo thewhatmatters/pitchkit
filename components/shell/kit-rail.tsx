@@ -45,10 +45,13 @@ export function RailKitCard({ kit }: { kit: ShellKit }) {
       <div className="flex min-w-0 items-start gap-3">
         <Avatar name={kit.name} src={kit.avatarUrl} size="lg" />
         <div className="flex min-w-0 flex-1 flex-col">
-          <p className="truncate type-heading-5 text-fg">{kit.name}</p>
+          {/* The status chip shares the name's line (centred on it), the subline runs under both. */}
+          <div className="flex min-w-0 items-center justify-between gap-2">
+            <p className="truncate type-heading-5 text-fg">{kit.name}</p>
+            <KitStatusBadge status={kit.status} />
+          </div>
           <p className="truncate type-caption text-muted">{kit.subline}</p>
         </div>
-        <KitStatusBadge status={kit.status} />
       </div>
       <p className="type-heading-3 font-serif font-normal text-pretty text-fg">{kit.sentence}</p>
       <div className="grid grid-cols-3 gap-2">
@@ -103,7 +106,7 @@ export function RailShareBlock({ kit, onEdit }: { kit: ShellKit; onEdit: () => v
         <Button role="outline" size="lg" icon={<ExternalLink />} render={<a href={kit.kitPath} target="_blank" rel="noopener" />}>
           {SHELL_OPEN}
         </Button>
-        <Button role="outline" size="lg" icon={<Pencil />} onClick={onEdit}>
+        <Button data-edit-trigger role="outline" size="lg" icon={<Pencil />} onClick={onEdit}>
           {SHELL_EDIT}
         </Button>
       </div>
