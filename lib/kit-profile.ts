@@ -209,13 +209,36 @@ export const SEED_INTRO =
 
 /**
  * Pattern — past brands (owner/public) filled example: invented brands, so letter avatars only — a
- * made-up brand never carries a real company's curated mark (QA KP-1: "Studio Line" showed Adobe's).
+ * made-up brand never carries a real company's curated mark (QA KP-1: the old seed brand showed Adobe's).
+ * Names are plainly made up ("Sample …"): the old seed names matched real companies (2026-12-13).
  */
 export const SEED_PAST_BRANDS: PastBrand[] = [
-  { id: "hearth-home", name: "Hearth & Home", result_label: "3.2x ROAS" },
-  { id: "studio-line", name: "Studio Line" },
-  { id: "market-co", name: "Market Co.", result_label: "+12% CTR" },
+  { id: "sample-home-co", name: "Sample Home Co.", result_label: "3.2x ROAS" },
+  { id: "sample-studio", name: "Sample Studio" },
+  { id: "sample-market", name: "Sample Market", result_label: "+12% CTR" },
 ];
+
+/**
+ * Seed brand ids from before the 2026-12-13 rename (the old names matched real companies) → the new
+ * name. A demo snapshot written before the rename still stores the old names; the demo load swaps them
+ * (lib/store.ts). The old names are not spelled out here, so built output never carries them.
+ */
+const LEGACY_SEED_BRAND_NAMES: Record<string, string> = {
+  "hearth-home": SEED_PAST_BRANDS[0]!.name,
+  "studio-line": SEED_PAST_BRANDS[1]!.name,
+  "market-co": SEED_PAST_BRANDS[2]!.name,
+};
+
+/**
+ * A stored demo brand with a pre-rename seed id whose name still makes that id (the owner never renamed
+ * it) shows the new seed name. Id and result label stay as stored; anything else passes through.
+ */
+export function renameLegacySeedBrand(brand: PastBrand): PastBrand {
+  if (!Object.hasOwn(LEGACY_SEED_BRAND_NAMES, brand.id)) return brand;
+  return pastBrandIdFromName(brand.name, []) === brand.id
+    ? { ...brand, name: LEGACY_SEED_BRAND_NAMES[brand.id]! }
+    : brand;
+}
 
 export function isPitchKitBrandLogoKey(value: string): value is PitchKitBrandLogoKey {
   return PITCHKIT_BRAND_LOGO_KEY_SET.has(value);
