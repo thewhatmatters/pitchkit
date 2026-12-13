@@ -461,3 +461,161 @@ export const AUDIENCE_INSUFFICIENT_TITLE = "No audience data yet";
 export const AUDIENCE_INSUFFICIENT_BODY =
   "Connect Instagram Insights demographics when available.";
 
+
+/**
+ * Landing page `/` for signed-out visitors (Product Designer's "00b Landing page", Hero A, Wonder
+ * PitchKit file; Randy chose A on 2026-12-12). Pricing per Randy 2026-12-12: the kit is free with
+ * 1 month of history; Pro is $9 a month with full history, rates and pitch links.
+ */
+export const LANDING_TITLE = "Pitchkit · Media kits that update themselves";
+export const LANDING_DESCRIPTION =
+  "Pitchkit reads your Instagram Insights every day and turns them into a live media kit, suggested rates and a pitch link for every brand.";
+export const LANDING_SKIP = "Skip to content";
+export const LANDING_CTA = "Make my free kit";
+export const LANDING_SIGN_IN = "Sign in";
+export const LANDING_SEE_LIVE_KIT = "See a live kit";
+/** The live sample kit "See a live kit" opens (seed demo; PD's note: needs a real public demo kit). */
+export const LANDING_LIVE_KIT_PATH = "/k/demo";
+export const LANDING_NAV = [
+  { href: "#how-it-works", label: "How it works" },
+  { href: "#rates", label: "Rates" },
+  { href: "#pricing", label: "Pricing" },
+  { href: LANDING_LIVE_KIT_PATH, label: "Live kit" },
+] as const;
+export const LANDING_HERO = {
+  eyebrow: "Media kits that update themselves",
+  headline: "Pitch brands the numbers they actually buy.",
+  supporting:
+    "Pitchkit reads your Instagram Insights every day and turns them into a live media kit, rates priced from your real reach, and a pitch link for every brand.",
+  finePrint: "Free kit · No card · Instagram Professional accounts",
+} as const;
+export const LANDING_WHY = {
+  eyebrow: "Why a live kit",
+  lead: "Brands don’t pay for followers.",
+  rest: "They pay for the people a post reaches and what those people do next. A PDF from March can’t show that. Your kit can, every morning.",
+  facts: [
+    { value: "Daily", label: "Your kit refreshes from Instagram Insights every morning" },
+    { value: "1 link", label: "One live link replaces the PDF you resend each season" },
+    { value: "0 DMs read", label: "Public posts and Insights only. Never DMs or who you follow" },
+  ],
+} as const;
+export const LANDING_HOW = {
+  eyebrow: "How it works",
+  heading: "From Insights to a booked post in three moves.",
+  intro: "No templates to fill in. Connect once and the kit writes itself from what your posts actually did.",
+  steps: [
+    {
+      title: "Connect Instagram",
+      body: "Sign in with your email, then connect a Professional account. Pitchkit reads public posts and Insights, nothing else.",
+      pro: false,
+    },
+    {
+      title: "Your kit writes itself",
+      body: "Reach, engagement, audience and your best posts, in plain sentences a brand manager reads in ten seconds. Free, forever.",
+      pro: false,
+    },
+    {
+      title: "Price it, pitch it",
+      body: "Rates suggested from your real reach, and a link for each brand that opens your kit with the offer you made them.",
+      pro: true,
+    },
+  ],
+} as const;
+export const LANDING_PRO_BADGE = "Pro";
+export const LANDING_RATES = {
+  eyebrow: "Data-backed rates · Pro",
+  /** Then the sample Reel range (lib/landing-sample.ts), kept on one line. */
+  heading: "What’s a Reel worth? Your reach says",
+  headingRange: (range: string) => `${range}.`,
+  /** Spec v2 §7: saves are not a rate input (lib/rate-model.ts `suggestRate`), so "and saves" is out. */
+  body: "Stop guessing in the DMs. Pitchkit suggests a range for each format from your typical reach and engagement, shows you how it got there, and moves with your numbers.",
+} as const;
+export const LANDING_PRICING = {
+  eyebrow: "Pricing",
+  heading: "The kit is free. Pay when it starts earning.",
+  plans: [
+    {
+      name: "Kit",
+      price: "$0",
+      period: "forever",
+      features: [
+        "Live media kit with your own link",
+        "Insights and 1 month of history",
+        "Audience, top posts and the kit sentence",
+        "Themes for your kit",
+      ],
+      cta: "Make my free kit",
+    },
+    {
+      name: "Pro",
+      price: "$9",
+      period: "a month",
+      features: [
+        "Everything in Kit, plus your full history",
+        "Suggested rates for every format",
+        "A pitch link for each brand, with your offer",
+      ],
+      cta: "Start with the free kit",
+    },
+  ],
+} as const;
+export const LANDING_FOOTER = {
+  heading: "Your next pitch could open with real numbers.",
+  columns: [
+    {
+      label: "Product",
+      links: [
+        { href: "#how-it-works", label: "How it works" },
+        { href: "#rates", label: "Rates" },
+        { href: "#pitch-links", label: "Pitch links" },
+        { href: "#pricing", label: "Pricing" },
+        { href: LANDING_LIVE_KIT_PATH, label: "See a live kit" },
+      ],
+    },
+    {
+      label: "Pitchkit",
+      links: [
+        { href: "/privacy", label: "Privacy" },
+        { href: "/delete", label: "Delete your data" },
+        { href: `mailto:${SUPPORT_EMAIL}`, label: "Support" },
+        { href: "/signin", label: "Sign in" },
+      ],
+    },
+  ],
+  wordmark: "Pitchkit",
+} as const;
+
+/**
+ * SAMPLE: the landing's product pictures. Same invented creator as `SIGN_IN_SAMPLE` (letter avatar
+ * "NH", no photo); the hero figure is labelled as a sample. Every rate figure (and the pitch offer and price)
+ * comes from lib/landing-sample.ts, through the real model.
+ * `pitchBrand` is the one place the sample brand lives (spec §5).
+ */
+export const LANDING_SAMPLE = {
+  figureLabel: "Sample media kit for Noor Haddad",
+  name: "Noor Haddad",
+  byline: "@noor.eats · Food · Austin, Texas",
+  bylineShort: "@noor.eats · Austin",
+  live: "Updated 6 min ago",
+  liveShort: "Live",
+  sentence: "A typical post reaches 11.2K people, and 71% of them don’t follow yet.",
+  posts: ["/sample/post-1.jpg", "/sample/post-2.jpg", "/sample/post-3.jpg"],
+  ticketLabel: "Suggested rate · Reel",
+  ticketLabelShort: "Suggested · Reel",
+  ticketBasis: "From your 11.2K typical reach",
+  handle: "@noor.eats",
+  account: "Creator account",
+  connected: "Connected",
+  medianReachLabel: "11.2K",
+  audienceSentence: "Her audience is 64% women aged 25–34, and 1 in 3 lives in Austin.",
+  audience: [
+    { label: "Austin", share: 33, fill: 66 },
+    { label: "Houston", share: 12, fill: 24 },
+    { label: "Dallas", share: 9, fill: 18 },
+  ],
+  audienceSource: "Written from 24 posts · Instagram Insights",
+  audienceSourceShort: "Written from 24 posts",
+  pitchBrand: "Juniper Oat Co.",
+  pitchUrl: "pitchkit.app/k/noor.eats/juniper",
+  pitchStatus: "Sent",
+} as const;

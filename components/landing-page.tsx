@@ -1,0 +1,459 @@
+import { Check, Copy, Link as LinkIcon } from "lucide-react";
+import { InstagramGlyph } from "@/components/connect-instagram-dialog";
+import type { ReactNode } from "react";
+import { HeroVisualA } from "@/components/landing/hero-visual-a";
+import { MONO_LABEL, SERIF } from "@/components/landing/classes";
+import { PlanCard } from "@/components/landing-plan-card";
+import { Badge, Band, Button, SkipLink, TextLink } from "@/components/wmds";
+import {
+  LANDING_CTA,
+  LANDING_FOOTER,
+  LANDING_HERO,
+  LANDING_HOW,
+  LANDING_LIVE_KIT_PATH,
+  LANDING_NAV,
+  LANDING_PRICING,
+  LANDING_PRO_BADGE,
+  LANDING_RATES,
+  LANDING_SAMPLE as S,
+  LANDING_SEE_LIVE_KIT,
+  LANDING_SIGN_IN,
+  LANDING_SKIP,
+  LANDING_WHY,
+} from "@/lib/copy";
+import {
+  SAMPLE_CPM,
+  SAMPLE_FORMATS,
+  SAMPLE_KIT,
+  SAMPLE_PITCH,
+  SAMPLE_REEL_RANGE,
+  sampleScale,
+} from "@/lib/landing-sample";
+
+const SIGN_IN_PATH = "/signin";
+
+/**
+ * Landing page `/` for signed-out visitors: Product Designer's "00b Landing page", Hero A (Wonder
+ * PitchKit file) and build spec v1 (2026-12-12 20:50Z). Static, server-rendered, no motion, nothing
+ * needs JS. Paper kit theme. The kit card, rate ticket, pitch card, step visuals and rate card are
+ * pictures of the product with SAMPLE data: `aria-hidden`, nothing focusable.
+ */
+
+/** Content container: 1312px max, 16 / 32 / 64px side padding (spec §1). */
+const CONTAINER = "col-[1/-1] mx-auto w-full max-w-[1440px] px-4 md:px-8 min-[80rem]:px-16";
+/** Band holds its own `grid-page`; let the landing container own width and side padding instead. */
+const BAND_RESET = "[--grid-max:none] [--grid-margin:0px]";
+const EYEBROW = "type-eyebrow font-mono text-xs uppercase tracking-[0.12em] text-muted";
+const EYEBROW_ON_INK = "type-eyebrow font-mono text-xs uppercase tracking-[0.12em] opacity-70";
+/** Ink hairlines (spec: rules at ink 10–16%). */
+const RULE = "border-[color-mix(in_srgb,currentColor_16%,transparent)]";
+/** 44px hit area on a short text link without moving the layout. */
+const TAP = "inline-flex min-h-11 items-center -my-3";
+
+
+export function LandingPage() {
+  return (
+    <div data-theme="paper" className="min-h-dvh overflow-x-clip bg-body text-fg">
+      <SkipLink target="main">{LANDING_SKIP}</SkipLink>
+      <LandingNav />
+      <main id="main" tabIndex={-1} className="outline-none">
+        <Hero visual={<HeroVisualA />} />
+        <WhyBand />
+        <HowItWorks />
+        <RatesBand />
+        <Pricing />
+      </main>
+      <LandingFooter />
+    </div>
+  );
+}
+
+function Mark() {
+  return <span aria-hidden="true" className="size-[22px] shrink-0 rounded-md bg-primary min-[75rem]:size-6 min-[75rem]:rounded-[7px]" />;
+}
+
+function LandingNav() {
+  return (
+    <header className={`border-b ${RULE} border-b-[color-mix(in_srgb,var(--color-fg)_12%,transparent)]`}>
+      <div className={`${CONTAINER} flex h-[60px] items-center justify-between gap-4 min-[75rem]:h-[72px]`}>
+        <a href="/" className="flex min-h-11 items-center gap-2.5 text-fg no-underline">
+          <Mark />
+          <span className="text-base font-semibold min-[75rem]:text-[17px]">Pitchkit</span>
+        </a>
+        <nav aria-label="Main" className="hidden min-[75rem]:block">
+          <ul className="flex items-center gap-8 text-[15px]">
+            {LANDING_NAV.map((link) => (
+              <li key={link.href}>
+                <TextLink href={link.href} variant="quiet" className={TAP}>
+                  {link.label}
+                </TextLink>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="flex items-center gap-5">
+          <TextLink href={SIGN_IN_PATH} variant="quiet" className={`${TAP} text-[15px] font-medium`}>
+            {LANDING_SIGN_IN}
+          </TextLink>
+          <span className="hidden min-[75rem]:inline-flex">
+            <Button role="primary" size="md" render={<a href={SIGN_IN_PATH} />}>
+              {LANDING_CTA}
+            </Button>
+          </span>
+        </div>
+      </div>
+    </header>
+  );
+}
+
+/**
+ * The hero: copy, CTAs and the two-column grid. The visual is a slot (`visual`), so a different
+ * composition can replace hero A without touching the headline, copy, CTAs or layout.
+ */
+function Hero({ visual }: { visual: ReactNode }) {
+  return (
+    <section aria-labelledby="landing-h1" className="overflow-clip">
+      <div
+        className={`${CONTAINER} grid gap-10 pb-14 pt-10 md:gap-12 min-[75rem]:min-h-[760px] min-[75rem]:grid-cols-[minmax(0,1fr)_620px] min-[75rem]:pb-16 min-[75rem]:pt-20`}
+      >
+        <div className="flex min-w-0 flex-col gap-6 min-[75rem]:gap-7 min-[75rem]:pt-6">
+          <p className={`${EYEBROW} flex items-center gap-2`}>
+            <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-success" />
+            {LANDING_HERO.eyebrow}
+          </p>
+          <h1
+            id="landing-h1"
+            className={`${SERIF} text-balance text-[min(48px,12.2vw)] leading-none tracking-[-0.02em] min-[26.25rem]:text-[52px] md:text-[72px] min-[75rem]:text-[60px] min-[75rem]:leading-[0.98] min-[75rem]:tracking-[-0.025em] min-[80rem]:text-[64px] min-[90rem]:text-[84px]`}
+          >
+            {LANDING_HERO.headline}
+          </h1>
+          <p className="max-w-[540px] text-[17px] text-muted min-[75rem]:text-[19px]">{LANDING_HERO.supporting}</p>
+          <div className="flex flex-col items-stretch gap-3 pt-2 md:flex-row md:items-center md:gap-6">
+            <Button role="primary" size="lg" className="h-14 px-7 text-[17px]" render={<a href={SIGN_IN_PATH} />}>
+              {LANDING_CTA}
+            </Button>
+            <a
+              href={LANDING_LIVE_KIT_PATH}
+              className="self-center py-3 text-base font-medium text-fg underline underline-offset-[5px] md:text-[17px]"
+            >
+              {LANDING_SEE_LIVE_KIT}
+            </a>
+          </div>
+          <p className="hidden font-mono text-xs uppercase tracking-[0.08em] text-muted md:block">{LANDING_HERO.finePrint}</p>
+        </div>
+        {visual}
+      </div>
+    </section>
+  );
+}
+
+function WhyBand() {
+  return (
+    <Band tone="inverse" spacing="none" aria-labelledby="why-heading" className={`${BAND_RESET} py-16 min-[75rem]:py-28`}>
+      <div className={`${CONTAINER} flex flex-col gap-8 md:gap-14`}>
+        <p className={EYEBROW_ON_INK}>{LANDING_WHY.eyebrow}</p>
+        <h2
+          id="why-heading"
+          className={`${SERIF} max-w-[1180px] text-[34px] leading-[1.1] tracking-[-0.02em] md:text-5xl md:leading-[1.08] min-[75rem]:text-[64px]`}
+        >
+          {LANDING_WHY.lead} <span className="opacity-55 md:opacity-[0.42]">{LANDING_WHY.rest}</span>
+        </h2>
+        <dl className="grid border-t border-[color-mix(in_srgb,currentColor_18%,transparent)] md:grid-cols-3 md:border-t">
+          {LANDING_WHY.facts.map((fact) => (
+            <div
+              key={fact.value}
+              className="flex items-baseline justify-between gap-4 border-t border-[color-mix(in_srgb,currentColor_18%,transparent)] py-4 first:border-t-0 md:flex-col md:justify-start md:gap-2 md:border-t-0 md:pb-0 md:pr-10 md:pt-6"
+            >
+              <dt className="shrink-0 whitespace-nowrap text-xl font-semibold md:text-[28px]">{fact.value}</dt>
+              <dd className="max-w-[320px] text-right text-sm opacity-75 md:text-left md:text-[15px] md:opacity-[0.72]">
+                {fact.label}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </Band>
+  );
+}
+
+function StepCard({ children, className = "" }: { children: ReactNode; className?: string }) {
+  return (
+    <div aria-hidden="true" className={`min-w-0 rounded-[20px] border bg-card ${RULE} ${className}`}>
+      {children}
+    </div>
+  );
+}
+
+function AudienceCard({ compact = false }: { compact?: boolean }) {
+  return (
+    <StepCard className={`flex flex-col ${compact ? "gap-4 rounded-[18px] p-5" : "gap-4 p-6"}`}>
+      <p className={`${SERIF} ${compact ? "text-[22px]" : "text-[26px]"} leading-[1.2]`}>{S.audienceSentence}</p>
+      {compact ? null : (
+        <div className="flex flex-col gap-2">
+          {S.audience.map((row) => (
+            <div key={row.label} className="flex items-center gap-3">
+              <span className="w-[72px] text-[13px] text-muted">{row.label}</span>
+              <span className="h-2 flex-1 rounded-full bg-muted-surface">
+                <span className="block h-2 rounded-full bg-primary" style={{ width: `${row.fill}%` }} />
+              </span>
+              <span className="w-10 text-right text-[13px] tabular-nums">{row.share}%</span>
+            </div>
+          ))}
+        </div>
+      )}
+      <span className={`${MONO_LABEL} text-muted`}>{compact ? S.audienceSourceShort : S.audienceSource}</span>
+    </StepCard>
+  );
+}
+
+function HowItWorks() {
+  const visuals: ReactNode[] = [
+    <StepCard key="connect" className="flex items-center gap-4 p-5">
+      <span className={`flex size-12 shrink-0 items-center justify-center rounded-xl border bg-surface ${RULE}`}>
+        <span className="block size-6"><InstagramGlyph /></span>
+      </span>
+      <span className="flex min-w-0 flex-1 flex-col">
+        <span className="text-base font-semibold">Instagram</span>
+        <span className="text-[13px] text-muted">
+          {S.handle} · {S.account}
+        </span>
+      </span>
+      <Badge variant="success" emphasis="muted">
+        <span className="inline-flex items-center gap-1.5">
+          <Check className="size-4" />
+          {S.connected}
+        </span>
+      </Badge>
+    </StepCard>,
+    <AudienceCard key="kit" />,
+    <StepCard key="pitch" className="flex flex-col gap-3 p-6">
+      <div className="grid grid-cols-[1fr_1fr_120px] gap-3">
+        {[
+          ["Brand", S.pitchBrand],
+          ["Offer", SAMPLE_PITCH.offer],
+          ["Price", SAMPLE_PITCH.priceText],
+        ].map(([label, value]) => (
+          <div key={label} className="flex min-w-0 flex-col gap-1 rounded-xl bg-muted-surface p-3">
+            <span className={`${MONO_LABEL} text-muted`}>{label}</span>
+            <span className="truncate text-[15px] font-medium">{value}</span>
+          </div>
+        ))}
+      </div>
+      <div className={`flex h-12 items-center gap-3 rounded-xl border bg-surface pl-4 pr-1.5 ${RULE}`}>
+        <LinkIcon className="size-4 text-muted" />
+        <span className="flex-1 truncate font-mono text-[13px]">{S.pitchUrl}</span>
+        <span className="inline-flex h-9 items-center gap-1.5 rounded-[9px] bg-[var(--color-brand-surface)] px-3.5 text-[13px] font-medium text-[var(--color-on-brand-surface)]">
+          <Copy className="size-3.5" />
+          Copy link
+        </span>
+      </div>
+    </StepCard>,
+  ];
+  return (
+    <section id="how-it-works" aria-labelledby="how-heading" className="scroll-mt-4 py-16 min-[75rem]:pb-24 min-[75rem]:pt-28">
+      <div className={CONTAINER}>
+        <div className="grid gap-12 pb-10 min-[75rem]:grid-cols-2 min-[75rem]:pb-14">
+          <div className="flex flex-col gap-3">
+            <p className={EYEBROW}>{LANDING_HOW.eyebrow}</p>
+            <h2 id="how-heading" className={`${SERIF} text-[38px] leading-[1.05] tracking-[-0.02em] min-[75rem]:text-[56px] min-[75rem]:leading-[1.02]`}>
+              {LANDING_HOW.heading}
+            </h2>
+          </div>
+          <p className="hidden max-w-[460px] self-end text-lg leading-[1.55] text-muted min-[75rem]:block">{LANDING_HOW.intro}</p>
+        </div>
+        <ol className="flex flex-col gap-8 min-[75rem]:gap-0">
+          {LANDING_HOW.steps.map((step, i) => (
+            <li
+              key={step.title}
+              id={step.pro ? "pitch-links" : undefined}
+              className={`grid scroll-mt-4 gap-3 border-t pt-5 ${RULE} min-[75rem]:grid-cols-[120px_minmax(0,1fr)_620px] min-[75rem]:gap-10 min-[75rem]:py-12 min-[75rem]:last:border-b`}
+            >
+              <span className="font-mono text-[13px] tracking-[0.1em] min-[75rem]:text-sm">{String(i + 1).padStart(2, "0")}</span>
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center gap-3">
+                  <h3 className="text-[22px] font-semibold leading-[1.2] min-[75rem]:text-[28px]">{step.title}</h3>
+                  {step.pro ? (
+                    <Badge variant="neutral" emphasis="solid">
+                      {LANDING_PRO_BADGE}
+                    </Badge>
+                  ) : null}
+                </div>
+                <p className="max-w-[400px] text-base leading-[1.55] text-muted">{step.body}</p>
+              </div>
+              <div className="hidden min-[75rem]:block">{visuals[i]}</div>
+            </li>
+          ))}
+        </ol>
+        <div className="mt-8 min-[75rem]:hidden">
+          <AudienceCard compact />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function RatesBand() {
+  const scale = sampleScale();
+  return (
+    <section id="rates" aria-labelledby="rates-heading" className="scroll-mt-4 bg-muted-surface py-16 min-[75rem]:py-28">
+      <div className={`${CONTAINER} grid gap-7 min-[75rem]:grid-cols-[minmax(0,1fr)_640px] min-[75rem]:gap-16`}>
+        <div className="flex flex-col gap-6">
+          <p className={EYEBROW}>{LANDING_RATES.eyebrow}</p>
+          <h2 id="rates-heading" className={`${SERIF} text-[40px] leading-[1.02] tracking-[-0.02em] min-[75rem]:text-[64px]`}>
+            {LANDING_RATES.heading}{" "}
+            <span className="whitespace-nowrap">{LANDING_RATES.headingRange(SAMPLE_REEL_RANGE)}</span>
+          </h2>
+          <p className="hidden max-w-[500px] text-lg leading-[1.55] text-muted md:block">{LANDING_RATES.body}</p>
+        </div>
+        <div
+          aria-hidden="true"
+          className="flex min-w-0 flex-col gap-7 rounded-[20px] bg-card p-5 shadow-[0_2px_6px_rgb(42_36_28/0.05),0_24px_60px_rgb(42_36_28/0.1)] md:rounded-3xl md:p-8"
+        >
+          <div className="flex flex-col gap-1">
+            <span className={`${MONO_LABEL} text-xs text-muted`}>Reel · suggested range</span>
+            <span className={`${SERIF} text-[52px] leading-none tabular-nums md:text-[88px]`}>{SAMPLE_REEL_RANGE}</span>
+          </div>
+          <div className="flex flex-col gap-2">
+            <div className="relative h-3 rounded-full bg-muted-surface">
+              <span className="absolute h-3 rounded-full bg-muted opacity-35" style={{ left: `${scale.bandLeft}%`, width: `${scale.bandWidth}%` }} />
+            </div>
+            <div className="hidden justify-between font-mono text-[11px] tabular-nums text-muted md:flex">
+              {scale.ticks.map((t) => (
+                <span key={t}>{t}</span>
+              ))}
+            </div>
+          </div>
+          <dl className={`flex flex-col border-t ${RULE}`}>
+            {[
+              ["Typical Reel reach", `${S.medianReachLabel} people`],
+              ["Engagement rate", `${(SAMPLE_KIT.engagementRate * 100).toFixed(1)}%`],
+              ["Priced at", SAMPLE_CPM],
+            ].map(([key, value]) => (
+              <div key={key} className={`flex justify-between gap-4 border-b py-3 text-sm md:text-[15px] ${RULE}`}>
+                <dt className="text-muted">{key}</dt>
+                <dd className="text-right font-medium tabular-nums">{value}</dd>
+              </div>
+            ))}
+          </dl>
+          <div className="hidden grid-cols-2 gap-2.5 md:grid">
+            {SAMPLE_FORMATS.map((f) => (
+              <div key={f.name} className="flex min-w-0 flex-col gap-0.5 rounded-xl bg-muted-surface p-3">
+                <span className="text-[13px] text-muted">{f.name}</span>
+                <span className="text-lg font-semibold tabular-nums">{f.price}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Pricing() {
+  return (
+    <section id="pricing" aria-labelledby="pricing-heading" className="scroll-mt-4 py-16 min-[75rem]:py-28">
+      <div className={`${CONTAINER} flex flex-col gap-10 md:gap-14`}>
+        <div className="flex flex-col gap-3 md:items-center md:text-center">
+          <p className={EYEBROW}>{LANDING_PRICING.eyebrow}</p>
+          <h2 id="pricing-heading" className={`${SERIF} text-[38px] leading-[1.05] tracking-[-0.02em] min-[75rem]:text-[56px]`}>
+            {LANDING_PRICING.heading}
+          </h2>
+        </div>
+        <div className="mx-auto grid w-full max-w-[1040px] gap-6 md:grid-cols-2">
+          {LANDING_PRICING.plans.map((plan, i) => {
+            const pro = i === 1;
+            return (
+              <PlanCard
+                key={plan.name}
+                tone={pro ? "inverse" : "default"}
+                variant={pro ? "surface" : "outlined"}
+                shape="rounded"
+                headerless
+                padding="none"
+                className="rounded-[20px] md:rounded-3xl"
+              >
+                <div className="flex h-full flex-col gap-6 p-6 md:p-9">
+                <div className="flex flex-col gap-2">
+                  <h3 className="text-xl font-semibold">{plan.name}</h3>
+                  <p className="flex items-baseline gap-2">
+                    <span className={`${SERIF} text-[56px] leading-none`}>{plan.price}</span>
+                    <span className={pro ? "text-[15px] opacity-75" : "text-[15px] text-muted"}>{plan.period}</span>
+                  </p>
+                </div>
+                <ul className="flex flex-col gap-3">
+                  {plan.features.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2.5 text-base">
+                      <Check aria-hidden="true" className="mt-1 size-4 shrink-0" />
+                      {feature}
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-auto">
+                  <Button
+                    role={pro ? "primary" : "outline"}
+                    size="lg"
+                    width="fill"
+                    className="w-full"
+                    render={<a href={SIGN_IN_PATH} />}
+                  >
+                    {plan.cta}
+                  </Button>
+                </div>
+                </div>
+              </PlanCard>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function LandingFooter() {
+  const links: { href: string; label: string }[] = LANDING_FOOTER.columns.flatMap((c) => [...c.links]);
+  return (
+    <Band as="footer" tone="inverse" spacing="none" className={`${BAND_RESET} overflow-clip pt-14 min-[75rem]:pt-24`}>
+      <div className={CONTAINER}>
+        <div className="grid gap-10 pb-10 min-[75rem]:grid-cols-[1.4fr_1fr_1fr] min-[75rem]:pb-16">
+          <div className="flex flex-col items-start gap-5">
+            <h2 className={`${SERIF} text-[32px] leading-[1.08] min-[75rem]:text-[40px]`}>{LANDING_FOOTER.heading}</h2>
+            <Button role="primary" size="lg" render={<a href={SIGN_IN_PATH} />}>
+              {LANDING_CTA}
+            </Button>
+          </div>
+          {LANDING_FOOTER.columns.map((column) => (
+            <nav key={column.label} aria-label={column.label} className="hidden flex-col gap-3 min-[75rem]:flex">
+              <p className={`${MONO_LABEL} pb-1 opacity-70`}>{column.label}</p>
+              <ul className="flex flex-col gap-3">
+                {column.links.map((link) => (
+                  <li key={link.label}>
+                    <TextLink href={link.href} className={`${TAP} text-[15px]`}>
+                      {link.label}
+                    </TextLink>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          ))}
+          <nav aria-label="Footer" className="min-[75rem]:hidden">
+            <ul className="grid grid-cols-2 gap-x-4">
+              {links.map((link) => (
+                <li key={link.label}>
+                  <TextLink href={link.href} className="inline-flex min-h-11 items-center text-[15px]">
+                    {link.label}
+                  </TextLink>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+        <p
+          aria-hidden="true"
+          className={`${SERIF} -ml-3 -mb-[0.13em] select-none whitespace-nowrap text-[min(25vw,372px)] leading-[0.78] tracking-[-0.05em]`}
+        >
+          {LANDING_FOOTER.wordmark}
+        </p>
+      </div>
+    </Band>
+  );
+}
