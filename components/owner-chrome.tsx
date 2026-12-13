@@ -15,7 +15,8 @@ import { InsightsStats } from "@/components/insights-stats";
 import { ProofPosts } from "@/components/proof-posts";
 import { ReachChart } from "@/components/reach-chart";
 import { resolveOwnerAudience } from "@/lib/audience";
-import { utcMonthDayTime } from "@/lib/date-format";
+import { zonedMonthDayTime } from "@/lib/date-format";
+import { useOwnerZone } from "@/components/use-owner-zone";
 import { INSIGHTS_PRIVATE } from "@/lib/copy";
 import { inventoryLastUpdated } from "@/lib/inventory";
 import type { KitAudience } from "@/lib/kit";
@@ -42,7 +43,7 @@ type OwnerChromeProps = {
   bottom?: ReactNode;
 };
 
-function formatRefreshedAt(iso: string | null): string | null {
+function formatRefreshedAt(iso: string | null, timeZone: string | undefined): string | null {
   if (!iso) {
     return null;
   }
@@ -51,7 +52,7 @@ function formatRefreshedAt(iso: string | null): string | null {
     return null;
   }
   // Fixed parts, not toLocaleString: WebKit and V8 join date and time differently ("," vs " at").
-  return utcMonthDayTime(date);
+  return zonedMonthDayTime(date, timeZone);
 }
 
 export function OwnerChrome({
@@ -71,7 +72,8 @@ export function OwnerChrome({
 }: OwnerChromeProps) {
   const [refreshing, setRefreshing] = useState(false);
   const retrieving = retrievingProp || refreshing;
-  const refreshed = formatRefreshedAt(inventoryLastUpdated(posts));
+  const zone = useOwnerZone();
+  const refreshed = formatRefreshedAt(inventoryLastUpdated(posts), zone);
   const mixes = resolveOwnerAudience(audience);
 
   if (!gridReady) {

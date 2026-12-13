@@ -2,7 +2,8 @@
 
 import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { utcMonthDay } from "@/lib/date-format";
+import { zonedMonthDay } from "@/lib/date-format";
+import { useOwnerZone } from "@/components/use-owner-zone";
 import { DeleteAccountControl } from "@/components/delete-account-control";
 import { DisconnectInstagramDialog } from "@/components/disconnect-instagram-dialog";
 import { RefusalNotice } from "@/components/refusal-notice";
@@ -84,8 +85,9 @@ export function AccountView({
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
   }, [shownRefusal, shownCancelled]);
 
+  const zone = useOwnerZone();
   const connected = connectedAt
-    ? utcMonthDay(connectedAt)
+    ? zonedMonthDay(connectedAt, zone)
     : null;
 
   return (

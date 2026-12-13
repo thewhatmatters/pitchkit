@@ -19,6 +19,10 @@ import { DEMO_HANDLE } from "@/lib/seed";
 import { toClientUser } from "@/lib/schema";
 import { hiddenOverlayForHandle, loadOwnerKit } from "@/lib/store";
 
+/** Dev/preview only (`?state=midnight`): an instant near midnight UTC. */
+const PREVIEW_MIDNIGHT = "2026-11-30T23:30:00.000Z";
+const PREVIEW_MIDNIGHT_EARLY = "2026-12-01T00:30:00.000Z";
+
 /** Dev/preview only (`?state=long`): a long display name for the strip and rail. */
 const PREVIEW_LONG_NAME = "Alessandra Montgomery-Okonkwo de la Fuente";
 
@@ -138,8 +142,23 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
 
   // Preview builds only: `?state=first` (connected just now → Today first run) and `?state=long`
   // (a long name, for truncation checks). Display only; nothing is saved.
+  // Preview builds only: `?state=midnight` pins every zoned value to an instant near midnight UTC
+  // (connected / refreshed Nov 30 23:30 UTC, a hot post two days ago at 23:30 UTC) for the time-zone check.
+  // `?state=midnight-early` is the same at 00:30 UTC (the day before in Los Angeles).
+  const midnight = previewOnly && (stateParam === "midnight" || stateParam === "midnight-early");
+  const midnightAt = stateParam === "midnight-early" ? PREVIEW_MIDNIGHT_EARLY : PREVIEW_MIDNIGHT;
+  const midnightPostDay = new Date(now.getTime() - 2 * 86_400_000).toISOString().slice(0, 10);
+  const shownPosts = midnight
+    ? ownerKit.posts.map((post, i) => ({
+        ...post,
+        fetched_at: midnightAt,
+        ...(i === 0 ? { posted_at: `${midnightPostDay}${midnightAt.slice(10)}`, reach: (ownerKit.typicalReach ?? 1000) * 3 } : {}),
+      }))
+    : ownerKit.posts;
   const previewUser =
-    previewOnly && stateParam === "first"
+    midnight
+      ? { ...ownerKit.user, connected_at: midnightAt }
+      : previewOnly && stateParam === "first"
       ? { ...ownerKit.user, connected_at: now.toISOString() }
       : previewOnly && stateParam === "long"
         ? { ...ownerKit.user, name: PREVIEW_LONG_NAME, followers: 1_412_906 }
@@ -149,7 +168,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
     <OwnerWorkspace
       defaultMenuOpen={menuOpenOnLoad}
       user={toClientUser(previewUser)}
-      ownerPosts={ownerKit.posts}
+      ownerPosts={shownPosts}
       engagementRate={ownerKit.engagementRate}
       typicalReach={ownerKit.typicalReach}
       typicalSaves={ownerKit.typicalSaves}

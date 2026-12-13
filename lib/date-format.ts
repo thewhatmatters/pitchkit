@@ -47,3 +47,67 @@ export function utcWeekday(value: string | Date): string {
   const d = utc(value);
   return d ? WEEKDAYS[d.getUTCDay()]! : "";
 }
+
+// ── The owner's own zone, after hydration ────────────────────────────────────────────────────────
+// A clock time or a calendar day ("Sep 2", "Tuesday") read in UTC can be the wrong day for an owner in
+// Los Angeles or Auckland. Pattern (same as the pitch last-open lines): render the UTC form on the
+// server and in the first client render, then switch to the browser's zone in an effect. `timeZone`
+// undefined = UTC. The parts still come from fixed tables, so the words never depend on the engine.
+
+type ZonedParts = { year: number; month: number; day: number; weekday: number; hour: number; minute: number };
+
+const WEEKDAY_INDEX: Record<string, number> = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+
+function zonedParts(value: string | Date, timeZone: string | undefined): ZonedParts | null {
+  const d = utc(value);
+  if (!d) return null;
+  if (!timeZone) {
+    return {
+      year: d.getUTCFullYear(),
+      month: d.getUTCMonth(),
+      day: d.getUTCDate(),
+      weekday: d.getUTCDay(),
+      hour: d.getUTCHours(),
+      minute: d.getUTCMinutes(),
+    };
+  }
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "numeric",
+    day: "numeric",
+    weekday: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(d);
+  const get = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
+  return {
+    year: Number(get("year")),
+    month: Number(get("month")) - 1,
+    day: Number(get("day")),
+    weekday: WEEKDAY_INDEX[get("weekday")] ?? 0,
+    hour: Number(get("hour")) % 24,
+    minute: Number(get("minute")),
+  };
+}
+
+/** `Sep 2` in `timeZone` (UTC when undefined). */
+export function zonedMonthDay(value: string | Date, timeZone: string | undefined): string {
+  const p = zonedParts(value, timeZone);
+  return p ? `${MONTHS[p.month]} ${p.day}` : "";
+}
+
+/** `Sep 2, 12:00 PM` in `timeZone` (UTC when undefined). */
+export function zonedMonthDayTime(value: string | Date, timeZone: string | undefined): string {
+  const p = zonedParts(value, timeZone);
+  if (!p) return "";
+  const hour = p.hour % 12 === 0 ? 12 : p.hour % 12;
+  return `${MONTHS[p.month]} ${p.day}, ${hour}:${String(p.minute).padStart(2, "0")} ${p.hour < 12 ? "AM" : "PM"}`;
+}
+
+/** `Tuesday` in `timeZone` (UTC when undefined). */
+export function zonedWeekday(value: string | Date, timeZone: string | undefined): string {
+  const p = zonedParts(value, timeZone);
+  return p ? WEEKDAYS[p.weekday]! : "";
+}

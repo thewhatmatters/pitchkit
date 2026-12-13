@@ -36,7 +36,7 @@ import {
   todayRatesBody,
   todayReachSentence,
 } from "./copy";
-import { utcWeekday } from "./date-format";
+import { zonedWeekday } from "./date-format";
 import { formatCount, formatEngagementRate, hasInsightsReach } from "./engagement";
 import { compactCount } from "./kit-layout";
 import type { RangeSummary } from "./week-rows";
@@ -97,6 +97,8 @@ export function todaySentence(input: {
   reach30: number | null;
   reach7: number | null;
   now: Date;
+  /** The owner's zone after hydration (undefined = UTC, the server render). */
+  timeZone?: string;
 }): string {
   if (input.variant === "reading") return TODAY_READING_SENTENCE;
   if (input.variant === "first") {
@@ -104,7 +106,7 @@ export function todaySentence(input: {
   }
   const hot = hotPost(input.posts, input.typicalReach, input.now);
   if (hot) {
-    const weekday = utcWeekday(hot.post.posted_at);
+    const weekday = zonedWeekday(hot.post.posted_at, input.timeZone);
     return todayHotPostSentence(weekday, kindWord(hot.post), timesWord(hot.ratio));
   }
   if (input.reach7 != null) return todayReachSentence(formatCount(input.reach7), 7);

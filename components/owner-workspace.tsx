@@ -32,7 +32,8 @@ import {
   toastThemeSavedDescription,
   type RefusalNoticeCopy,
 } from "@/lib/copy";
-import { utcMonthDay } from "@/lib/date-format";
+import { zonedMonthDay } from "@/lib/date-format";
+import { useOwnerZone } from "@/components/use-owner-zone";
 import { hasInsightsReach } from "@/lib/engagement";
 import { creatorIdentityFromUser } from "@/lib/creator-identity";
 import type { InsightsRange } from "@/lib/insights-range";
@@ -107,7 +108,8 @@ type OwnerWorkspaceProps = {
   defaultMenuOpen?: boolean;
 };
 
-function relativeAgo(iso: string | null, now: number): string | null {
+/** "N min ago" / "N h ago" (zone-free), else the calendar day in the owner's zone after hydration. */
+function relativeAgo(iso: string | null, now: number, timeZone: string | undefined): string | null {
   if (!iso) return null;
   const minutes = Math.round((now - Date.parse(iso)) / 60_000);
   if (!Number.isFinite(minutes) || minutes < 0) return null;
@@ -115,7 +117,7 @@ function relativeAgo(iso: string | null, now: number): string | null {
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.round(minutes / 60);
   if (hours < 24) return `${hours} h ago`;
-  return utcMonthDay(iso);
+  return zonedMonthDay(iso, timeZone);
 }
 
 /**
@@ -157,6 +159,8 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   // The server's clock, so "6 min ago" and the Today numbers render the same on the server and in the
   // browser (a fresh `new Date()` in each could land on different minutes and break hydration).
   const now = useMemo(() => new Date(props.nowIso), [props.nowIso]);
+  // Days and clock times switch to the owner's zone after hydration (UTC until then).
+  const zone = useOwnerZone();
 
   useEffect(() => setPosts(ownerPosts), [ownerPosts]);
 
@@ -280,7 +284,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
     <KitStrip kit={kit} resting={view === "today"} onMenu={() => setMenuOpen(true)} />
   );
 
-  const refreshed = relativeAgo(inventoryLastUpdated(posts), now.getTime());
+  const refreshed = relativeAgo(inventoryLastUpdated(posts), now.getTime(), zone);
   const tabsEnd =
     view === "insights" ? (
       <RangeControl value={range} onChange={setRange} className="max-lg:hidden" />
@@ -387,6 +391,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
           reach30: summary30.reach,
           reach7: insightsHistory.summaries["7d"].reach,
           now,
+          timeZone: zone,
         })}
         rows={doNextRows({ variant, hasIntro: intro != null, hasRates, typicalReach })}
         numbers={numbers}
