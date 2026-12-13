@@ -69,7 +69,7 @@ Live for the signed-out rows; **Dev** `/signin?preview=signin` for anything that
 | SI-2 | Open `/insights`, `/settings` signed out. | Both land on `/signin`. |
 | SI-3 | Look at the form. | Pitchkit mark; serif headline "A media kit that keeps itself up to date."; supporting line (a shorter one on phones, `SIGN_IN_SUPPORTING_PHONE`); **Email** field (placeholder `you@example.com`); **Email me a code**; "We’ll send a 6-digit code and a sign-in link. No password." |
 | SI-4 | Submit empty. | The browser's own required-field message; focus on the field; no request. |
-| SI-5 | Submit `foo`, `foo@`, `a b@c.com`, then `foo@bar`. | First three: the browser's own email message, no request. `foo@bar`: the server refuses it (nothing sent) and "Enter a valid email address." shows above the field, tied to it with `aria-describedby`. Never the code step. |
+| SI-5 | Submit `foo`, `foo@`, `a b@c.com`, then `foo@bar`. | First three: the browser's own email message, no request. `foo@bar`: the server refuses it (nothing sent) and "Enter a valid email address." shows under the field (JS and no-JS), with `aria-invalid`, `aria-describedby` and `role="alert"`. Never the code step. |
 | SI-6 | Type `foo@bar` and press **Enter**. | Same as SI-5: Enter submits what the field shows. |
 | SI-7 | ` QA@Example.com ` (spaces, capitals), send. **Dev** | Code step names `qa@example.com`. |
 | SI-8 | Valid email, press **Enter**. **Dev** | Same as the button: "Sending your code…", then the code step. |
@@ -121,7 +121,7 @@ Live for the signed-out rows; **Dev** `/signin?preview=signin` for anything that
 | CI-5 | X-1 and X-2 with the dialog open. | No sideways scroll on the page or in the dialog outside the carousel track. |
 | CI-6 | Tab through; press Esc; click the scrim. | Focus stays inside. Esc and the scrim do nothing; no close button. Ways out: Connect, Sign out, the pill links. |
 | CI-7 | Press **Connect** on a build with Instagram secrets. **Randy-only** | "Opening Instagram…", then Instagram's authorize page asking only `instagram_business_basic` + `instagram_business_manage_insights`. On `next dev` (no secrets) Connect signs in as `demo` and goes to `/insights`. |
-| CI-8 | Cancel on Instagram's page. **Randy-only** | Today: back on the dialog unchanged, no message, still signed in by email. **Gap raised with Randy 2026-12-12:** should a cancel say something? |
+| CI-8 | Cancel on Instagram's page. **Randy-only** (offline: open `/auth/instagram?error=access_denied&error_reason=user_denied`) | First connect: 303 to `/signin?error=oauth_cancelled`; the Connect dialog shows the neutral note "Instagram wasn’t connected. Try again when you’re ready." (polite, not an error, no red Instagram row). Still signed in by email. Reconnect from Account settings: back on `/settings` with "Reconnect cancelled. Your Instagram is still connected." above the Connected card, and the kit stays connected. Check at 1440 and 390, JS and no-JS. |
 | CI-9 | `&error=oauth_exchange`. | Error text inside the Instagram row (13px, full box width on desktop); carousel kept; focus on Connect. |
 | CI-10 | `&returning=1&disconnected=1`. | Title "Connect Instagram to bring your kit back", subtitle names @handle. "Instagram disconnected" Notice replaces the carousel and takes focus; `disconnected` drops from the URL, so a reload shows the carousel. |
 | CI-11 | **Sign out** in the dialog. | `/signin`. |
@@ -230,13 +230,13 @@ Live `/k/demo` (seed), plus `?sample=kit|pitch&theme=paper|studio|report` on bui
 
 | ID | Steps | Expected |
 |---|---|---|
-| KP-1 | `/k/demo` signed out. | Identity (avatar, name, @handle, intro), headline, Stats that are sourced, posts (likes/comments only), past brands and contact when set, "How these numbers were checked". No edit chrome. Brand marks are letter avatars or curated logos that match the brand named. |
+| KP-1 | `/k/demo` signed out. | Identity (avatar, name, @handle, intro), headline, Stats that are sourced, posts (likes/comments only), past brands and contact when set, "How these numbers were checked". No edit chrome. Brand marks are letter avatars or curated logos that match the brand named (the demo's "Studio Line" is the letter avatar "SL", never another company's logo). |
 | KP-2 | Footer. | "Make your own kit" link to `/signin` for signed-out visitors only. |
 | KP-3 | `/k/does-not-exist`, `/k/DEMO`, `/k/demo%20`, `/k/demo/<bad-slug>`. | 404 status; "Not found" / "This kit doesn’t exist or was deleted." / **Back to Pitchkit**. |
 | KP-4 | Post images. | All load; carousel shows its first frame, video its poster. |
 | KP-5 | Past brands overflow. | Marquee only on overflow, pauses on hover/focus, wraps under reduced motion. |
 | KP-6 | `/k/demo?sample=pitch`. | Kit plus the brand's note, valid-until, quote/rates. |
-| KP-7 | Link-preview metadata. | `<title>` and `og:title` "{name} (@handle)", description "Instagram media kit on Pitchkit.", `og:url`. No `og:image` today (**gap, sent to Lead Engineer 2026-12-12**). |
+| KP-7 | Link-preview metadata and share card. | `<title>` and `og:title` "{name} (@handle)", description "Instagram media kit on Pitchkit.", `og:url`. `og:image` is an absolute https `/k/{handle}/og.png` with width 1200, height 630 and alt; `twitter:card` is `summary_large_image`. The card (open it directly) is in the kit's theme with name, @handle and the kit's own Followers, Typical reach and Engagement rate; long names and handles end in an ellipsis and never overflow. Pitch pages use the same card. An offline or missing kit's `og.png` is 404; other pages use the static `/og.png`. |
 
 ## A11Y. Keyboard and screen reader basics
 
