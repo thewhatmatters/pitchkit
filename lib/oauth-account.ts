@@ -125,6 +125,14 @@ export function logConnectRefusal(reason: string, accountId: string | null, igUs
 }
 
 /**
+ * One Workers log line per connect cancelled on Instagram's permission page. Info, not a warning: the
+ * person chose not to connect. `landing` is where they were sent; ids only.
+ */
+export function logConnectCancelled(landing: "settings" | "signin", accountId: string | null): void {
+  console.info("pitchkit.connect_cancelled", JSON.stringify({ landing, account_id: accountId }));
+}
+
+/**
  * Which `users.id` the Instagram snapshot lands on.
  * - New Instagram account → the signed-in account's row.
  * - Already on this account (reconnect) → same row.

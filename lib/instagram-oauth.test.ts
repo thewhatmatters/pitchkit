@@ -83,11 +83,13 @@ describe("Instagram Business Login", () => {
   });
 
   it("maps callback errors", () => {
-    assert.equal(oauthCallbackError(new URLSearchParams("error=access_denied")), "denied");
+    // Meta's cancel (`access_denied` / `user_denied`) is its own outcome, not a failure.
+    assert.equal(oauthCallbackError(new URLSearchParams("error=access_denied")), "cancelled");
     assert.equal(
       oauthCallbackError(new URLSearchParams("error=access_denied&error_reason=user_denied")),
-      "denied",
+      "cancelled",
     );
+    assert.equal(oauthCallbackError(new URLSearchParams("error=server_error")), "denied");
     assert.equal(oauthCallbackError(new URLSearchParams("error=personal_account")), "personal");
     assert.equal(oauthCallbackError(new URLSearchParams()), null);
   });
