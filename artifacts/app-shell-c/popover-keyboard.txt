@@ -1,0 +1,28 @@
+chromium Enter on Share: focus=button "Close" open=true
+chromium Tab #1: focus=input "Your kit link" open=true
+chromium Tab #2: focus=button "Copy link" open=true
+chromium Tab #3: focus=button "Email a brandOpens your mail app wit" open=true
+chromium Tab #4: focus=button "Add to your Instagram bioCopies the " open=true
+chromium Tab #5: focus=a "Open" open=false
+chromium Tab #6: focus=button "Edit" open=false
+chromium Enter again: focus=button "Close" open=true
+chromium Shift+Tab from the first control: focus=button "Share" open=true
+chromium Escape (closes what Shift+Tab left open): focus=button "Share" open=false
+chromium Enter on Share: focus=button "Close" open=true
+chromium Tab: focus=input "Your kit link" open=true
+chromium Tab: focus=button "Copy link" open=true
+chromium Escape: focus=button "Share" open=false
+webkit Enter on Share: focus=button "Close" open=true
+webkit Alt+Tab #1: focus=input "Your kit link" open=true
+webkit Alt+Tab #2: focus=button "Copy link" open=true
+webkit Alt+Tab #3: focus=button "Email a brandOpens your mail app wit" open=true
+webkit Alt+Tab #4: focus=button "Add to your Instagram bioCopies the " open=true
+webkit Alt+Tab #5: focus=a "Open" open=false
+webkit Alt+Tab #6: focus=button "Edit" open=false
+webkit Enter again: focus=button "Close" open=true
+webkit Alt+Shift+Tab from the first control: focus=button "Share" open=true
+webkit Escape (closes what Shift+Tab left open): focus=button "Share" open=false
+webkit Enter on Share: focus=button "Close" open=true
+webkit Alt+Tab: focus=input "Your kit link" open=true
+webkit Alt+Tab: focus=button "Copy link" open=true
+webkit Escape: focus=button "Share" open=false

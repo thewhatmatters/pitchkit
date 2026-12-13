@@ -84,9 +84,7 @@
     "width": 1440,
     "url": "http://bos-mac-mini.local:3113/insights?history=sample",
     "overflow": 0,
-    "axe": [
-      "aria-command-name(6): .grid-cols-3.grid.gap-2 > span[data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(1)"
-    ],
+    "axe": [],
     "errors": []
   },
   {
@@ -214,9 +212,7 @@
     "width": 1024,
     "url": "http://bos-mac-mini.local:3113/insights?history=sample",
     "overflow": 0,
-    "axe": [
-      "aria-command-name(6): .grid-cols-3.grid.gap-2 > span[data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(1)"
-    ],
+    "axe": [],
     "errors": []
   },
   {
@@ -344,9 +340,7 @@
     "width": 1023,
     "url": "http://bos-mac-mini.local:3113/insights?history=sample",
     "overflow": 0,
-    "axe": [
-      "aria-command-name(6): span[data-base-ui-focus-guard=\"\"][role=\"button\"]:nth-child(2)"
-    ],
+    "axe": [],
     "errors": []
   },
   {

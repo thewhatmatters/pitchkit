@@ -1,14 +1,16 @@
 # Shell C "Kit rail": verification evidence
 
-Branch `feat/app-shell-kit-rail` (PR #108), WMDS `f167d8f` (#164 head). Demo session on `next dev` with
+Branch `feat/app-shell-kit-rail` (PR #108), WMDS `f70d4ef` (#164 head). Demo session on `next dev` with
 `PITCHKIT_DEV_CONNECT_PREVIEW=1 PITCHKIT_DEV_MEMORY_PITCHES=1`, `&history=sample` for weeks. Files are
 `<Screen>-<width>-<engine>.png` (viewport) and `…-end.png` (scrolled to the end). Committed here: Chromium
 at 1440 / 1024 / 390 / 320 and WebKit 390; the full set (1440, 1024, 1023, 390, 320 × Chromium + WebKit,
 plus `-end`) was captured locally.
 
 - `results-chromium.json`, `results-webkit.json`: per screen and width: sideways overflow (0 everywhere),
-  console errors (0), axe violations (Chromium 0; WebKit: `aria-command-name` on Base UI focus guards of the
-  desktop Share popover only, a WMDS #164 item).
+  console errors (0), axe violations (0 in both engines; WebKit runs with the one documented exception in
+  `verify/shots.mjs` `withoutWebKitFocusGuards`, see mui/base-ui#5237).
+- `popover-keyboard.txt`: the Share popover by keyboard in Chromium and WebKit.
+- `verify/`: the scripts (`shots.mjs`, `keys.mjs`, `popover-keys.mjs`).
 - `keyboard-pass.txt`: tab order, skip link, arrow keys, reduced motion.
 - `reduced-motion/`: Today with `prefers-reduced-motion: reduce`.
 

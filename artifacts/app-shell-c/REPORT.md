@@ -1,17 +1,17 @@
 # Shell C report (2026-12-13)
 
-**PR:** https://github.com/thewhatmatters/pitchkit/pull/108 (draft), head `b560b18`.
+**PR:** https://github.com/thewhatmatters/pitchkit/pull/108 (draft), head: see PR.
 **Preview:** http://Bos-Mac-mini.local:3113 (Orca terminal "shell-c dev :3113", kept open). Sign in with Continue with Instagram (demo), then `/insights?history=sample`; flags `?state=first|long|offline`, `?grid=pulling`, `?view=insights|pitches|account|edit`, `&range=7d|30d|90d|year`.
 
 ## Checks
-- `npm test` 545/545, `tsc` clean, `next build` ok, OpenNext build ok, `wrangler deploy --dry-run` **9,605.58 KiB / gzip 2,411.41 KiB** (includes #107; main before #107 was 3,024.54).
+- `npm test` 545/545, `tsc` clean, `next build` ok, OpenNext build ok, `wrangler deploy --dry-run` **9,605.58 KiB / gzip 2,411.39 KiB** (includes #107; main before #107 was 3,024.54).
 - Workers Builds on the PR: pass.
-- Playwright Chromium + WebKit, 17 screens × 1440/1024/1023/390/320: sideways overflow 0, console errors 0. Axe (experimental `label-content-name-mismatch` enabled): Chromium 0; WebKit 6 nodes on the desktop Share popover only (WMDS #164 item).
+- Playwright Chromium + WebKit, 17 screens × 1440/1024/1023/390/320: sideways overflow 0, console errors 0. Axe (experimental `label-content-name-mismatch` enabled): 0 in Chromium and WebKit. The one axe exception, WebKit only: rule `aria-command-name` on `[data-base-ui-focus-guard][role=button]` (Base UI focus guards get role=button on Apple WebKit for VoiceOver; upstream advice https://github.com/mui/base-ui/issues/5237). It lives in `withoutWebKitFocusGuards` in `artifacts/app-shell-c/verify/shots.mjs`; every other rule and element stays on, Chromium has no exception. The Share popover is proven by keyboard in both engines (`popover-keyboard.txt`).
 - Keyboard: skip link first, Enter → next Tab is the Today tab; rail controls then tabs; arrows move between tabs. Reduced motion: StickyHeader swap instant (only button colour transitions remain).
 
 ## WMDS gaps and stand-ins
-- Stand-ins left: none. Pin `f167d8f` (#164 head, not merged): final repin pending.
-- Open WMDS item: Popover focus guards exposed as unnamed buttons in WebKit (#164).
+- Stand-ins left: none. Pin `f70d4ef` (#164 head, not merged): final repin pending.
+- Popover keyboard (both engines): Enter opens with focus on Close; Tab (WebKit Option+Tab) visits the link field, Copy link, Email a brand, Add to bio, then leaves to Open and the popover closes; Shift+Tab from the first control returns focus to Share but leaves the popover open (closes on Escape or outside click); Escape closes and returns focus to Share.
 - Reported and fixed in #164: Tab `end` label-in-name, AppShell height.
 
 ## Locked-range copy (Randy: free keeps saving)
