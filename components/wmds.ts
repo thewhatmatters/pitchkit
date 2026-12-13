@@ -2,6 +2,7 @@
 
 export {
   Accordion,
+  AppShell,
   AlertDialog,
   Avatar,
   Badge,
@@ -23,6 +24,7 @@ export {
   MoreMenu,
   Notice,
   PageHeader,
+  Popover,
   PriceList,
   Progress,
   ResendButton,
@@ -33,6 +35,7 @@ export {
   SkipLink,
   Stat,
   Status,
+  StickyHeader,
   Switch,
   Tab,
   Table,

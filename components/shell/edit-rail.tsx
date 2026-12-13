@@ -2,9 +2,9 @@
 
 import { Briefcase, Eye, Mail, Pencil, Tag, X } from "lucide-react";
 import type { KitSheet } from "@/components/kit-edit-sheet";
-import { RailBrandRow } from "@/components/shell/kit-rail";
+import { RailBrandRow, RailGround } from "@/components/shell/kit-rail";
 import { ListRow } from "@/components/shell/share-kit";
-import { Button, IconButton, SegmentedControl } from "@/components/wmds";
+import { Button, IconButton, SegmentedControl, StickyHeader } from "@/components/wmds";
 import {
   EDIT_BACK,
   EDIT_DONE,
@@ -49,7 +49,7 @@ export function EditRail({
   onDone: () => void;
 }) {
   return (
-    <div className="flex min-h-full flex-col gap-6 px-8 py-8">
+    <RailGround>
       <RailBrandRow end={EDIT_RAIL_LABEL} />
       <div className="flex flex-col gap-6 rounded-[var(--radius-surface-md)] bg-surface p-6 shadow-raised">
         <div className="flex flex-col gap-2">
@@ -90,7 +90,7 @@ export function EditRail({
           {preview ? EDIT_BACK : EDIT_PREVIEW}
         </Button>
       </div>
-    </div>
+    </RailGround>
   );
 }
 
@@ -107,15 +107,22 @@ export function EditBar({
   title: string;
 }) {
   return (
-    <header className="sticky top-0 z-20 flex min-h-[60px] items-center gap-2 border-b border-border bg-surface px-4 pt-[env(safe-area-inset-top,0px)] lg:hidden">
-      <p className="min-w-0 flex-1 truncate type-heading-5 text-fg">{title}</p>
-      {preview ? (
-        <Button role="outline" size="lg" icon={<Pencil />} onClick={() => onPreviewChange(false)}>
-          {EDIT_BACK}
-        </Button>
-      ) : null}
-      <IconButton role="ghost" size="lg" icon={<X />} aria-label={EDIT_DONE} onClick={onDone} />
-    </header>
+    <StickyHeader
+      as="aside"
+      aria-label={EDIT_RAIL_LABEL}
+      className="border-b border-border"
+      collapsed={
+        <div className="flex h-full w-full min-w-0 items-center gap-2 px-4">
+          <p className="min-w-0 flex-1 truncate type-heading-5 text-fg">{title}</p>
+          {preview ? (
+            <Button role="outline" size="lg" icon={<Pencil />} onClick={() => onPreviewChange(false)}>
+              {EDIT_BACK}
+            </Button>
+          ) : null}
+          <IconButton role="ghost" size="lg" icon={<X />} aria-label={EDIT_DONE} onClick={onDone} />
+        </div>
+      }
+    />
   );
 }
 

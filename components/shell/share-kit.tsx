@@ -1,8 +1,8 @@
 "use client";
 
 import { ChevronRight, Link2, Mail, type LucideIcon } from "lucide-react";
-import { useSyncExternalStore, type ReactNode } from "react";
-import { Button, CopyField, Dialog, Sheet, toast } from "@/components/wmds";
+import type { ReactElement } from "react";
+import { Button, CopyField, Popover, toast } from "@/components/wmds";
 import {
   SHARE_BIO,
   SHARE_BIO_BODY,
@@ -35,21 +35,6 @@ export async function copyKitUrl(url: string, toastCopy = { title: TOAST_KIT_COP
   }
 }
 
-const DESKTOP = "(min-width: 1024px)";
-
-/** True from 1024px (the rail breakpoint); false on the server and below it. */
-export function useDesktop(): boolean {
-  return useSyncExternalStore(
-    (onChange) => {
-      const query = window.matchMedia(DESKTOP);
-      query.addEventListener("change", onChange);
-      return () => query.removeEventListener("change", onChange);
-    },
-    () => window.matchMedia(DESKTOP).matches,
-    () => false,
-  );
-}
-
 /** A full-width row in a share or menu list: icon, title, one line, chevron. 44px+ tall. */
 export function ListRow({
   icon: Icon,
@@ -71,7 +56,8 @@ export function ListRow({
       <Button
         role="ghost"
         size="lg"
-        className="h-auto min-h-14 w-full justify-start py-2 text-start"
+        align="start"
+        className="h-auto min-h-14 w-full py-2"
         icon={<Icon />}
         endIcon={chevron ? <ChevronRight /> : undefined}
         onClick={onClick}
@@ -87,48 +73,34 @@ export function ListRow({
 }
 
 /**
- * Share your kit: Copy link, Email a brand, Add to your Instagram bio. Story card and QR code are not
+ * Share your kit: Copy link, Email a brand, Add to your Instagram bio, anchored to its trigger on
+ * desktop and a bottom sheet on phones (WMDS Popover `phone="sheet"`). Story card and QR code are not
  * built (new features awaiting Product Designer).
- *
- * TODO(wmds-gap): the spec's desktop share is a popover anchored to Share; WMDS has no Popover yet, so
- * desktop uses a Dialog and phones the bottom Sheet the artboard shows.
  */
-export function ShareKitPanel({ open, onOpenChange, kitUrl }: { open: boolean; onOpenChange: (open: boolean) => void; kitUrl: string }) {
-  const desktop = useDesktop();
-  const body: ReactNode = (
-    <div className="flex flex-col gap-4">
-      <CopyField aria-label={SHELL_KIT_LINK_LABEL} value={kitUrl} copyLabel={SHELL_COPY_LINK} copiedLabel={SHELL_COPIED} />
-      <ul className="flex flex-col">
-        <ListRow
-          icon={Mail}
-          title={SHARE_EMAIL}
-          body={SHARE_EMAIL_BODY}
-          href={`mailto:?subject=${encodeURIComponent(SHARE_EMAIL_SUBJECT)}&body=${encodeURIComponent(shareEmailBody(kitUrl))}`}
-        />
-        <ListRow
-          icon={Link2}
-          title={SHARE_BIO}
-          body={SHARE_BIO_BODY}
-          onClick={() => void copyKitUrl(kitUrl, { title: SHARE_BIO_TOAST_TITLE, description: SHARE_BIO_TOAST_DESCRIPTION })}
-        />
-      </ul>
-      <p className="type-caption text-muted">{SHARE_FOOTNOTE}</p>
-    </div>
-  );
-  if (desktop) {
-    return (
-      <Dialog open={open} onOpenChange={onOpenChange}>
-        <Dialog.Content size="sm" title={SHARE_TITLE}>
-          {body}
-        </Dialog.Content>
-      </Dialog>
-    );
-  }
+export function SharePopover({ kitUrl, trigger }: { kitUrl: string; trigger: ReactElement }) {
   return (
-    <Sheet open={open} onOpenChange={onOpenChange}>
-      <Sheet.Content side="bottom" title={SHARE_TITLE}>
-        {body}
-      </Sheet.Content>
-    </Sheet>
+    <Popover phone="sheet">
+      <Popover.Trigger render={trigger} />
+      <Popover.Content title={SHARE_TITLE} side="bottom" align="start">
+        <div className="flex flex-col gap-4">
+          <CopyField aria-label={SHELL_KIT_LINK_LABEL} value={kitUrl} copyLabel={SHELL_COPY_LINK} copiedLabel={SHELL_COPIED} />
+          <ul className="flex flex-col">
+            <ListRow
+              icon={Mail}
+              title={SHARE_EMAIL}
+              body={SHARE_EMAIL_BODY}
+              href={`mailto:?subject=${encodeURIComponent(SHARE_EMAIL_SUBJECT)}&body=${encodeURIComponent(shareEmailBody(kitUrl))}`}
+            />
+            <ListRow
+              icon={Link2}
+              title={SHARE_BIO}
+              body={SHARE_BIO_BODY}
+              onClick={() => void copyKitUrl(kitUrl, { title: SHARE_BIO_TOAST_TITLE, description: SHARE_BIO_TOAST_DESCRIPTION })}
+            />
+          </ul>
+          <p className="type-caption text-muted">{SHARE_FOOTNOTE}</p>
+        </div>
+      </Popover.Content>
+    </Popover>
   );
 }

@@ -128,3 +128,12 @@ describe("Today", () => {
     );
   });
 });
+
+describe("window end", () => {
+  it("ends on the latest stored day, not today (Meta is up to 48h late)", async () => {
+    const { windowEnd } = await import("./week-rows");
+    assert.equal(windowEnd(days("2026-12-11", 3), null, "2026-12-13"), "2026-12-11");
+    assert.equal(windowEnd([], [{ day: "2026-12-12", reach: 1 }], "2026-12-13"), "2026-12-12");
+    assert.equal(windowEnd([], null, "2026-12-13"), "2026-12-12");
+  });
+});

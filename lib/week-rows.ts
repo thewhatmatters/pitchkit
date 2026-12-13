@@ -157,12 +157,24 @@ export function rangeSummary(input: {
 }
 
 /** Everything the Insights tab needs for every range, computed once on the server. */
+/**
+ * The day windows end on: the latest stored day (Meta's daily numbers arrive up to 48h late, so
+ * "today" is rarely complete), else the latest Graph series day, else yesterday.
+ */
+export function windowEnd(daily: readonly DailyPoint[], reachSeries: readonly ReachPoint[] | null | undefined, today: string): string {
+  const last = (days: string[]) => days.filter((d) => d <= today).sort().at(-1) ?? null;
+  return last(daily.map((p) => p.day)) ?? last((reachSeries ?? []).map((p) => p.day)) ?? addDay(today, -1);
+}
+
 export function buildInsightsHistory(input: {
   daily: readonly DailyPoint[];
   media: readonly WeekMedia[];
   reachSeries?: readonly ReachPoint[] | null;
+  /** UTC today; windows end on `windowEnd(...)`. */
   today: string;
 }): InsightsHistory {
+  const end = windowEnd(input.daily, input.reachSeries, input.today);
+  input = { ...input, today: end };
   const summaries = Object.fromEntries(
     INSIGHTS_RANGES.map((range) => [range, rangeSummary({ ...input, days: RANGE_DAYS[range] })]),
   ) as Record<InsightsRange, RangeSummary>;

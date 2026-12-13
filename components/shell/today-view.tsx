@@ -2,7 +2,7 @@
 
 import { ArrowRight } from "lucide-react";
 import { EngagementRateFormulaTooltip } from "@/components/engagement-rate-info";
-import { Button, Progress, Stat } from "@/components/wmds";
+import { Button, IconButton, Progress, Stat } from "@/components/wmds";
 import {
   STAT_ENGAGEMENT,
   TODAY_DO_NEXT,
@@ -14,9 +14,9 @@ import {
 import type { DoNextAction, DoNextRow, TodayNumber, TodayVariant } from "@/lib/shell-today";
 
 /** The four numbers, ruled, two-up on phones. `loading` = Skeleton numbers (first sync, tab loading). */
-export function NumbersRow({ numbers, loading = false, muted = false }: { numbers: TodayNumber[]; loading?: boolean; muted?: boolean }) {
+export function NumbersRow({ numbers, loading = false }: { numbers: TodayNumber[]; loading?: boolean }) {
   return (
-    <div className={`grid grid-cols-2 gap-x-6 gap-y-6 border-y border-border py-6 md:grid-cols-4 ${muted ? "opacity-60" : ""}`}>
+    <div className={`grid grid-cols-2 gap-x-6 gap-y-6 border-y border-border py-6 md:grid-cols-4`}>
       {numbers.map((n) => (
         <Stat
           key={n.label}
@@ -50,9 +50,11 @@ export function DoNextList({ title, rows, onAction }: { title: string; rows: DoN
               <h3 className="type-label text-fg">{row.title}</h3>
               <p className="type-supporting text-muted">{row.body}</p>
             </div>
-            <Button role="outline" size="lg" endIcon={<ArrowRight />} onClick={() => onAction(row.id)}>
+            <Button role="outline" size="lg" endIcon={<ArrowRight />} className="max-sm:hidden" onClick={() => onAction(row.id)}>
               {row.action}
             </Button>
+            {/* Phones: the artboard's arrow-only row; the name is the action. */}
+            <IconButton role="ghost" size="lg" icon={<ArrowRight />} aria-label={row.action} className="sm:hidden" onClick={() => onAction(row.id)} />
           </li>
         ))}
       </ul>

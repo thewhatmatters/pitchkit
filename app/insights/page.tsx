@@ -136,18 +136,17 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
 
   // Preview builds only: `?state=first` (connected just now → Today first run) and `?state=long`
   // (a long name, for truncation checks). Display only; nothing is saved.
-  const clientUser = toClientUser(ownerKit.user);
   const previewUser =
     previewOnly && stateParam === "first"
-      ? { ...clientUser, connected_at: now.toISOString() }
+      ? { ...ownerKit.user, connected_at: now.toISOString() }
       : previewOnly && stateParam === "long"
-        ? { ...clientUser, name: PREVIEW_LONG_NAME, followers: 1_412_906 }
-        : clientUser;
+        ? { ...ownerKit.user, name: PREVIEW_LONG_NAME, followers: 1_412_906 }
+        : ownerKit.user;
 
   return (
     <OwnerWorkspace
       defaultMenuOpen={menuOpenOnLoad}
-      user={previewUser}
+      user={toClientUser(previewUser)}
       ownerPosts={ownerKit.posts}
       engagementRate={ownerKit.engagementRate}
       typicalReach={ownerKit.typicalReach}

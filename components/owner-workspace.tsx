@@ -9,18 +9,19 @@ import { EditBar, EditRail } from "@/components/shell/edit-rail";
 import { InsightsView, RangeControl } from "@/components/shell/insights-view";
 import { KitMenuSheet } from "@/components/shell/kit-menu-sheet";
 import { KitRail } from "@/components/shell/kit-rail";
-import { KitRailFrame } from "@/components/shell/kit-rail-frame";
 import { KitStrip } from "@/components/shell/kit-strip";
 import { OfflineNotice } from "@/components/shell/offline-notice";
-import { ShareKitPanel, copyKitUrl } from "@/components/shell/share-kit";
+import { copyKitUrl } from "@/components/shell/share-kit";
 import type { ShellKit, ShellKitStatus } from "@/components/shell/shell-kit";
 import { NumbersRow, TodayView } from "@/components/shell/today-view";
 import { SupportFooter } from "@/components/support-footer";
 import { TokenStatusBanner } from "@/components/token-status-banner";
-import { SkipLink, Tab, toast } from "@/components/wmds";
+import { AppShell, Badge, Tab, toast } from "@/components/wmds";
 import {
   SHELL_PLAN_FREE,
   SHELL_PLAN_PRO,
+  SHELL_PRO_TAG,
+  SHELL_RAIL_LABEL,
   SHELL_SKIP_TO_TABS,
   SHELL_TABS_LABEL,
   TOAST_KIT_PROFILE_FAILED_DESCRIPTION,
@@ -138,7 +139,6 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   const [view, setView] = useState<ShellView>(props.defaultView ?? "today");
   const [range, setRange] = useState<InsightsRange>(props.defaultRange ?? "30d");
   const [posts, setPosts] = useState(ownerPosts);
-  const [shareOpen, setShareOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(props.defaultMenuOpen ?? false);
   const [sheet, setSheet] = useState<KitSheet | null>(null);
   const [preview, setPreview] = useState(false);
@@ -228,7 +228,6 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   ) : (
     <KitRail
       kit={kit}
-      onShare={() => setShareOpen(true)}
       onEdit={() => openEdit()}
       onAccount={() => setView("account")}
       accountCurrent={view === "account"}
@@ -238,7 +237,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   const strip = editing ? (
     <EditBar title={shellTabLabel("edit")} preview={preview} onPreviewChange={setPreview} onDone={() => setView("today")} />
   ) : (
-    <KitStrip kit={kit} resting={view === "today"} onMenu={() => setMenuOpen(true)} onShare={() => setShareOpen(true)} />
+    <KitStrip kit={kit} resting={view === "today"} onMenu={() => setMenuOpen(true)} />
   );
 
   const refreshed = relativeAgo(inventoryLastUpdated(posts), now.getTime());
@@ -333,7 +332,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
     content = props.offline ? (
       <div className="flex flex-col gap-8">
         <OfflineNotice onDelete={() => setView("account")}>
-          <NumbersRow numbers={numbers} muted />
+          <NumbersRow numbers={numbers} />
         </OfflineNotice>
       </div>
     ) : (
@@ -356,44 +355,46 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
     );
   }
 
+  const tabList = (value: string, withPanel: boolean) => (
+    <Tab.Group aria-label={SHELL_TABS_LABEL} size="lg" className="min-w-0 flex-1" value={value} onValueChange={(next) => isShellTab(next) && setView(next)}>
+      {tabs.map((tab) => (
+        <Tab
+          key={tab.id}
+          value={tab.id}
+          panelId={withPanel ? "shell-panel" : undefined}
+          end={
+            tab.proTag ? (
+              <Badge size="sm" emphasis="outline" mono>
+                {SHELL_PRO_TAG}
+              </Badge>
+            ) : undefined
+          }
+        >
+          {tab.label}
+        </Tab>
+      ))}
+    </Tab.Group>
+  );
+
   return (
     <>
-      <SkipLink target="shell-tabs">{SHELL_SKIP_TO_TABS}</SkipLink>
-      <KitRailFrame rail={rail} strip={strip}>
-        <main className={editing ? "min-w-0" : "min-w-0 px-4 pb-11 sm:px-8 lg:px-14"}>
-          <div id="shell-tabs" tabIndex={-1} className="focus-visible:outline-none">
-            {editing || (view === "account") ? null : (
-              <div className="flex min-w-0 items-end justify-between gap-4 border-b border-border pt-2 lg:pt-6">
-                <Tab.Group
-                  aria-label={SHELL_TABS_LABEL}
-                  size="lg"
-                  value={view}
-                  onValueChange={(next) => {
-                    if (isShellTab(next)) setView(next);
-                  }}
-                >
-                  {tabs.map((tab) => (
-                    // TODO(wmds-gap): the Pro tag on Pitches waits for a Tab `end` slot; label only until then.
-                    <Tab key={tab.id} value={tab.id} panelId="shell-panel">
-                      {tab.label}
-                    </Tab>
-                  ))}
-                </Tab.Group>
-                {tabsEnd ? <div className="shrink-0 pb-2">{tabsEnd}</div> : null}
-              </div>
-            )}
-            {view === "account" ? (
-              <div className="max-lg:hidden flex min-w-0 items-end gap-4 border-b border-border pt-6">
-                <Tab.Group aria-label={SHELL_TABS_LABEL} size="lg" value="" onValueChange={(next) => isShellTab(next) && setView(next)}>
-                  {tabs.map((tab) => (
-                    <Tab key={tab.id} value={tab.id}>
-                      {tab.label}
-                    </Tab>
-                  ))}
-                </Tab.Group>
-              </div>
-            ) : null}
-          </div>
+      {/* AppShell owns <main> and the skip link to it, which jumps past the rail to the tabs. */}
+      <AppShell
+        className="!h-dvh"
+        labels={{ rail: SHELL_RAIL_LABEL, skipToContent: SHELL_SKIP_TO_TABS }}
+        rail={rail}
+        railStrip={strip}
+      >
+        <div className={`[--font-display:var(--font-serif)] ${editing ? "min-w-0" : "flex min-w-0 flex-col"}`}>
+          {editing ? null : (
+            <div
+              className={`flex min-w-0 items-end justify-between gap-4 border-b border-border ${view === "account" ? "max-lg:hidden" : ""}`}
+            >
+              {/* Account is not a tab: the row stays on desktop with no tab selected. */}
+              {tabList(view === "account" ? "" : view, view !== "account")}
+              {tabsEnd ? <div className="shrink-0 pb-2">{tabsEnd}</div> : null}
+            </div>
+          )}
           {onTab && view !== "pitches" ? <h1 className="sr-only">{shellTabLabel(view)}</h1> : null}
           <div
             id={onTab ? "shell-panel" : undefined}
@@ -413,9 +414,8 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
             {editing || view === "insights" ? content : <div className="col-span-full min-w-0">{content}</div>}
           </div>
           {editing ? null : <SupportFooter />}
-        </main>
-      </KitRailFrame>
-      <ShareKitPanel open={shareOpen} onOpenChange={setShareOpen} kitUrl={kitUrl} />
+        </div>
+      </AppShell>
       <KitMenuSheet
         kit={kit}
         open={menuOpen}

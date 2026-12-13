@@ -33,7 +33,7 @@ const rate = (row: WeekRow) => (row.engagementRate != null ? formatEngagementRat
  */
 export function WeekTable({ weeks, lockNote }: { weeks: WeekRow[]; lockNote: "free" | "open" }) {
   return (
-    <section aria-labelledby="weeks-title" className="col-span-full flex min-w-0 flex-col gap-3">
+    <div className="col-span-full flex min-w-0 flex-col gap-3">
       <h2 id="weeks-title" className="type-heading-5 text-fg">
         {WEEKS_TITLE}
       </h2>
@@ -46,20 +46,20 @@ export function WeekTable({ weeks, lockNote }: { weeks: WeekRow[]; lockNote: "fr
               <TableHeader>
                 <TableRow>
                   <TableHead>{WEEKS_COL_WEEK}</TableHead>
-                  <TableHead align="end">{WEEKS_COL_REACH}</TableHead>
-                  <TableHead align="end">{WEEKS_COL_POSTS}</TableHead>
-                  <TableHead align="end">{WEEKS_COL_FOLLOWERS}</TableHead>
-                  <TableHead align="end">{WEEKS_COL_ENGAGEMENT}</TableHead>
+                  <TableHead>{WEEKS_COL_REACH}</TableHead>
+                  <TableHead>{WEEKS_COL_POSTS}</TableHead>
+                  <TableHead>{WEEKS_COL_FOLLOWERS}</TableHead>
+                  <TableHead>{WEEKS_COL_ENGAGEMENT}</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {weeks.map((row) => (
                   <TableRow key={row.from}>
                     <TableCell>{row.label}</TableCell>
-                    <TableCell align="end">{reach(row)}</TableCell>
-                    <TableCell align="end">{row.posts}</TableCell>
-                    <TableCell align="end">{followers(row)}</TableCell>
-                    <TableCell align="end">{rate(row)}</TableCell>
+                    <TableCell>{reach(row)}</TableCell>
+                    <TableCell>{row.posts}</TableCell>
+                    <TableCell>{followers(row)}</TableCell>
+                    <TableCell>{rate(row)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -90,6 +90,6 @@ export function WeekTable({ weeks, lockNote }: { weeks: WeekRow[]; lockNote: "fr
           {SHELL_PRO_TAG}
         </Badge>
       </p>
-    </section>
+    </div>
   );
 }

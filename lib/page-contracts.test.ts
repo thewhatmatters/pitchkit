@@ -254,29 +254,35 @@ describe("critical page contracts", () => {
     assert.match(read("components/account-settings.tsx"), /PATTERN_PAGE_CLASS/);
     assert.doesNotMatch(settings, /OwnerNav/);
     assert.doesNotMatch(insights, /OwnerShell|AppShell|AppShell\.Mobile|NavRail/);
-    assert.doesNotMatch(workspace, /OwnerShell|AppShell|AppShell\.Mobile|NavRail/);
     assert.doesNotMatch(kit, /OwnerShell|AppShell|AppShell\.Mobile|NavRail/);
     assert.doesNotMatch(settings, /OwnerShell|AppShell|AppShell\.Mobile|NavRail/);
   });
 
-  it("Shell C kit rail: rail + strip + tabs from one config, skip link to the tabs, no plan gating", () => {
+  it("Shell C kit rail: AppShell rail + StickyHeader strip, tabs from one config, no plan gating", () => {
     const workspace = read("components/owner-workspace.tsx");
-    const frame = read("components/shell/kit-rail-frame.tsx");
     const strip = read("components/shell/kit-strip.tsx");
-    assert.match(workspace, /<SkipLink target="shell-tabs">/);
-    assert.match(workspace, /id="shell-tabs"/);
+    assert.match(workspace, /<AppShell/);
+    assert.match(workspace, /rail=\{rail\}/);
+    assert.match(workspace, /railStrip=\{strip\}/);
+    assert.match(workspace, /skipToContent: SHELL_SKIP_TO_TABS/, "the skip link jumps past the rail to the tabs");
     assert.match(workspace, /shellTabs\(\{ pitches: pitches != null \}\)/);
     assert.match(workspace, /<Tab\.Group/);
+    assert.match(workspace, /end=\{\s*tab\.proTag/, "Pro tag on the tab, display only");
     assert.match(workspace, /<h1 className="sr-only">\{shellTabLabel\(view\)\}<\/h1>/, "H1 is the tab name");
-    assert.equal(workspace.match(/<main /g)?.length, 1);
+    assert.doesNotMatch(workspace, /<main /, "AppShell owns <main>");
     assert.doesNotMatch(workspace, /router\.(push|replace)|useRouter|usePathname/);
-    assert.match(frame, /TODO\(wmds-gap\)/);
-    assert.match(frame, /lg:grid-cols-\[440px_minmax\(0,1fr\)\]/);
-    assert.match(frame, /<aside/);
-    assert.match(strip, /TODO\(wmds-gap\)/);
+    assert.match(strip, /<StickyHeader/);
+    assert.match(strip, /as="aside"/);
+    assert.match(strip, /data-sticky-key="copy"/);
     assert.match(strip, /size="lg"/, "44px strip buttons");
     for (const file of ["components/owner-workspace.tsx", "components/shell/insights-view.tsx", "components/shell/account-view.tsx"]) {
       assert.doesNotMatch(read(file), /checkout|stripe|users\.plan/i, `${file}: no checkout, no plan read`);
+    }
+    const shell = ["kit-rail", "kit-strip", "share-kit", "edit-rail", "kit-menu-sheet", "today-view", "insights-view", "week-table", "account-view"];
+    for (const name of shell) {
+      const src = read(`components/shell/${name}.tsx`);
+      assert.doesNotMatch(src, /TODO\(wmds-gap\)/, `${name}: stand-in left`);
+      assert.doesNotMatch(src, /#[0-9a-fA-F]{3,8}\b|rgba?\(/, `${name}: raw colour`);
     }
   });
 
@@ -478,7 +484,7 @@ describe("critical page contracts", () => {
     assert.match(chart, /animate="none"/);
     assert.match(read("components/owner-chrome.tsx"), /typicalReach=\{typicalReach\}/);
     assert.match(read("components/wmds.ts"), /chartMaxTicksForWidth/);
-    assert.match(read("package.json"), /wmds#c9e170ac6dd2ff18c436f73b51e3356cf10c2ce4/);
+    assert.match(read("package.json"), /wmds#bc493b8a94155ee6eea839a4fa88fcdf4e109af1/);
     assert.doesNotMatch(
       read("package.json"),
       /29bef582fd60bb2398014f1c797b34fcf30bc791|61f8921ac037839da660740da23763813f77d2ee|96f44587b3b3ff1c44de9f1e5adba61a661d30e1|368560cd22bee2c5320b0b0e8038c30affa4bdea|9b4a1798aff97322b4167519c14ec802a1878b97|0718bdcb87975d3389ad11770bb479c293d33200|14d50cda0302e263cb350409f2cea34de03c7c2e|cd18e7a29afd0c0d774552c1a3d665f480f51bd4|70da6a4c50d8efc1e687b20f231c6e4f1f6190c6|dc813326028c0fe1cc5f3719466a32607bab4504|55944edfc8039b6682882c65d1a956b1e51fba21|75f8a41e8b131906378b340a4106a486ddd5173f|3f13630|73277bab|f188148c02347b56b1a1c549b06201cce1777945|9f06fb63eae885803b1e8abdc35edecbbe0870d9|122ab5d1a8bf54f91a5a584ac6037f5f518e8a46/,
@@ -510,7 +516,7 @@ describe("critical page contracts", () => {
     assert.match(read("components/pattern-tokens.ts"), /examples-pitchkit--graph-data-unavailable/);
     assert.match(read("components/pattern-tokens.ts"), /examples-pitchkit--shareable-pitch-kit/);
     assert.match(read("components/pattern-tokens.ts"), /examples-pitchkit--shareable-insufficient-reach/);
-    assert.match(read("components/pattern-tokens.ts"), /c9e170ac6dd2ff18c436f73b51e3356cf10c2ce4/);
+    assert.match(read("components/pattern-tokens.ts"), /bc493b8a94155ee6eea839a4fa88fcdf4e109af1/);
     assert.doesNotMatch(read("components/pattern-tokens.ts"), /examples-pitchkit--theme-picker-owner/);
     assert.match(read("components/pattern-tokens.ts"), /PATTERN_PUBLIC_REACH_CARD_CLASS = "col-span-full min-w-0"/);
     assert.match(read("components/pattern-tokens.ts"), /PATTERN_PUBLIC_COUNTRIES_CARD_CLASS = "col-span-full min-w-0"/);

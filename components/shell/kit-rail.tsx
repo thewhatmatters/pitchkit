@@ -3,6 +3,7 @@
 import { ExternalLink, Pencil, Settings, Share2 } from "lucide-react";
 import type { ReactNode } from "react";
 import { KitStatusBadge } from "@/components/shell/kit-status";
+import { SharePopover } from "@/components/shell/share-kit";
 import type { ShellKit } from "@/components/shell/shell-kit";
 import { Avatar, Button, CopyField, Stat } from "@/components/wmds";
 import {
@@ -40,7 +41,7 @@ export function RailBrandRow({ end }: { end: ReactNode }) {
 export function RailKitCard({ kit }: { kit: ShellKit }) {
   const reading = kit.status === "reading";
   return (
-    <div className="flex flex-col gap-4 rounded-[var(--radius-surface-md)] bg-surface p-6 shadow-raised">
+    <div className="flex flex-col gap-4 rounded-[var(--radius-surface-md)] bg-surface p-5 shadow-raised">
       <div className="flex min-w-0 items-start gap-3">
         <Avatar name={kit.name} src={kit.avatarUrl} size="lg" />
         <div className="flex min-w-0 flex-1 flex-col">
@@ -81,7 +82,7 @@ export function RailKitCard({ kit }: { kit: ShellKit }) {
 }
 
 /** CopyField + the three equal buttons + the meta line. */
-export function RailShareBlock({ kit, onShare, onEdit }: { kit: ShellKit; onShare: () => void; onEdit: () => void }) {
+export function RailShareBlock({ kit, onEdit }: { kit: ShellKit; onEdit: () => void }) {
   return (
     <div className="flex flex-col gap-3">
       <CopyField
@@ -91,9 +92,14 @@ export function RailShareBlock({ kit, onShare, onEdit }: { kit: ShellKit; onShar
         copiedLabel={SHELL_COPIED}
       />
       <div className="grid grid-cols-3 gap-2">
-        <Button role="outline" size="lg" icon={<Share2 />} onClick={onShare} aria-haspopup="dialog">
-          {SHELL_SHARE}
-        </Button>
+        <SharePopover
+          kitUrl={kit.kitUrl}
+          trigger={
+            <Button role="outline" size="lg" icon={<Share2 />}>
+              {SHELL_SHARE}
+            </Button>
+          }
+        />
         <Button role="outline" size="lg" icon={<ExternalLink />} render={<a href={kit.kitPath} target="_blank" rel="noopener" />}>
           {SHELL_OPEN}
         </Button>
@@ -108,24 +114,31 @@ export function RailShareBlock({ kit, onShare, onEdit }: { kit: ShellKit; onShar
   );
 }
 
+/** The rail's own paper ground (AppShell's rail surface is body or muted; the kit pattern is paper). */
+export function RailGround({ children }: { children: ReactNode }) {
+  return (
+    <div data-theme="paper" className="flex min-h-full flex-col gap-6 bg-body px-6 py-8 text-fg">
+      {children}
+    </div>
+  );
+}
+
 export function KitRail({
   kit,
-  onShare,
   onEdit,
   onAccount,
   accountCurrent,
 }: {
   kit: ShellKit;
-  onShare: () => void;
   onEdit: () => void;
   onAccount: () => void;
   accountCurrent: boolean;
 }) {
   return (
-    <div className="flex min-h-full flex-col gap-6 px-8 py-8">
+    <RailGround>
       <RailBrandRow end={kit.planLabel} />
       <RailKitCard kit={kit} />
-      <RailShareBlock kit={kit} onShare={onShare} onEdit={onEdit} />
+      <RailShareBlock kit={kit} onEdit={onEdit} />
       <div className="mt-auto">
         <Button
           role="ghost"
@@ -137,6 +150,6 @@ export function KitRail({
           {SHELL_ACCOUNT}
         </Button>
       </div>
-    </div>
+    </RailGround>
   );
 }
