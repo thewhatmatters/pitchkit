@@ -1,33 +1,87 @@
+PASS chromium Pacific/Auckland /insights?history=sample
+PASS chromium Pacific/Auckland /insights?view=insights&history=sample
+PASS chromium Pacific/Auckland /insights?view=insights&range=year&history=sample
+PASS chromium Pacific/Auckland /insights?view=pitches
+PASS chromium Pacific/Auckland /insights?view=account
+PASS chromium Pacific/Auckland /insights?view=edit
+PASS chromium Pacific/Auckland /insights?state=first&history=sample
+PASS chromium Pacific/Auckland /insights?state=offline&history=sample
+PASS chromium Pacific/Auckland /insights?grid=pulling
 PASS chromium Pacific/Auckland Refreshed (tab row) @23:30Z: server "Nov 30" (want Nov 30) → hydrated "Dec 1" (want Dec 1)
 PASS chromium Pacific/Auckland Today weekday sentence @23:30Z: server "Friday" (want Friday) → hydrated "Saturday" (want Saturday)
 PASS chromium Pacific/Auckland Account connected @23:30Z: server "Nov 30" (want Nov 30) → hydrated "Dec 1" (want Dec 1)
 PASS chromium Pacific/Auckland Refreshed (tab row) @00:30Z: server "Dec 1" (want Dec 1) → hydrated "Dec 1" (want Dec 1)
 PASS chromium Pacific/Auckland Today weekday sentence @00:30Z: server "Friday" (want Friday) → hydrated "Friday" (want Friday)
 PASS chromium Pacific/Auckland Account connected @00:30Z: server "Dec 1" (want Dec 1) → hydrated "Dec 1" (want Dec 1)
+PASS chromium America/Los_Angeles /insights?history=sample
+PASS chromium America/Los_Angeles /insights?view=insights&history=sample
+PASS chromium America/Los_Angeles /insights?view=insights&range=year&history=sample
+PASS chromium America/Los_Angeles /insights?view=pitches
+PASS chromium America/Los_Angeles /insights?view=account
+PASS chromium America/Los_Angeles /insights?view=edit
+PASS chromium America/Los_Angeles /insights?state=first&history=sample
+PASS chromium America/Los_Angeles /insights?state=offline&history=sample
+PASS chromium America/Los_Angeles /insights?grid=pulling
 PASS chromium America/Los_Angeles Refreshed (tab row) @23:30Z: server "Nov 30" (want Nov 30) → hydrated "Nov 30" (want Nov 30)
 PASS chromium America/Los_Angeles Today weekday sentence @23:30Z: server "Friday" (want Friday) → hydrated "Friday" (want Friday)
 PASS chromium America/Los_Angeles Account connected @23:30Z: server "Nov 30" (want Nov 30) → hydrated "Nov 30" (want Nov 30)
 PASS chromium America/Los_Angeles Refreshed (tab row) @00:30Z: server "Dec 1" (want Dec 1) → hydrated "Nov 30" (want Nov 30)
 PASS chromium America/Los_Angeles Today weekday sentence @00:30Z: server "Friday" (want Friday) → hydrated "Thursday" (want Thursday)
 PASS chromium America/Los_Angeles Account connected @00:30Z: server "Dec 1" (want Dec 1) → hydrated "Nov 30" (want Nov 30)
+PASS chromium UTC /insights?history=sample
+PASS chromium UTC /insights?view=insights&history=sample
+PASS chromium UTC /insights?view=insights&range=year&history=sample
+PASS chromium UTC /insights?view=pitches
+PASS chromium UTC /insights?view=account
+PASS chromium UTC /insights?view=edit
+PASS chromium UTC /insights?state=first&history=sample
+PASS chromium UTC /insights?state=offline&history=sample
+PASS chromium UTC /insights?grid=pulling
 PASS chromium UTC Refreshed (tab row) @23:30Z: server "Nov 30" (want Nov 30) → hydrated "Nov 30" (want Nov 30)
 PASS chromium UTC Today weekday sentence @23:30Z: server "Friday" (want Friday) → hydrated "Friday" (want Friday)
 PASS chromium UTC Account connected @23:30Z: server "Nov 30" (want Nov 30) → hydrated "Nov 30" (want Nov 30)
 PASS chromium UTC Refreshed (tab row) @00:30Z: server "Dec 1" (want Dec 1) → hydrated "Dec 1" (want Dec 1)
 PASS chromium UTC Today weekday sentence @00:30Z: server "Friday" (want Friday) → hydrated "Friday" (want Friday)
 PASS chromium UTC Account connected @00:30Z: server "Dec 1" (want Dec 1) → hydrated "Dec 1" (want Dec 1)
+PASS webkit Pacific/Auckland /insights?history=sample
+PASS webkit Pacific/Auckland /insights?view=insights&history=sample
+PASS webkit Pacific/Auckland /insights?view=insights&range=year&history=sample
+PASS webkit Pacific/Auckland /insights?view=pitches
+PASS webkit Pacific/Auckland /insights?view=account
+PASS webkit Pacific/Auckland /insights?view=edit
+PASS webkit Pacific/Auckland /insights?state=first&history=sample
+PASS webkit Pacific/Auckland /insights?state=offline&history=sample
+PASS webkit Pacific/Auckland /insights?grid=pulling
 PASS webkit Pacific/Auckland Refreshed (tab row) @23:30Z: server "Nov 30" (want Nov 30) → hydrated "Dec 1" (want Dec 1)
 PASS webkit Pacific/Auckland Today weekday sentence @23:30Z: server "Friday" (want Friday) → hydrated "Saturday" (want Saturday)
 PASS webkit Pacific/Auckland Account connected @23:30Z: server "Nov 30" (want Nov 30) → hydrated "Dec 1" (want Dec 1)
 PASS webkit Pacific/Auckland Refreshed (tab row) @00:30Z: server "Dec 1" (want Dec 1) → hydrated "Dec 1" (want Dec 1)
 PASS webkit Pacific/Auckland Today weekday sentence @00:30Z: server "Friday" (want Friday) → hydrated "Friday" (want Friday)
 PASS webkit Pacific/Auckland Account connected @00:30Z: server "Dec 1" (want Dec 1) → hydrated "Dec 1" (want Dec 1)
+PASS webkit America/Los_Angeles /insights?history=sample
+PASS webkit America/Los_Angeles /insights?view=insights&history=sample
+PASS webkit America/Los_Angeles /insights?view=insights&range=year&history=sample
+PASS webkit America/Los_Angeles /insights?view=pitches
+PASS webkit America/Los_Angeles /insights?view=account
+PASS webkit America/Los_Angeles /insights?view=edit
+PASS webkit America/Los_Angeles /insights?state=first&history=sample
+PASS webkit America/Los_Angeles /insights?state=offline&history=sample
+PASS webkit America/Los_Angeles /insights?grid=pulling
 PASS webkit America/Los_Angeles Refreshed (tab row) @23:30Z: server "Nov 30" (want Nov 30) → hydrated "Nov 30" (want Nov 30)
 PASS webkit America/Los_Angeles Today weekday sentence @23:30Z: server "Friday" (want Friday) → hydrated "Friday" (want Friday)
 PASS webkit America/Los_Angeles Account connected @23:30Z: server "Nov 30" (want Nov 30) → hydrated "Nov 30" (want Nov 30)
 PASS webkit America/Los_Angeles Refreshed (tab row) @00:30Z: server "Dec 1" (want Dec 1) → hydrated "Nov 30" (want Nov 30)
 PASS webkit America/Los_Angeles Today weekday sentence @00:30Z: server "Friday" (want Friday) → hydrated "Thursday" (want Thursday)
 PASS webkit America/Los_Angeles Account connected @00:30Z: server "Dec 1" (want Dec 1) → hydrated "Nov 30" (want Nov 30)
+PASS webkit UTC /insights?history=sample
+PASS webkit UTC /insights?view=insights&history=sample
+PASS webkit UTC /insights?view=insights&range=year&history=sample
+PASS webkit UTC /insights?view=pitches
+PASS webkit UTC /insights?view=account
+PASS webkit UTC /insights?view=edit
+PASS webkit UTC /insights?state=first&history=sample
+PASS webkit UTC /insights?state=offline&history=sample
+PASS webkit UTC /insights?grid=pulling
 PASS webkit UTC Refreshed (tab row) @23:30Z: server "Nov 30" (want Nov 30) → hydrated "Nov 30" (want Nov 30)
 PASS webkit UTC Today weekday sentence @23:30Z: server "Friday" (want Friday) → hydrated "Friday" (want Friday)
 PASS webkit UTC Account connected @23:30Z: server "Nov 30" (want Nov 30) → hydrated "Nov 30" (want Nov 30)

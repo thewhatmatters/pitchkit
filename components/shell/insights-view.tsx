@@ -46,16 +46,19 @@ export function RangeControl({
   value: InsightsRange;
   onChange: (r: InsightsRange) => void;
   className?: string;
-  /** Phones: fills the column at 44px, and below 360px shows 7d / 30d / 90d / 1y (full names stay the accessible names). */
+  /**
+   * Phones: 44px items that hug their labels. The labels follow the space the control has (a container
+   * query on its wrapper, not the viewport): full labels when the column is at least 26rem, else
+   * 7d / 30d / 90d / 1y, with the full names kept as the accessible names.
+   */
   phone?: boolean;
 }) {
-  return (
+  const control = (
     <SegmentedControl
       aria-label={RANGE_CONTROL_LABEL}
       size={phone ? "lg" : "md"}
-      layout={phone ? "stretch" : undefined}
       value={value}
-      className={className}
+      className={phone ? undefined : className}
       onValueChange={(next) => {
         if (isInsightsRange(next)) onChange(next);
       }}
@@ -64,8 +67,8 @@ export function RangeControl({
         <SegmentedControl.Item key={range} value={range} start={rangeShowsProLock(range) ? <Lock aria-hidden /> : undefined}>
           {phone ? (
             <>
-              <span className="max-[359px]:sr-only">{RANGE_LABELS[range]}</span>
-              <span aria-hidden className="min-[360px]:hidden">
+              <span className="@max-[26rem]:sr-only">{RANGE_LABELS[range]}</span>
+              <span aria-hidden className="@min-[26rem]:hidden">
                 {RANGE_SHORT_LABELS[range]}
               </span>
             </>
@@ -76,6 +79,7 @@ export function RangeControl({
       ))}
     </SegmentedControl>
   );
+  return phone ? <div className={`@container w-full min-w-0 ${className ?? ""}`}>{control}</div> : control;
 }
 
 function rangeNumbers(input: {

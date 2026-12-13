@@ -67,3 +67,25 @@ Checks for each item are in `verify/` (`shots.mjs` overflow on every scroll cont
 Sign-in (SI-5, code step): unchanged by this PR (`git diff origin/main -- app/signin components/sign-in-layout.tsx components/email-sign-in.tsx app/auth lib/email-signin.ts` is empty). On a `next dev` with `PITCHKIT_DEV_CONNECT_PREVIEW=1`, QA reaches them with `/signin?preview=signin[&step=code&state=sending|verifying|wrong|expired|resend|limit][&error=…]` (docs/QA.md Dev setup).
 
 Alignment notes against the artboards: 5–8 and 11 now match the artboards (shared label/figure lines, chip on the name line, link on the column edge, one rule). 9 does not (the artboard has tab text on the edge). 10 differs at 320 only (the artboard shows the full label at 390).
+
+## QA round 2 (a7032d7): range labels, truncation sweep, dates by zone
+
+**Range control.** Cause: the short labels switched on a 360px *viewport* while the control stretched four equal items across the column, so each item had 67px at 320 and the lock + "90d" needed about 81px; above 360 the full labels needed ~440px in a ~290–380px column. Fix: on phones the control hugs its labels at WMDS `lg` (44px track; items 40px with WMDS's 44px coarse-pointer tap area), and a container query on its wrapper picks the labels by the space the control has: full labels from a 26rem (416px) column, else 7d / 30d / lock 90d / lock 1y (the full names stay the accessible names). Measured (`range-r2/measurements.txt`, both engines identical): 320–430 → 263px control in a 272–382px column, items 48 / 59 / 83 / 69px, all labels whole; 768 → full labels, 355px in 704px; 1024 and 1440 (desktop tab row) → 315px, full labels. Full labels need ~361px, so they switch on with ≥55px to spare. Before: `range-r2/before-*.png` (QA's); after: `range-r2/range-after-*.png`. No WMDS gap needed. Option for Product Designer, not built: one lock beside or under the control instead of a lock inside "90 days" and "Year".
+
+**Truncation sweep** (`verify/trunc.mjs`, `truncation-checks.txt`): every visible element that clips text (ellipsis or overflow hidden) with scrollWidth > clientWidth is a FAIL when it sits in a SegmentedControl item, Tab, Button/link or Badge, at 320, 340, 359, 360, 375, 390, 414, 430, 768, 1023, 1024 and 1440 in Chromium and WebKit over 16 screens (Share open included). Visually hidden text (sr-only) is skipped. Allowed by design and marked `data-allow-truncate`: the strip's name and live line (spec: Long content). Everything else that truncates is listed as INFO. On a7032d7 it fails the range control at 320, 390 and 430 ("90 days90d" +16/+23/+13px, "Year1y" +3px).
+
+**Dates by zone** (`verify/tz.mjs`, `tz-zoned.txt`; instants via preview `?state=midnight` = 23:30 UTC and `?state=midnight-early` = 00:30 UTC):
+
+| Place | Server / first render | After hydration | Verdict |
+|---|---|---|---|
+| Tab row "Refreshed" | "N min ago" / "N h ago" from the server clock; older: UTC day | relative: same; older: day in the owner's zone (Auckland Nov 30 23:30Z → Dec 1; LA Dec 1 00:30Z → Nov 30) | zoned after hydration |
+| Today "Tuesday's Reel…" | UTC weekday | owner's weekday (Auckland 23:30Z Friday → Saturday; LA 00:30Z Friday → Thursday) | zoned after hydration |
+| Account "connected Aug 1" | UTC day | owner's day | zoned after hydration |
+| Old owner-chrome "refreshed Sep 2, 12:00 PM" (not shown in the shell) | UTC clock | owner's clock | zoned after hydration |
+| Pitch "last Tue 14:02" | UTC (server line) | owner's zone (unchanged from main) | already correct |
+| Week labels "Aug 28 to Sep 3" | UTC days | unchanged | stays: weeks are built from account_daily's UTC days |
+| Post dates in Recent proof (`formatPostedAt`) | UTC day | unchanged | same as main and the public kit; listed, not changed |
+
+All 36 zoned assertions pass in Chromium and WebKit with the browser in Pacific/Auckland, America/Los_Angeles and UTC; 54 hydration runs have no errors.
+
+What the truncation sweep catches besides the range control (INFO, all at the final head): the strip and rail name and live line under Long content (intended); and the first-sync Progress label "Reading posts. Audience and reach come next." is cut by WMDS Progress's own single-line label at narrow widths (14 screen × width runs). It is not a control, so it is INFO, not a failure; options are a shorter label or a Progress label that wraps (WMDS).

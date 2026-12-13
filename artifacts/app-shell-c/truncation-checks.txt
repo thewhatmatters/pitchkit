@@ -1,0 +1,9 @@
+INFO Button (allowed) "Demo Creator’s kit" ×12
+INFO Button (allowed) "Live · bos-mac-mini.local:3113/k/demo" ×288
+INFO Button (allowed) "Demo Creator" ×112
+INFO Button (allowed) "Alessandra Montgomery-Okonkwo de la Fuen" ×32
+INFO Button (allowed) "Reading · bos-mac-mini.local:3113/k/demo" ×32
+INFO text "Reading posts. Audience and reach come n" ×14
+INFO Button (allowed) "Offline · bos-mac-mini.local:3113/k/demo" ×32
+INFO text "Alessandra Montgomery-Okonkwo de la Fuen" ×4
+ALL PASS

@@ -22,6 +22,8 @@ function NameButton({ kit, onMenu, compact }: { kit: ShellKit; onMenu: () => voi
       size="lg"
       align="start"
       aria-haspopup="dialog"
+      // Long names and addresses truncate here by design (spec: Long content); the sweep allows it.
+      data-allow-truncate=""
       className="h-auto min-h-11 min-w-0 flex-1 overflow-hidden px-0 [&>span]:min-w-0 [&>span]:max-w-full"
       onClick={onMenu}
     >
