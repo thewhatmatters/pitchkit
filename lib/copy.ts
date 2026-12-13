@@ -667,13 +667,14 @@ export const SHELL_KIT_LINK_LABEL = "Your kit link";
 export const SHELL_KIT_MENU_LABEL = "Kit menu";
 export const SHELL_RAIL_META_SUFFIX = "This is exactly what brands see.";
 export const SHELL_RAIL_META_READING = "Your link works now; the numbers fill in by themselves.";
+export const railReadingSentence = (first: string) => `${first}’s numbers are on their way from Instagram.`;
 export const shellKitTitle = (name: string) => `${name}’s kit`;
 export const shellLookLabel = (theme: string) => `${theme} look`;
 
 export const SHELL_MENU_OPEN_KIT = "Open kit";
 export const SHELL_MENU_OPEN_KIT_BODY = "See it as a brand does";
 export const SHELL_MENU_EDIT_KIT = "Edit kit";
-export const SHELL_MENU_EDIT_KIT_BODY = "Intro, look and what shows";
+export const SHELL_MENU_EDIT_KIT_BODY = "Intro, look, rates and contact";
 export const SHELL_MENU_ACCOUNT_BODY = "Email, Instagram, plan";
 
 export const SHARE_TITLE = "Share your kit";

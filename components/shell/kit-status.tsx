@@ -3,17 +3,19 @@ import { Badge, Status } from "@/components/wmds";
 import { SHELL_STATUS_LIVE, SHELL_STATUS_OFFLINE, SHELL_STATUS_READING } from "@/lib/copy";
 
 const STATUS = {
-  live: { variant: "success", tone: "success", label: SHELL_STATUS_LIVE },
-  reading: { variant: "info", tone: "info", label: SHELL_STATUS_READING },
-  offline: { variant: "destructive", tone: "destructive", label: SHELL_STATUS_OFFLINE },
+  live: { badge: "success", tone: "success", label: SHELL_STATUS_LIVE },
+  reading: { badge: "active", tone: "info", label: SHELL_STATUS_READING },
+  offline: { badge: "failed", tone: "destructive", label: SHELL_STATUS_OFFLINE },
 } as const;
 
-/** Status chip: Live (success), Reading (info, first sync), Offline (error). */
+/**
+ * Status chip: Live (success), Reading (first sync), Offline (error), as the WMDS Badge status pill.
+ * Badge `status` has no info tone, so Reading uses `active` (brand tint, pulsing dot).
+ */
 export function KitStatusBadge({ status }: { status: ShellKitStatus }) {
   const s = STATUS[status];
   return (
-    <Badge variant={s.variant} emphasis="muted" size="sm" mono>
-      <Status variant="dot" tone={s.tone} besideLabel />
+    <Badge status={s.badge} dot size="sm" className="shrink-0">
       {s.label}
     </Badge>
   );

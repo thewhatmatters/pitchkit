@@ -27,6 +27,7 @@ import {
   TOAST_KIT_PROFILE_FAILED_DESCRIPTION,
   TOAST_KIT_PROFILE_FAILED_TITLE,
   TOAST_THEME_SAVED_TITLE,
+  railReadingSentence,
   shellRefreshed,
   toastThemeSavedDescription,
   type RefusalNoticeCopy,
@@ -173,7 +174,10 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
       avatarUrl: identity.profilePictureUrl,
       subline: [`@${user.handle}`, details.topics[0], details.city].filter(Boolean).join(" · "),
       status,
-      sentence: railSentence({ typicalReach, nonFollowerReachPercent: props.nonFollowerReachPercent ?? null, followers: user.followers }),
+      sentence:
+        status === "reading"
+          ? railReadingSentence(firstName(user.name, user.handle))
+          : railSentence({ typicalReach, nonFollowerReachPercent: props.nonFollowerReachPercent ?? null, followers: user.followers }),
       followers: user.followers,
       typicalReach,
       engagementRate,
