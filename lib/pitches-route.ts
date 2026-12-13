@@ -10,6 +10,7 @@ import { readRequestCookie, resolveSession, SESSION_COOKIE } from "./session";
 import { createPitch, parsePitchInput, resolvePitchStore, type Pitch, type PitchStore } from "./pitches";
 import { summarizePitches } from "./pitch-views";
 import { markOwnerBrowser } from "./pitch-owner-mark";
+import { PITCH_BRAND_REQUIRED } from "./copy";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 /** Postgres throws on a non-uuid literal; reject it here as a 400, not a 500. */
@@ -17,6 +18,11 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{
 
 function json(body: unknown, status = 200): Response {
   return Response.json(body, { status, headers: NO_STORE });
+}
+
+/** 400 for a refused pitch input; a missing brand also carries the field's words (`PITCH_BRAND_REQUIRED`). */
+function inputError(error: string): Response {
+  return json(error === "brand_required" ? { error, message: PITCH_BRAND_REQUIRED } : { error }, 400);
 }
 
 type OwnerContext = { userId: string; handle: string; store: PitchStore };
@@ -51,7 +57,7 @@ export async function createPitchRoute(request: Request, now: Date = new Date())
     return json({ error: "invalid_body" }, 400);
   }
   const parsed = parsePitchInput(body);
-  if (!parsed.ok) return json({ error: parsed.error }, 400);
+  if (!parsed.ok) return inputError(parsed.error);
   try {
     const pitch = await createPitch(ctx.store, ctx.userId, parsed.input, now);
     if (!pitch) return json({ error: "persist_failed" }, 500);
@@ -120,7 +126,7 @@ export function unarchivePitchRoute(request: Request, now: Date = new Date()): P
 export function updatePitchRoute(request: Request, now: Date = new Date()): Promise<Response> {
   return ownerPitchAction(request, now, async (ctx, pitchId, body) => {
     const parsed = parsePitchInput(body);
-    if (!parsed.ok) return json({ error: parsed.error }, 400);
+    if (!parsed.ok) return inputError(parsed.error);
     return ctx.store.updatePitch(ctx.userId, pitchId, parsed.input);
   });
 }

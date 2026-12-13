@@ -20,6 +20,7 @@ import { parseQuoteInput, quoteFromRateCard, quoteRates } from "./pitch-quote";
 import { normalizeRateCard } from "./rate-card";
 import { DEMO_HANDLE, seedUser } from "./seed";
 import { SESSION_COOKIE } from "./session";
+import { PITCH_BRAND_REQUIRED } from "./copy";
 import { mintSessionToken } from "./session-test-helpers";
 
 function memoryKv(): HiddenKitNamespace {
@@ -211,6 +212,27 @@ describe("owner pitch routes", () => {
     const restored = await unarchivePitchRoute(req("/api/pitches/unarchive", { method: "POST", body: JSON.stringify({ pitchId: pitch.id }) }), NOW);
     assert.equal(restored.status, 200);
     assert.equal(store.pitches.get(pitch.id)?.archived_at, null);
+  });
+
+  it("create and edit refuse an empty or whitespace-only brand with 400 + the field copy; names are trimmed", async () => {
+    for (const brand_name of ["", "   ", "\t \n"]) {
+      const res = await createPitchRoute(req("/api/pitches", { method: "POST", body: JSON.stringify({ brand_name }) }), NOW);
+      assert.equal(res.status, 400, JSON.stringify(brand_name));
+      assert.deepEqual(await res.json(), { error: "brand_required", message: PITCH_BRAND_REQUIRED });
+    }
+    assert.equal(store.pitches.size, 0);
+    const created = await createPitchRoute(req("/api/pitches", { method: "POST", body: JSON.stringify({ brand_name: "  Topo   Chico " }) }), NOW);
+    const { pitch } = (await created.json()) as { pitch: { id: string; brand_name: string } };
+    assert.equal(pitch.brand_name, "Topo Chico");
+    for (const brand_name of ["", "  "]) {
+      const res = await updatePitchRoute(req("/api/pitches/update", { method: "POST", body: JSON.stringify({ pitchId: pitch.id, brand_name }) }), NOW);
+      assert.equal(res.status, 400);
+      assert.deepEqual(await res.json(), { error: "brand_required", message: PITCH_BRAND_REQUIRED });
+    }
+    assert.equal(store.pitches.get(pitch.id)?.brand_name, "Topo Chico");
+    // The length limit stays (80 after trimming) and carries no field copy.
+    const long = await createPitchRoute(req("/api/pitches", { method: "POST", body: JSON.stringify({ brand_name: "x".repeat(81) }) }), NOW);
+    assert.deepEqual([long.status, await long.json()], [400, { error: "brand_too_long" }]);
   });
 
   it("edit / unarchive are owner-only and same-origin", async () => {
