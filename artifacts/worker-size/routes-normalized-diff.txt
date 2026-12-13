@@ -1,0 +1,30 @@
+diff -r norm/before/data-deletion.headers norm/after/data-deletion.headers
+6c6
+< ETag: "70pfxq1ue9ajk"
+---
+> ETag: "6pm7beqw7eajk"
+diff -r norm/before/landing-direct.headers norm/after/landing-direct.headers
+6c6
+< ETag: "bfwkby1lb826ep"
+---
+> ETag: "sw4pqoth8y26ep"
+diff -r norm/before/landing-root.headers norm/after/landing-root.headers
+6c6
+< ETag: "1u29e5oon826ei"
+---
+> ETag: "287pqi7qn826ei"
+diff -r norm/before/not-found.headers norm/after/not-found.headers
+6c6
+< ETag: "r6jtkfhd1w8x3"
+---
+> ETag: "iuj7dp2tph8x3"
+diff -r norm/before/pitch-beacon.headers norm/after/pitch-beacon.headers
+6c6
+< ETag: "k7l98zkzh58wx"
+---
+> ETag: "14641h0vzuo8wx"
+diff -r norm/before/privacy.headers norm/after/privacy.headers
+6c6
+< ETag: "z5zwf4t1q8bu2"
+---
+> ETag: "185zayyoqkpbu2"

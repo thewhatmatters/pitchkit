@@ -30,6 +30,7 @@ import {
   Card,
   Dialog,
   Dropdown,
+  Notice,
   cardTitleClasses,
 } from "@/components/wmds";
 import {
@@ -52,6 +53,11 @@ type AccountSettingsProps = {
    * connected. An error Notice at the top of the dialog, announced and focused.
    */
   refusal?: RefusalNoticeCopy | null;
+  /**
+   * `/settings?error=oauth_cancelled`: a Reconnect cancelled on Instagram's permission page. A neutral
+   * info Notice in the same slot (`role="status"`), not focused, shown once.
+   */
+  cancelledNote?: string | null;
 };
 
 type AccountSettingsDialogProps = AccountSettingsProps & {
@@ -84,6 +90,7 @@ export function AccountMenu({
   user,
   posts,
   refusal = null,
+  cancelledNote = null,
   defaultSettingsOpen = false,
   defaultMenuOpen = false,
 }: AccountMenuProps) {
@@ -224,6 +231,7 @@ export function AccountMenu({
         user={user}
         posts={posts}
         refusal={refusal}
+        cancelledNote={cancelledNote}
         open={settingsOpen}
         onOpenChange={(next) => {
           setSettingsOpen(next);
@@ -253,6 +261,7 @@ export function AccountSettingsDialog({
   user,
   posts,
   refusal = null,
+  cancelledNote = null,
   open,
   onOpenChange,
   onDisconnect,
@@ -265,15 +274,16 @@ export function AccountSettingsDialog({
   // Shown once per visit: the query is dropped from the URL so a reload doesn't repeat it, and
   // closing the dialog clears it.
   const [shownRefusal, setShownRefusal] = useState(refusal);
+  const [shownCancelled, setShownCancelled] = useState(cancelledNote);
 
   useEffect(() => {
-    if (!refusal) return;
+    if (!refusal && !cancelledNote) return;
     const url = new URL(window.location.href);
     if (!url.searchParams.has("error") && !url.searchParams.has("handle")) return;
     url.searchParams.delete("error");
     url.searchParams.delete("handle");
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-  }, [refusal]);
+  }, [refusal, cancelledNote]);
 
   // Focus the Notice after the WMDS Dialog's own deferred initial focus (one frame).
   useEffect(() => {
@@ -292,13 +302,23 @@ export function AccountSettingsDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) setShownRefusal(null);
+        if (!next) {
+          setShownRefusal(null);
+          setShownCancelled(null);
+        }
         onOpenChange(next);
       }}
     >
       <Dialog.Content size="md" title="Account settings">
         <div className={PATTERN_USER_SETTINGS_BODY_CLASS}>
           {shownRefusal ? <RefusalNotice ref={refusalRef} copy={shownRefusal} /> : null}
+          {shownCancelled && !shownRefusal ? (
+            <div data-cancelled-notice="">
+              <Notice tone="info" live="status">
+                {shownCancelled}
+              </Notice>
+            </div>
+          ) : null}
           <Card
             variant="outlined"
             shape="rounded"
@@ -351,7 +371,7 @@ export function AccountSettingsDialog({
   );
 }
 
-export function AccountSettings({ user, posts, refusal = null }: AccountSettingsProps) {
+export function AccountSettings({ user, posts, refusal = null, cancelledNote = null }: AccountSettingsProps) {
   return (
     <main className={PATTERN_PAGE_CLASS}>
       <div className={PATTERN_TOPBAR_BAND_CLASS}>
@@ -359,7 +379,7 @@ export function AccountSettings({ user, posts, refusal = null }: AccountSettings
           <span className={PATTERN_BRAND_CLASS}>Pitchkit</span>
           <span />
           <span className={PATTERN_TOPBAR_END_CLASS}>
-            <AccountMenu user={user} posts={posts} refusal={refusal} defaultSettingsOpen />
+            <AccountMenu user={user} posts={posts} refusal={refusal} cancelledNote={cancelledNote} defaultSettingsOpen />
           </span>
         </header>
       </div>

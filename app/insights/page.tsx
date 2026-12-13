@@ -9,7 +9,7 @@ import { loadOwnerPitches } from "@/lib/pitch-page";
 import { markOwnerBrowser } from "@/lib/pitch-owner-mark";
 import { ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
 import { sampleDailyRows, sampleOwnerHistory } from "@/lib/seed-history";
-import { settingsRefusalCopy } from "@/lib/copy";
+import { settingsCancelledNote, settingsRefusalCopy } from "@/lib/copy";
 import { sanitizeIgHandle } from "@/lib/handle";
 import { shellViewFromQuery } from "@/lib/shell-tabs";
 import { buildInsightsHistory, dailyPoints } from "@/lib/week-rows";
@@ -173,6 +173,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       defaultView={shell.view}
       defaultRange={shell.range}
       refusal={settingsRefusalCopy(errorParam, sanitizeIgHandle(refusedHandle))}
+      cancelledNote={settingsCancelledNote(errorParam, ownerKit.user.disconnected_at == null)}
       offline={previewOnly && stateParam === "offline"}
       pitches={pitches}
     />

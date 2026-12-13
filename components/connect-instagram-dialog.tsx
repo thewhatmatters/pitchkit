@@ -6,6 +6,7 @@ import { RefusalNotice } from "@/components/refusal-notice";
 import { Button, ConnectionList, Dialog, Notice, Sheet, TextLink } from "@/components/wmds";
 import {
   CONNECT_ACTION,
+  CONNECT_CANCELLED_NOTE,
   CONNECT_DIALOG_SUBTITLE,
   CONNECT_DIALOG_TITLE,
   CONNECT_INSTAGRAM_PENDING,
@@ -111,6 +112,11 @@ function useDesktop(): boolean {
  * your kit back" + the saved-history subtitle. Right after the disconnect (`justDisconnected`, the
  * `?disconnected=1` flag) a success Notice replaces the carousel, takes initial focus, and the flag is
  * dropped from the URL so a reload shows the carousel again.
+ *
+ * Cancelled on Instagram's permission page (`cancelled`, `?error=oauth_cancelled`, either variant): a
+ * neutral info Notice (`role="status"`) takes the carousel's slot so Connect stays in view; focus stays
+ * on Connect. It wins over the disconnected Notice (one Notice at a time: the cancel is the newer
+ * event). `error` is dropped from the URL once shown, so the next attempt (or a reload) starts clean.
  */
 export function ConnectInstagramDialog({
   email,
@@ -119,6 +125,7 @@ export function ConnectInstagramDialog({
   paths,
   returningHandle = null,
   justDisconnected = false,
+  cancelled = false,
 }: {
   email: string | null;
   failCopy: string | null;
@@ -132,6 +139,8 @@ export function ConnectInstagramDialog({
   returningHandle?: string | null;
   /** First render after Disconnect Instagram. */
   justDisconnected?: boolean;
+  /** Back from a cancel on Instagram's permission page (`?error=oauth_cancelled`). */
+  cancelled?: boolean;
   /** `AUTH_CONNECT_PATH` / `AUTH_SIGNOUT_PATH` from the server page (lib/session is server-only). */
   paths: { connect: string; signOut: string };
 }) {
@@ -144,7 +153,16 @@ export function ConnectInstagramDialog({
   const noticeRef = useRef<HTMLDivElement>(null);
   const refusalRef = useRef<HTMLDivElement>(null);
   // Snapshot the flag: the URL is cleaned below, the Notice stays for this visit.
-  const [showDisconnected] = useState(justDisconnected);
+  const [showCancelled, setShowCancelled] = useState(cancelled);
+  const [showDisconnected] = useState(justDisconnected && !cancelled);
+
+  useEffect(() => {
+    if (!cancelled) return;
+    const url = new URL(window.location.href);
+    if (url.searchParams.get("error") !== "oauth_cancelled") return;
+    url.searchParams.delete("error");
+    window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
+  }, [cancelled]);
 
   useEffect(() => {
     if (!justDisconnected) return;
@@ -157,7 +175,10 @@ export function ConnectInstagramDialog({
   // Back/forward cache restores the page with Connect still pending.
   useEffect(() => {
     const reset = (event: PageTransitionEvent) => {
-      if (event.persisted) setPending(false);
+      if (!event.persisted) return;
+      setPending(false);
+      // Back from Instagram without finishing: that was the next attempt, so the old note goes.
+      setShowCancelled(false);
     };
     window.addEventListener("pageshow", reset);
     return () => window.removeEventListener("pageshow", reset);
@@ -197,7 +218,14 @@ export function ConnectInstagramDialog({
   );
   const body: ReactNode = (
     <div className="flex flex-col pt-3 sm:pt-5" data-connect-dialog="">
-      {showDisconnected ? (
+      {showCancelled ? (
+        // Cancelled on Instagram: not an error. A neutral note in the carousel's slot; focus stays on Connect.
+        <div className={`${INSET_CLASS} pt-1`} data-cancelled-notice="">
+          <Notice tone="info" live="status">
+            {CONNECT_CANCELLED_NOTE}
+          </Notice>
+        </div>
+      ) : showDisconnected ? (
         <div className={`${INSET_CLASS} pt-1`}>
           <div
             ref={noticeRef}

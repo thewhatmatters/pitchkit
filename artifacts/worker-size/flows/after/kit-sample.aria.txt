@@ -1,0 +1,199 @@
+- document:
+  - main:
+    - complementary:
+      - img "Demo Creator"
+      - heading "Demo Creator" [level=1]
+      - paragraph: "@demo · Austin, Texas"
+      - list "Topics":
+        - listitem: Austin food
+        - listitem: Weeknight cooking
+        - listitem: Cheap eats
+      - paragraph: I create sunlit home stories for people who host — tables, rooms, and weekend rituals.
+      - region "Rates":
+        - heading "Rates" [level=2]
+        - paragraph: USD · valid until Jan 9, 2027
+        - list "Rates":
+          - listitem:
+            - paragraph: Reel
+            - paragraph: Up to 60 seconds, one round of changes
+            - paragraph: $400–$500
+          - listitem:
+            - paragraph: Feed post
+            - paragraph: One photo
+            - paragraph: $250–$300
+          - listitem:
+            - paragraph: Carousel
+            - paragraph: Up to 10 slides
+            - paragraph: $300–$350
+          - listitem:
+            - paragraph: Story set
+            - paragraph: 3 frames with a link sticker
+            - paragraph: $150–$180
+        - heading "Add-ons, priced separately" [level=3]
+        - list "Add-ons":
+          - listitem:
+            - paragraph: Paid usage
+            - paragraph: +25% a month · +50% for good
+          - listitem:
+            - paragraph: Whitelisting
+            - paragraph: $150 a month
+        - paragraph: Set by Demo. Confirmed per project.
+        - link "Work with Demo":
+          - /url: mailto:hello@example.com?subject=Collab%20with%20Demo
+    - paragraph:
+      - strong: 10K people⁠
+      - text: follow Demo on Instagram. A typical post reaches
+      - strong: 2.2K people⁠
+      - text: ", and"
+      - strong: 71%⁠
+      - text: of them don’t follow yet. Of those followers,
+      - strong: 64% are women⁠
+      - text: ","
+      - strong: 46% are 25–34⁠
+      - text: and
+      - strong: 38% live in Austin⁠
+      - text: .
+    - group "Instagram summary":
+      - article: Followers 10K +4,300
+      - article:
+        - text: Typical reach 2.2K
+        - paragraph: Median of 6 posts
+      - article:
+        - text: Engagement rate 9.5%
+        - paragraph: Of the people reached
+    - paragraph: 42 saves on a typical post
+    - region "Audience":
+      - heading "Audience" [level=2]
+      - paragraph: Followers, as of Sep 2, 2026
+      - heading "Cities" [level=3]
+      - list "Audience by cities":
+        - listitem:
+          - text: Austin, Texas 38%
+          - 'meter "Austin, Texas: 38%"'
+        - listitem:
+          - text: San Antonio, Texas 9%
+          - 'meter "San Antonio, Texas: 9%"'
+        - listitem:
+          - text: Houston, Texas 7%
+          - 'meter "Houston, Texas: 7%"'
+        - listitem:
+          - text: Dallas, Texas 6%
+          - 'meter "Dallas, Texas: 6%"'
+        - listitem:
+          - text: Round Rock, Texas 4%
+          - 'meter "Round Rock, Texas: 4%"'
+      - heading "Age" [level=3]
+      - list "Audience by age":
+        - listitem:
+          - text: 25–34 46%
+          - 'meter "25–34: 46%"'
+        - listitem:
+          - text: 18–24 21%
+          - 'meter "18–24: 21%"'
+        - listitem:
+          - text: 35–44 19%
+          - 'meter "35–44: 19%"'
+        - listitem:
+          - text: 45–54 9%
+          - 'meter "45–54: 9%"'
+        - listitem:
+          - text: 55–64 5%
+          - 'meter "55–64: 5%"'
+      - heading "Countries" [level=3]
+      - list "Audience by countries":
+        - listitem:
+          - text: United States 91%
+          - 'meter "United States: 91%"'
+        - listitem:
+          - text: Mexico 3%
+          - 'meter "Mexico: 3%"'
+        - listitem:
+          - text: Canada 2%
+          - 'meter "Canada: 2%"'
+      - heading "Gender" [level=3]
+      - list "Audience by gender":
+        - listitem:
+          - text: Women 64%
+          - 'meter "Women: 64%"'
+        - listitem:
+          - text: Men 34%
+          - 'meter "Men: 34%"'
+        - listitem:
+          - text: Not shared 2%
+          - 'meter "Not shared: 2%"'
+    - region "Recent posts":
+      - heading "Recent posts" [level=2]
+      - paragraph: Most saved, last 30 days
+      - list:
+        - listitem:
+          - article:
+            - paragraph: Reel · Aug 24
+            - paragraph: 160 likes · 16 comments
+        - listitem:
+          - article:
+            - paragraph: Photo · Aug 28
+            - paragraph: 200 likes · 20 comments
+        - listitem:
+          - article:
+            - paragraph: Carousel · Aug 26
+            - paragraph: 180 likes · 18 comments
+        - listitem:
+          - article:
+            - paragraph: Photo · Aug 22
+            - paragraph: 140 likes · 14 comments
+        - listitem:
+          - article:
+            - paragraph: Photo · Aug 20
+            - paragraph: 120 likes · 12 comments
+        - listitem:
+          - article:
+            - paragraph: Photo · Aug 18
+            - paragraph: 100 likes · 10 comments
+    - region "Follower history":
+      - heading "Follower history" [level=2]
+      - paragraph: Followers on the 1st of each month
+      - paragraph: Up 4,300 since Jul 2026. Instagram only keeps 90 days, so Pitchkit saves the numbers at the end of every month.
+    - region "Brands Demo has worked with":
+      - heading "Brands Demo has worked with" [level=2]
+      - list:
+        - listitem:
+          - img "Hill Country Grain Co."
+          - heading "Hill Country Grain Co." [level=3]
+          - text: 24K reach · 312 taps
+        - listitem:
+          - img "Barton Bean Roasters"
+          - heading "Barton Bean Roasters" [level=3]
+          - text: 140 code redemptions
+        - listitem:
+          - img "Eastside Market"
+          - heading "Eastside Market" [level=3]
+    - region "How these numbers were checked":
+      - heading "How these numbers were checked" [level=2]
+      - term: Source
+      - definition: Straight from Instagram. Connected Aug 1, 2026. Last refreshed Sep 2, 2026.
+      - term: Engagement rate
+      - definition: Likes, comments, saves and shares ÷ the people each post reached. Never ÷ followers.
+      - term: History
+      - definition: Pitchkit saves the numbers at each month’s close.
+      - term: Rates
+      - definition: Set by Demo.
+    - region "Work with Demo":
+      - heading "Work with Demo" [level=2]
+      - paragraph: Usually replies within 2 days
+      - paragraph: hello@example.com
+      - link "Email Demo":
+        - /url: mailto:hello@example.com?subject=Collab%20with%20Demo
+    - paragraph:
+      - text: Media kit by
+      - link "Pitchkit":
+        - /url: /
+    - paragraph:
+      - link "Make your own kit":
+        - /url: /signin
+    - link "Privacy":
+      - /url: /privacy
+    - link "Support":
+      - /url: mailto:randy@whatmatters.so
+  - alert
+  - region "Notifications":
+    - list

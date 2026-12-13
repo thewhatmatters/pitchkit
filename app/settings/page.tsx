@@ -1,7 +1,7 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { AccountSettings } from "@/components/account-settings";
-import { settingsRefusalCopy } from "@/lib/copy";
+import { settingsCancelledNote, settingsRefusalCopy } from "@/lib/copy";
 import { devConnectPreviewEnabled } from "@/lib/env";
 import { sanitizeIgHandle } from "@/lib/handle";
 import { DEMO_HANDLE } from "@/lib/seed";
@@ -11,7 +11,10 @@ import { loadOwnerKit } from "@/lib/store";
 
 type SettingsProps = {
   searchParams: Promise<{
-    /** `oauth_account_connected`: a different Instagram was refused (one kit at a time). */
+    /**
+     * `oauth_account_connected`: a different Instagram was refused (one kit at a time).
+     * `oauth_cancelled`: a Reconnect was cancelled on Instagram's permission page.
+     */
     error?: string;
     /** The refused Instagram's own `@handle`; sanitised before use. */
     handle?: string;
@@ -23,17 +26,22 @@ export default async function SettingsPage({ searchParams }: SettingsProps) {
   const params = await searchParams;
   const refusedHandle = sanitizeIgHandle(params.handle);
   const refusal = settingsRefusalCopy(params.error, refusedHandle);
+  // A Reconnect cancelled on Instagram's permission page: a neutral note, not an error. Its words follow
+  // the kit's real state (only a connected kit reaches this page today, but never claim it if not).
+  const cancelledNote = (user: { disconnected_at: string | null }) =>
+    settingsCancelledNote(params.error, user.disconnected_at == null);
 
   if (devConnectPreviewEnabled() && params.preview === "settings") {
     // Local development only: Account settings for the seed kit, without a session
-    // (`&error=oauth_account_connected&handle=…` for the refusal Notice). Display only.
+    // (`&error=oauth_account_connected&handle=…` for the refusal Notice, `&error=oauth_cancelled` for
+    // the cancelled-Reconnect note). Display only.
     const kit = await loadOwnerKit(DEMO_HANDLE, new Date());
-    if (kit) return <AccountSettings user={toClientUser(kit.user)} posts={kit.posts} refusal={refusal} />;
+    if (kit) return <AccountSettings user={toClientUser(kit.user)} posts={kit.posts} refusal={refusal} cancelledNote={cancelledNote(kit.user)} />;
   }
 
-  // Shell C: Account lives in the owner shell. Keep the refusal query so Account shows its Notice.
+  // Shell C: Account lives in the owner shell. Keep the refusal / cancelled query so Account shows its Notice.
   const forward = new URLSearchParams({ view: "account" });
-  if (refusal && params.error) forward.set("error", params.error);
+  if ((refusal || params.error === "oauth_cancelled") && params.error) forward.set("error", params.error);
   if (refusal && refusedHandle) forward.set("handle", refusedHandle);
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");

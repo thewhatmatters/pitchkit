@@ -18,6 +18,7 @@ import {
   DEMO_SESSION_NOTE,
   DISCLOSURE,
   DISCLOSURE_V2,
+  connectCancelledNote,
   connectDialogErrorCopy,
   connectRefusalCopy,
   type ConnectRefusalCopy,
@@ -36,7 +37,7 @@ import {
 } from "@/lib/env";
 import { EMAIL_PENDING_COOKIE, pendingEmailFromCookie } from "@/lib/email-signin";
 import { sanitizeIgHandle } from "@/lib/handle";
-import { oauthLandingPath } from "@/lib/oauth-finish";
+import { oauthCancelledPath, oauthLandingPath } from "@/lib/oauth-finish";
 import {
   AUTH_CONNECT_PATH,
   AUTH_SIGNOUT_PATH,
@@ -117,9 +118,12 @@ function ConnectInstagramScreen({
   refusal = null,
   returningHandle = null,
   justDisconnected = false,
+  cancelledNote = null,
 }: {
   email: string | null;
   failCopy: string | null;
+  /** `?error=oauth_cancelled`: cancelled on Instagram's permission page. A neutral note, not an error. */
+  cancelledNote?: string | null;
   /** A refused connect (taken / still connected): its own copy and button label. */
   refusal?: ConnectRefusalCopy | null;
   /** Disconnected kit (history kept): the dialog's returning variant. */
@@ -137,12 +141,14 @@ function ConnectInstagramScreen({
         paths={{ connect: AUTH_CONNECT_PATH, signOut: AUTH_SIGNOUT_PATH }}
         returningHandle={returningHandle}
         justDisconnected={justDisconnected && returningHandle != null}
+        cancelled={cancelledNote != null}
       />
       <noscript>
         <div data-theme="light" className="fixed inset-0 z-[100] flex items-center justify-center overflow-y-auto bg-overlay p-4">
           <div className="flex max-h-full w-full max-w-sm flex-col gap-4 overflow-y-auto rounded-[var(--radius-surface,16px)] bg-surface p-6 text-fg">
             <h1 className="type-heading-4">{CONNECT_DIALOG_TITLE}</h1>
             <p>{CONNECT_DIALOG_SUBTITLE}</p>
+            {cancelledNote ? <p role="status">{cancelledNote}</p> : null}
             {failCopy ? (
               <p role="alert" className="text-error">
                 {failCopy}
@@ -196,7 +202,8 @@ export default async function SignInPage({ searchParams }: LandingProps) {
   const refusedHandle = sanitizeIgHandle(params.handle);
   if (devConnectPreviewEnabled() && params.preview === "connect") {
     // Local development only: the email-signed-in connect screen without Supabase + Hyperdrive.
-    // `&returning=1` (+ `&disconnected=1`): the after-Disconnect variant. Refusal:
+    // `&returning=1` (+ `&disconnected=1`): the after-Disconnect variant. Cancelled on Instagram:
+    // `&error=oauth_cancelled` (either variant). Refusal:
     // `&error=oauth_account_taken` (+ `&handle=…`). `oauth_account_connected` lands on Account
     // settings instead (`/settings?preview=settings&error=oauth_account_connected&handle=…`).
     return (
@@ -206,6 +213,7 @@ export default async function SignInPage({ searchParams }: LandingProps) {
         refusal={connectRefusalCopy(params.error, refusedHandle)}
         returningHandle={params.returning === "1" ? DEV_CONNECT_PREVIEW_HANDLE : null}
         justDisconnected={params.disconnected === "1"}
+        cancelledNote={connectCancelledNote(params.error)}
       />
     );
   }
@@ -232,6 +240,10 @@ export default async function SignInPage({ searchParams }: LandingProps) {
     if (params.error === "oauth_account_connected") {
       redirect(oauthLandingPath("oauth_account_connected", refusedHandle));
     }
+    // A Reconnect cancelled on Instagram: back where it started, Account settings, with the note.
+    if (params.error === "oauth_cancelled") {
+      redirect(oauthCancelledPath(true));
+    }
     redirect("/insights");
   }
 
@@ -251,6 +263,7 @@ export default async function SignInPage({ searchParams }: LandingProps) {
           refusal={connectRefusalCopy(error, refusedHandle)}
           returningHandle={returningHandle}
           justDisconnected={params.disconnected === "1"}
+          cancelledNote={connectCancelledNote(error)}
         />
       );
     }
@@ -260,7 +273,8 @@ export default async function SignInPage({ searchParams }: LandingProps) {
           pendingEmail={pendingEmailFromCookie(cookieStore.get(EMAIL_PENDING_COOKIE)?.value)}
           step={step}
           tokenHash={tokenHash}
-          failCopy={failCopy}
+          // A cancel whose email session has since gone: nothing failed on the email step.
+          failCopy={error === "oauth_cancelled" ? null : failCopy}
         />
       </SignInLayout>
     );
@@ -270,7 +284,12 @@ export default async function SignInPage({ searchParams }: LandingProps) {
   return (
     <SignInLayout before={deleted === "1" ? <DeletedToast /> : null}>
       <PageCopy>{DISCLOSURE}</PageCopy>
-      {failCopy ? (
+      {error === "oauth_cancelled" ? (
+        // Cancelled on Instagram: a plain note, not the red error line.
+        <PageCopy>
+          <span role="status">{failCopy}</span>
+        </PageCopy>
+      ) : failCopy ? (
         <PageCopy>
           <span role="alert" className="text-error">
             {failCopy}

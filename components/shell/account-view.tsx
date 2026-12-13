@@ -7,7 +7,7 @@ import { DisconnectInstagramDialog } from "@/components/disconnect-instagram-dia
 import { RefusalNotice } from "@/components/refusal-notice";
 import { copyKitUrl } from "@/components/shell/share-kit";
 import type { ShellKit } from "@/components/shell/shell-kit";
-import { Button } from "@/components/wmds";
+import { Button, Notice } from "@/components/wmds";
 import {
   ACCOUNT_BACK,
   ACCOUNT_DEVICE,
@@ -54,6 +54,7 @@ export function AccountView({
   connectedAt,
   plan,
   refusal,
+  cancelledNote = null,
   onBack,
 }: {
   kit: ShellKit;
@@ -61,6 +62,8 @@ export function AccountView({
   connectedAt: string | null;
   plan: string | null;
   refusal: RefusalNoticeCopy | null;
+  /** Reconnect cancelled on Instagram (`?error=oauth_cancelled`): a neutral note, not an error. */
+  cancelledNote?: string | null;
   onBack: () => void;
 }) {
   const [disconnectOpen, setDisconnectOpen] = useState(false);
@@ -68,16 +71,17 @@ export function AccountView({
   const refusalRef = useRef<HTMLDivElement>(null);
   const signOut = useRef<HTMLFormElement>(null);
   const [shownRefusal] = useState(refusal);
+  const [shownCancelled] = useState(refusal ? null : cancelledNote);
 
   // `/settings?error=oauth_account_connected`: announce and focus the refusal once, then drop the query.
   useEffect(() => {
-    if (!shownRefusal) return;
+    if (!shownRefusal && !shownCancelled) return;
     refusalRef.current?.focus();
     const url = new URL(window.location.href);
     url.searchParams.delete("error");
     url.searchParams.delete("handle");
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-  }, [shownRefusal]);
+  }, [shownRefusal, shownCancelled]);
 
   const connected = connectedAt
     ? new Date(connectedAt).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" })
@@ -92,6 +96,11 @@ export function AccountView({
       </div>
       <h1 className="type-display-3 font-normal text-fg [--font-display-weight:400]">{ACCOUNT_TITLE}</h1>
       {shownRefusal ? <RefusalNotice ref={refusalRef} copy={shownRefusal} /> : null}
+      {shownCancelled ? (
+        <Notice tone="info" live="status" className="max-w-3xl">
+          {shownCancelled}
+        </Notice>
+      ) : null}
       <div className="flex max-w-3xl flex-col border-t border-border">
         {email ? <Row label={ACCOUNT_EMAIL} value={email} body={ACCOUNT_EMAIL_BODY} /> : null}
         <Row

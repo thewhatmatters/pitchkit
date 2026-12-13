@@ -95,6 +95,8 @@ type OwnerWorkspaceProps = {
   pitches?: PitchSummary[] | null;
   /** `/settings?error=oauth_account_connected`: the refusal Notice on Account. */
   refusal?: RefusalNoticeCopy | null;
+  /** `/settings?error=oauth_cancelled`: the neutral cancelled-Reconnect note on Account. */
+  cancelledNote?: string | null;
   /** Kit offline (Instagram disconnected): preview-only today, see OfflineNotice. */
   offline?: boolean;
   /** Preview/demo deep link (`?menu=open`): opens the phone kit menu. */
@@ -290,6 +292,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
         connectedAt={user.connected_at}
         plan={props.plan ?? null}
         refusal={props.refusal ?? null}
+        cancelledNote={props.cancelledNote ?? null}
         onBack={() => setView("today")}
       />
     );

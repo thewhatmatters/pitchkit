@@ -172,17 +172,24 @@ export async function exchangeCodeForTokens(input: {
   };
 }
 
-export function oauthCallbackError(search: URLSearchParams): "personal" | "denied" | null {
+/**
+ * What Instagram's redirect back to `/auth/instagram` carries instead of `code`. A cancel on the
+ * permission page is `error=access_denied&error_reason=user_denied&error_description=The+user+denied+your+request`
+ * (Meta, Instagram API with Instagram Login → Business Login, Step 1 "Canceled authorization"): it is
+ * `cancelled`, not a failure. `personal` is a Personal account; anything else is `denied`.
+ */
+export function oauthCallbackError(search: URLSearchParams): "personal" | "cancelled" | "denied" | null {
   const error = (search.get("error") ?? "").toLowerCase();
-  const reason = (search.get("error_reason") ?? search.get("error_description") ?? "").toLowerCase();
+  const errorReason = (search.get("error_reason") ?? "").toLowerCase();
+  const reason = (errorReason || (search.get("error_description") ?? "")).toLowerCase();
   if (!error && !reason) {
     return null;
   }
   if (error.includes("personal") || reason.includes("personal")) {
     return "personal";
   }
-  if (error === "access_denied" || reason.includes("denied") || reason.includes("cancel")) {
-    return "denied";
+  if (error === "access_denied" || errorReason === "user_denied") {
+    return "cancelled";
   }
   return "denied";
 }

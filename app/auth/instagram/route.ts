@@ -15,6 +15,7 @@ import {
   oauthCallbackError,
   resolveRedirectUri,
 } from "@/lib/instagram-oauth";
+import { cancelledOAuth } from "@/lib/oauth-cancel";
 import {
   finishLiveOAuth,
   oauthFinishAbortCookies,
@@ -96,6 +97,10 @@ async function beginOAuth(request: Request): Promise<Response> {
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const denied = oauthCallbackError(url.searchParams);
+  if (denied === "cancelled") {
+    // Cancelled on Instagram's permission page: its own landing note, not an error.
+    return cancelledOAuth(request, await emailAccountMode(await readSecrets("route")));
+  }
   if (denied) {
     // Email accounts keep their session; only the Instagram step was declined.
     const keep = await emailAccountMode(await readSecrets("route"));
