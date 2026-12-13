@@ -36,6 +36,8 @@ In workerd (`opennextjs-cloudflare preview --var PITCHKIT_LOCAL_PREVIEW:1 --test
 - Bodies are byte-identical once the build id and timestamps are masked. `routes-normalized-diff.txt` holds the only differences, which are ETags (they hash the build id). The og.png bytes are identical.
 - The Playwright flows (`flows.sh` on the verify-pitchkit harness: landing, signin, connect, Insights, PitchKit tab, settings, public kit, sample kit, 404) passed 15 of 15 steps on both builds. The ARIA snapshots in `flows/before` and `flows/after` are identical, and the Insights and kit screenshots are byte-identical.
 
+**Workers preview vs production.** Workers Builds passed on the PR. `capture.sh` was then run against the PR's Workers preview (live secrets, real KV) and against pitchkit.app, which runs main 5335397. All 50 statuses match (`routes-pr-preview.txt` / `routes-prod-main.txt`). Once the host, build id and timestamps are masked, 48 of 48 bodies are byte-identical, and og.png is byte-identical. With live secrets, connect redirects to Instagram, so the signed-in pages were covered in workerd only.
+
 Not covered locally: a real pitch page with data. Pitches need SQL; the local preview is KV-only, so `/api/pitches` answers 503 on both builds and the pitch layout was checked through `?sample=pitch`. Also not covered: live Instagram OAuth and Hyperdrive.
 
 ## Checked and not taken
