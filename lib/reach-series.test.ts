@@ -5,6 +5,7 @@ import {
   reachChartDateTickCount,
   fillReachCalendarGaps,
   reachChartSurface,
+  reachGapRanges,
   reachSeriesToChartPoints,
   sanitizeReachSeries,
   shouldRenderReachChartBand,
@@ -139,5 +140,34 @@ describe("reach chart date ticks", () => {
       chartMaxTicksForWidth(320, REACH_CHART_DATE_TICK),
       reachChartDateTickCount(320, chartMaxTicksForWidth),
     );
+  });
+});
+
+describe("reachGapRanges (No data bands with the Typical reach line drawn)", () => {
+  const d = (day: string) => new Date(`${day}T00:00:00.000Z`);
+  const mid = (a: string, b: string) => new Date((d(a).getTime() + d(b).getTime()) / 2);
+  it("one band per run of missing days, midway to the neighbours, edges at the plot ends", () => {
+    const points = reachSeriesToChartPoints(
+      [
+        { day: "2026-12-01", reach: null },
+        { day: "2026-12-02", reach: 10 },
+        { day: "2026-12-03", reach: null },
+        { day: "2026-12-04", reach: null },
+        { day: "2026-12-05", reach: 0 },
+        { day: "2026-12-06", reach: null },
+      ],
+      500,
+    );
+    // Typical reach is on every day, so the chart could not find these gaps by itself.
+    assert.ok(points.every((p) => p.typical === 500));
+    assert.deepEqual(reachGapRanges(points), [
+      { start: d("2026-12-01"), end: mid("2026-12-01", "2026-12-02") },
+      { start: mid("2026-12-02", "2026-12-03"), end: mid("2026-12-04", "2026-12-05") },
+      { start: mid("2026-12-05", "2026-12-06"), end: d("2026-12-06") },
+    ]);
+  });
+  it("no missing days → no bands; 0 is a value, not a gap", () => {
+    const points = reachSeriesToChartPoints([{ day: "2026-12-01", reach: 0 }, { day: "2026-12-02", reach: 3 }], 2);
+    assert.deepEqual(reachGapRanges(points), []);
   });
 });

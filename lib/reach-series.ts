@@ -141,6 +141,32 @@ export function reachSeriesToChartPoints(
   }));
 }
 
+/**
+ * The chart's "No data" bands, from daily reach alone. Chart.Cartesian derives gaps only where every
+ * drawn series is missing, and the Typical reach reference is a constant on every day, so with it
+ * drawn the chart would find no gaps. These explicit spans are the same bands WMDS derives for a run
+ * of missing days (midway to the neighbouring days; to the plot edge at either end).
+ */
+export function reachGapRanges(points: readonly { date: Date; reach: number | null }[]): { start: Date; end: Date }[] {
+  const mid = (a: Date, b: Date) => new Date((a.getTime() + b.getTime()) / 2);
+  const ranges: { start: Date; end: Date }[] = [];
+  let i = 0;
+  while (i < points.length) {
+    if (isPlottedReach(points[i]!.reach)) {
+      i++;
+      continue;
+    }
+    const first = i;
+    while (i < points.length && !isPlottedReach(points[i]!.reach)) i++;
+    const last = i - 1;
+    ranges.push({
+      start: first === 0 ? points[0]!.date : mid(points[first - 1]!.date, points[first]!.date),
+      end: last === points.length - 1 ? points[last]!.date : mid(points[last]!.date, points[last + 1]!.date),
+    });
+  }
+  return ranges;
+}
+
 export function hasTypicalReachReference(typicalReach?: number | null): boolean {
   return typeof typicalReach === "number" && Number.isFinite(typicalReach);
 }

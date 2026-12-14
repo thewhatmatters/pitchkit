@@ -560,10 +560,12 @@ describe("critical page contracts", () => {
       /REACH_INSUFFICIENT_BODY =\s*"Connect more Instagram activity to plot the last 30 days\."/,
     );
     assert.doesNotMatch(read("lib/copy.ts"), /Not enough reach history yet|invent a chart from a/);
-    assert.match(chart, /noData=\{\{ label: REACH_NO_DATA_LABEL \}\}/);
+    assert.match(chart, /\{ label: REACH_NO_DATA_LABEL \}/);
+    assert.match(chart, /ranges: reachGapRanges\(data\)/);
     assert.match(chart, /as ComponentProps<typeof Chart\.Cartesian>/);
     assert.match(chart, /function ReachCartesianChart/);
-    assert.match(chart, /seriesKeys=\{\["reach"\]\}/);
+    // Typical reach is drawn whenever the legend lists it (lost in #41 when seriesKeys became ["reach"]).
+    assert.match(chart, /seriesKeys=\{showTypical \? \["typical", "reach"\] : \["reach"\]\}/);
     assert.match(read("lib/copy.ts"), /REACH_NO_DATA_LABEL = "No data"/);
     assert.match(read("lib/reach-series.ts"), /fillReachCalendarGaps/);
     assert.doesNotMatch(chart, /backgroundPatternDiagonalLines|hatchPattern/);
