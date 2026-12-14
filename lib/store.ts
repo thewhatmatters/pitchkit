@@ -117,10 +117,20 @@ async function resolveDemoKitProfile(access: HiddenKitAccess = "page"): Promise<
   };
 }
 
+/** The user a public kit assembles from: as stored, or (owner preview only) with the disconnect lifted. */
+export function publicKitUser(user: User, options: { includeDisconnected?: boolean }): User {
+  return options.includeDisconnected && user.disconnected_at ? { ...user, disconnected_at: null } : user;
+}
+
 export async function loadPublicKit(
   handle: string,
   now: Date = new Date(),
   overlay: HiddenOverlay | null = null,
+  /**
+   * `/kit-preview` only (owner session checked by the caller): a disconnected kit assembles from its
+   * last saved snapshot, exactly as brands saw it before the disconnect. `/k/[handle]` never passes it.
+   */
+  options: { includeDisconnected?: boolean } = {},
 ): Promise<PublicKit | null> {
   if (handle === DEMO_HANDLE) {
     const user = seedUsers.find((row) => row.handle === handle);
@@ -150,7 +160,7 @@ export async function loadPublicKit(
         await hiddenOverlayForHandle(handle, overlay),
         snapshot.user.id,
       );
-  return assemblePublicKit(snapshot.user, excludeHiddenFromPublicKit(media), now, {
+  return assemblePublicKit(publicKitUser(snapshot.user, options), excludeHiddenFromPublicKit(media), now, {
     reach_series: snapshot.reach_series,
     audience: snapshot.audience,
     reach_follow_type: snapshot.reach_follow_type,

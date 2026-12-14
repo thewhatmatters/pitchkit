@@ -38,7 +38,7 @@ describe("Kit page preview: /kit-preview renders what /k/<handle> renders", () =
     assert.equal(page.match(/<KitProfileLayout/g)?.length, 1);
     // `framed` changes only the ground (no full-window min height) and the marker, never the kit's props.
     assert.match(page, /<KitProfileLayout \{\.\.\.view\.layout\} \/>/);
-    assert.match(read("lib/public-kit-load.ts"), /loadPublicKit\(handle, options\.now, overlay\)/);
+    assert.match(read("lib/public-kit-load.ts"), /loadPublicKit\(handle, options\.now, overlay, \{ includeDisconnected: options\.includeDisconnected \}\)/);
   });
 
   it("same snapshot → the preview's props equal the public page's for a signed-in visitor", () => {
@@ -71,8 +71,8 @@ describe("Kit page preview: /kit-preview renders what /k/<handle> renders", () =
 describe("Kit page preview: access, headers, no beacon", () => {
   it("signed out → 404; only ever the session's own kit; no handle from the URL", () => {
     const src = read("app/kit-preview/page.tsx");
-    assert.match(src, /if \(!session\) notFound\(\);/);
-    assert.match(src, /loadPublicKitView\(session\.handle,/);
+    assert.match(src, /if \(!owner\) notFound\(\);/);
+    assert.match(src, /loadPublicKitView\(owner\.handle,/);
     assert.match(src, /if \(!view\) notFound\(\);/, "missing or offline kit → 404, as on /k/");
     assert.doesNotMatch(src, /params|searchParams\)\.handle|handle\?:/);
   });
@@ -161,5 +161,51 @@ describe("Kit page preview: the worker pins the headers on every response", () =
     const other = new Response("x", { headers: { "Cache-Control": "public" } });
     assert.equal(withKitPreviewHeaders("/k/demo", other), other);
     assert.match(read("worker.ts"), /withKitPreviewHeaders\(path, response\)/);
+  });
+});
+
+describe("Kit page preview: a disconnected (offline) owner", () => {
+  const now = new Date("2026-12-14T12:00:00Z");
+  const base = seedUsers.find((u) => u.handle === DEMO_HANDLE)!;
+  const disconnected = { ...base, id: "u-off", handle: "noor.eats", disconnected_at: "2026-12-10T09:00:00.000Z", token_encrypted: null };
+  const media = seedMedia
+    .filter((m) => m.user_id === base.id)
+    .map((m, i) => ({ ...m, user_id: "u-off", ...(i === 1 ? { hidden_from_kit_at: "2026-12-01T00:00:00.000Z" } : {}) }));
+
+  it("resolves only for the session's own user, and says offline", async () => {
+    const { previewOwnerFromSnapshot } = await import("./session");
+    assert.deepEqual(previewOwnerFromSnapshot("u-off", disconnected), { handle: "noor.eats", userId: "u-off", offline: true });
+    assert.equal(previewOwnerFromSnapshot("someone-else", disconnected), null);
+    assert.equal(previewOwnerFromSnapshot("u-off", null), null);
+    assert.equal(previewOwnerFromSnapshot("u-off", { ...disconnected, disconnected_at: null })?.offline, false);
+  });
+
+  it("the public kit stays a 404; the owner's preview assembles the last saved kit, hidden posts still out", async () => {
+    const { publicKitUser } = await import("./store");
+    assert.equal(assemblePublicKit(publicKitUser(disconnected, {}), excludeHiddenFromPublicKit(media), now), null, "/k/<handle>: 404");
+    const kit = assemblePublicKit(publicKitUser(disconnected, { includeDisconnected: true }), excludeHiddenFromPublicKit(media), now);
+    assert.ok(kit);
+    assert.ok(kit.posts.every((p) => p.hidden_from_kit_at == null));
+    assert.equal(kit.posts.some((p) => p.id === media[1]!.id), false);
+    const { layout } = publicKitLayoutProps({ loaded: kit, now, sample: null, followerHistory: [], signedIn: true });
+    assert.equal(layout.showCreateBand, false);
+    assert.equal(layout.edit ?? null, null);
+    // Never the token or anything owner-only.
+    assert.doesNotMatch(JSON.stringify(layout), /token_encrypted|token_expires|ig_user_id/);
+  });
+
+  it("only /kit-preview lifts the disconnect, and only from the owner check; /k/ never does", () => {
+    assert.doesNotMatch(read("app/k/[handle]/page.tsx"), /includeDisconnected|resolvePreviewOwner/);
+    const preview = read("app/kit-preview/page.tsx");
+    assert.match(preview, /resolvePreviewOwner\(/);
+    assert.match(preview, /includeDisconnected: owner\.offline/);
+    assert.match(read("lib/session.ts"), /const live = await resolveSession\(value, access\);/);
+  });
+
+  it("the offline line is true: brands can't open the kit while it is disconnected", async () => {
+    const { kitPreviewOfflineLine } = await import("./copy");
+    const line = kitPreviewOfflineLine("Dec 10, 2026");
+    assert.match(line, /can’t open your kit/);
+    assert.doesNotMatch(line, /Brands see your numbers/);
   });
 });

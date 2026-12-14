@@ -868,7 +868,13 @@ export const KIT_PREVIEW_FAILED = "The preview didn’t load.";
 export const KIT_PREVIEW_RETRY = "Try again";
 export const KIT_PREVIEW_LOADING = "Loading the preview of your kit";
 export const KIT_PREVIEW_READING_NOTE = "Still reading your Instagram. Your numbers fill in here as they arrive.";
-export const kitPreviewOfflineLine = (date: string) => `Brands see your numbers from ${date} until you reconnect.`;
+/**
+ * Offline (Instagram disconnected): `/k/<handle>` answers 404 to brands, so the line says so; the
+ * frame shows the kit as brands last saw it. (The spec's "Brands see your numbers from <date> until
+ * you reconnect." would be false while the public link is off; Product Designer to confirm wording.)
+ */
+export const kitPreviewOfflineLine = (date: string) =>
+  `Brands can’t open your kit while Instagram is disconnected. This is how it looked, with numbers from ${date}.`;
 export const KIT_LINK_TITLE = "Your kit link";
 export const KIT_OPEN = "Open kit";
 export const KIT_EDIT = "Edit kit";
