@@ -199,6 +199,19 @@ function day(value: unknown): string {
   return String(value).slice(0, 10);
 }
 
+/**
+ * A jsonb column. Rows written before the `$n::text::jsonb` fix (2026-12-14) hold a jsonb
+ * string of the JSON instead of the object; parse those so old and new rows read the same.
+ */
+function jsonValue(value: unknown): unknown {
+  if (typeof value !== "string") return value ?? null;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+}
+
 function num(value: unknown): number | null {
   if (value == null) return null;
   const n = typeof value === "number" ? value : Number(value);
@@ -230,7 +243,7 @@ function mapMonthly(row: SqlQueryRow): AccountMonthly {
     median_reach_carousel: num(row.median_reach_carousel),
     median_story_views: num(row.median_story_views),
     engagement_rate: num(row.engagement_rate),
-    audience: row.audience ?? null,
+    audience: jsonValue(row.audience),
     days_with_data: num(row.days_with_data) ?? 0,
     partial: row.partial === true || row.partial === "t",
     closed_at: iso(row.closed_at) ?? "",
@@ -315,12 +328,12 @@ export function createSqlHistoryStore(sql: SqlExecutor): HistoryStore {
     async lastAudience(userId) {
       const row = (await sql.query(SELECT_LAST_AUDIENCE_SQL, [userId]))[0];
       return row
-        ? { captured_on: day(row.captured_on), audience: row.audience, fetched_at: iso(row.fetched_at) ?? "" }
+        ? { captured_on: day(row.captured_on), audience: jsonValue(row.audience), fetched_at: iso(row.fetched_at) ?? "" }
         : null;
     },
     async audienceInMonth(userId, month, next) {
       const row = (await sql.query(SELECT_MONTH_AUDIENCE_SQL, [userId, month, next]))[0];
-      return row ? row.audience : null;
+      return row ? jsonValue(row.audience) : null;
     },
     async insertAudience(userId, capture) {
       await sql.query(UPSERT_AUDIENCE_SQL, [

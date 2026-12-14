@@ -14,7 +14,7 @@ import { describe, it } from "node:test";
 import * as historyStore from "./history-store";
 import { EMPTY_KIT_PROFILE } from "./kit-profile";
 import * as pitches from "./pitches";
-import { queryOn, toPgArrayLiteral, toSqlParams } from "./postgres";
+import { asQueryRows, queryOn, toPgArrayLiteral, toSqlParams, type SqlQueryRow } from "./postgres";
 import * as sqlStore from "./sql-store";
 import { createSqlStore, SELECT_KIT_PROFILE_SQL, UPSERT_KIT_PROFILE_SQL } from "./sql-store";
 
@@ -78,6 +78,18 @@ describe("SQL params under postgres.js fetch_types: false", () => {
       .filter(([, sql]) => /\$\d+::jsonb/.test(sql))
       .map(([name]) => name);
     assert.deepEqual(offenders, []);
+  });
+
+  it("audience rows stored as a jsonb string before the fix read back as objects", async () => {
+    const audience = { country: [{ label: "US", percent: 50 }] };
+    const history = historyStore.createSqlHistoryStore({
+      query: async <T,>() =>
+        asQueryRows<T & SqlQueryRow>([
+          { captured_on: "2026-12-12", audience: JSON.stringify(audience), fetched_at: "2026-12-12T00:00:00Z" },
+        ]),
+    });
+    assert.deepEqual((await history.lastAudience("u1"))?.audience, audience);
+    assert.deepEqual(await history.audienceInMonth("u1", "2026-12-01", "2027-01-01"), audience);
   });
 
   it("topics read back as JSON, not a raw array literal", () => {
