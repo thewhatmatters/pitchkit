@@ -1,0 +1,102 @@
+"use client";
+
+import { Lock } from "lucide-react";
+import { Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/wmds";
+import {
+  RANGE_LOCK_NOTE,
+  RANGE_LOCK_OPEN_NOTE,
+  SHELL_PRO_TAG,
+  WEEKS_COL_ENGAGEMENT,
+  WEEKS_COL_FOLLOWERS,
+  WEEKS_COL_POSTS,
+  WEEKS_COL_REACH,
+  WEEKS_COL_WEEK,
+  WEEKS_EMPTY,
+  WEEKS_REACHED,
+  WEEKS_TITLE,
+  weeksRowMeta,
+} from "@/lib/copy";
+import { formatEngagementRate } from "@/lib/engagement";
+import { compactCount } from "@/lib/kit-layout";
+import { signed } from "@/lib/shell-today";
+import type { WeekRow } from "@/lib/week-rows";
+
+const dash = "—";
+const reach = (row: WeekRow) => (row.reach != null ? compactCount(row.reach) : dash);
+const followers = (row: WeekRow) => (row.newFollowers != null ? signed(row.newFollowers) : dash);
+const rate = (row: WeekRow) => (row.engagementRate != null ? formatEngagementRate(row.engagementRate) : dash);
+
+/**
+ * The week table: a section that mounts under Insights (History option 2). Table from md; a stacked
+ * list on phones (the artboard). `lockNote`: "free" under 7/30 days (older weeks are saved and open with
+ * 90 days / Year on Pro); "open" under a Pro range (display only: shown to everyone for now).
+ */
+export function WeekTable({ weeks, lockNote }: { weeks: WeekRow[]; lockNote: "free" | "open" }) {
+  return (
+    <div className="col-span-full flex min-w-0 flex-col gap-3">
+      <h2 id="weeks-title" className="type-heading-5 text-fg">
+        {WEEKS_TITLE}
+      </h2>
+      {weeks.length === 0 ? (
+        <p className="type-supporting text-muted">{WEEKS_EMPTY}</p>
+      ) : (
+        <>
+          <div className="max-md:hidden">
+            <Table aria-labelledby="weeks-title" rules="rows">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{WEEKS_COL_WEEK}</TableHead>
+                  <TableHead>{WEEKS_COL_REACH}</TableHead>
+                  <TableHead>{WEEKS_COL_POSTS}</TableHead>
+                  <TableHead>{WEEKS_COL_FOLLOWERS}</TableHead>
+                  <TableHead>{WEEKS_COL_ENGAGEMENT}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {weeks.map((row) => (
+                  <TableRow key={row.from}>
+                    <TableCell>{row.label}</TableCell>
+                    <TableCell>{reach(row)}</TableCell>
+                    <TableCell>{row.posts}</TableCell>
+                    <TableCell>{followers(row)}</TableCell>
+                    <TableCell>{rate(row)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <ul className="flex flex-col border-t border-border md:hidden">
+            {weeks.map((row) => (
+              <li key={row.from} className="flex items-center justify-between gap-4 border-b border-border py-4">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="type-label text-fg">{row.label}</span>
+                  <span className="type-caption text-muted">
+                    {weeksRowMeta(row.posts, followers(row), rate(row))}
+                  </span>
+                </div>
+                <div className="flex shrink-0 flex-col items-end">
+                  <span className="type-heading-3 font-serif font-normal text-fg">{reach(row)}</span>
+                  <span className="type-caption text-muted">{WEEKS_REACHED}</span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <ProNote>{lockNote === "free" ? RANGE_LOCK_NOTE : RANGE_LOCK_OPEN_NOTE}</ProNote>
+    </div>
+  );
+}
+
+/** A display-only Pro line (lock, sentence, Pro tag): the range note and the Pitches note share it. */
+export function ProNote({ children }: { children: string }) {
+  return (
+    <p className="flex items-start gap-2 type-supporting text-muted">
+      <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <span>{children}</span>
+      <Badge variant="neutral" emphasis="outline" size="sm" mono className="ms-auto shrink-0">
+        {SHELL_PRO_TAG}
+      </Badge>
+    </p>
+  );
+}

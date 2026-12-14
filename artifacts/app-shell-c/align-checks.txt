@@ -1,0 +1,73 @@
+PASS chromium 1440 /insights?history=sample stat labels share a line (item 5) Δ0px
+PASS chromium 1440 /insights?history=sample stat values share a line (item 5) Δ0px
+PASS chromium 1440 /insights?history=sample Refreshed centred on tabs (item 6) Δ0px
+PASS chromium 1440 /insights?history=sample Live chip centred on name (item 7) Δ0px
+PASS chromium 1440 /insights?history=sample See what drove it on the column edge (item 8) Δ0px
+PASS chromium 1440 /insights?history=sample no empty band under Do next (item 11) last Do next row border-bottom 0px
+PASS chromium 1440 /insights?view=insights&history=sample stat labels share a line (item 5) Δ0px
+PASS chromium 1440 /insights?view=insights&history=sample stat values share a line (item 5) Δ0px
+PASS chromium 1440 /insights?view=insights&history=sample Live chip centred on name (item 7) Δ0px
+PASS chromium 1440 offline Delete my data target (item 12) 169x48
+PASS chromium 1024 /insights?history=sample stat labels share a line (item 5) Δ0px
+PASS chromium 1024 /insights?history=sample stat values share a line (item 5) Δ0px
+PASS chromium 1024 /insights?history=sample Refreshed centred on tabs (item 6) Δ0px
+PASS chromium 1024 /insights?history=sample Live chip centred on name (item 7) Δ0px
+PASS chromium 1024 /insights?history=sample See what drove it on the column edge (item 8) Δ0px
+PASS chromium 1024 /insights?history=sample no empty band under Do next (item 11) last Do next row border-bottom 0px
+PASS chromium 1024 /insights?view=insights&history=sample stat labels share a line (item 5) Δ0px
+PASS chromium 1024 /insights?view=insights&history=sample stat values share a line (item 5) Δ0px
+PASS chromium 1024 /insights?view=insights&history=sample Live chip centred on name (item 7) Δ0px
+PASS chromium 1024 offline Delete my data target (item 12) 169x48
+PASS chromium 390 /insights?history=sample stat labels share a line (item 5) Δ0px
+PASS chromium 390 /insights?history=sample stat values share a line (item 5) Δ0px
+PASS chromium 390 /insights?history=sample See what drove it on the column edge (item 8) Δ0px
+PASS chromium 390 /insights?history=sample no empty band under Do next (item 11) last Do next row border-bottom 0px
+PASS chromium 390 /insights?history=sample Copy kit link one line (item 10) 48h textLineHeights=21
+PASS chromium 390 /insights?view=insights&history=sample stat labels share a line (item 5) Δ0px
+PASS chromium 390 /insights?view=insights&history=sample stat values share a line (item 5) Δ0px
+PASS chromium 390 offline Delete my data target (item 12) 169x48
+PASS chromium 320 /insights?history=sample stat labels share a line (item 5) Δ0px
+PASS chromium 320 /insights?history=sample stat values share a line (item 5) Δ0px
+PASS chromium 320 /insights?history=sample See what drove it on the column edge (item 8) Δ0px
+PASS chromium 320 /insights?history=sample no empty band under Do next (item 11) last Do next row border-bottom 0px
+PASS chromium 320 /insights?history=sample Copy kit link one line (item 10) 48h textLineHeights=21
+PASS chromium 320 /insights?view=insights&history=sample stat labels share a line (item 5) Δ0px
+PASS chromium 320 /insights?view=insights&history=sample stat values share a line (item 5) Δ0px
+PASS chromium 320 offline Delete my data target (item 12) 169x48
+PASS webkit 1440 /insights?history=sample stat labels share a line (item 5) Δ0px
+PASS webkit 1440 /insights?history=sample stat values share a line (item 5) Δ0px
+PASS webkit 1440 /insights?history=sample Refreshed centred on tabs (item 6) Δ0px
+PASS webkit 1440 /insights?history=sample Live chip centred on name (item 7) Δ0px
+PASS webkit 1440 /insights?history=sample See what drove it on the column edge (item 8) Δ0px
+PASS webkit 1440 /insights?history=sample no empty band under Do next (item 11) last Do next row border-bottom 0px
+PASS webkit 1440 /insights?view=insights&history=sample stat labels share a line (item 5) Δ0px
+PASS webkit 1440 /insights?view=insights&history=sample stat values share a line (item 5) Δ0px
+PASS webkit 1440 /insights?view=insights&history=sample Live chip centred on name (item 7) Δ0px
+PASS webkit 1440 offline Delete my data target (item 12) 169x48
+PASS webkit 1024 /insights?history=sample stat labels share a line (item 5) Δ0px
+PASS webkit 1024 /insights?history=sample stat values share a line (item 5) Δ0px
+PASS webkit 1024 /insights?history=sample Refreshed centred on tabs (item 6) Δ0px
+PASS webkit 1024 /insights?history=sample Live chip centred on name (item 7) Δ0px
+PASS webkit 1024 /insights?history=sample See what drove it on the column edge (item 8) Δ0px
+PASS webkit 1024 /insights?history=sample no empty band under Do next (item 11) last Do next row border-bottom 0px
+PASS webkit 1024 /insights?view=insights&history=sample stat labels share a line (item 5) Δ0px
+PASS webkit 1024 /insights?view=insights&history=sample stat values share a line (item 5) Δ0px
+PASS webkit 1024 /insights?view=insights&history=sample Live chip centred on name (item 7) Δ0px
+PASS webkit 1024 offline Delete my data target (item 12) 169x48
+PASS webkit 390 /insights?history=sample stat labels share a line (item 5) Δ0px
+PASS webkit 390 /insights?history=sample stat values share a line (item 5) Δ0px
+PASS webkit 390 /insights?history=sample See what drove it on the column edge (item 8) Δ0px
+PASS webkit 390 /insights?history=sample no empty band under Do next (item 11) last Do next row border-bottom 0px
+PASS webkit 390 /insights?history=sample Copy kit link one line (item 10) 48h textLineHeights=21
+PASS webkit 390 /insights?view=insights&history=sample stat labels share a line (item 5) Δ0px
+PASS webkit 390 /insights?view=insights&history=sample stat values share a line (item 5) Δ0px
+PASS webkit 390 offline Delete my data target (item 12) 169x48
+PASS webkit 320 /insights?history=sample stat labels share a line (item 5) Δ0px
+PASS webkit 320 /insights?history=sample stat values share a line (item 5) Δ0px
+PASS webkit 320 /insights?history=sample See what drove it on the column edge (item 8) Δ0px
+PASS webkit 320 /insights?history=sample no empty band under Do next (item 11) last Do next row border-bottom 0px
+PASS webkit 320 /insights?history=sample Copy kit link one line (item 10) 48h textLineHeights=21
+PASS webkit 320 /insights?view=insights&history=sample stat labels share a line (item 5) Δ0px
+PASS webkit 320 /insights?view=insights&history=sample stat values share a line (item 5) Δ0px
+PASS webkit 320 offline Delete my data target (item 12) 169x48
+ALL PASS

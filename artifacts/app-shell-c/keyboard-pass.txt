@@ -1,0 +1,9 @@
+1440 tab order: a "Skip to your tabs" → input "Your kit link" → button "Copy link" → button "Share" → a "Open" → button "Edit" → button "Account" → button[role=tab] "Today" → button "Copy link" → button "Set rates" → button "See what drove it in Insights" → a "Privacy" → a "Support" → nextjs-portal "" → body "Skip to your tabsPitchkitFree planDemo C" → a "Skip to your tabs"
+1440 skip: first=a "Skip to your tabs"; after Enter+Tab=button[role=tab] "Today"
+1440 ArrowRight → button[role=tab] "Insights"
+1440 url after Enter: http://bos-mac-mini.local:3113/insights?history=sample&view=insights
+390 tab order: a "Skip to your tabs" → button "Demo Creator’s kitLive · bos-mac-mini.lo" → button "Kit menu" → button "Copy kit linkCopy link" → button "Share" → button[role=tab] "Today" → button "Copy link" → button "Set rates" → button "See what drove it in Insights" → a "Privacy" → a "Support" → nextjs-portal "" → body "Skip to your tabsPitchkitFree planDemo C" → a "Skip to your tabs" → button "Demo Creator’s kitLive · bos-mac-mini.lo" → button "Kit menu"
+390 skip: first=a "Skip to your tabs"; after Enter+Tab=button[role=tab] "Today"
+390 ArrowRight → button[role=tab] "Insights"
+390 url after Enter: http://bos-mac-mini.local:3113/insights?history=sample&view=insights
+390 reduced-motion transitions on strip: 0.15s,0.15s,0.15s

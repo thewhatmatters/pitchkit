@@ -467,8 +467,11 @@ describe("Refused connect: each reason has its own code and copy; the handle is 
     assert.doesNotMatch(page, /params\.handle(?!\))/, "raw ?handle= is never used directly");
     assert.equal(page.match(/refusal=\{connectRefusalCopy\(/g)?.length, 2, "live and dev preview");
     const settings = readFileSync(join(process.cwd(), "app/settings/page.tsx"), "utf8");
-    assert.match(settings, /settingsRefusalCopy\(params\.error, sanitizeIgHandle\(params\.handle\)\)/);
+    assert.match(settings, /const refusedHandle = sanitizeIgHandle\(params\.handle\);/);
+    assert.match(settings, /settingsRefusalCopy\(params\.error, refusedHandle\)/);
     assert.doesNotMatch(settings.replace("sanitizeIgHandle(params.handle)", ""), /params\.handle/, "raw ?handle= never used");
+    // /settings forwards to Account in the shell; /insights sanitises again before any copy.
+    assert.match(readFileSync(join(process.cwd(), "app/insights/page.tsx"), "utf8"), /settingsRefusalCopy\(errorParam, sanitizeIgHandle\(refusedHandle\)\)/);
   });
 });
 

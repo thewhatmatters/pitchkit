@@ -1,4 +1,11 @@
 import { cookies, headers } from "next/headers";
+import { engagementRate, typicalFromPosts } from "@/lib/engagement";
+import {
+  PREVIEW_FULL_AUDIENCE,
+  PREVIEW_FULL_NON_FOLLOWER_PERCENT,
+  fullPreviewDaily,
+  fullPreviewPosts,
+} from "@/lib/preview-full-insights";
 import { redirect } from "next/navigation";
 import { OwnerWorkspace } from "@/components/owner-workspace";
 import { DEV_CONNECT_PREVIEW_EMAIL, hasLiveAuthSecrets, readSecrets } from "@/lib/env";
@@ -7,13 +14,24 @@ import { insightsGate, resolveAccountSession, resolveSession, SESSION_COOKIE, SI
 import { loadOwnerHistory } from "@/lib/owner-history-load";
 import { loadOwnerPitches } from "@/lib/pitch-page";
 import { markOwnerBrowser } from "@/lib/pitch-owner-mark";
-import { ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
-import { sampleOwnerHistory } from "@/lib/seed-history";
+import { EMPTY_OWNER_HISTORY, ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
+import { sampleDailyRows, sampleOwnerHistory } from "@/lib/seed-history";
+import { settingsCancelledNote, settingsRefusalCopy } from "@/lib/copy";
+import { sanitizeIgHandle } from "@/lib/handle";
+import { shellViewFromQuery } from "@/lib/shell-tabs";
+import { buildInsightsHistory, dailyPoints } from "@/lib/week-rows";
 import { followerHistoryPoints } from "@/lib/kit-layout";
 import { SAMPLE_AUDIENCE, SAMPLE_EXTRAS, SAMPLE_PAST_BRANDS, sampleFollowerMonths } from "@/lib/kit-sample";
 import { DEMO_HANDLE } from "@/lib/seed";
 import { toClientUser } from "@/lib/schema";
 import { hiddenOverlayForHandle, loadOwnerKit } from "@/lib/store";
+
+/** Dev/preview only (`?state=midnight`): an instant near midnight UTC. */
+const PREVIEW_MIDNIGHT = "2026-11-30T23:30:00.000Z";
+const PREVIEW_MIDNIGHT_EARLY = "2026-12-01T00:30:00.000Z";
+
+/** Dev/preview only (`?state=long`): a long display name for the strip and rail. */
+const PREVIEW_LONG_NAME = "Alessandra Montgomery-Okonkwo de la Fuente";
 
 /** Dev/preview only: a long sign-in email for the contact offer at 390px. */
 const PREVIEW_LONG_EMAIL = "alexandra.konstantinopoulou.collaborations@creative-studio-partners.example.com";
@@ -28,11 +46,30 @@ type InsightsProps = {
     history?: string;
     sample?: string;
     contact?: string;
+    range?: string;
+    /** Preview builds only: `offline` shows the Kit offline state (see OfflineNotice). */
+    state?: string;
+    /** `/settings` forwards a refused connect here (Account shows the Notice). */
+    error?: string;
+    handle?: string;
   }>;
 };
 
 export default async function InsightsPage({ searchParams }: InsightsProps) {
-  const { grid, refresh, menu, view, token, history: historyParam, sample: sampleParam, contact: contactParam } = await searchParams;
+  const {
+    grid,
+    refresh,
+    menu,
+    view,
+    token,
+    history: historyParam,
+    sample: sampleParam,
+    contact: contactParam,
+    range: rangeParam,
+    state: stateParam,
+    error: errorParam,
+    handle: refusedHandle,
+  } = await searchParams;
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
   if (!insightsGate(session)) {
@@ -65,7 +102,25 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   const previewOnly = !hasLiveAuthSecrets(await readSecrets("page"));
   const menuOpenOnLoad = menu === "open" && previewOnly;
   const previewToken = previewOnly && (token === "expiring" || token === "dead") ? token : null;
-  const history = previewOnly && historyParam === "sample" ? sampleOwnerHistory(now) : loaded.history;
+  // `?state=full` (preview builds, seed demo): every briefing part filled (lib/preview-full-insights.ts).
+  const full = previewOnly && session.handle === DEMO_HANDLE && stateParam === "full";
+  const fullPosts = full ? fullPreviewPosts(ownerKit.posts, now) : null;
+  const fullRecent = fullPosts ? fullPosts.filter((p) => now.getTime() - Date.parse(p.posted_at) <= 30 * 86_400_000) : null;
+  const sampleHistory = previewOnly && (historyParam === "sample" || full);
+  // `?history=empty` (preview builds only): no stored days, for the week table's empty state (QA HI-2).
+  const emptyHistory = previewOnly && historyParam === "empty";
+  const history = sampleHistory ? sampleOwnerHistory(now) : emptyHistory ? EMPTY_OWNER_HISTORY : loaded.history;
+  const insightsHistory = buildInsightsHistory({
+    daily: full ? dailyPoints(fullPreviewDaily(now)) : sampleHistory ? dailyPoints(sampleDailyRows(now)) : emptyHistory ? [] : loaded.daily,
+    media: emptyHistory ? [] : (fullPosts ?? ownerKit.posts),
+    reachSeries: ownerKit.reach_series,
+    today: now.toISOString().slice(0, 10),
+  });
+  // Default tab: Insights; Kit during the first sync (no numbers yet) and when the kit is offline.
+  const shell = shellViewFromQuery(view, rangeParam, {
+    pitches: pitches != null,
+    kitFirst: !gridReady || (previewOnly && stateParam === "offline"),
+  });
   // `?sample=kit`: same gate as `/k/demo?sample=kit` (seed `demo`, no live secrets). Fills the
   // PitchKit tab with the kit sample (display only: saves still go to the demo's real profile).
   const sample = previewOnly && session.handle === DEMO_HANDLE && sampleParam === "kit";
@@ -89,43 +144,79 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   const shownDetails = previewOffer ? { ...details, contact_email: null } : details;
   // Email accounts only (legacy Instagram-only sessions have no sign-in email). Read only when the kit
   // has no contact email, so an account that set one never has the offer looked up.
-  const signInEmail =
-    previewOffer ??
-    (shownDetails.contact_email == null
-      ? ((await resolveAccountSession(cookieStore.get(SESSION_COOKIE)?.value, "page"))?.email ?? null)
-      : null);
+  // Email accounts only (legacy Instagram-only sessions have no sign-in email): the Account row.
+  const accountEmail = (await resolveAccountSession(cookieStore.get(SESSION_COOKIE)?.value, "page"))?.email ?? null;
+  const signInEmail = previewOffer ?? (shownDetails.contact_email == null ? accountEmail : null);
+  const requestHeaders = await headers();
+  const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "pitchkit.app";
+  const proto = requestHeaders.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https");
   const banner = tokenBanner(
     previewToken ??
       ownerTokenStatus({ stored: loaded.storedTokenStatus, tokenExpiresAt: ownerKit.user.token_expires_at, now }),
   );
 
+  // Preview builds only: `?state=first` (connected just now → Today first run) and `?state=long`
+  // (a long name, for truncation checks). Display only; nothing is saved.
+  // Preview builds only: `?state=midnight` pins every zoned value to an instant near midnight UTC
+  // (connected / refreshed Nov 30 23:30 UTC, a hot post two days ago at 23:30 UTC) for the time-zone check.
+  // `?state=midnight-early` is the same at 00:30 UTC (the day before in Los Angeles).
+  const midnight = previewOnly && (stateParam === "midnight" || stateParam === "midnight-early");
+  const midnightAt = stateParam === "midnight-early" ? PREVIEW_MIDNIGHT_EARLY : PREVIEW_MIDNIGHT;
+  const midnightPostDay = new Date(now.getTime() - 2 * 86_400_000).toISOString().slice(0, 10);
+  const shownPosts = fullPosts
+    ? fullPosts
+    : midnight
+    ? ownerKit.posts.map((post, i) => ({
+        ...post,
+        fetched_at: midnightAt,
+        ...(i === 0 ? { posted_at: `${midnightPostDay}${midnightAt.slice(10)}`, reach: (ownerKit.typicalReach ?? 1000) * 3 } : {}),
+      }))
+    : ownerKit.posts;
+  const previewUser =
+    midnight
+      ? { ...ownerKit.user, connected_at: midnightAt }
+      : previewOnly && stateParam === "first"
+      ? { ...ownerKit.user, connected_at: now.toISOString() }
+      : previewOnly && stateParam === "long"
+        ? { ...ownerKit.user, name: PREVIEW_LONG_NAME, followers: 1_412_906 }
+        : ownerKit.user;
+
   return (
     <OwnerWorkspace
       defaultMenuOpen={menuOpenOnLoad}
-      user={toClientUser(ownerKit.user)}
-      ownerPosts={ownerKit.posts}
-      engagementRate={ownerKit.engagementRate}
-      typicalReach={ownerKit.typicalReach}
-      typicalSaves={ownerKit.typicalSaves}
+      user={toClientUser(previewUser)}
+      ownerPosts={shownPosts}
+      engagementRate={fullRecent ? engagementRate(fullRecent) : ownerKit.engagementRate}
+      typicalReach={fullRecent ? typicalFromPosts(fullRecent).typicalReach : ownerKit.typicalReach}
+      typicalSaves={fullRecent ? typicalFromPosts(fullRecent).typicalSaves : ownerKit.typicalSaves}
       reachSeries={ownerKit.reach_series}
       hasInsights={ownerKit.hasInsights}
-      audience={sample ? SAMPLE_AUDIENCE : ownerKit.audience}
+      audience={full ? PREVIEW_FULL_AUDIENCE : sample ? SAMPLE_AUDIENCE : ownerKit.audience}
       intro={ownerKit.intro}
       pastBrands={sample ? SAMPLE_PAST_BRANDS : ownerKit.past_brands}
       theme={ownerKit.theme}
       details={shownDetails}
       signInEmail={signInEmail}
-      nonFollowerReachPercent={sample ? (SAMPLE_EXTRAS.nonFollowerReachPercent ?? null) : ownerKit.nonFollowerReachPercent}
+      nonFollowerReachPercent={
+        full ? PREVIEW_FULL_NON_FOLLOWER_PERCENT : sample ? (SAMPLE_EXTRAS.nonFollowerReachPercent ?? null) : ownerKit.nonFollowerReachPercent
+      }
       rateCard={ownerKit.rate_card}
       sampleRates={sample ? (SAMPLE_EXTRAS.rates ?? null) : null}
       kitFollowerHistory={sample ? followerHistoryPoints(sampleFollowerMonths(now)) : undefined}
       gridReady={gridReady}
       retrieving={retrieving}
       history={history}
+      insightsHistory={insightsHistory}
       tokenBanner={banner}
-      defaultView={
-        view === "history" || view === "pitchkit" || (view === "pitches" && pitches != null) ? view : "insights"
-      }
+      accountEmail={accountEmail}
+      origin={`${proto}://${host}`}
+      nowIso={now.toISOString()}
+      defaultView={shell.view}
+      defaultRange={shell.range}
+      defaultEditing={shell.editing}
+      refusal={settingsRefusalCopy(errorParam, sanitizeIgHandle(refusedHandle))}
+      cancelledNote={settingsCancelledNote(errorParam, ownerKit.user.disconnected_at == null)}
+      offline={previewOnly && stateParam === "offline"}
       pitches={pitches}
     />
   );

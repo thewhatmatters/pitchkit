@@ -1,0 +1,6 @@
+INFO Button (allowed) "Live · bos-mac-mini.local:3113/k/demo" ×232
+INFO Button (allowed) "Alessandra Montgomery-Okonkwo de la Fuen" ×32
+INFO Button (allowed) "Reading · bos-mac-mini.local:3113/k/demo" ×28
+INFO Button (allowed) "Offline · bos-mac-mini.local:3113/k/demo" ×28
+INFO text (allowed) "Alessandra Montgomery-Okonkwo de la Fuen" ×4
+ALL PASS

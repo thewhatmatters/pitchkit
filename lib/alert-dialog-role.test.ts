@@ -75,11 +75,12 @@ describe("fail-closed: Hide-from-kit AlertDialog role=dialog", () => {
     installJsdom();
   });
 
-  it("OwnerPitchKit mounts WMDS AlertDialog with confirmLabel Hide from kit", () => {
-    const ownerKit = readFileSync(join(process.cwd(), "components/owner-pitchkit.tsx"), "utf8");
+  it("Edit kit → Posts mounts WMDS AlertDialog with confirmLabel Hide from kit", () => {
+    const ownerKit = readFileSync(join(process.cwd(), "components/kit/posts-dialog.tsx"), "utf8");
+    const copy = readFileSync(join(process.cwd(), "lib/copy.ts"), "utf8");
     assert.match(ownerKit, /<AlertDialog/);
-    assert.match(ownerKit, /confirmLabel="Hide from kit"/);
-    assert.match(ownerKit, /title="Hide this post from Pitchkit\?"/);
+    assert.match(ownerKit, /confirmLabel=\{HIDE_POST_CONFIRM\}/);
+    assert.match(copy, /HIDE_POST_CONFIRM = "Hide from kit"/);
     assert.match(ownerKit, /from "@\/components\/wmds"/);
     assert.match(readFileSync(join(process.cwd(), "components/wmds.ts"), "utf8"), /AlertDialog/);
   });

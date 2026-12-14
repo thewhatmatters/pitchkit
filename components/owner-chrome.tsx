@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { AudienceFit } from "@/components/audience-fit";
 import { InsightsLoading } from "@/components/insights-loading";
 import {
@@ -15,6 +15,8 @@ import { InsightsStats } from "@/components/insights-stats";
 import { ProofPosts } from "@/components/proof-posts";
 import { ReachChart } from "@/components/reach-chart";
 import { resolveOwnerAudience } from "@/lib/audience";
+import { zonedMonthDayTime } from "@/lib/date-format";
+import { useOwnerZone } from "@/components/use-owner-zone";
 import { INSIGHTS_PRIVATE } from "@/lib/copy";
 import { inventoryLastUpdated } from "@/lib/inventory";
 import type { KitAudience } from "@/lib/kit";
@@ -33,9 +35,17 @@ type OwnerChromeProps = {
   audience?: KitAudience | null;
   gridReady: boolean;
   retrieving?: boolean;
+  /**
+   * Shell C Insights tab: replaces the page header and the four Stats (the tab owns its H1, the
+   * range sentence and the range numbers); `bottom` follows the posts (the week table).
+   */
+  top?: ReactNode;
+  bottom?: ReactNode;
+  /** Shell C: the reach chart's title for the series it is given (it follows the range). */
+  reachTitle?: string;
 };
 
-function formatRefreshedAt(iso: string | null): string | null {
+function formatRefreshedAt(iso: string | null, timeZone: string | undefined): string | null {
   if (!iso) {
     return null;
   }
@@ -43,13 +53,8 @@ function formatRefreshedAt(iso: string | null): string | null {
   if (Number.isNaN(date.getTime())) {
     return null;
   }
-  return date.toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZone: "UTC",
-  });
+  // Fixed parts, not toLocaleString: WebKit and V8 join date and time differently ("," vs " at").
+  return zonedMonthDayTime(date, timeZone);
 }
 
 export function OwnerChrome({
@@ -64,14 +69,32 @@ export function OwnerChrome({
   audience,
   gridReady,
   retrieving: retrievingProp = false,
+  top,
+  bottom,
+  reachTitle,
 }: OwnerChromeProps) {
   const [refreshing, setRefreshing] = useState(false);
   const retrieving = retrievingProp || refreshing;
-  const refreshed = formatRefreshedAt(inventoryLastUpdated(posts));
+  const zone = useOwnerZone();
+  const refreshed = formatRefreshedAt(inventoryLastUpdated(posts), zone);
   const mixes = resolveOwnerAudience(audience);
 
   if (!gridReady) {
     return <InsightsLoading />;
+  }
+
+  if (top !== undefined) {
+    return (
+      <>
+        {top}
+        <div className={PATTERN_DASHBOARD_GRID_CLASS}>
+          <ReachChart series={reachSeries} typicalReach={typicalReach} hasInsights={hasInsights} retrieving={retrieving} title={reachTitle} />
+          <AudienceFit country={mixes.country} city={mixes.city} age={mixes.age} gender={mixes.gender} retrieving={retrieving} />
+        </div>
+        <ProofPosts posts={posts} hasInsights={hasInsights} onPostsChange={onPostsChange} />
+        {bottom}
+      </>
+    );
   }
 
   return (

@@ -1,7 +1,7 @@
 /**
  * Interpolated Show code class strings from WMDS Examples/PitchKit, first at
  * `3b75f96e1ea78bffb1a533131502e44148a80c89`; pin now
- * `c9e170ac6dd2ff18c436f73b51e3356cf10c2ce4` (WMDS main, PRs #151–#163 merged: Carousel layout-space measure (#163), Sheet.Outside, CodeInput without JS, CodeInput, ResendButton, Carousel controls, ConnectionList, Dialog.Outside, AlertDialog sheet-on-mobile + buttonSize).
+ * `a1f458af6075c6e81ecda4954abd946209e82534` (WMDS main, PRs #151–#163 merged: Carousel layout-space measure (#163), Sheet.Outside, CodeInput without JS, CodeInput, ResendButton, Carousel controls, ConnectionList, Dialog.Outside, AlertDialog sheet-on-mobile + buttonSize).
  *
  * Stories:
  * - `examples-pitchkit--account-settings-owner` (Pattern — account settings (owner))
@@ -240,7 +240,7 @@ export const PATTERN_BRAND_ROW_START_CLASS = "flex min-w-0 items-center gap-3";
 
 export const PATTERN_BRAND_NAME_CLASS = "type-label text-fg";
 
-export const PATTERN_BRAND_REORDER_CLASS = "flex shrink-0 items-center";
+export const PATTERN_BRAND_REORDER_CLASS = "flex shrink-0 items-center gap-1";
 
 /** Public rail — static row when items fit; wrap only for reduced motion. */
 export const PATTERN_BRAND_RAIL_HOST_CLASS = "relative col-span-full min-w-0";

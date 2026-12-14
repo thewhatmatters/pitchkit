@@ -1,0 +1,746 @@
+[
+  {
+    "name": "C Kit Rail (Today first run)",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?state=first&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Today Returning",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Insights Tab",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C History Option Two Range (30 days)",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C History Option Two Range (90 days)",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&range=90d&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Insights Scrolled",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Pitches",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?view=pitches",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Account",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?view=account",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Account refusal",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?view=account",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Edit Kit",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?view=edit",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Share",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Empty No History",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?grid=pulling",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Kit Offline",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?state=offline&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Long Content",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?state=long&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Old History link",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample&range=year",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Old Settings link",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?view=account",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C History Empty (HI-2)",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=empty",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Kit menu flag",
+    "width": 1440,
+    "url": "http://bos-mac-mini.local:3113/insights?menu=open&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Kit Rail (Today first run)",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?state=first&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Today Returning",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Insights Tab",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C History Option Two Range (30 days)",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C History Option Two Range (90 days)",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&range=90d&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Insights Scrolled",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Pitches",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?view=pitches",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Account",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?view=account",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Account refusal",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?view=account",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Edit Kit",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?view=edit",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Share",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Empty No History",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?grid=pulling",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Kit Offline",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?state=offline&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Long Content",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?state=long&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Old History link",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample&range=year",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Old Settings link",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?view=account",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C History Empty (HI-2)",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=empty",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Kit menu flag",
+    "width": 1024,
+    "url": "http://bos-mac-mini.local:3113/insights?menu=open&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Kit Rail (Today first run)",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?state=first&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Today Returning",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Insights Tab",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C History Option Two Range (30 days)",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C History Option Two Range (90 days)",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&range=90d&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Insights Scrolled",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Pitches",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?view=pitches",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Account",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?view=account",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Account refusal",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?view=account",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Edit Kit",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?view=edit",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Share",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Kit Menu Sheet",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Empty No History",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?grid=pulling",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Kit Offline",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?state=offline&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Long Content",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?state=long&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Old History link",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample&range=year",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Old Settings link",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?view=account",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C History Empty (HI-2)",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=empty",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Kit menu flag",
+    "width": 1023,
+    "url": "http://bos-mac-mini.local:3113/insights?menu=open&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Kit Rail (Today first run)",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?state=first&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Today Returning",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Insights Tab",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C History Option Two Range (30 days)",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C History Option Two Range (90 days)",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&range=90d&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Insights Scrolled",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Pitches",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?view=pitches",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Account",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?view=account",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Account refusal",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?view=account",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Edit Kit",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?view=edit",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Share",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Kit Menu Sheet",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Empty No History",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?grid=pulling",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Kit Offline",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?state=offline&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Long Content",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?state=long&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Old History link",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample&range=year",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Old Settings link",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?view=account",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C History Empty (HI-2)",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=empty",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Kit menu flag",
+    "width": 390,
+    "url": "http://bos-mac-mini.local:3113/insights?menu=open&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Kit Rail (Today first run)",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?state=first&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Today Returning",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Insights Tab",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C History Option Two Range (30 days)",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C History Option Two Range (90 days)",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&range=90d&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Insights Scrolled",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Pitches",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?view=pitches",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Account",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?view=account",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Account refusal",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?view=account",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Edit Kit",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?view=edit",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Share",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Kit Menu Sheet",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Empty No History",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?grid=pulling",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Kit Offline",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?state=offline&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C Long Content",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?state=long&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Old History link",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=sample&range=year",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Old Settings link",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?view=account",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "C History Empty (HI-2)",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?view=insights&history=empty",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  },
+  {
+    "name": "Kit menu flag",
+    "width": 320,
+    "url": "http://bos-mac-mini.local:3113/insights?menu=open&history=sample",
+    "overflow": 0,
+    "axe": [],
+    "errors": []
+  }
+]

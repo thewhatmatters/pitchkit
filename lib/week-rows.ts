@@ -1,0 +1,231 @@
+/**
+ * Shell C Insights: the week table and the per-range numbers, as pure
+ * functions over stored rows (account_daily + media). UTC days throughout.
+ * Weeks are rolling 7-day windows ending today, newest first. Never fill a
+ * gap: a total needs every day of its window, else it is null and the UI
+ * shows a dash.
+ */
+
+import { utcDayOfMonth, utcMonthDay } from "./date-format";
+import { engagementRate } from "./engagement";
+import { addDay } from "./owner-history";
+import type { ReachPoint } from "./reach-series";
+import { INSIGHTS_RANGES, RANGE_DAYS, type InsightsRange } from "./insights-range";
+import type { AccountDaily } from "./snapshots";
+import type { Media } from "./schema";
+
+export type DailyPoint = { day: string; reach: number | null; followers: number | null };
+
+export type WeekRow = {
+  from: string;
+  to: string;
+  label: string;
+  reach: number | null;
+  posts: number;
+  newFollowers: number | null;
+  engagementRate: number | null;
+};
+
+export type RangeSummary = {
+  days: number;
+  reach: number | null;
+  /** Reach of the same-length window just before, when complete. */
+  previousReach: number | null;
+  /** Whole percent change vs the window before; null unless both windows are complete. */
+  reachChangePercent: number | null;
+  followersChange: number | null;
+  posts: number;
+  /**
+   * Days with no reach inside a window that is otherwise long enough (stored days reach back to its
+   * start). Null when there aren't enough days yet. 0 when the window is complete.
+   */
+  missingDays: number | null;
+};
+
+export type InsightsHistory = {
+  weeks: WeekRow[];
+  summaries: Record<InsightsRange, RangeSummary>;
+  /** Daily reach for the reach chart (oldest first). */
+  reachDaily: ReachPoint[];
+  /** Daily follower counts in the chart's point shape (`reach` holds followers), for the metric picker. */
+  followersDaily?: ReachPoint[];
+};
+
+type WeekMedia = Pick<Media, "posted_at" | "like_count" | "comments_count" | "reach" | "saves" | "shares">;
+
+export function dailyPoints(daily: readonly Pick<AccountDaily, "day" | "reach" | "followers">[]): DailyPoint[] {
+  return [...daily]
+    .map((row) => ({ day: row.day, reach: row.reach, followers: row.followers }))
+    .sort((a, b) => a.day.localeCompare(b.day));
+}
+
+/** `Aug 28 to Sep 3`, `Aug 21 to 27`. */
+export function weekLabel(from: string, to: string): string {
+  const sameMonth = from.slice(0, 7) === to.slice(0, 7);
+  const start = utcMonthDay(from);
+  const end = sameMonth ? utcDayOfMonth(to) : utcMonthDay(to);
+  return `${start} to ${end}`;
+}
+
+function byDay(points: readonly DailyPoint[]): Map<string, DailyPoint> {
+  return new Map(points.map((p) => [p.day, p]));
+}
+
+/** Sum of daily reach over [from, to]; null unless every day has a value. */
+export function windowReach(map: Map<string, DailyPoint>, from: string, to: string): number | null {
+  let total = 0;
+  for (let day = from; day <= to; day = addDay(day, 1)) {
+    const reach = map.get(day)?.reach;
+    if (reach == null) return null;
+    total += reach;
+  }
+  return total;
+}
+
+/** Followers at the end of `to` minus followers at the end of the day before `from`. */
+export function windowFollowersChange(map: Map<string, DailyPoint>, from: string, to: string): number | null {
+  const start = map.get(addDay(from, -1))?.followers;
+  const end = map.get(to)?.followers;
+  return start != null && end != null ? end - start : null;
+}
+
+function postsIn<T extends WeekMedia>(media: readonly T[], from: string, to: string): T[] {
+  return media.filter((m) => {
+    const day = m.posted_at.slice(0, 10);
+    return day >= from && day <= to;
+  });
+}
+
+/** Rolling weeks ending `today`, newest first, `floor(days / 7)` of them (at least one). */
+export function buildWeekRows(input: {
+  daily: readonly DailyPoint[];
+  media: readonly WeekMedia[];
+  today: string;
+  days: number;
+}): WeekRow[] {
+  const map = byDay(input.daily);
+  const first = input.daily[0]?.day ?? null;
+  const count = Math.max(1, Math.floor(input.days / 7));
+  const rows: WeekRow[] = [];
+  for (let i = 0; i < count; i++) {
+    const to = addDay(input.today, -7 * i);
+    const from = addDay(to, -6);
+    const posts = postsIn(input.media, from, to);
+    // Stop at the first week that is wholly before any stored day and has no posts.
+    if ((first == null || to < first) && posts.length === 0) break;
+    rows.push({
+      from,
+      to,
+      label: weekLabel(from, to),
+      reach: windowReach(map, from, to),
+      posts: posts.length,
+      newFollowers: windowFollowersChange(map, from, to),
+      engagementRate: engagementRate(posts),
+    });
+  }
+  return rows;
+}
+
+/**
+ * Numbers for one range ending `today`. Reach falls back to the Graph 30-day
+ * series (Insights load) when account_daily has no complete window: a KV-only
+ * kit still shows 7 and 30 days.
+ */
+export function rangeSummary(input: {
+  daily: readonly DailyPoint[];
+  media: readonly WeekMedia[];
+  reachSeries?: readonly ReachPoint[] | null;
+  today: string;
+  days: number;
+}): RangeSummary {
+  const map = byDay(input.daily);
+  const series = byDay((input.reachSeries ?? []).map((p) => ({ day: p.day, reach: p.reach, followers: null })));
+  const to = input.today;
+  const from = addDay(to, -(input.days - 1));
+  const prevTo = addDay(from, -1);
+  const prevFrom = addDay(prevTo, -(input.days - 1));
+  const reachFor = (a: string, b: string) => windowReach(map, a, b) ?? windowReach(series, a, b);
+  const reach = reachFor(from, to);
+  const previousReach = reachFor(prevFrom, prevTo);
+  const reachChangePercent =
+    reach != null && previousReach != null && previousReach > 0
+      ? Math.round(((reach - previousReach) / previousReach) * 100)
+      : null;
+  return {
+    days: input.days,
+    reach,
+    previousReach,
+    reachChangePercent,
+    followersChange: windowFollowersChange(map, from, to),
+    posts: postsIn(input.media, from, to).length,
+    missingDays: reach != null ? 0 : (missingInWindow(input.daily, from, to) ?? missingInWindow(input.reachSeries ?? [], from, to)),
+  };
+}
+
+/** Days without reach in [from, to], when the source's first day is on or before `from`; else null. */
+export function missingInWindow(points: readonly { day: string; reach: number | null }[], from: string, to: string): number | null {
+  const first = points.reduce<string | null>((min, p) => (min == null || p.day < min ? p.day : min), null);
+  if (first == null || first > from) return null;
+  const have = new Map(points.map((p) => [p.day, p.reach]));
+  let missing = 0;
+  for (let day = from; day <= to; day = addDay(day, 1)) if (have.get(day) == null) missing++;
+  return missing;
+}
+
+/** Everything the Insights tab needs for every range, computed once on the server. */
+/**
+ * The day windows end on: the latest stored day (Meta's daily numbers arrive up to 48h late, so
+ * "today" is rarely complete), else the latest Graph series day, else yesterday.
+ */
+export function windowEnd(daily: readonly DailyPoint[], reachSeries: readonly ReachPoint[] | null | undefined, today: string): string {
+  const last = (days: string[]) => days.filter((d) => d <= today).sort().at(-1) ?? null;
+  return last(daily.map((p) => p.day)) ?? last((reachSeries ?? []).map((p) => p.day)) ?? addDay(today, -1);
+}
+
+export function buildInsightsHistory(input: {
+  daily: readonly DailyPoint[];
+  media: readonly WeekMedia[];
+  reachSeries?: readonly ReachPoint[] | null;
+  /** UTC today; windows end on `windowEnd(...)`. */
+  today: string;
+}): InsightsHistory {
+  const end = windowEnd(input.daily, input.reachSeries, input.today);
+  input = { ...input, today: end };
+  const summaries = Object.fromEntries(
+    INSIGHTS_RANGES.map((range) => [range, rangeSummary({ ...input, days: RANGE_DAYS[range] })]),
+  ) as Record<InsightsRange, RangeSummary>;
+  return {
+    weeks: buildWeekRows({ ...input, days: RANGE_DAYS.year }),
+    summaries,
+    reachDaily: input.daily.map((p) => ({ day: p.day, reach: p.reach })),
+    followersDaily: input.daily.map((p) => ({ day: p.day, reach: p.followers })),
+  };
+}
+
+/** Weeks inside a range (the table under Insights). */
+export function weeksForRange(weeks: readonly WeekRow[], range: InsightsRange): WeekRow[] {
+  return weeks.slice(0, Math.max(1, Math.floor(RANGE_DAYS[range] / 7)));
+}
+
+/**
+ * The reach chart's series for a range, honest about what is stored: the range's own days from
+ * account_daily when the stored days reach back to the window's start; for 7 / 30 days, the Graph
+ * 30-day series (or its last 7 days) when they don't; and for 90 days / Year without stored days that
+ * old, the Graph 30 days with the chart saying so (`covers: "30d"`).
+ */
+export function chartSeriesForRange(input: {
+  range: InsightsRange;
+  reachDaily: readonly ReachPoint[];
+  graphSeries: readonly ReachPoint[] | null | undefined;
+}): { series: ReachPoint[]; covers: InsightsRange } {
+  const days = RANGE_DAYS[input.range];
+  const daily = input.reachDaily;
+  const last = daily.at(-1)?.day;
+  if (last) {
+    const start = addDay(last, -(days - 1));
+    if (daily[0]!.day <= start) return { series: daily.filter((p) => p.day >= start), covers: input.range };
+  }
+  const graph = [...(input.graphSeries ?? [])];
+  if (days <= 30) return { series: graph.slice(-days), covers: input.range };
+  return { series: graph, covers: "30d" };
+}

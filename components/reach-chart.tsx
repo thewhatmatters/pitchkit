@@ -32,6 +32,8 @@ type ReachChartProps = {
   typicalReach?: number | null;
   hasInsights?: boolean;
   retrieving?: boolean;
+  /** Card title: the period the series covers (Shell C passes the range's, e.g. "Reach, last 90 days"). */
+  title?: string;
 };
 
 /**
@@ -48,6 +50,7 @@ export function ReachChart({
   typicalReach = null,
   hasInsights = false,
   retrieving = false,
+  title = "Reach over 30 days",
 }: ReachChartProps) {
   const surface = reachChartSurface(series, hasInsights);
 
@@ -57,10 +60,10 @@ export function ReachChart({
 
   if (retrieving) {
     return (
-      <ReachChartCard slot="retrieving" label="Retrieving reach over 30 days">
+      <ReachChartCard slot="retrieving" title={title} label={`Retrieving ${title.toLowerCase()}`}>
         <div className={PATTERN_CARD_WELL_CLASS}>
           <Chart.Loading
-            label="Retrieving 30-day account reach"
+            label={`Retrieving ${title.toLowerCase()}`}
             minHeight={PATTERN_REACH_CHART_MIN_HEIGHT}
           />
         </div>
@@ -70,7 +73,7 @@ export function ReachChart({
 
   if (surface === "empty") {
     return (
-      <ReachChartCard slot="empty">
+      <ReachChartCard slot="empty" title={title}>
         <div
           className={PATTERN_REACH_EMPTY_WELL_CLASS}
           style={{ minHeight: PATTERN_REACH_CHART_MIN_HEIGHT } satisfies CSSProperties}
@@ -89,15 +92,17 @@ export function ReachChart({
     return null;
   }
 
-  return <ReachChartBand series={series} typicalReach={typicalReach} />;
+  return <ReachChartBand series={series} typicalReach={typicalReach} title={title} />;
 }
 
 function ReachChartCard({
   slot,
+  title,
   label,
   children,
 }: {
   slot: "retrieving" | "empty" | "reach";
+  title: string;
   label?: string;
   children: ReactNode;
 }) {
@@ -114,7 +119,7 @@ function ReachChartCard({
       <Card.Header
         start={
           <>
-            <h2 className={cardTitleClasses}>Reach over 30 days</h2>
+            <h2 className={cardTitleClasses}>{title}</h2>
             <p className={cardSubtitleClasses}>
               Typical performance with unusual spikes left visible.
             </p>
@@ -145,9 +150,11 @@ function ReachCartesianChart(
 function ReachChartBand({
   series,
   typicalReach,
+  title,
 }: {
   series?: ReachPoint[] | null;
   typicalReach?: number | null;
+  title: string;
 }) {
   const showTypical = hasTypicalReachReference(typicalReach);
   const data = reachSeriesToChartPoints(series, typicalReach);
@@ -165,7 +172,7 @@ function ReachChartBand({
   }
 
   return (
-    <ReachChartCard slot="reach">
+    <ReachChartCard slot="reach" title={title}>
       <div className={PATTERN_CARD_WELL_CLASS}>
         <ReachCartesianChart
           data={data}
@@ -175,7 +182,7 @@ function ReachChartBand({
           minHeight={PATTERN_REACH_CHART_MIN_HEIGHT}
           animate="none"
           noData={{ label: REACH_NO_DATA_LABEL }}
-          aria-label="30-day account reach"
+          aria-label={title}
         />
         <Chart.Legend config={config} />
       </div>

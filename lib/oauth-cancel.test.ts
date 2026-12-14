@@ -128,7 +128,12 @@ describe("Cancelled: where each surface lands", () => {
     assert.equal(signin.match(/cancelledNote=\{connectCancelledNote\(/g)?.length, 2, "real + preview Connect screens");
     const settings = read("app/settings/page.tsx");
     assert.match(settings, /settingsCancelledNote\(params\.error, user\.disconnected_at == null\)/);
-    assert.equal(settings.match(/cancelledNote=\{cancelledNote\(kit\.user\)\} \/>/g)?.length, 2);
+    assert.equal(settings.match(/cancelledNote=\{cancelledNote\(kit\.user\)\} \/>/g)?.length, 1, "dev preview");
+    // Shell C: the signed-in /settings forwards oauth_cancelled to Account in the shell, which shows the note.
+    assert.match(settings, /params\.error === "oauth_cancelled"/);
+    const insights = read("app/insights/page.tsx");
+    assert.match(insights, /cancelledNote=\{settingsCancelledNote\(errorParam, ownerKit\.user\.disconnected_at == null\)\}/);
+    assert.match(read("components/shell/account-view.tsx"), /<Notice tone="info" live="status"/);
     assert.doesNotMatch(settings, /connectCancelledNote/, "settings never uses the Connect dialog's words directly");
     const dialog = read("components/account-settings.tsx");
     assert.match(dialog, /<Notice tone="info" live="status">\s*\{shownCancelled\}/);

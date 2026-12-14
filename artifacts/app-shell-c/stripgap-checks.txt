@@ -1,0 +1,9 @@
+PASS chromium 320 resting avatar→name 12px
+PASS chromium 320 collapsed avatar→name 12px
+PASS chromium 390 resting avatar→name 12px
+PASS chromium 390 collapsed avatar→name 12px
+PASS webkit 320 resting avatar→name 12px
+PASS webkit 320 collapsed avatar→name 12px
+PASS webkit 390 resting avatar→name 12px
+PASS webkit 390 collapsed avatar→name 12px
+ALL PASS

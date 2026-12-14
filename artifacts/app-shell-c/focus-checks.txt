@@ -1,0 +1,27 @@
+PASS chromium 1440 edit open h2 "Look"
+PASS chromium 1440 back to editing button "Preview"
+PASS chromium 1440 done → Edit button "Edit"
+PASS chromium 1440 AS-3 refusal focused div "@x wasn’t connected"
+PASS chromium 1440 AS-3 cancelled note in role=status Reconnect cancelled. Your Instagram is still connected.
+PASS chromium 1440 ?menu=open no console errors 
+PASS chromium 390 edit open p "Edit your kit"
+PASS chromium 390 preview (bottom bar unmounts) p "Edit your kit"
+PASS chromium 390 back to editing p "Edit your kit"
+PASS chromium 390 done → kit menu button "Kit menu"
+PASS chromium 390 AS-3 refusal focused div "@x wasn’t connected"
+PASS chromium 390 AS-3 cancelled note in role=status Reconnect cancelled. Your Instagram is still connected.
+PASS chromium 390 ?menu=open no console errors 
+PASS webkit 1440 edit open h2 "Look"
+PASS webkit 1440 back to editing button "Preview"
+PASS webkit 1440 done → Edit button "Edit"
+PASS webkit 1440 AS-3 refusal focused div "@x wasn’t connected"
+PASS webkit 1440 AS-3 cancelled note in role=status Reconnect cancelled. Your Instagram is still connected.
+PASS webkit 1440 ?menu=open no console errors 
+PASS webkit 390 edit open p "Edit your kit"
+PASS webkit 390 preview (bottom bar unmounts) p "Edit your kit"
+PASS webkit 390 back to editing p "Edit your kit"
+PASS webkit 390 done → kit menu button "Kit menu"
+PASS webkit 390 AS-3 refusal focused div "@x wasn’t connected"
+PASS webkit 390 AS-3 cancelled note in role=status Reconnect cancelled. Your Instagram is still connected.
+PASS webkit 390 ?menu=open no console errors 
+ALL PASS

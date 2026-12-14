@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { contactEmailIssue, topicsIssue } from "./kit-profile";
@@ -20,12 +20,16 @@ describe("kit edit mode (one layout, owner edit controls)", () => {
     }
   });
 
-  it("the owner tab renders the same layout in edit mode, not a second copy", () => {
-    const owner = read("components/owner-pitchkit.tsx");
-    assert.match(owner, /edit=\{preview \? null : \{ onEdit: setSheet \}\}/);
-    assert.match(owner, /<KitEditSheet/);
-    assert.match(owner, /Back to editing/);
-    assert.doesNotMatch(owner, /KitDetailsEditor|OwnerIntroEditor|<RatesEditor|<OwnerPastBrands/);
+  it("Edit kit Preview renders the public layout; the app has no per-section Edit buttons", () => {
+    const preview = read("components/kit/kit-preview.tsx");
+    assert.match(preview, /<KitProfileLayout/);
+    assert.match(preview, /mode="public"/);
+    assert.doesNotMatch(preview, /\bedit=/);
+    const workspace = read("components/owner-workspace.tsx");
+    assert.doesNotMatch(workspace, /OwnerPitchKit|KitEditSheet|fullEdit/);
+    assert.equal(existsSync(join(process.cwd(), "components/owner-pitchkit.tsx")), false);
+    assert.equal(existsSync(join(process.cwd(), "components/kit-edit-sheet.tsx")), false);
+    assert.doesNotMatch(read("app/insights/page.tsx"), /full=1|fullParam/);
   });
 
   it("edit mode names each control and says what fills an empty section", () => {

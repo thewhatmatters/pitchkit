@@ -1,0 +1,4 @@
+PASS history=sample&range=90d: wants "Instagram sent no numbers for 3 of the last 90 days, so ther" · reach stat "Reach, 90 days—"
+PASS history=sample&range=year: wants "Pitchkit shows your reach here once Instagram has sent a ful" · reach stat "Reach, year—"
+PASS history=sample&range=30d: wants "Your posts reached" · reach stat "Reach, 30 days103.7K"
+ALL PASS
