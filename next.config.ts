@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 import { PHASE_DEVELOPMENT_SERVER } from "next/constants";
 import { initOpenNextCloudflareForDev } from "@opennextjs/cloudflare";
+import { KIT_PREVIEW_HEADERS, KIT_PREVIEW_PATH } from "./lib/kit-preview-frame";
 import { SIGN_IN_QUERY_KEYS, STATIC_LANDING_PATH } from "./lib/landing-route";
 
 /** Same name as `SESSION_COOKIE` in lib/session.ts (lib/landing-route.test.ts checks). */
@@ -23,7 +24,12 @@ const nextConfig: NextConfig = {
    * request's own path (OpenNext: `event.rawPath`), so the rewritten `/` doesn't get this.
    */
   async headers() {
-    return [{ source: STATIC_LANDING_PATH, headers: [{ key: "X-Robots-Tag", value: "noindex" }] }];
+    return [
+      { source: STATIC_LANDING_PATH, headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
+      // The owner's Kit page frame: never indexed or cached, framed only by this origin.
+      { source: KIT_PREVIEW_PATH, headers: KIT_PREVIEW_HEADERS.map((h) => ({ ...h })) },
+      { source: `${KIT_PREVIEW_PATH}/:path*`, headers: KIT_PREVIEW_HEADERS.map((h) => ({ ...h })) },
+    ];
   },
   async rewrites() {
     return {

@@ -39,11 +39,14 @@ export function PostsDialog({
   onClose,
   posts,
   onPostsChange,
+  onSaved,
 }: {
   open: boolean;
   onClose: () => void;
   posts: Media[];
   onPostsChange: SetPosts;
+  /** After a hide or restore is saved (the Kit page's preview reloads). */
+  onSaved?: () => void;
 }) {
   const [pending, setPending] = useState<Media | null>(null);
   // The dialog is modal, so the toast's Undo can't be reached while it is open: the same Undo sits
@@ -63,6 +66,7 @@ export function PostsDialog({
       toast.add({ title: TOAST_RESTORE_FAILED_TITLE, description: result.error });
       return;
     }
+    onSaved?.();
     toast.add({ title: TOAST_POST_RESTORED_TITLE, description: TOAST_POST_RESTORED_DESCRIPTION });
   }
 
@@ -77,6 +81,7 @@ export function PostsDialog({
     const at = result.hiddenFromKitAt;
     if (at != null) onPostsChange((current) => stampHiddenFromKit(current, post.id, at));
     setUndo({ ...post, hidden_from_kit_at: at });
+    onSaved?.();
     toast.add({
       title: TOAST_POST_HIDDEN_TITLE,
       description: TOAST_POST_HIDDEN_DESCRIPTION,

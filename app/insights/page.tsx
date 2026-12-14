@@ -20,8 +20,7 @@ import { settingsCancelledNote, settingsRefusalCopy } from "@/lib/copy";
 import { sanitizeIgHandle } from "@/lib/handle";
 import { shellViewFromQuery } from "@/lib/shell-tabs";
 import { buildInsightsHistory, dailyPoints, snapshotToday } from "@/lib/week-rows";
-import { followerHistoryPoints } from "@/lib/kit-layout";
-import { SAMPLE_AUDIENCE, SAMPLE_EXTRAS, SAMPLE_PAST_BRANDS, sampleFollowerMonths } from "@/lib/kit-sample";
+import { SAMPLE_AUDIENCE, SAMPLE_EXTRAS, SAMPLE_PAST_BRANDS } from "@/lib/kit-sample";
 import { DEMO_HANDLE } from "@/lib/seed";
 import { toClientUser } from "@/lib/schema";
 import { hiddenOverlayForHandle, loadOwnerKit } from "@/lib/store";
@@ -203,7 +202,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       }
       rateCard={ownerKit.rate_card}
       sampleRates={sample ? (SAMPLE_EXTRAS.rates ?? null) : null}
-      kitFollowerHistory={sample ? followerHistoryPoints(sampleFollowerMonths(now)) : undefined}
+      kitSample={sample}
       gridReady={gridReady}
       retrieving={retrieving}
       history={history}

@@ -211,6 +211,39 @@ export async function resolveSession(
   return { handle: snapshot.user.handle, userId: snapshot.user.id };
 }
 
+/**
+ * `/kit-preview` only: the owner behind this cookie and their kit's handle, connected or not. Same KV
+ * session record as `resolveSession`; the snapshot must belong to the session's user. Unlike
+ * `resolveSession`, a disconnected kit still resolves (`offline: true`) so the owner's frame can show
+ * what brands saw before the disconnect. Never use this to gate anything but that owner-only page.
+ */
+export async function resolvePreviewOwner(
+  value: string | undefined | null,
+  access: HiddenKitAccess = "page",
+): Promise<PreviewOwner | null> {
+  const live = await resolveSession(value, access);
+  if (live) return { ...live, offline: false };
+  const record = await readServerSession(value, access);
+  if (!record) return null;
+  // Seed `demo` is never disconnected; a leftover seed record under live secrets stays signed out.
+  if (seedUsers.some((row) => row.handle === record.handle)) return null;
+  const handle = record.handle === "" ? ((await resolveAccountRecord(record.userId, access))?.handle ?? null) : record.handle;
+  if (!handle) return null;
+  const snapshot = await readGraphSnapshotByHandle(handle, access);
+  return previewOwnerFromSnapshot(record.userId, snapshot?.user ?? null);
+}
+
+export type PreviewOwner = Session & { offline: boolean };
+
+/** Pure: the snapshot's user must be the session's user; disconnected → offline. */
+export function previewOwnerFromSnapshot(
+  sessionUserId: string,
+  user: { id: string; handle: string; disconnected_at?: string | null } | null,
+): PreviewOwner | null {
+  if (!user || user.id !== sessionUserId) return null;
+  return { handle: user.handle, userId: user.id, offline: user.disconnected_at != null };
+}
+
 async function resolveAccountKit(userId: string, access: HiddenKitAccess): Promise<Session | null> {
   const account = await resolveAccountRecord(userId, access);
   if (!account?.handle) {

@@ -4,7 +4,6 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EditProfileDialog, PastBrandsDialog, RatesDialog } from "@/components/kit/kit-dialogs";
 import { KitPage, type KitDialog } from "@/components/kit/kit-page";
 import { OwnerFrame } from "@/components/owner-frame";
-import { KitPreview } from "@/components/kit/kit-preview";
 import { PostsDialog } from "@/components/kit/posts-dialog";
 import { OwnerPitches } from "@/components/owner-pitches";
 import { ProNote } from "@/components/shell/week-table";
@@ -40,7 +39,8 @@ import type { InsightsRange } from "@/lib/insights-range";
 import { inventoryLastUpdated } from "@/lib/inventory";
 import type { KitAudience } from "@/lib/kit";
 import { excludeHiddenFromPublicKit, kitPath, selectSixPosts } from "@/lib/kit";
-import { firstName, followerHistoryPoints, type FollowerHistoryPoint, type KitRates } from "@/lib/kit-layout";
+import { firstName, formatKitDate, type KitRates } from "@/lib/kit-layout";
+import type { KitPreviewTarget } from "@/lib/kit-preview-frame";
 import { saveKitProfile } from "@/lib/kit-profile-client";
 import {
   EMPTY_KIT_DETAILS,
@@ -76,10 +76,10 @@ type OwnerWorkspaceProps = {
   details?: KitDetails;
   nonFollowerReachPercent?: number | null;
   rateCard?: RateCard | null;
+  /** Demo preview only (`?sample=kit`): the Kit page's frame loads `/kit-preview?sample=kit`. */
+  kitSample?: boolean;
   /** Demo preview only (`?sample=kit`): rates the kit shows until real ones are saved. */
   sampleRates?: KitRates | null;
-  /** Demo preview only: the kit's follower history (otherwise from `history.months`). */
-  kitFollowerHistory?: FollowerHistoryPoint[];
   theme?: PitchKitTheme;
   gridReady: boolean;
   retrieving?: boolean;
@@ -153,7 +153,9 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   const [posts, setPosts] = useState(ownerPosts);
   const [dialog, setDialog] = useState<KitDialog | null>(null);
   const [profileFocusContact, setProfileFocusContact] = useState(false);
-  const [preview, setPreview] = useState(false);
+  // The Kit page's preview reloads after each save and scrolls to what changed.
+  const [previewReload, setPreviewReload] = useState<{ version: number; target: KitPreviewTarget | null }>({ version: 0, target: null });
+  const reloadPreview = (target: KitPreviewTarget) => setPreviewReload((r) => ({ version: r.version + 1, target }));
   const [theme, setTheme] = useState<PitchKitTheme>(props.theme ?? PITCHKIT_THEME_DEFAULT);
   const [intro, setIntro] = useState(normalizeIntro(props.intro ?? null));
   const [details, setDetails] = useState<KitDetails>(props.details ?? EMPTY_KIT_DETAILS);
@@ -166,25 +168,23 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
 
   useEffect(() => setPosts(ownerPosts), [ownerPosts]);
 
-  // Edit kit swaps the kit link card for the Edit card and Done / Preview swap their buttons: focus
-  // moves to the Edit card's heading on open, back to Edit kit on Done, and to what remains on Preview.
-  const previous = useRef({ editing, preview });
+  // Edit kit swaps the kit link card for the Edit card: focus moves to the Edit card's heading on
+  // open and back to Edit kit on Done.
+  const previous = useRef({ editing });
   useEffect(() => {
     const before = previous.current;
-    previous.current = { editing, preview };
-    if (before.editing === editing && before.preview === preview) return;
+    previous.current = { editing };
+    if (before.editing === editing) return;
     let target: string | null = null;
     if (editing && !before.editing) target = "[data-edit-focus]";
     else if (!editing && before.editing) target = "[data-edit-trigger]";
-    else if (editing && preview && !before.preview) target = "[data-preview-exit]";
-    else if (editing && !preview && before.preview) target = "[data-edit-focus]";
     if (target == null) return;
     const id = window.requestAnimationFrame(() => {
       const visible = [...document.querySelectorAll<HTMLElement>(target)].find((el) => el.getClientRects().length > 0);
       visible?.focus();
     });
     return () => window.cancelAnimationFrame(id);
-  }, [editing, preview]);
+  }, [editing]);
 
   // Keep the open view in the address bar so a reload or a shared link lands on the same page.
   useEffect(() => {
@@ -230,15 +230,11 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
 
   function navigate(next: ShellView) {
     setView(next);
-    if (next !== "kit") {
-      setEditing(false);
-      setPreview(false);
-    }
+    if (next !== "kit") setEditing(false);
   }
 
   function openEdit(next: KitDialog | null = null) {
     setView("kit");
-    setPreview(false);
     setEditing(true);
     if (next) setDialog(next);
   }
@@ -261,6 +257,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
     if (!result.ok) return false;
     if (patch.intro !== undefined) setIntro(patch.intro);
     if (patch.details !== undefined) setDetails((current) => ({ ...current, ...patch.details }));
+    reloadPreview("profile");
     toast.add({ title: PROFILE_SAVED_TOAST, description: PROFILE_SAVED_TOAST_BODY });
     return true;
   }
@@ -272,6 +269,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
       return false;
     }
     setDetails((current) => ({ ...current, contact_email: email }));
+    reloadPreview("contact");
     toast.add({ title: TOAST_CONTACT_ADDED_TITLE, description: toastContactAddedDescription(email) });
     return true;
   }
@@ -280,7 +278,10 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
     const previousBrands = brands;
     setBrands(next);
     void saveKitProfile({ past_brands: next }).then((result) => {
-      if (result.ok) toast.add({ title: TOAST_KIT_SAVED_TITLE, description: TOAST_KIT_SAVED_DESCRIPTION });
+      if (result.ok) {
+        reloadPreview("brands");
+        toast.add({ title: TOAST_KIT_SAVED_TITLE, description: TOAST_KIT_SAVED_DESCRIPTION });
+      }
       else {
         setBrands(previousBrands);
         toast.add({ title: TOAST_KIT_PROFILE_FAILED_TITLE, description: result.error || TOAST_KIT_PROFILE_FAILED_DESCRIPTION });
@@ -296,30 +297,16 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   }
 
   const refreshed = relativeAgo(inventoryLastUpdated(posts), now.getTime(), zone);
-  const followerHistory =
-    props.kitFollowerHistory ??
-    followerHistoryPoints(history.months.map((m) => ({ month: m.month, followersEnd: m.followersEnd, partial: m.partial })));
 
-  // Edit kit → Preview: the public kit as brands see it.
-  const kitPreview = (
-    <KitPreview
-      user={user}
-      posts={posts}
-      engagementRate={engagementRate}
-      typicalReach={typicalReach}
-      typicalSaves={typicalSaves}
-      hasInsights={hasInsights}
-      audience={props.audience ?? null}
-      intro={intro}
-      pastBrands={brands}
-      theme={theme}
-      details={details}
-      rateCard={rateCard}
-      sampleRates={props.sampleRates ?? null}
-      nonFollowerReachPercent={props.nonFollowerReachPercent ?? null}
-      followerHistory={followerHistory}
-    />
-  );
+  // The whole public kit, framed on the Kit page (the iframe reads the saved kit; see KitFullPreview).
+  const kitPreview = {
+    version: previewReload.version,
+    target: previewReload.target,
+    sample: props.kitSample ?? false,
+    savedOn: formatKitDate(inventoryLastUpdated(posts)),
+    holdScroll: dialog != null,
+    identity: { name: kit.name, handle: user.handle, avatarUrl: kit.avatarUrl, intro },
+  };
 
   let content: ReactNode;
   if (view === "kit") {
@@ -341,15 +328,10 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
         reading={!gridReady}
         offline={props.offline ?? false}
         editing={editing}
-        preview={preview}
         theme={theme}
         onAction={onDoNext}
         onEdit={() => openEdit()}
-        onDone={() => {
-          setPreview(false);
-          setEditing(false);
-        }}
-        onPreviewChange={setPreview}
+        onDone={() => setEditing(false)}
         onThemeChange={(t) => void saveTheme(t)}
         onDialog={setDialog}
         onDeleteData={() => navigate("account")}
@@ -364,7 +346,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
             }}
           />
         }
-        previewContent={kitPreview}
+        kitPreview={kitPreview}
       />
     );
   } else if (view === "account") {
@@ -449,9 +431,18 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
         onClose={() => setDialog(null)}
         rateCard={rateCard}
         posts={posts}
-        onSaved={setRateCard}
+        onSaved={(card) => {
+          setRateCard(card);
+          reloadPreview("rates");
+        }}
       />
-      <PostsDialog open={dialog === "posts"} onClose={() => setDialog(null)} posts={posts} onPostsChange={setPosts} />
+      <PostsDialog
+        open={dialog === "posts"}
+        onClose={() => setDialog(null)}
+        posts={posts}
+        onPostsChange={setPosts}
+        onSaved={() => reloadPreview("posts")}
+      />
       <PastBrandsDialog open={dialog === "brands"} onClose={() => setDialog(null)} brands={brands} onBrandsChange={saveBrands} />
     </OwnerFrame>
   );
