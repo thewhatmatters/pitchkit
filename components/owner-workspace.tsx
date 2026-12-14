@@ -432,8 +432,11 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   return (
     <>
       {/* AppShell owns <main> and the skip link to it, which jumps past the rail to the tabs. */}
+      {/* insetBelowLg={false}: under 1024 the strip and the white side run edge to edge (artboard C Kit
+          Rail Phone); the inset card over paper stays from 1024. */}
       <AppShell
         height="viewport"
+        insetBelowLg={false}
         labels={{ rail: SHELL_RAIL_LABEL, skipToContent: SHELL_SKIP_TO_TABS }}
         rail={rail}
         railStrip={strip}

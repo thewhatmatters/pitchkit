@@ -20,7 +20,7 @@
     "@fontsource-variable/geist-mono": "^5.3.0",
     "@opennextjs/cloudflare": "^1.20.6",
     "@visx/visx": "^4.0.0",
-    "@whatmatters/wmds": "github:thewhatmatters/wmds#9e9050a99f17c2d2bcbb946532a0b903bd94fee9",
+    "@whatmatters/wmds": "github:thewhatmatters/wmds#5730a52ae90632af7431e71dc54aefa6debc426c",
     "lucide-react": "^1.39.0",
     "motion": "^13.2.0",
     "next": "^16.3.4",

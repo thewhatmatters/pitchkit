@@ -7,11 +7,11 @@ let fails = 0;
 const check = (name, ok, detail) => { if (!ok) fails++; console.log(`${ok ? "PASS" : "FAIL"} ${name} ${detail}`); };
 for (const [n, e] of [["chromium", chromium], ["webkit", webkit]]) {
   const b = await e.launch();
-  for (const w of [320, 390, 768, 1023, 1440]) {
+  for (const w of [320, 390, 768, 1023, 1024, 1440]) {
     const p = await (await b.newContext({ viewport: { width: w, height: 844 } })).newPage();
     await p.goto(base + "/signin"); await p.getByRole("button", { name: /Continue with Instagram/i }).first().click(); await p.waitForURL(/insights/);
     await p.goto(base + "/insights?history=sample"); await p.waitForLoadState("networkidle");
-    if (w < 1024) {
+    {
       const r = await p.evaluate(() => {
         const main = document.querySelector("main"); let surface = main;
         while (surface && !/rounded/.test(String(surface.className)) && !/bg-surface/.test(String(surface.className))) surface = surface.parentElement;
@@ -19,7 +19,11 @@ for (const [n, e] of [["chromium", chromium], ["webkit", webkit]]) {
         const b = surface.getBoundingClientRect(); const cs = getComputedStyle(surface);
         return { left: Math.round(b.left), right: Math.round(innerWidth - b.right), radius: cs.borderTopLeftRadius };
       });
-      check(`${n} ${w} surface edge to edge`, r.left === 0 && r.right === 0 && (r.radius === "0px" || r.radius === ""), `left ${r.left}px right ${r.right}px radius ${r.radius}`);
+      if (w < 1024) check(`${n} ${w} surface edge to edge`, r.left === 0 && r.right === 0 && (r.radius === "0px" || r.radius === ""), `left ${r.left}px right ${r.right}px radius ${r.radius}`);
+      else check(`${n} ${w} inset card kept from 1024`, r.right > 0 && r.radius !== "0px", `right ${r.right}px radius ${r.radius}`);
+      // Gutter inside the white side: the tab row's left edge from the viewport / surface edge.
+      const g = await p.evaluate(() => { const t = document.querySelector('[role="tablist"]'); const m = document.querySelector("main"); return t && m ? Math.round(t.getBoundingClientRect().left - m.getBoundingClientRect().left + parseFloat(getComputedStyle(m).paddingLeft) - parseFloat(getComputedStyle(m).paddingLeft)) + "px (main padding " + getComputedStyle(m).paddingLeft + ", tabs at x=" + Math.round(t.getBoundingClientRect().left) + ")" : "?"; });
+      console.log(`INFO ${n} ${w} gutter ${g}`);
     }
     for (const [label, path, find] of [
       ["Pitches heading", "/insights?view=pitches", 'p:has-text("One link per brand")'],
