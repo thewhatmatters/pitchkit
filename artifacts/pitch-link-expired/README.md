@@ -10,3 +10,9 @@
 curl on the workerd preview: live pitch 200 → archive → 410 (`Cache-Control: private, no-cache, no-store`) → unarchive → 200 → archive → 410; a slug that never existed → 404; the brand's note never appears in the HTML.
 
 JSON results are in `results/`. Screenshots are `<engine>-<variant>-<width>.png`.
+
+## Round 2 (2026-12-14): Product Designer sign-off changes
+
+- Avatar is the WMDS `lg` (48px) as it is; the resize class is gone.
+- Button label: QA saw a 24-character name with no spaces wrap the 320px button to three lines. `wrap.mjs` swaps the label text in place at 320px and counts lines: one unbroken word of 12 capital W already takes three lines; 11 or fewer, in any mix, with up to 24 characters in all, stays at two lines or fewer in both engines (`WWWWWWWWWWW WWWWWWWWWWW`, `MMMMMMMMMMM-MMMMMMMMMMM`, `Wolfgang Amadeus Mozarts`). Rule: the button says "See their kit" when the name is over 24 characters **or** has a word (between spaces or hyphens) over 11 characters (`PITCH_EXPIRED_WORD_MAX`); the body keeps the full name.
+- `check.mjs` rerun on `next dev` for `default`, `long`, `s` and `nospace` ("AlexandraMontgomeryFitzg") at 320 / 390 / 768 / 1440, Chromium and WebKit (32 runs, `results/`): no sideways scroll, axe clean, avatar 48px, button 48px tall (one line) everywhere, Tab = skip link → button → footer, footer at the bottom, 0 beacons, 0 console errors. Phones: avatar, H1, body and button share the 16px left edge. 768 and 1440: avatar, H1, button and address centred on the viewport (offset 0).

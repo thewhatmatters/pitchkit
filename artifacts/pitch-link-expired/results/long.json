@@ -19,13 +19,26 @@
    "h": 48,
    "left": 16
   },
-  "avatar": 56,
+  "avatar": 48,
   "h1Size": "36px",
   "h1Font": "\"Geist Serif\"",
   "body": "Alexandra Montgomery-Fitzgerald closed this pitch. Their kit is still live, with this week’s numbers.",
   "address": "pitchkit.app/k/demo",
   "animations": 0,
   "bg": "rgb(243, 238, 230)",
+  "lefts": [
+   16,
+   16,
+   16,
+   16
+  ],
+  "centreOffsets": [
+   -120,
+   0,
+   0,
+   0
+  ],
+  "buttonLines": 48,
   "axe": [],
   "tabStops": [
    "a:Skip to content",
@@ -58,13 +71,26 @@
    "h": 48,
    "left": 16
   },
-  "avatar": 56,
+  "avatar": 48,
   "h1Size": "36px",
   "h1Font": "\"Geist Serif\"",
   "body": "Alexandra Montgomery-Fitzgerald closed this pitch. Their kit is still live, with this week’s numbers.",
   "address": "pitchkit.app/k/demo",
   "animations": 0,
   "bg": "rgb(243, 238, 230)",
+  "lefts": [
+   16,
+   16,
+   16,
+   16
+  ],
+  "centreOffsets": [
+   -155,
+   0,
+   0,
+   0
+  ],
+  "buttonLines": 48,
   "axe": [],
   "tabStops": [
    "a:Skip to content",
@@ -97,13 +123,26 @@
    "h": 48,
    "left": 297
   },
-  "avatar": 64,
+  "avatar": 48,
   "h1Size": "48px",
   "h1Font": "\"Geist Serif\"",
   "body": "Alexandra Montgomery-Fitzgerald closed this pitch. Their kit is still live, with this week’s numbers.",
   "address": "pitchkit.app/k/demo",
   "animations": 0,
   "bg": "rgb(243, 238, 230)",
+  "lefts": [
+   360,
+   163,
+   164,
+   297
+  ],
+  "centreOffsets": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "buttonLines": 48,
   "axe": [],
   "tabStops": [
    "a:Skip to content",
@@ -136,13 +175,26 @@
    "h": 48,
    "left": 633
   },
-  "avatar": 64,
+  "avatar": 48,
   "h1Size": "48px",
   "h1Font": "\"Geist Serif\"",
   "body": "Alexandra Montgomery-Fitzgerald closed this pitch. Their kit is still live, with this week’s numbers.",
   "address": "pitchkit.app/k/demo",
   "animations": 0,
   "bg": "rgb(243, 238, 230)",
+  "lefts": [
+   696,
+   499,
+   500,
+   633
+  ],
+  "centreOffsets": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "buttonLines": 48,
   "axe": [],
   "tabStops": [
    "a:Skip to content",
@@ -175,13 +227,26 @@
    "h": 48,
    "left": 16
   },
-  "avatar": 56,
+  "avatar": 48,
   "h1Size": "36px",
   "h1Font": "Geist Serif",
   "body": "Alexandra Montgomery-Fitzgerald closed this pitch. Their kit is still live, with this week’s numbers.",
   "address": "pitchkit.app/k/demo",
   "animations": 0,
   "bg": "rgb(243, 238, 230)",
+  "lefts": [
+   16,
+   16,
+   16,
+   16
+  ],
+  "centreOffsets": [
+   -120,
+   0,
+   0,
+   0
+  ],
+  "buttonLines": 48,
   "axe": [],
   "tabStops": [
    "a:Skip to content",
@@ -214,13 +279,26 @@
    "h": 48,
    "left": 16
   },
-  "avatar": 56,
+  "avatar": 48,
   "h1Size": "36px",
   "h1Font": "Geist Serif",
   "body": "Alexandra Montgomery-Fitzgerald closed this pitch. Their kit is still live, with this week’s numbers.",
   "address": "pitchkit.app/k/demo",
   "animations": 0,
   "bg": "rgb(243, 238, 230)",
+  "lefts": [
+   16,
+   16,
+   16,
+   16
+  ],
+  "centreOffsets": [
+   -155,
+   0,
+   0,
+   0
+  ],
+  "buttonLines": 48,
   "axe": [],
   "tabStops": [
    "a:Skip to content",
@@ -253,13 +331,26 @@
    "h": 48,
    "left": 297
   },
-  "avatar": 64,
+  "avatar": 48,
   "h1Size": "48px",
   "h1Font": "Geist Serif",
   "body": "Alexandra Montgomery-Fitzgerald closed this pitch. Their kit is still live, with this week’s numbers.",
   "address": "pitchkit.app/k/demo",
   "animations": 0,
   "bg": "rgb(243, 238, 230)",
+  "lefts": [
+   360,
+   163,
+   164,
+   297
+  ],
+  "centreOffsets": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "buttonLines": 48,
   "axe": [],
   "tabStops": [
    "a:Skip to content",
@@ -292,13 +383,26 @@
    "h": 48,
    "left": 633
   },
-  "avatar": 64,
+  "avatar": 48,
   "h1Size": "48px",
   "h1Font": "Geist Serif",
   "body": "Alexandra Montgomery-Fitzgerald closed this pitch. Their kit is still live, with this week’s numbers.",
   "address": "pitchkit.app/k/demo",
   "animations": 0,
   "bg": "rgb(243, 238, 230)",
+  "lefts": [
+   696,
+   499,
+   500,
+   633
+  ],
+  "centreOffsets": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "buttonLines": 48,
   "axe": [],
   "tabStops": [
    "a:Skip to content",

@@ -653,7 +653,15 @@ export const PITCH_EXPIRED_NAME_MAX = 24;
 export function pitchExpiredBody(name: string): string {
   return `${name} closed this pitch. Their kit is still live, with this week’s numbers.`;
 }
+/**
+ * Longest unbroken run (between spaces or hyphens) that keeps the 320px button to two lines; measured
+ * in Chromium and WebKit with all-caps W/M (artifacts/pitch-link-expired/README.md). Longer → "See their kit".
+ */
+export const PITCH_EXPIRED_WORD_MAX = 11;
 /** Names ending in s still take ’s ("See Chris’s kit"). */
 export function pitchExpiredButton(name: string): string {
-  return Array.from(name).length > PITCH_EXPIRED_NAME_MAX ? "See their kit" : `See ${name}’s kit`;
+  const longestWord = Math.max(0, ...name.split(/[\s-]+/).map((word) => Array.from(word).length));
+  return Array.from(name).length > PITCH_EXPIRED_NAME_MAX || longestWord > PITCH_EXPIRED_WORD_MAX
+    ? "See their kit"
+    : `See ${name}’s kit`;
 }

@@ -50,8 +50,7 @@ export function PitchLinkExpired({
         className="flex flex-1 flex-col px-4 pb-16 pt-16 outline-none md:items-center md:px-8 md:pt-[120px]"
       >
         <div className="flex w-full min-w-0 max-w-[520px] flex-col items-start gap-6 md:items-center md:text-center">
-          {/* WMDS Avatar has no 56 / 64px size (lg is 48, xl 128); the class sets the spec's size. */}
-          <Avatar name={name} size="lg" className="size-14 md:size-16" />
+          <Avatar name={name} size="lg" />
           <div className="flex w-full min-w-0 flex-col gap-3 md:items-center">
             <h1 className={`${SERIF} text-[36px] leading-[1.08] tracking-[-0.01em] text-balance md:text-[48px]`}>
               {PITCH_EXPIRED_TITLE}

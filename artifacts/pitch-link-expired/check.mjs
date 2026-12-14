@@ -35,6 +35,10 @@ for (const [name, engine] of [["chromium", chromium], ["webkit", webkit]]) {
         address: document.querySelectorAll("main p")[1].textContent,
         animations: document.getAnimations().length,
         bg: getComputedStyle(document.querySelector("[data-theme]")).backgroundColor,
+        // Phone: shared left edge. Desktop: each block centred on the viewport.
+        lefts: ["main [data-size]", "h1", "main p", "main a[href^='/k/']"].map((q) => Math.round(document.querySelector(q).getBoundingClientRect().left)),
+        centreOffsets: ["main [data-size]", "h1", "main a[href^='/k/']", "main p:last-of-type"].map((q) => { const r = document.querySelector(q).getBoundingClientRect(); return Math.round(r.left + r.width / 2 - innerWidth / 2); }),
+        buttonLines: Math.round(document.querySelector("main a[href^='/k/']").getBoundingClientRect().height),
       };
     });
     const axe = await new AxeBuilder({ page }).analyze();

@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { pitchExpiredBody, pitchExpiredButton, PITCH_EXPIRED_NAME_MAX } from "./copy";
+import { pitchExpiredBody, pitchExpiredButton, PITCH_EXPIRED_NAME_MAX, PITCH_EXPIRED_WORD_MAX } from "./copy";
 import { EMPTY_AUDIENCE, writeGraphSnapshot, type GraphSnapshot } from "./graph-store";
 import { setHiddenKitNamespaceForTests, type HiddenKitNamespace } from "./hidden-kit-kv";
 import { recordBeacon } from "./pitch-beacon";
@@ -68,12 +68,19 @@ function snapshotOf(user: User): GraphSnapshot {
 }
 
 describe("expired pitch link copy", () => {
-  it("names the creator; over 24 characters the button says See their kit; names ending in s take ’s", () => {
+  it("names the creator; over 24 characters or a word over 11 the button says See their kit; names ending in s take ’s", () => {
     assert.equal(pitchExpiredBody("Noor Haddad"), "Noor Haddad closed this pitch. Their kit is still live, with this week’s numbers.");
     assert.equal(pitchExpiredButton("Noor Haddad"), "See Noor Haddad’s kit");
     assert.equal(pitchExpiredButton("Chris"), "See Chris’s kit");
-    const exactly = "A".repeat(PITCH_EXPIRED_NAME_MAX);
+    const exactly = "Ab Cdefghij Klmnopq Rstu"; // 24 characters, no word over the word limit
+    assert.equal(Array.from(exactly).length, PITCH_EXPIRED_NAME_MAX);
     assert.equal(pitchExpiredButton(exactly), `See ${exactly}’s kit`);
+    // A long unbroken word would wrap the 320px button to three lines (QA): See their kit instead.
+    assert.equal(pitchExpiredButton("AlexandraMontgomeryFitzg"), "See their kit");
+    assert.equal(pitchExpiredButton("W".repeat(PITCH_EXPIRED_WORD_MAX)), `See ${"W".repeat(PITCH_EXPIRED_WORD_MAX)}’s kit`);
+    assert.equal(pitchExpiredButton("W".repeat(PITCH_EXPIRED_WORD_MAX + 1)), "See their kit");
+    assert.equal(pitchExpiredButton("Ana Montgomery-Fitz"), "See Ana Montgomery-Fitz’s kit"); // hyphens break lines
+    assert.equal(pitchExpiredButton("Christopher"), "See Christopher’s kit");
     const long = "Alexandra Montgomery-Fitzgerald";
     assert.ok(long.length > PITCH_EXPIRED_NAME_MAX);
     assert.equal(pitchExpiredButton(long), "See their kit");

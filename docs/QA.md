@@ -232,7 +232,7 @@ Confirm only on a throwaway account; on the demo session it acts on the seed.
 |---|---|---|
 | PE-1 | Open the archived link. | Paper ground; "Pitchkit" brand row (not a link); letter avatar; H1 "This link has expired" (the only heading); "{Name} closed this pitch. Their kit is still live, with this week’s numbers."; **See {Name}’s kit** → `/k/<handle>` in the same tab; `pitchkit.app/k/<handle>` as plain text; footer "Make your own kit" (signed out only) · Privacy · Support, links 44px tall, at the bottom of the viewport. Desktop centred; phone left-aligned with a full-width button. Nothing animates. |
 | PE-2 | Status and metadata. | Status 410 (Worker); `<meta name="robots">` noindex. `<title>` and `og:title` "This link has expired · Pitchkit"; `og:image` the static `/og.png`, not the kit card. The brand's name, the note, the quote and the rates appear nowhere in the HTML or metadata. |
-| PE-3 | Name over 24 characters; a name ending in s. **Unit** | Button "See their kit", body keeps the full name and wraps; "See Chris’s kit". No sideways scroll at 320. |
+| PE-3 | Name over 24 characters, or with a word over 11 characters (no spaces or hyphens); a name ending in s. **Unit** | Button "See their kit", body keeps the full name and wraps; "See Chris’s kit". The button is never more than two lines at 320; no sideways scroll. |
 | PE-4 | Keyboard. | Tab: Skip to content, then the button, then the footer links. |
 | PE-5 | Not counted. | No beacon request (`/api/v/…`) from the page; the pitch's views stay the same in the Pitches tab. **Unit** for the beacon endpoint (archived → nothing stored). |
 | PE-6 | Restore the pitch, reload the link. | The pitch page again (status 200, beacon back). |
