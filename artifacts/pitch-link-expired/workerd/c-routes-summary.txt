@@ -1,0 +1,38 @@
+## Same branch build, worker.ts with vs without withResponseStatus (Date header dropped, slugs masked)
+IDENTICAL headers  1-landing.txt  HTTP/1.1 200 OK
+IDENTICAL headers  10-post.txt  HTTP/1.1 401 Unauthorized
+IDENTICAL headers  2-signin.txt  HTTP/1.1 200 OK
+IDENTICAL headers  3-insights.txt  HTTP/1.1 200 OK
+IDENTICAL headers  4-kit.txt  HTTP/1.1 200 OK
+IDENTICAL headers  5-livepitch.txt  HTTP/1.1 200 OK
+IDENTICAL headers  6-og.txt  HTTP/1.1 200 OK
+IDENTICAL headers  7-api.txt  HTTP/1.1 200 OK
+IDENTICAL headers  8-notfound.txt  HTTP/1.1 404 Not Found
+IDENTICAL headers  9-redirect.txt  HTTP/1.1 307 Temporary Redirect
+
+## origin/main build (before) vs this branch (after)
+DIFF 1-landing.txt
+6c6
+< ETag: "grm9oizzih26ei"
+---
+> ETag: "16gbk8oba5w26ei"
+IDENTICAL headers  10-post.txt  HTTP/1.1 401 Unauthorized
+IDENTICAL headers  2-signin.txt  HTTP/1.1 200 OK
+IDENTICAL headers  3-insights.txt  HTTP/1.1 200 OK
+IDENTICAL headers  4-kit.txt  HTTP/1.1 200 OK
+IDENTICAL headers  5-livepitch.txt  HTTP/1.1 200 OK
+IDENTICAL headers  6-og.txt  HTTP/1.1 200 OK
+IDENTICAL headers  7-api.txt  HTTP/1.1 200 OK
+DIFF 8-notfound.txt
+6c6
+< Link: </>; rel=preconnect; crossorigin="", </_next/static/chunks/2n2v2g8gvcorn.css>; rel=preload; as="style"
+---
+> Link: </>; rel=preconnect; crossorigin="", </_next/static/chunks/0510jzw-1ks8d.css>; rel=preload; as="style"
+DIFF 9-redirect.txt
+7c7
+< Link: </>; rel=preconnect; crossorigin="", </_next/static/chunks/2n2v2g8gvcorn.css>; rel=preload; as="style"
+---
+> Link: </>; rel=preconnect; crossorigin="", </_next/static/chunks/0510jzw-1ks8d.css>; rel=preload; as="style"
+body identical 6-og (   27599 bytes)
+body identical 1-landing (  101690 bytes)
+body identical 10-post (      27 bytes)

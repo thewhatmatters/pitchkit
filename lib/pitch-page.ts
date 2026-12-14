@@ -1,7 +1,7 @@
 /**
  * `/k/[handle]/[slug]` loader. A pitch page is the public kit plus
  * "Prepared for {brand}", note and valid-until. 404 unless the slug belongs to
- * this handle's creator. Archived → the plain kit, untracked (DECISIONS #22).
+ * this handle's creator. Archived → "This link has expired" (410, untracked; 2026-12-13).
  * No SQL (no Hyperdrive) → 404: pitch links are off.
  */
 
@@ -15,7 +15,7 @@ import { hiddenOverlayForHandle, loadPublicKit } from "./store";
 
 export type PitchPage = {
   kit: PublicKit;
-  /** Null when the pitch is archived: render the plain kit with no beacon. */
+  /** Null when the pitch is archived: the "This link has expired" page (410, no beacon). */
   pitch: Pitch | null;
 };
 
