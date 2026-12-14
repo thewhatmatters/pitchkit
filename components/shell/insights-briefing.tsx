@@ -12,6 +12,7 @@ import {
   POSTS_SORT_LABEL,
   POSTS_WORK_TITLE,
   TOP_CITIES_TITLE,
+  TOP_COUNTRIES_TITLE,
   WHO_SAW_LINE,
   WHO_SAW_TITLE,
   ageHalfLine,
@@ -105,13 +106,13 @@ const bars = (rows: readonly Share[]) =>
   rows.map((r) => ({ label: r.label.split(",")[0]!.trim(), value: r.percent, valueLabel: `${Math.round(r.percent)}%` }));
 
 /** Row 7: top five cities, all of them in a Sheet. */
-export function TopCitiesCard({ city }: { city: readonly Share[] }) {
+export function TopCitiesCard({ city, country }: { city: readonly Share[]; country: readonly Share[] }) {
   const [open, setOpen] = useState(false);
   return (
     <BriefCard
       title={TOP_CITIES_TITLE}
       end={
-        city.length > 5 ? (
+        city.length > 5 || (city.length > 0 && country.length > 0) ? (
           <Button role="ghost" size="md" onClick={() => setOpen(true)}>
             {ALL_CITIES}
           </Button>
@@ -125,7 +126,15 @@ export function TopCitiesCard({ city }: { city: readonly Share[] }) {
       )}
       <Sheet open={open} onOpenChange={setOpen}>
         <Sheet.Content side="end" size="md" title={ALL_CITIES_TITLE}>
-          <Chart.RankedBars aria-label={ALL_CITIES_TITLE} items={bars(city)} animate="none" />
+          <div className="flex flex-col gap-6">
+            <Chart.RankedBars aria-label={ALL_CITIES_TITLE} items={bars(city)} animate="none" />
+            {country.length > 0 ? (
+              <section className="flex flex-col gap-3" aria-label={TOP_COUNTRIES_TITLE}>
+                <h3 className="type-label text-fg">{TOP_COUNTRIES_TITLE}</h3>
+                <Chart.RankedBars aria-label={TOP_COUNTRIES_TITLE} items={bars(country)} animate="none" />
+              </section>
+            ) : null}
+          </div>
         </Sheet.Content>
       </Sheet>
     </BriefCard>
@@ -199,7 +208,7 @@ export function PostsWork({
           ))}
         </SegmentedControl>
       </div>
-      <ol className="grid grid-cols-2 gap-4 lg:grid-cols-3 min-[1280px]:grid-cols-5">
+      <ol className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
         {top.map((post, i) => {
           const times = timesTypical(post[sort], typical);
           return (

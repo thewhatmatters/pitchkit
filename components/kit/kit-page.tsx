@@ -1,13 +1,14 @@
 "use client";
 
-import { ChevronRight, ExternalLink, Eye, Pencil } from "lucide-react";
+import { ChevronRight, Copy, ExternalLink, Eye, Pencil } from "lucide-react";
 import type { ReactNode } from "react";
 import { KitCard } from "@/components/kit/kit-card";
+import { copyKitUrl } from "@/components/shell/share-kit";
 import { KitStatusBadge } from "@/components/shell/kit-status";
 import { OfflineNotice } from "@/components/shell/offline-notice";
 import type { ShellKit } from "@/components/shell/shell-kit";
 import { DoNextList, ShellSentence } from "@/components/shell/today-view";
-import { Button, Card, CopyField, Progress, SegmentedControl, cardTitleClasses } from "@/components/wmds";
+import { Button, Card, Progress, SegmentedControl, cardTitleClasses } from "@/components/wmds";
 import {
   EDIT_BACK,
   EDIT_DONE,
@@ -18,6 +19,8 @@ import {
   KIT_EDIT_BRANDS,
   KIT_EDIT_BRANDS_BODY,
   KIT_EDIT_CARD,
+  KIT_EDIT_POSTS,
+  KIT_EDIT_POSTS_BODY,
   KIT_EDIT_PROFILE,
   KIT_EDIT_PROFILE_BODY,
   KIT_EDIT_RATES,
@@ -25,9 +28,7 @@ import {
   KIT_LINK_TITLE,
   KIT_META_KIT,
   KIT_OPEN,
-  SHELL_COPIED,
-  SHELL_COPY_LINK,
-  SHELL_KIT_LINK_LABEL,
+  SHELL_COPY_KIT_LINK,
   SHELL_STATUS_LIVE,
   SHELL_STATUS_OFFLINE,
   SHELL_STATUS_READING,
@@ -42,7 +43,7 @@ import {
 import { PITCHKIT_THEME_LABELS, PITCHKIT_THEMES, isPitchKitTheme, type PitchKitTheme } from "@/lib/kit-profile";
 import type { DoNextAction, DoNextRow } from "@/lib/shell-today";
 
-export type KitDialog = "profile" | "rates" | "brands";
+export type KitDialog = "profile" | "rates" | "brands" | "posts";
 
 const STATUS_WORD = { live: SHELL_STATUS_LIVE, reading: SHELL_STATUS_READING, offline: SHELL_STATUS_OFFLINE } as const;
 
@@ -149,8 +150,20 @@ export function KitPage({
       />
       <Card.Body>
         <div className="flex min-w-0 flex-col gap-3 px-4 pb-4">
-          <CopyField aria-label={SHELL_KIT_LINK_LABEL} value={kit.kitUrl} copyLabel={SHELL_COPY_LINK} copiedLabel={SHELL_COPIED} />
-          <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+          {/* Host and path, no protocol; the host truncates first so the handle stays visible. */}
+          <p className="flex min-w-0 type-code text-fg">
+            <span className="sr-only">{kit.kitHost}</span>
+            <span aria-hidden className="min-w-0 truncate">
+              {kit.kitHost.slice(0, kit.kitHost.length - kit.kitPath.length)}
+            </span>
+            <span aria-hidden className="shrink-0">
+              {kit.kitPath}
+            </span>
+          </p>
+          <Button role="primary" size="lg" width="fill" icon={<Copy />} onClick={() => void copyKitUrl(kit.kitUrl)}>
+            {SHELL_COPY_KIT_LINK}
+          </Button>
+          <div className="grid grid-cols-2 gap-2">
             <Button
               role="outline"
               size="lg"
@@ -202,6 +215,7 @@ export function KitPage({
             <EditRow title={KIT_EDIT_PROFILE} body={KIT_EDIT_PROFILE_BODY} onClick={() => onDialog("profile")} />
             <EditRow title={KIT_EDIT_RATES} body={KIT_EDIT_RATES_BODY} onClick={() => onDialog("rates")} />
             <EditRow title={KIT_EDIT_BRANDS} body={KIT_EDIT_BRANDS_BODY} onClick={() => onDialog("brands")} />
+            <EditRow title={KIT_EDIT_POSTS} body={KIT_EDIT_POSTS_BODY} onClick={() => onDialog("posts")} />
           </ul>
         </div>
       </Card.Body>
@@ -241,13 +255,15 @@ export function KitPage({
               ) : null}
             </div>
           )}
-          {editing ? editExtra : null}
           <div className="grid min-w-0 gap-8 lg:grid-cols-[460px_minmax(0,1fr)] max-lg:gap-6">
             <div className="order-3 min-w-0 lg:order-1">
               <KitCard kit={kit} />
             </div>
             <div className="order-1 flex min-w-0 flex-col gap-8 max-lg:contents lg:order-2">
-              <div className="order-1 min-w-0">{editing ? editCard : linkCard}</div>
+              <div className="order-1 flex min-w-0 flex-col gap-4">
+                {editing ? editExtra : null}
+                {editing ? editCard : linkCard}
+              </div>
               {editing ? null : <div className="order-2 min-w-0">{doNext}</div>}
             </div>
           </div>

@@ -105,7 +105,7 @@ describe("critical page contracts", () => {
   it("public kit is Product Designer's profile layout; owner Edit stays off /k/", () => {
     const page = read("app/k/[handle]/page.tsx");
     const kit = read("components/kit-profile.tsx");
-    const ownerKit = read("components/owner-pitchkit.tsx");
+    const ownerKit = ["components/owner-workspace.tsx", "components/kit/kit-dialogs.tsx", "components/kit/posts-dialog.tsx", "components/kit/kit-preview.tsx"].map(read).join("\n");
     const workspace = read("components/owner-workspace.tsx");
     assert.match(page, /<KitProfileLayout/);
     assert.match(page, /data-theme=\{PITCHKIT_WMDS_THEME\[theme\]\}/);
@@ -141,50 +141,26 @@ describe("critical page contracts", () => {
     assert.match(read("lib/kit-profile.ts"), /logo_key\?: string \| null/);
     assert.match(read("lib/kit-profile.ts"), /PITCHKIT_BRAND_RESULT_MAX = 24/);
     assert.doesNotMatch(workspace, /KitEdit|PitchKitComingSoon|Coming soon/);
-    assert.match(workspace, /OwnerPitchKit/);
-    assert.match(ownerKit, /examples-pitchkit--owner-pitch-kit/);
-    assert.doesNotMatch(ownerKit, /examples-pitchkit--theme-picker-owner/);
-    // Theme picker is back: Paper / Studio / Report.
-    assert.match(ownerKit, /PITCHKIT_THEMES\.map/);
-    assert.match(ownerKit, /aria-label="Kit theme"/);
-    assert.match(ownerKit, /ShareKitButton/);
-    assert.match(ownerKit, /PITCHKIT_OWNER_TITLE|Your Pitchkit/);
-    assert.match(ownerKit, /PITCHKIT_OWNER_SUPPORTING|Edit what brands see on your public kit/);
-    // Owner sees what brands see: the public kit's own layout in owner mode, in the chosen theme.
-    assert.match(ownerKit, /<KitProfileLayout\s+mode=\{preview \? "public" : "owner"\}\s+edit=\{preview \? null : \{ onEdit: setSheet \}\}/);
-    assert.match(ownerKit, /data-theme=\{previewTheme\}/);
-    assert.match(ownerKit, /const previewTheme = PITCHKIT_WMDS_THEME\[savedTheme\]/);
-    assert.match(ownerKit, /Exactly what brands see\./);
-    assert.match(ownerKit, /<KitEditSheet/);
-    assert.doesNotMatch(ownerKit, /ShareableKit/);
-    assert.match(ownerKit, /formatPostedAt/);
-    assert.match(ownerKit, /PATTERN_THEME_KIT_CLASS/);
-    assert.match(ownerKit, /Hidden from kit/);
-    assert.match(ownerKit, /Restore to kit/);
-    assert.doesNotMatch(
-      ownerKit,
-      /aria-label="Public kit preview"|>Public kit preview</,
-    );
-    assert.doesNotMatch(
-      ownerKit,
-      /PATTERN_THEME_PREVIEW_CLASS|PATTERN_THEME_PREVIEW_LABEL_CLASS|PATTERN_THEME_PREVIEW_PAGE_CLASS/,
-    );
-    assert.doesNotMatch(ownerKit, /PATTERN_TOPBAR_BAND_CLASS|PATTERN_BRAND_CLASS/);
-    assert.match(ownerKit, /Hide from kit: selected post/);
-    assert.match(ownerKit, /Hide from kit/);
-    assert.match(ownerKit, /\(post, index\) => \(\s*<IconButton/);
+    // Edit kit (design check round 1): Look, Profile / Rates / Past brands / Posts dialogs; Preview is
+    // the public layout in the owner's theme; no per-section Edit buttons, no full-kit edit route.
+    assert.match(workspace, /<KitPreview/);
+    assert.match(ownerKit, /<KitProfileLayout\s+mode="public"/);
+    assert.match(ownerKit, /data-theme=\{PITCHKIT_WMDS_THEME\[props\.theme\]\}/);
+    assert.match(read("components/kit/kit-page.tsx"), /PITCHKIT_THEMES\.map/);
+    assert.match(ownerKit, /<PostsDialog|export function PostsDialog/);
     assert.match(ownerKit, /hideFromKit/);
     assert.match(ownerKit, /restoreToKit/);
-    assert.doesNotMatch(ownerKit, /Coming soon|label="Edit"|Swap post|biography/);
-    // Rates: the owner editor (suggestions owner-only) opens from the kit's rates card; the kit gets only publicRates().
-    assert.match(read("components/kit-edit-sheet.tsx"), /<RatesEditor/);
+    assert.match(ownerKit, /formatPostedAt/);
+    assert.doesNotMatch(ownerKit, /ShareableKit|KitEditSheet|OwnerPitchKit|Coming soon|label="Edit"|Swap post|biography/);
+    assert.doesNotMatch(ownerKit, /aria-label="Public kit preview"|PATTERN_THEME_PREVIEW_CLASS/);
+    assert.match(read("components/kit/kit-dialogs.tsx"), /<RatesEditor/);
     // Every save is a patch of its own field, never a whole profile from an older render.
-    assert.match(ownerKit, /persistProfile\(\{ theme: value \}\)/);
-    assert.match(ownerKit, /persistProfile\(patch\)/);
+    assert.match(ownerKit, /saveKitProfile\(\{ theme: next \}\)/);
+    assert.match(ownerKit, /saveKitProfile\(\{ past_brands: next \}\)/);
     assert.doesNotMatch(ownerKit, /latestProfile|currentProfile/);
     assert.match(read("components/rates-editor.tsx"), /label=\{`Show \$\{label\} on kit`\}/);
     assert.match(read("db/017_kit_theme.sql"), /Run AFTER the app/);
-    assert.match(ownerKit, /rates: publicRates\(rateCard\)/);
+    assert.match(ownerKit, /rates: publicRates\(props\.rateCard\)/);
     assert.doesNotMatch(page, /KitInventory/);
   });
 
@@ -241,7 +217,7 @@ describe("critical page contracts", () => {
     assert.doesNotMatch(frame, /col-span-full flex flex-col/);
     assert.match(frame, /<div className="band">\{children\}<\/div>/);
     assert.doesNotMatch(frame, /["']use client["']/);
-    assert.match(workspace, /OwnerPitchKit/);
+    assert.match(workspace, /<KitPage/);
     assert.doesNotMatch(workspace, /KitEdit|ShareableKit|PitchKitComingSoon|Coming soon/);
     assert.match(insights, /OwnerWorkspace/);
     assert.doesNotMatch(insights, /loadPublicKit/);
@@ -332,11 +308,11 @@ describe("critical page contracts", () => {
     const proof = read("components/proof-posts.tsx");
     const copy = read("lib/copy.ts");
     const layout = read("app/layout.tsx");
-    const ownerKit = read("components/owner-pitchkit.tsx");
-    const sources = [share, proof, ownerKit];
+    const ownerKit = ["components/owner-workspace.tsx", "components/kit/kit-dialogs.tsx", "components/kit/posts-dialog.tsx", "components/kit/kit-preview.tsx"].map(read).join("\n");
+    const sources = [share, proof, read("components/owner-workspace.tsx"), read("components/kit/posts-dialog.tsx")];
     const blocks = sources.flatMap(toastAddBlocks);
 
-    assert.equal(blocks.length, 10); // + contact email added (sign-in email offer)
+    assert.equal(blocks.length, 13); // share, proof posts, workspace (theme, profile, contact, brands), posts dialog (hide, restore, undo)
     for (const block of blocks) {
       assert.match(block, /\btitle:/);
       assert.match(block, /\bdescription:/);
@@ -364,9 +340,7 @@ describe("critical page contracts", () => {
     assert.match(ownerKit, /TOAST_THEME_SAVED_TITLE/);
     assert.match(ownerKit, /saveKitProfile/);
     assert.match(ownerKit, /TOAST_KIT_SAVED_TITLE/);
-    assert.match(read("components/kit-edit-sheet.tsx"), /OwnerPastBrands/);
-    assert.match(ownerKit, /examples-pitchkit--intro-owner/);
-    assert.match(ownerKit, /examples-pitchkit--past-brands-owner/);
+    assert.match(read("components/kit/kit-dialogs.tsx"), /OwnerPastBrands/);
     assert.match(read("components/past-brands.tsx"), /past-brands-owner-empty/);
     assert.match(read("components/past-brands.tsx"), /Add result|Clear result/);
     assert.match(read("components/wmds.ts"), /Select/);
@@ -390,7 +364,7 @@ describe("critical page contracts", () => {
     assert.match(chrome, /title="Insights"/);
     assert.doesNotMatch(chrome, /ShareKitButton|Share kit/);
     assert.doesNotMatch(read("components/insights-loading.tsx"), /ShareKitButton|Share kit/);
-    assert.match(read("components/owner-pitchkit.tsx"), /ShareKitButton/);
+    assert.match(read("components/owner-frame.tsx"), /SharePopover/);
     assert.match(read("components/share-kit-button.tsx"), /Share kit/);
     assert.match(copy, /Private to you/);
     assert.match(chrome, /INSIGHTS_PRIVATE/);
@@ -455,10 +429,7 @@ describe("critical page contracts", () => {
     assert.match(chart, /<Badge variant="neutral" emphasis="muted">\{REACH_NO_DATA_LABEL\}<\/Badge>/);
     assert.doesNotMatch(chart, /ExampleGridControls|pitchKitStyles|PitchKitExample/);
     assert.doesNotMatch(audience, /ExampleGridControls|pitchKitStyles|PitchKitExample/);
-    assert.doesNotMatch(
-      read("components/owner-pitchkit.tsx"),
-      /ExampleGridControls|pitchKitStyles|PitchKitExample|Coming soon/,
-    );
+
     assert.match(chart, /reachChartSurface/);
     assert.match(chart, /hasInsights/);
     assert.match(chart, /retrieving/);
@@ -496,7 +467,7 @@ describe("critical page contracts", () => {
     assert.match(chart, /animate="none"/);
     assert.match(read("components/owner-chrome.tsx"), /typicalReach=\{typicalReach\}/);
     assert.match(read("components/wmds.ts"), /chartMaxTicksForWidth/);
-    assert.match(read("package.json"), /wmds#610e23d3d11635d343e332ffd82c6981e184241b/);
+    assert.match(read("package.json"), /wmds#8fb52f9414245809402a2a4fa8eb0fd98812fe02/);
     assert.doesNotMatch(
       read("package.json"),
       /29bef582fd60bb2398014f1c797b34fcf30bc791|61f8921ac037839da660740da23763813f77d2ee|96f44587b3b3ff1c44de9f1e5adba61a661d30e1|368560cd22bee2c5320b0b0e8038c30affa4bdea|9b4a1798aff97322b4167519c14ec802a1878b97|0718bdcb87975d3389ad11770bb479c293d33200|14d50cda0302e263cb350409f2cea34de03c7c2e|cd18e7a29afd0c0d774552c1a3d665f480f51bd4|70da6a4c50d8efc1e687b20f231c6e4f1f6190c6|dc813326028c0fe1cc5f3719466a32607bab4504|55944edfc8039b6682882c65d1a956b1e51fba21|75f8a41e8b131906378b340a4106a486ddd5173f|3f13630|73277bab|f188148c02347b56b1a1c549b06201cce1777945|9f06fb63eae885803b1e8abdc35edecbbe0870d9|122ab5d1a8bf54f91a5a584ac6037f5f518e8a46/,
@@ -529,7 +500,7 @@ describe("critical page contracts", () => {
     assert.match(read("components/pattern-tokens.ts"), /examples-pitchkit--graph-data-unavailable/);
     assert.match(read("components/pattern-tokens.ts"), /examples-pitchkit--shareable-pitch-kit/);
     assert.match(read("components/pattern-tokens.ts"), /examples-pitchkit--shareable-insufficient-reach/);
-    assert.match(read("components/pattern-tokens.ts"), /610e23d3d11635d343e332ffd82c6981e184241b/);
+    assert.match(read("components/pattern-tokens.ts"), /8fb52f9414245809402a2a4fa8eb0fd98812fe02/);
     assert.doesNotMatch(read("components/pattern-tokens.ts"), /examples-pitchkit--theme-picker-owner/);
     assert.match(read("components/pattern-tokens.ts"), /PATTERN_PUBLIC_REACH_CARD_CLASS = "col-span-full min-w-0"/);
     assert.match(read("components/pattern-tokens.ts"), /PATTERN_PUBLIC_COUNTRIES_CARD_CLASS = "col-span-full min-w-0"/);
@@ -628,14 +599,8 @@ describe("critical page contracts", () => {
       read("components/pattern-tokens.ts"),
       /PATTERN_PLACEHOLDER_BODY_CLASS = "type-body text-fg max-w-md text-muted"/,
     );
-    assert.match(read("components/owner-pitchkit.tsx"), /examples-pitchkit--owner-pitch-kit/);
-    assert.match(read("components/owner-pitchkit.tsx"), /PATTERN_THEME_KIT_CLASS/);
-    assert.doesNotMatch(
-      read("components/owner-pitchkit.tsx"),
-      /aria-label="Public kit preview"|>Public kit preview</,
-    );
-    assert.doesNotMatch(read("components/owner-pitchkit.tsx"), /PATTERN_THEME_PREVIEW_CLASS/);
-    assert.match(read("components/owner-workspace.tsx"), /OwnerPitchKit/);
+    assert.doesNotMatch(read("components/kit/kit-preview.tsx"), /aria-label="Public kit preview"|PATTERN_THEME_PREVIEW_CLASS/);
+    assert.match(read("components/owner-workspace.tsx"), /<KitPreview/);
     assert.doesNotMatch(read("components/owner-workspace.tsx"), /PitchKitComingSoon|Coming soon/);
     assert.doesNotMatch(read("lib/copy.ts"), /PITCHKIT_COMING_SOON|Coming soon/);
     assert.match(read("app/layout.tsx"), /className="bg-body min-h-screen"/);

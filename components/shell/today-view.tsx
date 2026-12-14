@@ -2,17 +2,11 @@
 
 import { ArrowRight } from "lucide-react";
 import { EngagementRateFormulaTooltip } from "@/components/engagement-rate-info";
-import { Button, IconButton, Progress, Stat, TextLink } from "@/components/wmds";
+import { Button, IconButton, Stat } from "@/components/wmds";
 import {
   STAT_ENGAGEMENT,
-  TODAY_DO_NEXT,
-  TODAY_READING_BODY,
-  TODAY_READING_NEXT,
-  TODAY_READING_PROGRESS,
-  TODAY_SEE_INSIGHTS,
-  TODAY_WHILE_READING,
 } from "@/lib/copy";
-import type { DoNextAction, DoNextRow, TodayNumber, TodayVariant } from "@/lib/shell-today";
+import type { DoNextAction, DoNextRow, TodayNumber } from "@/lib/shell-today";
 
 /** The four numbers, ruled, two-up on phones. `loading` = Skeleton numbers (first sync, tab loading). */
 export function NumbersRow({ numbers, loading = false }: { numbers: TodayNumber[]; loading?: boolean }) {

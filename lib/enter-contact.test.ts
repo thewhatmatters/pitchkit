@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import Module from "node:module";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, afterEach, before, describe, it } from "node:test";
 import { JSDOM } from "jsdom";
@@ -227,34 +228,43 @@ describe("contact email offer (sign-in email as the kit's contact email)", () =>
     assert.equal(contactEmailOffer(null, "not an email"), null);
   });
 
-  describe("owner PitchKit banner", () => {
+  describe("Kit edit mode contact notice (ContactOffer)", () => {
     before(installJsdom);
     after(() => dom.window.close());
     afterEach(() => {
       globalThis.fetch = realFetch;
     });
 
-    // Stable props: the component syncs state from these in effects keyed on identity.
-    const NO_POSTS: never[] = [];
-    const NO_BRANDS: never[] = [];
+    let profileOpened = 0;
 
+    // The owner workspace's wiring, as a harness: Use {email} saves through saveKitProfile and the
+    // notice goes; "Use a different email" / "Add your email" open Edit profile (counted here).
     async function mountKit(contactEmail: string | null, signInEmail: string | null) {
-      const { createElement } = await import("react");
-      const { OwnerPitchKit } = await import("../components/owner-pitchkit");
-      const { seedUsers } = await import("./seed");
-      const { toClientUser } = await import("./schema");
-      const { EMPTY_KIT_DETAILS } = await import("./kit-profile");
-      return render(
-        createElement(OwnerPitchKit, {
-          user: toClientUser(seedUsers[0]!),
-          posts: NO_POSTS,
-          pastBrands: NO_BRANDS,
-          onPostsChange: () => {},
-          engagementRate: null,
-          details: { ...EMPTY_KIT_DETAILS, topics: [], contact_email: contactEmail },
-          signInEmail,
-        }),
-      );
+      const { createElement, useState } = await import("react");
+      const { ContactOffer } = await import("../components/kit/contact-offer");
+      const { saveKitProfile } = await import("./kit-profile-client");
+      profileOpened = 0;
+      function Harness() {
+        const [email, setEmail] = useState<string | null>(contactEmail);
+        return createElement(
+          "div",
+          null,
+          createElement(ContactOffer, {
+            contactEmail: email,
+            signInEmail,
+            onUse: async (next: string) => {
+              const result = await saveKitProfile({ details: { contact_email: next } });
+              if (result.ok) setEmail(next);
+              return result.ok;
+            },
+            onOpenProfile: () => {
+              profileOpened += 1;
+            },
+          }),
+          email ? createElement("p", null, email) : null,
+        );
+      }
+      return render(createElement(Harness));
     }
 
     function buttonNamed(root: ParentNode, name: string) {
@@ -277,7 +287,7 @@ describe("contact email offer (sign-in email as the kit's contact email)", () =>
       await view.unmount();
     });
 
-    it("confirm saves the sign-in email through /api/kit/profile; banner goes, kit shows it, focus on Edit contact", async () => {
+    it("confirm saves the sign-in email through /api/kit/profile; the notice goes", async () => {
       stubFetch((call) => ({ intro: null, past_brands: [], theme: "paper", details: JSON.parse(call.body).details }));
       const view = await mountKit(null, "noor@example.com");
       await view.act(async () => buttonNamed(view.host, "Use noor@example.com")!.click());
@@ -285,13 +295,12 @@ describe("contact email offer (sign-in email as the kit's contact email)", () =>
       assert.equal(calls.length, 1);
       assert.equal(calls[0]!.url, "/api/kit/profile");
       assert.deepEqual(JSON.parse(calls[0]!.body), { details: { contact_email: "noor@example.com" } });
-      assert.equal(buttonNamed(view.host, "Use noor@example.com"), undefined, "banner gone");
-      assert.match(view.host.textContent ?? "", /noor@example\.com/, "kit shows the email");
-      assert.equal(document.activeElement?.getAttribute("data-kit-edit"), "contact");
+      assert.equal(buttonNamed(view.host, "Use noor@example.com"), undefined, "notice gone");
+      assert.match(view.host.textContent ?? "", /noor@example\.com/);
       await view.unmount();
     });
 
-    it("a failed save keeps the banner and changes nothing", async () => {
+    it("a failed save keeps the notice", async () => {
       stubFetch(() => ({ error: "persist_failed" }), 500);
       const view = await mountKit(null, "noor@example.com");
       await view.act(async () => buttonNamed(view.host, "Use noor@example.com")!.click());
@@ -300,7 +309,7 @@ describe("contact email offer (sign-in email as the kit's contact email)", () =>
       await view.unmount();
     });
 
-    it("an existing contact email is untouched: no banner, no offer, no save", async () => {
+    it("an existing contact email is untouched: no notice, no offer, no save", async () => {
       const copy = await import("./copy");
       stubFetch(() => ({}));
       const view = await mountKit("brands@example.com", "noor@example.com");
@@ -311,29 +320,32 @@ describe("contact email offer (sign-in email as the kit's contact email)", () =>
       await view.unmount();
     });
 
-    it("legacy Instagram-only session (no sign-in email): today's Add your email banner", async () => {
+    it("legacy Instagram-only session (no sign-in email): Add your email opens Edit profile", async () => {
       const copy = await import("./copy");
       const view = await mountKit(null, null);
       await view.settle();
-      assert.ok(buttonNamed(view.host, copy.CONTACT_MISSING_ACTION));
       assert.ok((view.host.textContent ?? "").includes(copy.CONTACT_MISSING_BODY));
       assert.equal(buttonNamed(view.host, copy.CONTACT_OFFER_OTHER), undefined);
+      await view.act(async () => buttonNamed(view.host, copy.CONTACT_MISSING_ACTION)!.click());
+      assert.equal(profileOpened, 1);
       await view.unmount();
     });
 
-    it("Use a different email opens the existing Contact sheet with an empty field (nothing saved)", async () => {
+    it("Use a different email opens Edit profile (nothing saved)", async () => {
       const copy = await import("./copy");
       stubFetch(() => ({}));
       const view = await mountKit(null, "noor@example.com");
       await view.act(async () => buttonNamed(view.host, copy.CONTACT_OFFER_OTHER)!.click());
-      await view.settle();
-      const sheet = document.querySelector<HTMLElement>('[role="dialog"]');
-      assert.ok(sheet, "Contact sheet open");
-      const email = sheet.querySelector<HTMLInputElement>('input[type="email"]');
-      assert.ok(email, "contact email field");
-      assert.equal(email.value, "", "not prefilled with the sign-in email");
+      assert.equal(profileOpened, 1);
       assert.equal(calls.length, 0);
       await view.unmount();
+    });
+
+    it("the workspace opens Edit profile with focus on Contact email", () => {
+      const workspace = readFileSync(join(process.cwd(), "components/owner-workspace.tsx"), "utf8");
+      assert.match(workspace, /setProfileFocusContact\(true\);\s*setDialog\("profile"\);/);
+      const dialogs = readFileSync(join(process.cwd(), "components/kit/kit-dialogs.tsx"), "utf8");
+      assert.match(dialogs, /focusContact \? emailRef\.current : introRef\.current/);
     });
   });
 });

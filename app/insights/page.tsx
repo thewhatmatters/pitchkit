@@ -1,4 +1,11 @@
 import { cookies, headers } from "next/headers";
+import { engagementRate, typicalFromPosts } from "@/lib/engagement";
+import {
+  PREVIEW_FULL_AUDIENCE,
+  PREVIEW_FULL_NON_FOLLOWER_PERCENT,
+  fullPreviewDaily,
+  fullPreviewPosts,
+} from "@/lib/preview-full-insights";
 import { redirect } from "next/navigation";
 import { OwnerWorkspace } from "@/components/owner-workspace";
 import { DEV_CONNECT_PREVIEW_EMAIL, hasLiveAuthSecrets, readSecrets } from "@/lib/env";
@@ -45,8 +52,6 @@ type InsightsProps = {
     /** `/settings` forwards a refused connect here (Account shows the Notice). */
     error?: string;
     handle?: string;
-    /** `?view=edit&full=1`: the parked full-kit edit mode (hide/restore posts, per-section Edit buttons). */
-    full?: string;
   }>;
 };
 
@@ -64,7 +69,6 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
     state: stateParam,
     error: errorParam,
     handle: refusedHandle,
-    full: fullParam,
   } = await searchParams;
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
@@ -98,13 +102,17 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   const previewOnly = !hasLiveAuthSecrets(await readSecrets("page"));
   const menuOpenOnLoad = menu === "open" && previewOnly;
   const previewToken = previewOnly && (token === "expiring" || token === "dead") ? token : null;
-  const sampleHistory = previewOnly && historyParam === "sample";
+  // `?state=full` (preview builds, seed demo): every briefing part filled (lib/preview-full-insights.ts).
+  const full = previewOnly && session.handle === DEMO_HANDLE && stateParam === "full";
+  const fullPosts = full ? fullPreviewPosts(ownerKit.posts, now) : null;
+  const fullRecent = fullPosts ? fullPosts.filter((p) => now.getTime() - Date.parse(p.posted_at) <= 30 * 86_400_000) : null;
+  const sampleHistory = previewOnly && (historyParam === "sample" || full);
   // `?history=empty` (preview builds only): no stored days, for the week table's empty state (QA HI-2).
   const emptyHistory = previewOnly && historyParam === "empty";
   const history = sampleHistory ? sampleOwnerHistory(now) : emptyHistory ? EMPTY_OWNER_HISTORY : loaded.history;
   const insightsHistory = buildInsightsHistory({
-    daily: sampleHistory ? dailyPoints(sampleDailyRows(now)) : emptyHistory ? [] : loaded.daily,
-    media: emptyHistory ? [] : ownerKit.posts,
+    daily: full ? dailyPoints(fullPreviewDaily(now)) : sampleHistory ? dailyPoints(sampleDailyRows(now)) : emptyHistory ? [] : loaded.daily,
+    media: emptyHistory ? [] : (fullPosts ?? ownerKit.posts),
     reachSeries: ownerKit.reach_series,
     today: now.toISOString().slice(0, 10),
   });
@@ -155,7 +163,9 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   const midnight = previewOnly && (stateParam === "midnight" || stateParam === "midnight-early");
   const midnightAt = stateParam === "midnight-early" ? PREVIEW_MIDNIGHT_EARLY : PREVIEW_MIDNIGHT;
   const midnightPostDay = new Date(now.getTime() - 2 * 86_400_000).toISOString().slice(0, 10);
-  const shownPosts = midnight
+  const shownPosts = fullPosts
+    ? fullPosts
+    : midnight
     ? ownerKit.posts.map((post, i) => ({
         ...post,
         fetched_at: midnightAt,
@@ -176,18 +186,20 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       defaultMenuOpen={menuOpenOnLoad}
       user={toClientUser(previewUser)}
       ownerPosts={shownPosts}
-      engagementRate={ownerKit.engagementRate}
-      typicalReach={ownerKit.typicalReach}
-      typicalSaves={ownerKit.typicalSaves}
+      engagementRate={fullRecent ? engagementRate(fullRecent) : ownerKit.engagementRate}
+      typicalReach={fullRecent ? typicalFromPosts(fullRecent).typicalReach : ownerKit.typicalReach}
+      typicalSaves={fullRecent ? typicalFromPosts(fullRecent).typicalSaves : ownerKit.typicalSaves}
       reachSeries={ownerKit.reach_series}
       hasInsights={ownerKit.hasInsights}
-      audience={sample ? SAMPLE_AUDIENCE : ownerKit.audience}
+      audience={full ? PREVIEW_FULL_AUDIENCE : sample ? SAMPLE_AUDIENCE : ownerKit.audience}
       intro={ownerKit.intro}
       pastBrands={sample ? SAMPLE_PAST_BRANDS : ownerKit.past_brands}
       theme={ownerKit.theme}
       details={shownDetails}
       signInEmail={signInEmail}
-      nonFollowerReachPercent={sample ? (SAMPLE_EXTRAS.nonFollowerReachPercent ?? null) : ownerKit.nonFollowerReachPercent}
+      nonFollowerReachPercent={
+        full ? PREVIEW_FULL_NON_FOLLOWER_PERCENT : sample ? (SAMPLE_EXTRAS.nonFollowerReachPercent ?? null) : ownerKit.nonFollowerReachPercent
+      }
       rateCard={ownerKit.rate_card}
       sampleRates={sample ? (SAMPLE_EXTRAS.rates ?? null) : null}
       kitFollowerHistory={sample ? followerHistoryPoints(sampleFollowerMonths(now)) : undefined}
@@ -202,7 +214,6 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       defaultView={shell.view}
       defaultRange={shell.range}
       defaultEditing={shell.editing}
-      fullEdit={fullParam === "1"}
       refusal={settingsRefusalCopy(errorParam, sanitizeIgHandle(refusedHandle))}
       cancelledNote={settingsCancelledNote(errorParam, ownerKit.user.disconnected_at == null)}
       offline={previewOnly && stateParam === "offline"}

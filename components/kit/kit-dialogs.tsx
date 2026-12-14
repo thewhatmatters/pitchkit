@@ -141,9 +141,12 @@ export function EditProfileDialog({
   intro,
   details,
   onSave,
+  focusContact = false,
 }: {
   open: boolean;
   onClose: () => void;
+  /** "Add your email" / "Use a different email": open with focus on Contact email. */
+  focusContact?: boolean;
   name: string | null;
   handle: string;
   avatarUrl: string | undefined;
@@ -165,7 +168,7 @@ export function EditProfileDialog({
     setDraft(toDraft(intro, details));
     setChecked(false);
     setFailed(false);
-    return focusAfterOpen(() => introRef.current);
+    return focusAfterOpen(() => (focusContact ? emailRef.current : introRef.current));
     // Only on open: a save echoing back must not reset the fields mid-edit.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
@@ -300,16 +303,22 @@ export function RatesDialog({
   onSaved: (card: RateCard) => void;
 }) {
   return (
-    <BarDialog open={open} onClose={onClose} title={KIT_EDIT_RATES} dirty={false} size="lg">
-      <RatesEditor
-        card={rateCard}
-        posts={posts}
-        onSaved={(card) => {
-          onSaved(card);
-          onClose();
-        }}
-      />
-    </BarDialog>
+    <RatesEditor
+      // Remount on open so a discarded draft never comes back.
+      key={open ? "open" : "closed"}
+      card={rateCard}
+      posts={posts}
+      onSaved={(card) => {
+        onSaved(card);
+        onClose();
+      }}
+    >
+      {({ body, save, dirty }) => (
+        <BarDialog open={open} onClose={onClose} title={KIT_EDIT_RATES} dirty={dirty} size="lg" action={save}>
+          {body}
+        </BarDialog>
+      )}
+    </RatesEditor>
   );
 }
 
@@ -327,7 +336,7 @@ export function PastBrandsDialog({
 }) {
   return (
     <BarDialog open={open} onClose={onClose} title={KIT_EDIT_BRANDS} dirty={false}>
-      <OwnerPastBrands brands={brands} onBrandsChange={onBrandsChange} />
+      <OwnerPastBrands showTitle={false} brands={brands} onBrandsChange={onBrandsChange} />
     </BarDialog>
   );
 }

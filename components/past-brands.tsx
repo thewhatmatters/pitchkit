@@ -260,7 +260,7 @@ type OwnerPastBrandsProps = {
  * Add / edit / reorder + optional add/clear result. Max 8. Curated logo_key or
  * letter Avatar. No creator upload.
  */
-export function OwnerPastBrands({ brands, onBrandsChange }: OwnerPastBrandsProps) {
+export function OwnerPastBrands({ brands, onBrandsChange, showTitle = true }: OwnerPastBrandsProps & { showTitle?: boolean }) {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [draftName, setDraftName] = useState("");
   const [draftResult, setDraftResult] = useState("");
@@ -363,15 +363,15 @@ export function OwnerPastBrands({ brands, onBrandsChange }: OwnerPastBrandsProps
   return (
     <section className={PATTERN_POSTS_SECTION_CLASS}>
       <div className={PATTERN_POSTS_HEADER_CLASS}>
-        <h2 className={cardTitleClasses}>Past brands</h2>
+        {showTitle ? <h2 className={cardTitleClasses}>Past brands</h2> : <span />}
         {brands.length > 0 && canAdd ? (
-          <Button role="secondary" size="sm" onClick={openAdd}>
+          <Button role="secondary" size="md" onClick={openAdd}>
             Add
           </Button>
         ) : null}
       </div>
       {brands.length === 0 ? (
-        <Button role="ghost" onClick={openAdd}>
+        <Button role="ghost" size="md" onClick={openAdd}>
           Add brands you've worked with
         </Button>
       ) : (
@@ -405,7 +405,7 @@ export function OwnerPastBrands({ brands, onBrandsChange }: OwnerPastBrandsProps
                           <GripVertical />
                         </span>
                         <IconButton
-                          size="xs"
+                          size="md"
                           icon={<ChevronUp />}
                           aria-label={`Move ${brand.name} up`}
                           disabled={index === 0}
@@ -414,7 +414,7 @@ export function OwnerPastBrands({ brands, onBrandsChange }: OwnerPastBrandsProps
                           }
                         />
                         <IconButton
-                          size="xs"
+                          size="md"
                           icon={<ChevronDown />}
                           aria-label={`Move ${brand.name} down`}
                           disabled={index === brands.length - 1}
@@ -431,7 +431,7 @@ export function OwnerPastBrands({ brands, onBrandsChange }: OwnerPastBrandsProps
                   end={
                     <MoreMenu
                       aria-label={`Manage ${brand.name}`}
-                      size="xs"
+                      size="md"
                       items={[
                         {
                           id: "edit",
@@ -471,11 +471,11 @@ export function OwnerPastBrands({ brands, onBrandsChange }: OwnerPastBrandsProps
           title="Past brands"
           footer={
             <div className={dialogFooterActionsClasses}>
-              <Button size="sm" role="secondary" onClick={closeDialog}>
+              <Button size="md" role="secondary" onClick={closeDialog}>
                 Cancel
               </Button>
               <Button
-                size="sm"
+                size="md"
                 role="primary"
                 disabled={!canSubmit}
                 onClick={submitBrand}

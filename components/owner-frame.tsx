@@ -106,7 +106,7 @@ export function OwnerFrame({
             />
             <SharePopover
               kitUrl={kitUrl}
-              trigger={<IconButton role="outline" size="lg" icon={<Share2 />} aria-label={FRAME_SHARE_KIT} className="lg:hidden" />}
+              trigger={<IconButton role="ghost" size="md" icon={<Share2 />} aria-label={FRAME_SHARE_KIT} className="lg:hidden" />}
             />
             <MoreMenu
               aria-label={FRAME_ACCOUNT_MENU}

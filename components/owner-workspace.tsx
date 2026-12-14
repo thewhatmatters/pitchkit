@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { KitSheet } from "@/components/kit-edit-sheet";
 import { EditProfileDialog, PastBrandsDialog, RatesDialog } from "@/components/kit/kit-dialogs";
 import { KitPage, type KitDialog } from "@/components/kit/kit-page";
 import { OwnerFrame } from "@/components/owner-frame";
-import { OwnerPitchKit } from "@/components/owner-pitchkit";
+import { KitPreview } from "@/components/kit/kit-preview";
+import { PostsDialog } from "@/components/kit/posts-dialog";
 import { OwnerPitches } from "@/components/owner-pitches";
 import { ProNote } from "@/components/shell/week-table";
 import { AccountView } from "@/components/shell/account-view";
@@ -100,7 +100,6 @@ type OwnerWorkspaceProps = {
   /** `?view=edit` / old `?view=pitchkit`: open the Kit page in edit mode. */
   defaultEditing?: boolean;
   /** `?view=edit&full=1`: the parked full-kit edit mode (hide/restore posts, section Edit buttons). */
-  fullEdit?: boolean;
   /** Pitch rows when SQL is available; null hides the Pitches tab. */
   pitches?: PitchSummary[] | null;
   /** `/settings?error=oauth_account_connected`: the refusal Notice on Account. */
@@ -153,7 +152,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   const [range, setRange] = useState<InsightsRange>(props.defaultRange ?? "30d");
   const [posts, setPosts] = useState(ownerPosts);
   const [dialog, setDialog] = useState<KitDialog | null>(null);
-  const [sheet, setSheet] = useState<KitSheet | null>(null);
+  const [profileFocusContact, setProfileFocusContact] = useState(false);
   const [preview, setPreview] = useState(false);
   const [theme, setTheme] = useState<PitchKitTheme>(props.theme ?? PITCHKIT_THEME_DEFAULT);
   const [intro, setIntro] = useState(normalizeIntro(props.intro ?? null));
@@ -301,41 +300,29 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
     props.kitFollowerHistory ??
     followerHistoryPoints(history.months.map((m) => ({ month: m.month, followersEnd: m.followersEnd, partial: m.partial })));
 
-  // The kit itself (KitProfileLayout): Preview shows it as brands do; `?view=edit&full=1` keeps the
-  // parked full-kit edit mode (hide/restore posts, section Edit buttons; see artifacts/top-bar/NO-HOME.md).
-  const fullKit = (previewMode: boolean) => (
-    <OwnerPitchKit
-      inShell
-      sheet={sheet}
-      onSheetChange={setSheet}
-      preview={previewMode}
-      onPreviewChange={setPreview}
-      onThemeChange={(t) => void saveTheme(t)}
+  // Edit kit → Preview: the public kit as brands see it.
+  const kitPreview = (
+    <KitPreview
       user={user}
       posts={posts}
-      onPostsChange={setPosts}
       engagementRate={engagementRate}
       typicalReach={typicalReach}
       typicalSaves={typicalSaves}
       hasInsights={hasInsights}
-      audience={props.audience}
+      audience={props.audience ?? null}
       intro={intro}
       pastBrands={brands}
       theme={theme}
       details={details}
       rateCard={rateCard}
-      sampleRates={props.sampleRates}
-      nonFollowerReachPercent={props.nonFollowerReachPercent}
+      sampleRates={props.sampleRates ?? null}
+      nonFollowerReachPercent={props.nonFollowerReachPercent ?? null}
       followerHistory={followerHistory}
-      tokenBanner={null}
-      signInEmail={props.signInEmail}
     />
   );
 
   let content: ReactNode;
-  if (view === "kit" && editing && props.fullEdit) {
-    content = fullKit(preview);
-  } else if (view === "kit") {
+  if (view === "kit") {
     content = (
       <KitPage
         kit={kit}
@@ -371,10 +358,13 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
             contactEmail={details.contact_email}
             signInEmail={props.signInEmail ?? null}
             onUse={useSignInEmail}
-            onOpenProfile={() => setDialog("profile")}
+            onOpenProfile={() => {
+              setProfileFocusContact(true);
+              setDialog("profile");
+            }}
           />
         }
-        previewContent={fullKit(true)}
+        previewContent={kitPreview}
       />
     );
   } else if (view === "account") {
@@ -441,7 +431,11 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
       </div>
       <EditProfileDialog
         open={dialog === "profile"}
-        onClose={() => setDialog(null)}
+        focusContact={profileFocusContact}
+        onClose={() => {
+          setDialog(null);
+          setProfileFocusContact(false);
+        }}
         name={user.name ?? null}
         handle={user.handle}
         avatarUrl={kit.avatarUrl}
@@ -456,6 +450,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
         posts={posts}
         onSaved={setRateCard}
       />
+      <PostsDialog open={dialog === "posts"} onClose={() => setDialog(null)} posts={posts} onPostsChange={setPosts} />
       <PastBrandsDialog open={dialog === "brands"} onClose={() => setDialog(null)} brands={brands} onBrandsChange={saveBrands} />
     </OwnerFrame>
   );

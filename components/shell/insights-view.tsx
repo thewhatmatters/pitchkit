@@ -171,7 +171,10 @@ export function InsightsView(props: {
   // The chart never claims a period it doesn't show: the range when stored days cover it, else 30 days.
   const reachChart = chartSeriesForRange({ range, reachDaily: history.reachDaily, graphSeries: props.reachSeries });
   const followersChart = chartSeriesForRange({ range, reachDaily: history.followersDaily ?? [], graphSeries: null });
-  const chart = metric === "reach" ? reachChart : followersChart;
+  // The picker offers only metrics with a daily series (Reach always; Followers when days are stored).
+  const hasFollowers = followersChart.series.some((p) => p.reach != null);
+  const shownMetric: ChartMetric = metric === "followers" && hasFollowers ? "followers" : "reach";
+  const chart = shownMetric === "reach" ? reachChart : followersChart;
   // Display only: every range is open (see rangeOpen); the lock is a label, nothing is hidden.
   const open = rangeOpen(range, props.plan);
   const inRange = postsInWindow(props.posts, days, now);
@@ -214,10 +217,11 @@ export function InsightsView(props: {
         />
       </div>
       <div className={`flex min-w-0 flex-col gap-3 ${muted}`}>
+        {hasFollowers ? (
         <SegmentedControl
           aria-label={METRIC_PICKER_LABEL}
           size="md"
-          value={metric}
+          value={shownMetric}
           className="w-fit"
           onValueChange={(v) => {
             if (v === "reach" || v === "followers") setMetric(v);
@@ -226,18 +230,19 @@ export function InsightsView(props: {
           <SegmentedControl.Item value="reach">{METRIC_REACH}</SegmentedControl.Item>
           <SegmentedControl.Item value="followers">{METRIC_FOLLOWERS}</SegmentedControl.Item>
         </SegmentedControl>
+        ) : null}
         <ReachChart
           series={chart.series}
-          typicalReach={metric === "reach" ? props.typicalReach : null}
+          typicalReach={shownMetric === "reach" ? props.typicalReach : null}
           hasInsights={props.hasInsights}
           retrieving={props.retrieving}
-          title={(metric === "reach" ? RANGE_CHART_TITLES : METRIC_FOLLOWERS_TITLES)[chart.covers]}
+          title={(shownMetric === "reach" ? RANGE_CHART_TITLES : METRIC_FOLLOWERS_TITLES)[chart.covers]}
         />
-        {metric === "reach" ? <BestDayLine series={chart.series} posts={props.posts} typicalReach={props.typicalReach} /> : null}
+        {shownMetric === "reach" ? <BestDayLine series={chart.series} posts={props.posts} typicalReach={props.typicalReach} /> : null}
       </div>
       <div className={`flex min-w-0 flex-col gap-8 max-lg:gap-6 min-[1280px]:flex-row min-[1280px]:items-start ${muted}`}>
         <WhoSawCard percent={props.nonFollowerReachPercent ?? null} reach={history.summaries["30d"].reach} />
-        <TopCitiesCard city={mixes.city} />
+        <TopCitiesCard city={mixes.city} country={mixes.country} />
         <AgeGenderCard age={mixes.age} gender={mixes.gender} />
       </div>
       <div className={muted}>

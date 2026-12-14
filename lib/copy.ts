@@ -879,7 +879,8 @@ export const editPitchTitle = (brand: string) => `Edit the ${brand} pitch`;
 export const EDIT_PITCH_DESCRIPTION = "The link stays the same.";
 
 // Insights briefing (Product Designer's insights-briefing spec, 2026-12-14).
-export const briefingOneReel = (kind: string, caption: string) => `Most of the jump came from one ${kind}: ${caption}.`;
+export const briefingOneReel = (kind: string, caption: string) =>
+  `Most of the jump came from one ${kind}: ${caption}${caption.endsWith("…") ? "" : "."}`;
 export const changeVsPrevious = (value: string) => `${value} vs previous`;
 export const METRIC_PICKER_LABEL = "Chart shows";
 export const METRIC_REACH = "Reach";
@@ -913,3 +914,16 @@ export const METRIC_FOLLOWERS_TITLES = {
 } as const;
 export const POSTS_SORT = { reach: "Reach", saves: "Saves", shares: "Shares" } as const;
 export const ALL_CITIES_TITLE = "Where your audience lives";
+export const KIT_EDIT_POSTS = "Posts";
+export const KIT_EDIT_POSTS_BODY = "Choose which posts show on your kit";
+export const POSTS_DIALOG_TITLE = "Posts";
+export const POSTS_DIALOG_LEAD = "Your kit shows up to six posts. Hide one and the next takes its place.";
+export const POSTS_SHOWN = "On your kit";
+export const POSTS_HIDDEN = "Hidden";
+export const POST_HIDE = "Hide";
+export const POST_RESTORE = "Restore";
+export const HIDE_POST_TITLE = "Hide this post from your kit?";
+export const HIDE_POST_BODY = "Brands won’t see it. You can restore it here later.";
+export const HIDE_POST_KEEP = "Keep post";
+export const HIDE_POST_CONFIRM = "Hide from kit";
+export const TOP_COUNTRIES_TITLE = "Top countries";

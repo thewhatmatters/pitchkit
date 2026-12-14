@@ -5,14 +5,6 @@
  */
 
 import {
-  STAT_ENGAGEMENT,
-  STAT_FOLLOWERS,
-  STAT_NEW_FOLLOWERS,
-  STAT_OF_PEOPLE_REACHED,
-  STAT_POSTS_WEEK,
-  STAT_REACH_30,
-  STAT_REACH_7,
-  STAT_TYPICAL_REACH,
   TODAY_INTRO_ACTION,
   TODAY_INTRO_BODY,
   TODAY_INTRO_TITLE,
@@ -27,19 +19,14 @@ import {
   TODAY_SEND_TITLE,
   TODAY_SEND_TITLE_FIRST,
   SHELL_COPY_LINK,
-  statFollowersIn,
-  statInAll,
-  statMedianOf,
-  statVsBefore,
   todayFirstSentence,
   todayHotPostSentence,
   todayRatesBody,
   todayReachSentence,
 } from "./copy";
 import { zonedWeekday } from "./date-format";
-import { formatCount, formatEngagementRate, hasInsightsReach } from "./engagement";
+import { formatCount, hasInsightsReach } from "./engagement";
 import { compactCount } from "./kit-layout";
-import type { RangeSummary } from "./week-rows";
 import type { Media } from "./schema";
 
 export type TodayVariant = "reading" | "first" | "returning";
@@ -142,74 +129,7 @@ export function doNextRows(input: {
   return rows;
 }
 
-function postBreakdown(posts: readonly Pick<Media, "media_type" | "product_type">[]): string | null {
-  if (posts.length === 0) return null;
-  const counts = new Map<string, number>();
-  for (const post of posts) {
-    const word = kindWord(post) === "post" ? "photo" : kindWord(post);
-    counts.set(word, (counts.get(word) ?? 0) + 1);
-  }
-  return [...counts]
-    .map(([word, n]) => `${n} ${word}${n === 1 ? "" : "s"}`)
-    .join(", ");
-}
 
-export function todayNumbers(input: {
-  variant: TodayVariant;
-  followers: number;
-  typicalReach: number | null;
-  engagementRate: number | null;
-  insightsPostCount: number;
-  summary30: RangeSummary;
-  summary7: RangeSummary;
-  posts: readonly Pick<Media, "posted_at" | "media_type" | "product_type">[];
-  now: Date;
-}): TodayNumber[] {
-  const typical: TodayNumber = {
-    label: STAT_TYPICAL_REACH,
-    value: input.typicalReach != null ? compactCount(input.typicalReach) : null,
-    context: input.insightsPostCount > 0 ? statMedianOf(input.insightsPostCount) : null,
-  };
-  if (input.variant === "returning") {
-    const week = input.posts.filter((p) => {
-      const age = input.now.getTime() - Date.parse(p.posted_at);
-      return age >= 0 && age < 7 * DAY_MS;
-    });
-    const change = input.summary7.reachChangePercent;
-    return [
-      {
-        label: STAT_REACH_7,
-        value: input.summary7.reach != null ? compactCount(input.summary7.reach) : null,
-        context: change != null ? statVsBefore(`${change > 0 ? "+" : ""}${change}%`, 7) : null,
-      },
-      { label: STAT_POSTS_WEEK, value: String(week.length), context: postBreakdown(week) },
-      {
-        label: STAT_NEW_FOLLOWERS,
-        value: input.summary7.followersChange != null ? signed(input.summary7.followersChange) : null,
-        context: statInAll(formatCount(input.followers)),
-      },
-      typical,
-    ];
-  }
-  return [
-    {
-      label: STAT_REACH_30,
-      value: input.summary30.reach != null ? compactCount(input.summary30.reach) : null,
-      context: null,
-    },
-    typical,
-    {
-      label: STAT_FOLLOWERS,
-      value: formatCount(input.followers),
-      context: input.summary30.followersChange != null ? statFollowersIn(signed(input.summary30.followersChange), 30) : null,
-    },
-    {
-      label: STAT_ENGAGEMENT,
-      value: input.engagementRate != null ? formatEngagementRate(input.engagementRate) : null,
-      context: input.engagementRate != null ? STAT_OF_PEOPLE_REACHED : null,
-    },
-  ];
-}
 
 /** Rail kit card sentence: "A typical post reaches 11.2K people, and 71% of them don’t follow yet." */
 export function railSentence(input: { typicalReach: number | null; nonFollowerReachPercent: number | null; followers: number }): string {

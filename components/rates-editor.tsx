@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { PATTERN_CARD_WELL_CLASS, PATTERN_SECTION_EYEBROW_CLASS, PATTERN_SUPPORTING_CLASS } from "@/components/pattern-tokens";
-import { Button, Card, Input, Switch, cardSubtitleClasses, cardTitleClasses, toast } from "@/components/wmds";
+import { Button, Input, Switch, cardSubtitleClasses, toast } from "@/components/wmds";
 import { RATES_PATH, type RateCard, normalizeRateCard, validUntil } from "@/lib/rate-card";
 import {
   RATE_DELIVERABLE_LABELS,
@@ -66,10 +66,13 @@ export function RatesEditor({
   card,
   posts,
   onSaved,
+  children,
 }: {
   card: RateCard | null;
   posts: readonly Media[];
   onSaved: (card: RateCard) => void;
+  /** The dialog places the parts: the form body, and Save rates in the header (bar dialog). */
+  children: (parts: { body: ReactNode; save: ReactNode; dirty: boolean }) => ReactNode;
 }) {
   const [draft, setDraft] = useState<Draft>(() => toDraft(card));
   const [saving, setSaving] = useState(false);
@@ -88,7 +91,7 @@ export function RatesEditor({
   const setRow = (d: RateDeliverable, patch: Partial<RowDraft>) =>
     setDraft((prev) => ({ ...prev, rows: { ...prev.rows, [d]: { ...prev.rows[d], ...patch } } }));
 
-  async function save() {
+  async function save_() {
     const errors: Partial<Record<RateDeliverable, boolean>> = {};
     for (const d of RATE_DELIVERABLES) {
       if (draft.rows[d].price.trim() !== "" && wholeOrNull(draft.rows[d].price) == null) errors[d] = true;
@@ -131,22 +134,27 @@ export function RatesEditor({
     }
   }
 
-  return (
-    <Card as="section" variant="outlined" shape="rounded" aria-labelledby="rates-edit" className="col-span-full min-w-0">
-      <Card.Header
-        start={
-          <>
-            <h2 id="rates-edit" className={cardTitleClasses}>
-              Rates
-            </h2>
-            <p className={cardSubtitleClasses}>
-              Brands see only the prices you set. Suggestions are for you.
-              {until ? ` Valid until ${until.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}.` : ""}
-            </p>
-          </>
-        }
-      />
-      <Card.Body>
+  const lead = (
+    <p className={cardSubtitleClasses}>
+      Brands see only the prices you set. Suggestions are for you.
+      {until ? ` Valid until ${until.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" })}.` : ""}
+    </p>
+  );
+  const save = (
+    <Button
+      role="primary"
+      size="md"
+      status={saving ? "loading" : undefined}
+      statusLabels={{ loading: "Saving…" }}
+      onClick={() => void save_()}
+    >
+      Save rates
+    </Button>
+  );
+  return children({
+    body: (
+      <div className="flex min-w-0 flex-col gap-4">
+        {lead}
         <div className={PATTERN_CARD_WELL_CLASS}>
           <ul className="flex flex-col divide-y divide-border">
             {RATE_DELIVERABLES.map((d) => {
@@ -219,17 +227,9 @@ export function RatesEditor({
             />
           </div>
         </div>
-      </Card.Body>
-      <Card.Footer>
-        <Button
-          role="primary"
-          status={saving ? "loading" : undefined}
-          statusLabels={{ loading: "Saving…" }}
-          onClick={() => void save()}
-        >
-          Save rates
-        </Button>
-      </Card.Footer>
-    </Card>
-  );
+      </div>
+    ),
+    save,
+    dirty: JSON.stringify(draft) !== JSON.stringify(toDraft(card)),
+  });
 }
