@@ -200,7 +200,7 @@ export function connectSlideLabel(index: number, total: number): string {
 }
 /** Decorative slide art (`aria-hidden`): sample creator, rates and pitches. */
 export const CONNECT_SLIDE_ART = {
-  creator: { name: "Noor Haddad", handle: "@noor.cooks · Food and travel", avatar: "/sample/noor.jpg" },
+  creator: { name: "Noor Haddad", handle: "@noor.cooks · Food and travel", },
   stats: [
     { value: "48.2K", label: "Followers" },
     { value: "4.7%", label: "Engagement" },
@@ -221,8 +221,8 @@ export const CONNECT_SLIDE_ART = {
   ],
   pitches: [
     { brand: "Juniper Oat Co.", offer: "Reel + 3 stories · $840", status: "Sent today" },
-    { brand: "Saltwater Supply", offer: "Feed post · $420", status: "Sent Dec 4" },
-    { brand: "Fieldwork Coffee", offer: "Reel · $650", status: "Draft" },
+    { brand: "Sample Supply Co.", offer: "Feed post · $420", status: "Sent Dec 4" },
+    { brand: "Sample Coffee Co.", offer: "Reel · $650", status: "Draft" },
   ],
 } as const;
 /** Platform list row: the visible label is "Connect"; the accessible name is "Connect Instagram". */
