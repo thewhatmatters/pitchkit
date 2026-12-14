@@ -409,7 +409,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   }
 
   const tabList = (value: string, withPanel: boolean) => (
-    <Tab.Group aria-label={SHELL_TABS_LABEL} size="lg" className="min-w-0 flex-1" value={value} onValueChange={(next) => isShellTab(next) && setView(next)}>
+    <Tab.Group aria-label={SHELL_TABS_LABEL} size="md" className="min-w-0 flex-1" value={value} onValueChange={(next) => isShellTab(next) && setView(next)}>
       {tabs.map((tab) => (
         <Tab
           key={tab.id}

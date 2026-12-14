@@ -84,7 +84,7 @@ Disconnect Instagram (Account settings or the avatar menu; `POST /auth/instagram
 Install WMDS pinned to a main SHA:
 
 ```bash
-npm install github:thewhatmatters/wmds#f7e7f9d98b121d89c03bad633a02440e63f5f75d
+npm install github:thewhatmatters/wmds#9e9050a99f17c2d2bcbb946532a0b903bd94fee9
 ```
 
 `prepare` builds `dist/`. Local `npm install ../wmds` still works after `npm run build` there. `postinstall` / `predev` / `prebuild` copy Geist font files into the WMDS `dist/files` path that `styles.css` expects (otherwise Next 500s on the font URLs). Chart needs the `@visx/visx` peer. Details: [PLAN.md](./PLAN.md#stack-locked), [ARCHITECTURE.md](./ARCHITECTURE.md), WMDS [`CONSUMING.md`](https://github.com/thewhatmatters/wmds/blob/main/CONSUMING.md).

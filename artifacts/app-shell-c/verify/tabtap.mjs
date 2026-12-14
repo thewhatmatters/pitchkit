@@ -5,7 +5,7 @@ const base = process.argv[2] ?? "http://Bos-Mac-mini.local:3113";
 let fails = 0;
 for (const [n, e] of [["chromium", chromium], ["webkit", webkit]]) {
   const b = await e.launch();
-  for (const w of [340, 390, 768, 1023, 1440]) {
+  for (const w of [320, 340, 360, 390, 768, 1023, 1440]) {
     const opts = { viewport: { width: w, height: 844 }, hasTouch: true };
     if (n === "chromium") opts.isMobile = true;
     const p = await (await b.newContext(opts)).newPage();
