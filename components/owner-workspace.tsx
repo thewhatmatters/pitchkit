@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { KitSheet } from "@/components/kit-edit-sheet";
 import { OwnerPitchKit } from "@/components/owner-pitchkit";
 import { OwnerPitches } from "@/components/owner-pitches";
+import { ProNote } from "@/components/shell/week-table";
 import { AccountView } from "@/components/shell/account-view";
 import { EditBar, EditRail } from "@/components/shell/edit-rail";
 import { InsightsView, RangeControl } from "@/components/shell/insights-view";
@@ -18,6 +19,7 @@ import { SupportFooter } from "@/components/support-footer";
 import { TokenStatusBanner } from "@/components/token-status-banner";
 import { AppShell, Badge, Tab, toast } from "@/components/wmds";
 import {
+  PITCHES_PRO_OPEN_NOTE,
   SHELL_PLAN_FREE,
   SHELL_PLAN_PRO,
   SHELL_PRO_TAG,
@@ -339,7 +341,12 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
       />
     );
   } else if (view === "pitches" && pitches != null) {
-    content = <OwnerPitches initialPitches={pitches} rateCard={props.rateCard} />;
+    content = (
+      <div className="flex flex-col gap-6">
+        <OwnerPitches initialPitches={pitches} rateCard={props.rateCard} />
+        <ProNote>{PITCHES_PRO_OPEN_NOTE}</ProNote>
+      </div>
+    );
   } else if (view === "insights") {
     content = (
       <InsightsView
@@ -438,7 +445,8 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
             >
               {/* Account is not a tab: the row stays on desktop with no tab selected. */}
               {tabList(view === "account" ? "" : view, view !== "account")}
-              {tabsEnd ? <div className="shrink-0">{tabsEnd}</div> : null}
+              {/* Desktop only: an empty wrapper on phones would still take the row's 16px gap from the tabs. */}
+              {tabsEnd ? <div className="shrink-0 max-lg:hidden">{tabsEnd}</div> : null}
             </div>
           )}
           {onTab && view !== "pitches" ? <h1 className="sr-only">{shellTabLabel(view)}</h1> : null}

@@ -187,3 +187,26 @@ export function buildInsightsHistory(input: {
 export function weeksForRange(weeks: readonly WeekRow[], range: InsightsRange): WeekRow[] {
   return weeks.slice(0, Math.max(1, Math.floor(RANGE_DAYS[range] / 7)));
 }
+
+/**
+ * The reach chart's series for a range, honest about what is stored: the range's own days from
+ * account_daily when the stored days reach back to the window's start; for 7 / 30 days, the Graph
+ * 30-day series (or its last 7 days) when they don't; and for 90 days / Year without stored days that
+ * old, the Graph 30 days with the chart saying so (`covers: "30d"`).
+ */
+export function chartSeriesForRange(input: {
+  range: InsightsRange;
+  reachDaily: readonly ReachPoint[];
+  graphSeries: readonly ReachPoint[] | null | undefined;
+}): { series: ReachPoint[]; covers: InsightsRange } {
+  const days = RANGE_DAYS[input.range];
+  const daily = input.reachDaily;
+  const last = daily.at(-1)?.day;
+  if (last) {
+    const start = addDay(last, -(days - 1));
+    if (daily[0]!.day <= start) return { series: daily.filter((p) => p.day >= start), covers: input.range };
+  }
+  const graph = [...(input.graphSeries ?? [])];
+  if (days <= 30) return { series: graph.slice(-days), covers: input.range };
+  return { series: graph, covers: "30d" };
+}

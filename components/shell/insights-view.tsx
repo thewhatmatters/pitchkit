@@ -8,6 +8,7 @@ import { SegmentedControl } from "@/components/wmds";
 import {
   INSIGHTS_RANGE_EMPTY_SENTENCE,
   RANGE_CONTROL_LABEL,
+  RANGE_CHART_TITLES,
   RANGE_LABELS,
   RANGE_SHORT_LABELS,
   STAT_ENGAGEMENT,
@@ -34,7 +35,7 @@ import { compactCount } from "@/lib/kit-layout";
 import type { ReachPoint } from "@/lib/reach-series";
 import type { ClientUser, Media } from "@/lib/schema";
 import { signed, type TodayNumber } from "@/lib/shell-today";
-import { weeksForRange, type InsightsHistory } from "@/lib/week-rows";
+import { chartSeriesForRange, weeksForRange, type InsightsHistory } from "@/lib/week-rows";
 
 /** 7 / 30 days free; 90 days and Year with a lock icon (display only). */
 export function RangeControl({
@@ -136,6 +137,8 @@ export function InsightsView(props: {
 }) {
   const { range, history } = props;
   const summary = history.summaries[range];
+  // The chart never claims a period it doesn't show: the range when stored days cover it, else 30 days.
+  const chart = chartSeriesForRange({ range, reachDaily: history.reachDaily, graphSeries: props.reachSeries });
   // Display only: every range is open (see rangeOpen); the lock is a label, nothing is hidden.
   const open = rangeOpen(range, props.plan);
   const sentence =
@@ -150,7 +153,8 @@ export function InsightsView(props: {
       engagementRate={props.engagementRate}
       typicalReach={props.typicalReach}
       typicalSaves={props.typicalSaves}
-      reachSeries={props.reachSeries}
+      reachSeries={chart.series}
+      reachTitle={RANGE_CHART_TITLES[chart.covers]}
       hasInsights={props.hasInsights}
       audience={props.audience}
       gridReady={props.gridReady}

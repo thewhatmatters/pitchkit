@@ -137,3 +137,17 @@ describe("window end", () => {
     assert.equal(windowEnd([], null, "2026-12-13"), "2026-12-12");
   });
 });
+
+describe("reach chart follows the range only as far as stored days go", () => {
+  it("stored days cover the range → the range; otherwise the Graph 30 days, labelled as 30 days", async () => {
+    const { chartSeriesForRange } = await import("./week-rows");
+    const daily = days("2026-12-12", 100).map((d) => ({ day: d.day, reach: d.reach }));
+    const graph = days("2026-12-12", 30).map((d) => ({ day: d.day, reach: 5 }));
+    assert.equal(chartSeriesForRange({ range: "90d", reachDaily: daily, graphSeries: graph }).series.length, 90);
+    assert.equal(chartSeriesForRange({ range: "90d", reachDaily: daily, graphSeries: graph }).covers, "90d");
+    assert.deepEqual(chartSeriesForRange({ range: "year", reachDaily: daily, graphSeries: graph }).covers, "30d");
+    assert.equal(chartSeriesForRange({ range: "year", reachDaily: daily, graphSeries: graph }).series.length, 30);
+    assert.equal(chartSeriesForRange({ range: "7d", reachDaily: [], graphSeries: graph }).series.length, 7);
+    assert.equal(chartSeriesForRange({ range: "7d", reachDaily: [], graphSeries: graph }).covers, "7d");
+  });
+});

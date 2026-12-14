@@ -162,6 +162,8 @@ Use a test Instagram, never Randy's main kit, for disconnect and switch.
 | SH-5 | Today first run (`?state=first`), returning (default), first sync (`?grid=pulling`). | Sentence + Do next rows (intro / send link / rates; while reading: intro, look) + four numbers; first sync shows skeleton numbers, the progress "Reading your posts" / "Working…" with "Audience and reach come next." under the bar (nothing cut off at 320), and the Reading chip. The weekday sentence ("Friday’s Reel is already at …") shows with `?state=midnight` (a hot post two days ago). Do next never shows a follow-up or "waiting on you" row. |
 | SH-6 | Kit offline (`?state=offline`, preview only). | Offline chip; error Notice with **Reconnect Instagram**; last numbers; "Delete my data" opens Account. |
 | SH-7 | Long content (`?state=long`). | Name truncates in the strip and rail; 7-digit numbers fit; X-1 holds at 320. |
+| SH-8 | Tab row at 320, 340, 360, 390 (`verify/tabs.mjs`). | Today, Insights and Pitches (with its Pro tag) all visible, no **More** button. Tabs are 44px tall (WMDS Tab `lg`; `verify/tabtap.mjs` measures the touch area with `elementFromPoint`). **Waits on the WMDS pin at 320:** at `lg` the three tabs need 281px and the column is 272px. |
+| SH-9 | Status chip: Live (`/insights`), Reading (`?grid=pulling`), Offline (`?state=offline`). | Three different looks: green Live, blue-tinted Reading (Badge status `active`), red Offline. |
 
 ## IN. Insights (`/insights`)
 
@@ -171,7 +173,7 @@ Use a test Instagram, never Randy's main kit, for disconnect and switch.
 |---|---|---|
 | IN-1 | Open `/insights?view=insights`. | Shell C (see SH): tabs Today · Insights · Pitches (Pitches only with pitch links; Pro tag display only). The address bar follows the tab (`?view=`, `&range=`). |
 | IN-2 | Numbers and range. | Range 7 days · 30 days · 90 days (lock) · Year (lock); every range opens for everyone. Phones (below 1024): the control hugs its labels, 7d / 30d / 90d / 1y when the column is under 416px; each item is drawn 40px high and WMDS gives it a 44px touch target on coarse pointers (`pointer-coarse` ::after layer) — measure with `elementFromPoint` under a touch context (`verify/tap.mjs`), not the box height. Sentence + four numbers: Reach for the range (change vs the window before only when both are complete), Typical reach, Followers (+change), Engagement rate (spelled out; info tooltip shows the formula; missing reach → —). |
-| IN-3 | Reach chart and Audience. | Chart from the series; thin/zero series → "No data" band, never zeros. Empty audience → "No audience data yet". Both can show at once. |
+| IN-3 | Reach chart and Audience, at every range. | The chart's title names the period it shows: "Reach, last 7 days / 30 days / 90 days / year" when stored days cover the range; otherwise (90 days or Year without that much stored history, e.g. a KV-only kit) it shows Instagram's last 30 days titled "Reach, last 30 days". Thin/zero series → "No data" band, never zeros. Empty audience → "No audience data yet". Both can show at once. Changes ("+12% vs the 30 days before") show only when both windows are complete; a failed refresh shows nothing. |
 | IN-4 | Recent proof tabs. | Read-only, no kebab; six posts, saves then reach then likes. |
 | IN-5 | Loading `?grid=pulling` and `?grid=retrieving`; Refresh. | Skeleton for first connect; header + chart loading for refresh; no layout jump. |
 | IN-6 | Phone kit menu (strip name or ⋯; `?menu=open`). | Sheet: Open kit, Edit kit, Account, Sign out. Esc closes and returns focus. |
@@ -209,6 +211,7 @@ Use a test Instagram, never Randy's main kit, for disconnect and switch.
 | ID | Steps | Expected |
 |---|---|---|
 | PT-1 | New pitch: brand, note, valid-until, optional quote. | **Create and copy link** stays disabled while the brand is empty (no message: **gap raised with Randy 2026-12-12**). On create: card with Preview, Copy link, Edit, Archive; link copied; toast "Pitch link copied". |
+| PT-6 | Pitches view, any account. | Under the pitches: lock, "Pitch links are Pro. They are open to everyone for now." and a Pro tag. Nothing is locked. |
 | PT-2 | Preview (`?preview=1`). | Pitch page with a "not counted" bar; no view counted. |
 | PT-3 | Edit. | Dialog; the form scrolls inside on phone; slug unchanged after save. |
 | PT-4 | Archive → "Keep pitch" / "Archive" → Restore. | Toast "Pitch archived". Today the archived link shows the plain kit and opens aren't tracked (**gap raised with Randy 2026-12-12:** should it 404?). Restore shows the pitch again. |

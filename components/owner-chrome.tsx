@@ -41,6 +41,8 @@ type OwnerChromeProps = {
    */
   top?: ReactNode;
   bottom?: ReactNode;
+  /** Shell C: the reach chart's title for the series it is given (it follows the range). */
+  reachTitle?: string;
 };
 
 function formatRefreshedAt(iso: string | null, timeZone: string | undefined): string | null {
@@ -69,6 +71,7 @@ export function OwnerChrome({
   retrieving: retrievingProp = false,
   top,
   bottom,
+  reachTitle,
 }: OwnerChromeProps) {
   const [refreshing, setRefreshing] = useState(false);
   const retrieving = retrievingProp || refreshing;
@@ -85,7 +88,7 @@ export function OwnerChrome({
       <>
         {top}
         <div className={PATTERN_DASHBOARD_GRID_CLASS}>
-          <ReachChart series={reachSeries} typicalReach={typicalReach} hasInsights={hasInsights} retrieving={retrieving} />
+          <ReachChart series={reachSeries} typicalReach={typicalReach} hasInsights={hasInsights} retrieving={retrieving} title={reachTitle} />
           <AudienceFit country={mixes.country} city={mixes.city} age={mixes.age} gender={mixes.gender} retrieving={retrieving} />
         </div>
         <ProofPosts posts={posts} hasInsights={hasInsights} onPostsChange={onPostsChange} />

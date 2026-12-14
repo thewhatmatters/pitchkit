@@ -757,6 +757,14 @@ export const weeksRowMeta = (posts: number, followers: string, rate: string) =>
 export const WEEKS_REACHED = "reached";
 // Free keeps saving after 1 month (Randy, 2026-12-13); the lock itself is display only for now.
 export const RANGE_LOCK_NOTE = "Pitchkit keeps saving your numbers. Weeks older than a month open with 90 days or Year, on Pro.";
+/** Reach chart title: the period its series really covers (the range, or the last 30 days when older days aren't stored). */
+export const RANGE_CHART_TITLES = {
+  "7d": "Reach, last 7 days",
+  "30d": "Reach, last 30 days",
+  "90d": "Reach, last 90 days",
+  year: "Reach, last year",
+} as const;
+export const PITCHES_PRO_OPEN_NOTE = "Pitch links are Pro. They are open to everyone for now.";
 export const RANGE_LOCK_OPEN_NOTE = "90 days and Year are Pro. They are open to everyone for now.";
 
 export const ACCOUNT_TITLE = "Account";

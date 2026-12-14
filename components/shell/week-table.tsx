@@ -83,13 +83,20 @@ export function WeekTable({ weeks, lockNote }: { weeks: WeekRow[]; lockNote: "fr
           </ul>
         </>
       )}
-      <p className="flex items-start gap-2 type-supporting text-muted">
-        <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
-        <span>{lockNote === "free" ? RANGE_LOCK_NOTE : RANGE_LOCK_OPEN_NOTE}</span>
-        <Badge variant="neutral" emphasis="outline" size="sm" mono className="ms-auto shrink-0">
-          {SHELL_PRO_TAG}
-        </Badge>
-      </p>
+      <ProNote>{lockNote === "free" ? RANGE_LOCK_NOTE : RANGE_LOCK_OPEN_NOTE}</ProNote>
     </div>
+  );
+}
+
+/** A display-only Pro line (lock, sentence, Pro tag): the range note and the Pitches note share it. */
+export function ProNote({ children }: { children: string }) {
+  return (
+    <p className="flex items-start gap-2 type-supporting text-muted">
+      <Lock aria-hidden className="mt-0.5 size-4 shrink-0" />
+      <span>{children}</span>
+      <Badge variant="neutral" emphasis="outline" size="sm" mono className="ms-auto shrink-0">
+        {SHELL_PRO_TAG}
+      </Badge>
+    </p>
   );
 }
