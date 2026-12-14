@@ -7,18 +7,23 @@ const [base = "http://localhost:3113", out = "out", engineName = "chromium", fil
 mkdirSync(out, { recursive: true });
 const engine = engineName === "webkit" ? webkit : chromium;
 const WIDTHS = [1440, 1024, 390, 320];
-const SCHEME = process.env.DARK ? "dark" : "light";
+// Inside pages have no dark theme (nothing sets data-theme="dark" or reads prefers-color-scheme there),
+// so there is one scheme: light. The old DARK=1 run shot the light theme twice.
+const SCHEME = "light";
 
 // name → [query, action?]  (top bar frame: Insights, Kit, Pitches, Account, Edit kit, and each dialog)
 const SCREENS = [
   ["Insights", "/insights?view=insights&history=sample"],
+  ["Insights full", "/insights?state=full"],
+  ["Insights full 7 days", "/insights?state=full&range=7d"],
+  ["Insights full Year", "/insights?state=full&range=year"],
   ["Insights 90 days", "/insights?view=insights&range=90d&history=sample", "weeks"],
   ["Insights empty history", "/insights?view=insights&history=empty"],
   ["Kit", "/insights?view=kit&history=sample"],
-  ["Kit first sync", "/insights?state=first&history=sample"],
+  ["Kit first run", "/insights?view=kit&state=first&history=sample"],
   ["Kit offline", "/insights?state=offline&history=sample"],
   ["Kit long", "/insights?view=kit&state=long&history=sample"],
-  ["Kit reading", "/insights?grid=pulling"],
+  ["Kit first sync", "/insights?grid=pulling"],
   ["Pitches", "/insights?view=pitches"],
   ["Account", "/insights?view=account"],
   ["Account refusal", "/insights?view=account&error=oauth_account_connected&handle=other.handle"],
@@ -26,7 +31,9 @@ const SCREENS = [
   ["Dialog Edit profile", "/insights?view=edit", "dialog:Profile"],
   ["Dialog Rates", "/insights?view=edit", "dialog:Rates"],
   ["Dialog Past brands", "/insights?view=edit", "dialog:Past brands"],
+  ["Dialog Posts", "/insights?view=edit", "dialog:Posts"],
   ["Dialog New pitch", "/insights?view=pitches", "dialog:New pitch"],
+  ["All cities sheet", "/insights?state=full", "dialog:All cities"],
   ["Share popover", "/insights?view=kit", "share"],
   ["Account menu", "/insights?view=kit", "menu"],
   ["Old History link", "/insights?view=history&history=sample"],
@@ -54,7 +61,6 @@ for (const width of WIDTHS) {
     viewport: { width, height: phone ? 844 : 900 },
     ...(phone && engineName === "chromium" ? { isMobile: true, hasTouch: true, deviceScaleFactor: 2 } : {}),
     reducedMotion: process.env.REDUCED ? "reduce" : "no-preference",
-    colorScheme: SCHEME,
   });
   const page = await ctx.newPage();
   const errors = [];

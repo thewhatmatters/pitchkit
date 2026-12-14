@@ -54,12 +54,38 @@ await page.waitForTimeout(300);
 // Past brands.
 await page.getByRole("button", { name: /^Past brands/ }).filter({ visible: true }).first().click();
 await dialog().waitFor();
+// The demo keeps up to 8 brands: make room first when it is full.
+if (!(await dialog().getByRole("button", { name: /^(Add|Add brands you've worked with)$/ }).count())) {
+  await dialog().getByRole("button", { name: /^Manage / }).first().click();
+  await page.getByRole("menuitem", { name: /Remove/ }).click();
+  await page.waitForTimeout(500);
+}
 await page.getByRole("button", { name: /^(Add|Add brands you've worked with)$/ }).first().click();
 await page.getByLabel("Brand name").fill(`Brand ${Date.now() % 1000}`);
 await page.getByRole("button", { name: /^Add$/ }).last().click();
 ok("past brands: saved toast", await toast(/saved/i));
 await shot("brands");
 await page.reload(); await page.waitForLoadState("networkidle");
+
+// Posts: Hide (confirm) → toast with Undo → restored.
+await page.goto(`${base}/insights?view=edit`); await page.waitForLoadState("networkidle");
+await page.getByRole("button", { name: /^Posts/ }).filter({ visible: true }).first().click();
+await dialog().waitFor();
+await dialog().getByRole("button", { name: "Hide" }).first().click();
+await page.getByRole("button", { name: "Hide from kit" }).click();
+ok("posts: hidden toast", await toast(/Post hidden from kit/));
+ok("posts: shows in Hidden with Restore", await dialog().getByRole("button", { name: "Restore" }).first().isVisible());
+await shot("posts-hidden");
+await dialog().getByRole("button", { name: "Undo" }).click();
+ok("posts: Undo restores", await toast(/Post restored to kit/));
+await dialog().getByRole("button", { name: "Close" }).click(); await page.waitForTimeout(300);
+
+// Contact notice: "Use a different email" opens Edit profile with focus on Contact email.
+await page.goto(`${base}/insights?view=edit&contact=offer`); await page.waitForLoadState("networkidle");
+await page.getByRole("button", { name: "Use a different email" }).click();
+await dialog().waitFor(); await page.waitForTimeout(300);
+ok("contact: focus on Contact email", await page.evaluate(() => document.activeElement?.getAttribute("type") === "email"));
+await dialog().getByRole("button", { name: "Close" }).click(); await page.waitForTimeout(300);
 
 // New pitch: action disabled while Brand empty; spaces-only error on field + focus; create.
 await page.goto(`${base}/insights?view=pitches`); await page.waitForLoadState("networkidle");

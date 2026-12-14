@@ -77,7 +77,33 @@ export function BarDialog({
   children: ReactNode;
 }) {
   const [confirming, setConfirming] = useState(false);
-  const requestClose = () => (dirty ? setConfirming(true) : onClose());
+  // True while the confirm is open and for one frame after it closes, so the Escape that closes the
+  // confirm (Keep editing) can't also reach the dialog underneath and ask again.
+  const confirmOpen = useRef(false);
+  const returnTo = useRef<HTMLElement | null>(null);
+  // X, Escape and the scrim all come here (WMDS Dialog reports Escape and scrim through onOpenChange).
+  const closeButton = useRef<HTMLButtonElement>(null);
+  const requestClose = (from?: HTMLElement | null) => {
+    if (confirmOpen.current) return;
+    if (!dirty) return onClose();
+    // Where focus was: the field or body for Escape and the scrim; X for X (WebKit doesn't focus a
+    // clicked button, so it's named explicitly).
+    const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    returnTo.current = from ?? (active?.closest('[role="dialog"]') ? active : closeButton.current);
+    confirmOpen.current = true;
+    setConfirming(true);
+  };
+  const keepEditing = () => {
+    setConfirming(false);
+    const el = returnTo.current;
+    // After the confirm's own focus return: back to the field (or button) the person was on.
+    window.requestAnimationFrame(() =>
+      window.requestAnimationFrame(() => {
+        confirmOpen.current = false;
+        el?.focus();
+      }),
+    );
+  };
   return (
     <>
       <Dialog
@@ -85,8 +111,6 @@ export function BarDialog({
         onOpenChange={(next) => {
           if (!next) requestClose();
         }}
-        dismissOnBackdrop={!dirty}
-        dismissOnEscape={!dirty}
       >
         <Dialog.Content
           size={size}
@@ -95,7 +119,16 @@ export function BarDialog({
           showClose={false}
           title={title}
           description={description}
-          headerStart={<IconButton role="ghost" size="md" icon={<X />} aria-label={DIALOG_CLOSE} onClick={requestClose} />}
+          headerStart={
+            <IconButton
+              ref={closeButton}
+              role="ghost"
+              size="md"
+              icon={<X />}
+              aria-label={DIALOG_CLOSE}
+              onClick={() => requestClose(closeButton.current)}
+            />
+          }
           headerEnd={action}
         >
           {children}
@@ -103,12 +136,15 @@ export function BarDialog({
       </Dialog>
       <AlertDialog
         open={confirming}
-        onOpenChange={setConfirming}
+        onOpenChange={(next) => {
+          if (!next) keepEditing();
+        }}
         title={DISCARD_TITLE}
         cancelLabel={DISCARD_KEEP}
         confirmLabel={DISCARD_CONFIRM}
         onConfirm={() => {
           setConfirming(false);
+          confirmOpen.current = false;
           onClose();
         }}
       />

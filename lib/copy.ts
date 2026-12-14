@@ -927,3 +927,4 @@ export const HIDE_POST_BODY = "Brands won’t see it. You can restore it here la
 export const HIDE_POST_KEEP = "Keep post";
 export const HIDE_POST_CONFIRM = "Hide from kit";
 export const TOP_COUNTRIES_TITLE = "Top countries";
+export const RANGE_PRO_SUFFIX = ", Pro";

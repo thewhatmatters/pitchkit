@@ -15,6 +15,7 @@ import {
   RANGE_CONTROL_LABEL,
   RANGE_CHART_TITLES,
   RANGE_LABELS,
+  RANGE_PRO_SUFFIX,
   RANGE_SHORT_LABELS,
   STAT_ENGAGEMENT,
   STAT_FOLLOWERS,
@@ -64,6 +65,7 @@ export function RangeControl({
    */
   phone?: boolean;
 }) {
+  const locked = rangeShowsProLock;
   const control = (
     <SegmentedControl
       aria-label={RANGE_CONTROL_LABEL}
@@ -75,17 +77,27 @@ export function RangeControl({
       }}
     >
       {INSIGHTS_RANGES.map((range) => (
-        <SegmentedControl.Item key={range} value={range} start={rangeShowsProLock(range) ? <Lock aria-hidden /> : undefined}>
+        <SegmentedControl.Item
+          key={range}
+          value={range}
+          start={rangeShowsProLock(range) ? <Lock aria-hidden /> : undefined}
+        >
+          {/* The lock is an icon only, so a locked radio is named "90 days, Pro" (as the tab is
+              "Pitches, Pro"): the visible label is hidden from the name and one hidden text carries it. */}
           {phone ? (
             <>
-              <span className="@max-[26rem]:sr-only">{RANGE_LABELS[range]}</span>
+              <span aria-hidden={locked(range) || undefined} className="@max-[26rem]:sr-only">
+                {RANGE_LABELS[range]}
+              </span>
               <span aria-hidden className="@min-[26rem]:hidden">
                 {RANGE_SHORT_LABELS[range]}
               </span>
             </>
           ) : (
-            RANGE_LABELS[range]
+            <span aria-hidden={locked(range) || undefined}>{RANGE_LABELS[range]}</span>
           )}
+          {locked(range) ? <span className="sr-only">{`${RANGE_LABELS[range]}${RANGE_PRO_SUFFIX}`}</span> : null}
+
         </SegmentedControl.Item>
       ))}
     </SegmentedControl>

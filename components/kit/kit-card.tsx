@@ -11,7 +11,9 @@ import { compactCount } from "@/lib/kit-layout";
  * The kit card (was the rail's kit card; its insides are unchanged): identity, status chip, the kit
  * sentence, three stats, three recent posts, on the kit's paper surface, then the caption.
  */
-const STAT_WRAP = "min-w-0";
+// Under 384 (320–375 phones) the tile is too narrow for "ENGAGE-" at the label's tracking: a 12px tile
+// padding and normal tracking keep every label inside the padding (QA measured 15.6px over at 320).
+const STAT_WRAP = "min-w-0 max-[383px]:p-3 max-[383px]:[&_span]:tracking-normal";
 // Soft hyphens: on a narrow phone the tile breaks "Engage-ment", "Fol-lowers", "Typi-cal" inside its
 // padding instead of running past the edge; elsewhere they are invisible (and not read out).
 const SHY = "\u00AD";
@@ -26,7 +28,7 @@ export function KitCard({ kit }: { kit: ShellKit }) {
       <div
         data-theme="paper"
         data-kit-card=""
-        className="flex flex-col gap-4 rounded-[var(--radius-surface-md)] bg-surface p-5 text-fg shadow-raised"
+        className="flex flex-col gap-4 rounded-[var(--radius-surface-md)] bg-surface p-5 text-fg shadow-raised max-[383px]:p-4"
       >
         <div className="flex min-w-0 items-start gap-3">
           <Avatar name={kit.name} src={kit.avatarUrl} size="lg" />
