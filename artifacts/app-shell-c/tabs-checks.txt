@@ -1,0 +1,25 @@
+PASS chromium 320 /insights?history=sample row 272 list 257 gap 16px pad 0px/0px children [div:272 div:0] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS chromium 320 /insights?view=insights&history=sample row 272 list 257 gap 16px pad 0px/0px children [div:272 div:0] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS chromium 320 /insights?view=pitches row 272 list 257 gap 16px pad 0px/0px children [div:272] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS chromium 340 /insights?history=sample row 292 list 257 gap 16px pad 0px/0px children [div:292 div:0] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS chromium 340 /insights?view=insights&history=sample row 292 list 257 gap 16px pad 0px/0px children [div:292 div:0] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS chromium 340 /insights?view=pitches row 292 list 257 gap 16px pad 0px/0px children [div:292] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS chromium 360 /insights?history=sample row 312 list 257 gap 16px pad 0px/0px children [div:312 div:0] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS chromium 360 /insights?view=insights&history=sample row 312 list 257 gap 16px pad 0px/0px children [div:312 div:0] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS chromium 360 /insights?view=pitches row 312 list 257 gap 16px pad 0px/0px children [div:312] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS chromium 390 /insights?history=sample row 342 list 257 gap 16px pad 0px/0px children [div:342 div:0] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS chromium 390 /insights?view=insights&history=sample row 342 list 257 gap 16px pad 0px/0px children [div:342 div:0] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS chromium 390 /insights?view=pitches row 342 list 257 gap 16px pad 0px/0px children [div:342] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS webkit 320 /insights?history=sample row 272 list 257 gap 16px pad 0px/0px children [div:272 div:0] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS webkit 320 /insights?view=insights&history=sample row 272 list 257 gap 16px pad 0px/0px children [div:272 div:0] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS webkit 320 /insights?view=pitches row 272 list 257 gap 16px pad 0px/0px children [div:272] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS webkit 340 /insights?history=sample row 292 list 257 gap 16px pad 0px/0px children [div:292 div:0] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS webkit 340 /insights?view=insights&history=sample row 292 list 257 gap 16px pad 0px/0px children [div:292 div:0] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS webkit 340 /insights?view=pitches row 292 list 257 gap 16px pad 0px/0px children [div:292] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS webkit 360 /insights?history=sample row 312 list 257 gap 16px pad 0px/0px children [div:312 div:0] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS webkit 360 /insights?view=insights&history=sample row 312 list 257 gap 16px pad 0px/0px children [div:312 div:0] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS webkit 360 /insights?view=pitches row 312 list 257 gap 16px pad 0px/0px children [div:312] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS webkit 390 /insights?history=sample row 342 list 257 gap 16px pad 0px/0px children [div:342 div:0] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS webkit 390 /insights?view=insights&history=sample row 342 list 257 gap 16px pad 0px/0px children [div:342 div:0] tabs ["Today","Insights","Pitches,Pro"] more=false
+PASS webkit 390 /insights?view=pitches row 342 list 257 gap 16px pad 0px/0px children [div:342] tabs ["Today","Insights","Pitches,Pro"] more=false
+ALL PASS
