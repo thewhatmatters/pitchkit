@@ -28,6 +28,7 @@ const nextConfig: NextConfig = {
       { source: STATIC_LANDING_PATH, headers: [{ key: "X-Robots-Tag", value: "noindex" }] },
       // The owner's Kit page frame: never indexed or cached, framed only by this origin.
       { source: KIT_PREVIEW_PATH, headers: KIT_PREVIEW_HEADERS.map((h) => ({ ...h })) },
+      { source: `${KIT_PREVIEW_PATH}/:path*`, headers: KIT_PREVIEW_HEADERS.map((h) => ({ ...h })) },
     ];
   },
   async rewrites() {

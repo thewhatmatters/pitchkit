@@ -304,6 +304,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
     target: previewReload.target,
     sample: props.kitSample ?? false,
     savedOn: formatKitDate(inventoryLastUpdated(posts)),
+    holdScroll: dialog != null,
     identity: { name: kit.name, handle: user.handle, avatarUrl: kit.avatarUrl, intro },
   };
 

@@ -138,6 +138,14 @@ describe("Kit page preview: messages, inert links, motion", () => {
     for (const id of ["rates-phone", "brands", "posts", "contact"]) assert.ok(kit.includes(`id="${id}"`), id);
   });
 
+  it("a save in a dialog that stays open scrolls only after it closes (focus back on its row first)", () => {
+    const parent = read("components/kit/kit-full-preview.tsx");
+    assert.match(parent, /if \(scrollTo && holdRef\.current\) pendingScroll\.current = scrollTo;/);
+    assert.match(parent, /afterDialogsClose\(\(\) => scrollPreview\(iframe, scrollTo\)\)/);
+    assert.match(parent, /\[role="dialog"\], \[role="alertdialog"\]/);
+    assert.match(read("components/owner-workspace.tsx"), /holdScroll: dialog != null/);
+  });
+
   it("states: loading skeleton, failed with Try again, first sync notice, offline dim", () => {
     const parent = read("components/kit/kit-full-preview.tsx");
     assert.match(parent, /<PreviewSkeleton/);
@@ -160,6 +168,17 @@ describe("Kit page preview: the worker pins the headers on every response", () =
       assert.equal(r.headers.get("X-Robots-Tag"), "noindex, nofollow");
       assert.equal(r.headers.get("Content-Security-Policy"), "frame-ancestors 'self'");
     }
+    // Everything under the path too (QA: `/kit-preview/demo` is a 404 and had none).
+    for (const path of ["/kit-preview/demo", "/kit-preview/a/b"]) {
+      const r = withKitPreviewHeaders(path, new Response("x", { status: 404 }));
+      assert.equal(r.headers.get("Cache-Control"), "private, no-store", path);
+      assert.equal(r.headers.get("X-Frame-Options"), "SAMEORIGIN", path);
+    }
+    for (const path of ["/kit-previewer", "/k/kit-preview"]) {
+      const r = new Response("x");
+      assert.equal(withKitPreviewHeaders(path, r), r, path);
+    }
+    assert.match(read("next.config.ts"), /source: `\$\{KIT_PREVIEW_PATH\}\/:path\*`/);
     const other = new Response("x", { headers: { "Cache-Control": "public" } });
     assert.equal(withKitPreviewHeaders("/k/demo", other), other);
     assert.match(read("worker.ts"), /withKitPreviewHeaders\(path, response\)/);

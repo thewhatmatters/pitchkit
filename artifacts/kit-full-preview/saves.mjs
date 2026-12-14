@@ -7,9 +7,11 @@ const p = await (await b.newContext({ viewport: { width, height: 900 } })).newPa
 await p.goto(base + "/signin"); await p.getByRole("button", { name: /Continue with Instagram/i }).first().click(); await p.waitForURL(/insights/);
 await p.goto(base + "/insights?view=edit"); await p.waitForLoadState("networkidle"); await p.waitForTimeout(1500);
 const src = () => p.evaluate(() => document.querySelector("iframe[data-kit-frame]").getAttribute("src"));
-async function afterSave(label, anchor, before) {
+async function afterSave(label, anchor, before, closeFirst = false) {
   await p.waitForFunction((s) => document.querySelector("iframe[data-kit-frame]")?.getAttribute("src") !== s, before, { timeout: 15000 });
   await p.waitForTimeout(2500);
+  // Past brands and Posts save while their dialog stays open: the scroll waits for it to close.
+  if (closeFirst) { await p.keyboard.press("Escape"); await p.waitForTimeout(2000); }
   const r = await p.evaluate((a) => {
     const f = document.querySelector("iframe[data-kit-frame]");
     const el = a ? f.contentDocument.getElementById(a) : null;
@@ -56,6 +58,7 @@ const down = p.getByRole("dialog").getByRole("button", { name: /^Move .* down$/ 
 const name = (await down.getAttribute("aria-label")).replace(/^Move | down$/g, "");
 before = await src();
 await down.click();
-await afterSave("brands", "brands", before);
+await afterSave("brands", "brands", before, true);
+await p.getByRole("button", { name: /^Past brands/ }).click(); await p.waitForTimeout(500);
 await p.getByRole("dialog").getByRole("button", { name: `Move ${name} up` }).click(); await p.waitForTimeout(1500); await closeDialogs();
 await b.close();

@@ -58,7 +58,18 @@ function MetaLine({ start, end }: { start: ReactNode; end: ReactNode }) {
 function EditRow({ title, body, onClick }: { title: string; body: string; onClick: () => void }) {
   return (
     <li className="border-t border-border first:border-t-0">
-      <Button role="ghost" layout="row" width="fill" className="min-h-14" onClick={onClick}>
+      <Button
+        role="ghost"
+        layout="row"
+        width="fill"
+        className="min-h-14"
+        onClick={(event) => {
+          // WebKit doesn't focus a tapped button, so the dialog would hand focus back to the page, not
+          // this row. Focus it first (no scroll) so every engine returns to the row on close.
+          event.currentTarget.focus({ preventScroll: true });
+          onClick();
+        }}
+      >
         <span className="flex min-w-0 flex-col text-start">
           <span className="type-label text-fg">{title}</span>
           <span className="type-caption font-normal text-muted">{body}</span>

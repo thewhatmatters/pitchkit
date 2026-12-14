@@ -46,12 +46,17 @@ export const KIT_PREVIEW_ANCHORS: Record<KitPreviewTarget, string | null> = {
 /** Interactive elements made inert in the preview: links and controls do nothing, and leave the tab order. */
 export const KIT_PREVIEW_INERT_SELECTOR = "a[href], button, input, select, textarea, summary, [tabindex], [role='button'], [role='link']";
 
+/** `/kit-preview` and everything under it (`/kit-preview/…` is a 404, and still carries the headers). */
+export function isKitPreviewPath(pathname: string): boolean {
+  return pathname === KIT_PREVIEW_PATH || pathname.startsWith(`${KIT_PREVIEW_PATH}/`);
+}
+
 /**
- * The worker sets the same headers on every `/kit-preview` response, 404s included, so Next's own
+ * The worker sets the same headers on every response under `/kit-preview`, 404s included, so Next's own
  * Cache-Control for dynamic pages can't loosen them (next.config `headers()` sets them too).
  */
 export function withKitPreviewHeaders(pathname: string, response: Response): Response {
-  if (pathname !== KIT_PREVIEW_PATH) return response;
+  if (!isKitPreviewPath(pathname)) return response;
   const headers = new Headers(response.headers);
   for (const { key, value } of KIT_PREVIEW_HEADERS) headers.set(key, value);
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });

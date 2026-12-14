@@ -37,6 +37,12 @@ export type KitFullPreviewProps = {
   savedOn: string | null;
   /** Edit mode on phones: the kit starts expanded. */
   editing: boolean;
+  /**
+   * A dialog is open (Past brands and Posts save while open). The scroll to the changed part waits
+   * until the dialog has closed and handed focus back to its row, so the row keeps focus and the
+   * change ends in view in every engine (Chromium scrolls to the refocused row; WebKit after a tap doesn't).
+   */
+  holdScroll?: boolean;
   identity: { name: string; handle: string; avatarUrl: string | undefined; intro: string | null };
 };
 
@@ -66,6 +72,19 @@ export function KitFullPreview(props: KitFullPreviewProps) {
   const targetRef = useRef(target);
   targetRef.current = target;
   const loadedVersion = useRef<number | null>(null);
+  const pendingScroll = useRef<KitPreviewTarget | null>(null);
+  const holdRef = useRef(props.holdScroll ?? false);
+  holdRef.current = props.holdScroll ?? false;
+
+  // A save's scroll held while a dialog was open runs once it has closed and focus has gone back.
+  useEffect(() => {
+    if (props.holdScroll || pendingScroll.current == null) return;
+    const target = pendingScroll.current;
+    return afterDialogsClose(() => {
+      pendingScroll.current = null;
+      if (frame.current) scrollPreview(frame.current, target);
+    });
+  }, [props.holdScroll]);
 
   useEffect(() => {
     if (editing) setExpanded(true);
@@ -128,7 +147,9 @@ export function KitFullPreview(props: KitFullPreviewProps) {
     // Only a save's reload scrolls (not the first load or Try again).
     const scrollTo = loadedVersion.current != null && loadedVersion.current !== version ? targetRef.current : null;
     loadedVersion.current = version;
-    if (scrollTo) scrollPreview(iframe, scrollTo);
+    if (scrollTo && holdRef.current) pendingScroll.current = scrollTo;
+    // Even with no dialog held open, wait out a closing one (Profile and Rates close on save).
+    else if (scrollTo) afterDialogsClose(() => scrollPreview(iframe, scrollTo));
   }
 
   const desktopLine = (
@@ -203,6 +224,25 @@ export function KitFullPreview(props: KitFullPreviewProps) {
       </div>
     </section>
   );
+}
+
+/**
+ * Runs `run` once no dialog is left in the page (they animate out) and one more frame has passed, so
+ * the dialog's own focus return to the opening row has happened. Returns a cancel.
+ */
+function afterDialogsClose(run: () => void): () => void {
+  let frame = 0;
+  let frames = 0;
+  const open = () => document.querySelector('[role="dialog"], [role="alertdialog"]') != null;
+  const tick = () => {
+    if (open() && ++frames < 120) {
+      frame = window.requestAnimationFrame(tick);
+      return;
+    }
+    frame = window.requestAnimationFrame(() => run());
+  };
+  frame = window.requestAnimationFrame(tick);
+  return () => window.cancelAnimationFrame(frame);
 }
 
 /** After a save: the changed part comes into view (inside the frame on desktop, the page on phones). */
