@@ -1,0 +1,58 @@
+/**
+ * The owner Kit page's phone frame and the `/kit-preview` page inside it: the path, the one message the
+ * frame sends (the Look, from the allowed list), and where the preview scrolls after a save.
+ * Client-safe: no I/O.
+ */
+
+import { isPitchKitTheme, type PitchKitTheme } from "./kit-profile";
+
+export const KIT_PREVIEW_PATH = "/kit-preview";
+
+/** Headers on `/kit-preview` (next.config.ts): never indexed or cached, framed only by this origin. */
+export const KIT_PREVIEW_HEADERS = [
+  { key: "X-Robots-Tag", value: "noindex, nofollow" },
+  { key: "Cache-Control", value: "private, no-store" },
+  { key: "Content-Security-Policy", value: "frame-ancestors 'self'" },
+  { key: "X-Frame-Options", value: "SAMEORIGIN" },
+] as const;
+
+export const KIT_PREVIEW_MESSAGE = "pitchkit:kit-preview-theme";
+export type KitPreviewMessage = { type: typeof KIT_PREVIEW_MESSAGE; theme: PitchKitTheme };
+
+export function kitPreviewMessage(theme: PitchKitTheme): KitPreviewMessage {
+  return { type: KIT_PREVIEW_MESSAGE, theme };
+}
+
+/** Accept only our own origin and only `{ type, theme }` with a theme from the allowed list. */
+export function readKitPreviewMessage(event: { origin: string; data: unknown }, ownOrigin: string): PitchKitTheme | null {
+  if (event.origin !== ownOrigin) return null;
+  const data = event.data;
+  if (data == null || typeof data !== "object") return null;
+  const { type, theme, ...rest } = data as Record<string, unknown>;
+  if (type !== KIT_PREVIEW_MESSAGE || Object.keys(rest).length > 0) return null;
+  return isPitchKitTheme(theme) ? theme : null;
+}
+
+/** What the preview scrolls to after a dialog saves (phone layout ids in KitProfileLayout). */
+export type KitPreviewTarget = "profile" | "rates" | "brands" | "posts" | "contact";
+export const KIT_PREVIEW_ANCHORS: Record<KitPreviewTarget, string | null> = {
+  profile: null,
+  rates: "rates-phone",
+  brands: "brands",
+  posts: "posts",
+  contact: "contact",
+};
+
+/** Interactive elements made inert in the preview: links and controls do nothing, and leave the tab order. */
+export const KIT_PREVIEW_INERT_SELECTOR = "a[href], button, input, select, textarea, summary, [tabindex], [role='button'], [role='link']";
+
+/**
+ * The worker sets the same headers on every `/kit-preview` response, 404s included, so Next's own
+ * Cache-Control for dynamic pages can't loosen them (next.config `headers()` sets them too).
+ */
+export function withKitPreviewHeaders(pathname: string, response: Response): Response {
+  if (pathname !== KIT_PREVIEW_PATH) return response;
+  const headers = new Headers(response.headers);
+  for (const { key, value } of KIT_PREVIEW_HEADERS) headers.set(key, value);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}

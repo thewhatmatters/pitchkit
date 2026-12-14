@@ -857,7 +857,18 @@ export const FRAME_HOME = "Pitchkit, go to Insights";
 
 export const KIT_META_KIT = "Kit";
 export const kitMetaLook = (look: string) => `Look: ${look}`;
-export const KIT_CARD_CAPTION = "This is the top of your kit, as a brand sees it.";
+/** Kit page: the whole public kit in a phone frame (Product Designer, kit-full-preview spec §1). */
+export const KIT_PREVIEW_TITLE = "Preview of your kit";
+export const KIT_PREVIEW_EYEBROW = "Your kit, as a brand sees it";
+export const KIT_PREVIEW_DEVICE = "Phone";
+export const KIT_PREVIEW_CAPTION = "The whole kit, live. Scroll it like a brand would: rates, posts, past brands and contact.";
+export const KIT_PREVIEW_SHOW_ALL = "Show the whole kit";
+export const KIT_PREVIEW_SHOW_LESS = "Show less";
+export const KIT_PREVIEW_FAILED = "The preview didn’t load.";
+export const KIT_PREVIEW_RETRY = "Try again";
+export const KIT_PREVIEW_LOADING = "Loading the preview of your kit";
+export const KIT_PREVIEW_READING_NOTE = "Still reading your Instagram. Your numbers fill in here as they arrive.";
+export const kitPreviewOfflineLine = (date: string) => `Brands see your numbers from ${date} until you reconnect.`;
 export const KIT_LINK_TITLE = "Your kit link";
 export const KIT_OPEN = "Open kit";
 export const KIT_EDIT = "Edit kit";
