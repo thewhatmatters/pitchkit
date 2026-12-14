@@ -61,7 +61,7 @@ export function signed(n: number): string {
   return `${n > 0 ? "+" : n < 0 ? "−" : ""}${formatCount(Math.abs(n))}`;
 }
 
-function kindWord(post: Pick<Media, "media_type" | "product_type">): string {
+export function kindWord(post: Pick<Media, "media_type" | "product_type">): string {
   if (post.product_type === "REELS" || post.media_type === "VIDEO") return "Reel";
   if (post.media_type === "CAROUSEL") return "carousel";
   return "post";

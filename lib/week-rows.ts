@@ -47,6 +47,8 @@ export type InsightsHistory = {
   summaries: Record<InsightsRange, RangeSummary>;
   /** Daily reach for the reach chart (oldest first). */
   reachDaily: ReachPoint[];
+  /** Daily follower counts in the chart's point shape (`reach` holds followers), for the metric picker. */
+  followersDaily?: ReachPoint[];
 };
 
 type WeekMedia = Pick<Media, "posted_at" | "like_count" | "comments_count" | "reach" | "saves" | "shares">;
@@ -196,6 +198,7 @@ export function buildInsightsHistory(input: {
     weeks: buildWeekRows({ ...input, days: RANGE_DAYS.year }),
     summaries,
     reachDaily: input.daily.map((p) => ({ day: p.day, reach: p.reach })),
+    followersDaily: input.daily.map((p) => ({ day: p.day, reach: p.followers })),
   };
 }
 

@@ -416,6 +416,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
         plan={props.plan ?? null}
         nonFollowerReachPercent={props.nonFollowerReachPercent ?? null}
         offline={props.offline ?? false}
+        now={now}
       />
     );
   }

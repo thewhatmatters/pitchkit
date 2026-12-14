@@ -1,0 +1,221 @@
+"use client";
+
+import { useState } from "react";
+import { Badge, Button, Card, Chart, Meter, SegmentedControl, Sheet, cardTitleClasses } from "@/components/wmds";
+import {
+  AGE_GENDER_TITLE,
+  ALL_CITIES,
+  ALL_CITIES_TITLE,
+  AUDIENCE_NOT_AVAILABLE,
+  AUDIENCE_NOT_AVAILABLE_BODY,
+  POSTS_SORT,
+  POSTS_SORT_LABEL,
+  POSTS_WORK_TITLE,
+  TOP_CITIES_TITLE,
+  WHO_SAW_LINE,
+  WHO_SAW_TITLE,
+  ageHalfLine,
+  ageLargestLine,
+  bestDayCaption,
+  bestDayPlain,
+  menShare,
+  postsWorkLine,
+  timesTypical as timesTypicalWords,
+  whoSawFollowers,
+  whoSawNotFollowing,
+  womenShare,
+} from "@/lib/copy";
+import { formatCount } from "@/lib/engagement";
+import { compactCount } from "@/lib/kit-layout";
+import { cutCaption, largestAgeBand, postKindLabel, timesTypical, topPosts, type BriefingPost, type PostSort } from "@/lib/insights-briefing";
+import { publicObjectUrl } from "@/lib/r2";
+import type { ReachPoint } from "@/lib/reach-series";
+import { utcMonthDay } from "@/lib/date-format";
+
+type Share = { label: string; percent: number };
+
+function BriefCard({ title, end, children }: { title: string; end?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <Card as="section" variant="outlined" shape="rounded" className="min-w-0 min-[1280px]:flex-1 min-[1280px]:basis-0" aria-label={title}>
+      <Card.Header start={<h2 className={cardTitleClasses}>{title}</h2>} end={end} />
+      <Card.Body>
+        <div className="flex min-w-0 flex-col gap-3 px-4 pb-4">{children}</div>
+      </Card.Body>
+    </Card>
+  );
+}
+
+function NotAvailable() {
+  return (
+    <div className="flex flex-col gap-2">
+      <Badge variant="neutral" emphasis="muted" size="sm" className="w-fit">
+        {AUDIENCE_NOT_AVAILABLE}
+      </Badge>
+      <p className="type-supporting text-muted">{AUDIENCE_NOT_AVAILABLE_BODY}</p>
+    </div>
+  );
+}
+
+/** Row 4's caption: the best day of the series, with its post when one was posted that day. */
+export function BestDayLine({
+  series,
+  posts,
+  typicalReach,
+}: {
+  series: readonly ReachPoint[];
+  posts: readonly BriefingPost[];
+  typicalReach: number | null;
+}) {
+  const best = series.reduce<ReachPoint | null>((top, p) => (p.reach != null && (top == null || p.reach > top.reach!) ? p : top), null);
+  if (!best || best.reach == null || best.reach <= 0) return null;
+  const day = utcMonthDay(best.day);
+  const post = posts
+    .filter((p) => p.posted_at.slice(0, 10) === best.day && p.reach != null)
+    .sort((a, b) => b.reach! - a.reach!)[0];
+  const caption = post ? cutCaption(post.caption) : null;
+  const times = post ? timesTypical(post.reach, typicalReach) : null;
+  const line =
+    post && caption && times
+      ? bestDayCaption(day, caption, postKindLabel(post), formatCount(post.reach!), `${times}×`)
+      : bestDayPlain(day, formatCount(best.reach));
+  return <p className="type-supporting text-muted [overflow-wrap:anywhere]">{line}</p>;
+}
+
+/** Row 6: the non-follower share. Left out without data. */
+export function WhoSawCard({ percent, reach }: { percent: number | null; reach: number | null }) {
+  if (percent == null) return null;
+  const pct = Math.round(percent);
+  const notFollowing = reach != null ? Math.round((reach * pct) / 100) : null;
+  return (
+    <BriefCard title={WHO_SAW_TITLE}>
+      <p className="type-display-2 font-normal text-fg [font-family:var(--font-serif)]">{pct}%</p>
+      <p className="type-supporting text-muted">{WHO_SAW_LINE}</p>
+      <Meter value={pct} tone="neutral" size="md" aria-hidden />
+      {notFollowing != null && reach != null ? (
+        <div className="flex flex-wrap justify-between gap-2 type-caption text-muted">
+          <span>{whoSawNotFollowing(compactCount(notFollowing))}</span>
+          <span>{whoSawFollowers(compactCount(reach - notFollowing))}</span>
+        </div>
+      ) : null}
+    </BriefCard>
+  );
+}
+
+const bars = (rows: readonly Share[]) =>
+  rows.map((r) => ({ label: r.label.split(",")[0]!.trim(), value: r.percent, valueLabel: `${Math.round(r.percent)}%` }));
+
+/** Row 7: top five cities, all of them in a Sheet. */
+export function TopCitiesCard({ city }: { city: readonly Share[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <BriefCard
+      title={TOP_CITIES_TITLE}
+      end={
+        city.length > 5 ? (
+          <Button role="ghost" size="md" onClick={() => setOpen(true)}>
+            {ALL_CITIES}
+          </Button>
+        ) : undefined
+      }
+    >
+      {city.length === 0 ? (
+        <NotAvailable />
+      ) : (
+        <Chart.RankedBars aria-label={TOP_CITIES_TITLE} items={bars(city.slice(0, 5))} animate="none" />
+      )}
+      <Sheet open={open} onOpenChange={setOpen}>
+        <Sheet.Content side="end" size="md" title={ALL_CITIES_TITLE}>
+          <Chart.RankedBars aria-label={ALL_CITIES_TITLE} items={bars(city)} animate="none" />
+        </Sheet.Content>
+      </Sheet>
+    </BriefCard>
+  );
+}
+
+/** Row 8: age bands, the women / men share, one line about the largest band. */
+export function AgeGenderCard({ age, gender }: { age: readonly Share[]; gender: readonly Share[] }) {
+  const women = gender.find((g) => g.label === "F");
+  const men = gender.find((g) => g.label === "M");
+  const share = women ? womenShare(Math.round(women.percent)) : men ? menShare(Math.round(men.percent)) : null;
+  const largest = largestAgeBand(age);
+  const ordered = [...age].sort((a, b) => a.label.localeCompare(b.label)).slice(0, 5);
+  return (
+    <BriefCard title={AGE_GENDER_TITLE} end={share && age.length > 0 ? <span className="type-supporting text-muted">{share}</span> : undefined}>
+      {age.length === 0 ? (
+        <NotAvailable />
+      ) : (
+        <>
+          <Chart.RankedBars aria-label={AGE_GENDER_TITLE} items={bars(ordered).map((b) => ({ ...b, label: b.label.replace("-", "–") }))} animate="none" />
+          {largest ? (
+            <p className="type-supporting text-muted">
+              {largest.half ? ageHalfLine(largest.band) : ageLargestLine(largest.percent, largest.band)}
+            </p>
+          ) : null}
+        </>
+      )}
+    </BriefCard>
+  );
+}
+
+const SORTS: PostSort[] = ["reach", "saves", "shares"];
+
+/** Row 9: the top five posts in the range as poster tiles. Left out when the range has none. */
+export function PostsWork({
+  posts,
+  typicalReach,
+  typicalSaves,
+}: {
+  posts: readonly BriefingPost[];
+  typicalReach: number | null;
+  typicalSaves: number | null;
+}) {
+  const [sort, setSort] = useState<PostSort>("reach");
+  const top = topPosts(posts, sort);
+  if (topPosts(posts, "reach").length === 0 && top.length === 0) return null;
+  const typical = sort === "reach" ? typicalReach : sort === "saves" ? typicalSaves : null;
+  return (
+    <section aria-labelledby="posts-work" className="flex min-w-0 flex-col gap-4">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="flex min-w-0 flex-col gap-1">
+          <h2 id="posts-work" className={cardTitleClasses}>
+            {POSTS_WORK_TITLE}
+          </h2>
+          <p className="type-supporting text-muted">
+            {postsWorkLine(POSTS_SORT[sort].toLowerCase(), typical != null ? compactCount(typical) : null)}
+          </p>
+        </div>
+        <SegmentedControl
+          aria-label={POSTS_SORT_LABEL}
+          size="md"
+          value={sort}
+          onValueChange={(v) => {
+            if (SORTS.includes(v as PostSort)) setSort(v as PostSort);
+          }}
+        >
+          {SORTS.map((s) => (
+            <SegmentedControl.Item key={s} value={s}>
+              {POSTS_SORT[s]}
+            </SegmentedControl.Item>
+          ))}
+        </SegmentedControl>
+      </div>
+      <ol className="grid grid-cols-2 gap-4 lg:grid-cols-3 min-[1280px]:grid-cols-5">
+        {top.map((post, i) => {
+          const times = timesTypical(post[sort], typical);
+          return (
+            <li key={post.id} className="flex min-w-0 flex-col gap-2">
+              <div className="flex items-baseline justify-between gap-2">
+                <Badge size="sm">#{i + 1}</Badge>
+                <span className="type-heading-3 font-normal text-fg [font-family:var(--font-serif)]">{compactCount(post[sort]!)}</span>
+              </div>
+              <img src={publicObjectUrl(post.r2_key)} alt="" className="aspect-[4/5] w-full rounded-[var(--radius-surface-sm)] object-cover" />
+              {times ? <p className="type-caption text-fg">{timesTypicalWords(times)}</p> : null}
+              <p className="type-caption line-clamp-2 text-muted [overflow-wrap:anywhere]">{post.caption ?? ""}</p>
+              <p className="type-caption text-muted">{postKindLabel(post)}</p>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}

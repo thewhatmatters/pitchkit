@@ -17,7 +17,7 @@ import type { DoNextAction, DoNextRow, TodayNumber, TodayVariant } from "@/lib/s
 /** The four numbers, ruled, two-up on phones. `loading` = Skeleton numbers (first sync, tab loading). */
 export function NumbersRow({ numbers, loading = false }: { numbers: TodayNumber[]; loading?: boolean }) {
   return (
-    <div data-numbers-row className={`grid grid-cols-2 gap-x-6 gap-y-6 border-y border-border py-6 max-[359px]:grid-cols-1 md:grid-cols-4 lg:grid-cols-2 min-[1200px]:grid-cols-4`}>
+    <div data-numbers-row className={`grid grid-cols-2 gap-x-6 gap-y-6 border-y border-border py-6 max-[359px]:grid-cols-1 md:grid-cols-4`}>
       {numbers.map((n) => (
         <Stat
           key={n.label}

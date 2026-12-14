@@ -904,3 +904,12 @@ export const postsWorkLine = (sort: string, typical: string | null) =>
   typical ? `Ranked by ${sort}. Each shows how it did against your typical ${typical}.` : `Ranked by ${sort}.`;
 export const POSTS_SORT_LABEL = "Sort posts by";
 export const timesTypical = (times: string) => `${times}× typical`;
+export const bestDayPlain = (day: string, reached: string) => `Best day: ${day} · ${reached} reached`;
+export const METRIC_FOLLOWERS_TITLES = {
+  "7d": "Followers, last 7 days",
+  "30d": "Followers, last 30 days",
+  "90d": "Followers, last 90 days",
+  year: "Followers, last year",
+} as const;
+export const POSTS_SORT = { reach: "Reach", saves: "Saves", shares: "Shares" } as const;
+export const ALL_CITIES_TITLE = "Where your audience lives";
