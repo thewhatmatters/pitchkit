@@ -78,8 +78,8 @@ describe("owner pitch rows", () => {
   });
 
   it("the Pitches tab only renders when pitch rows are loaded", () => {
-    assert.deepEqual(shellTabs({ pitches: false }).map((t) => t.id), ["today", "insights"]);
-    assert.deepEqual(shellTabs({ pitches: true }).map((t) => t.id), ["today", "insights", "pitches"]);
+    assert.deepEqual(shellTabs({ pitches: false }).map((t) => t.id), ["insights", "kit"]);
+    assert.deepEqual(shellTabs({ pitches: true }).map((t) => t.id), ["insights", "kit", "pitches"]);
     const workspace = readFileSync(join(process.cwd(), "components/owner-workspace.tsx"), "utf8");
     assert.match(workspace, /shellTabs\(\{ pitches: pitches != null \}\)/);
   });

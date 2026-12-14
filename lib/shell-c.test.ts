@@ -29,17 +29,23 @@ function post(posted_at: string, reach: number | null, extra: Partial<Media> = {
 }
 
 describe("Shell C tabs (one config; History is an Insights range)", () => {
-  it("tabs are Today, Insights, Pitches; Pitches carries the display-only Pro tag", () => {
-    assert.deepEqual(SHELL_TABS.map((t) => t.id), ["today", "insights", "pitches"]);
+  it("tabs are Insights, Kit, Pitches; Pitches carries the display-only Pro tag", () => {
+    assert.deepEqual(SHELL_TABS.map((t) => t.id), ["insights", "kit", "pitches"]);
     assert.equal(SHELL_TABS.find((t) => t.id === "pitches")?.proTag, true);
   });
   it("old links keep working", () => {
-    assert.deepEqual(shellViewFromQuery("history", undefined, { pitches: true }), { view: "insights", range: "year" });
-    assert.deepEqual(shellViewFromQuery("pitchkit", undefined, { pitches: true }), { view: "edit", range: "30d" });
-    assert.deepEqual(shellViewFromQuery("pitches", undefined, { pitches: false }), { view: "today", range: "30d" });
-    assert.deepEqual(shellViewFromQuery("insights", "90d", { pitches: false }), { view: "insights", range: "90d" });
-    assert.deepEqual(shellViewFromQuery(undefined, "nope", { pitches: false }), { view: "today", range: "30d" });
-    assert.deepEqual(shellViewFromQuery("account", undefined, { pitches: false }).view, "account");
+    const o = { pitches: true, kitFirst: false };
+    assert.deepEqual(shellViewFromQuery("history", undefined, o), { view: "insights", range: "year", editing: false });
+    assert.deepEqual(shellViewFromQuery("pitchkit", undefined, o), { view: "kit", range: "30d", editing: true });
+    assert.deepEqual(shellViewFromQuery("edit", undefined, o), { view: "kit", range: "30d", editing: true });
+    assert.deepEqual(shellViewFromQuery("today", undefined, o), { view: "kit", range: "30d", editing: false });
+    assert.deepEqual(shellViewFromQuery("pitches", undefined, { pitches: false, kitFirst: false }).view, "insights");
+    assert.deepEqual(shellViewFromQuery("insights", "90d", o), { view: "insights", range: "90d", editing: false });
+    assert.deepEqual(shellViewFromQuery("account", undefined, o).view, "account");
+  });
+  it("default tab is Insights; Kit during first sync and offline", () => {
+    assert.equal(shellViewFromQuery(undefined, "nope", { pitches: false, kitFirst: false }).view, "insights");
+    assert.equal(shellViewFromQuery(undefined, undefined, { pitches: false, kitFirst: true }).view, "kit");
   });
 });
 

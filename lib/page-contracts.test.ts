@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { AUTH_CONNECT_PATH, AUTH_DISCONNECT_PATH, AUTH_SIGNOUT_PATH } from "./session";
@@ -258,31 +258,43 @@ describe("critical page contracts", () => {
     assert.doesNotMatch(settings, /OwnerShell|AppShell|AppShell\.Mobile|NavRail/);
   });
 
-  it("Shell C kit rail: AppShell rail + StickyHeader strip, tabs from one config, no plan gating", () => {
+  it("Top bar frame: one bar, tabs from one config, no rail or strip, no plan gating", () => {
     const workspace = read("components/owner-workspace.tsx");
-    const strip = read("components/shell/kit-strip.tsx");
-    assert.match(workspace, /<AppShell/);
-    assert.match(workspace, /rail=\{rail\}/);
-    assert.match(workspace, /railStrip=\{strip\}/);
-    assert.match(workspace, /skipToContent: SHELL_SKIP_TO_TABS/, "the skip link jumps past the rail to the tabs");
+    const frame = read("components/owner-frame.tsx");
+    assert.match(workspace, /<OwnerFrame/);
+    assert.doesNotMatch(workspace, /AppShell|StickyHeader|KitRail|EditRail|KitStrip|KitMenuSheet|TodayView/);
+    assert.doesNotMatch(read("components/wmds.ts"), /AppShell|StickyHeader/, "the app no longer uses AppShell or StickyHeader");
+    for (const gone of ["kit-rail", "kit-strip", "edit-rail", "kit-menu-sheet"]) {
+      assert.equal(existsSync(join(process.cwd(), `components/shell/${gone}.tsx`)), false, `${gone} removed`);
+    }
     assert.match(workspace, /shellTabs\(\{ pitches: pitches != null \}\)/);
-    assert.match(workspace, /<Tab\.Group/);
-    assert.match(workspace, /end=\{\s*tab\.proTag/, "Pro tag on the tab, display only");
+    assert.match(frame, /<Tab\.Group/);
+    assert.match(frame, /variant="pill"/);
+    assert.match(frame, /end=\{\s*tab\.proTag/, "Pro tag on the tab, display only");
+    assert.match(frame, /<SkipLink/);
+    assert.match(frame, /max-w-\[1140px\]/);
+    assert.match(frame, /<SupportFooter/);
     assert.match(workspace, /<h1 className="sr-only">\{shellTabLabel\(view\)\}<\/h1>/, "H1 is the tab name");
-    assert.doesNotMatch(workspace, /<main /, "AppShell owns <main>");
     assert.doesNotMatch(workspace, /router\.(push|replace)|useRouter|usePathname/);
-    assert.match(strip, /<StickyHeader/);
-    assert.match(strip, /as="aside"/);
-    assert.match(strip, /data-sticky-key="copy"/);
-    assert.match(strip, /size="lg"/, "44px strip buttons");
-    for (const file of ["components/owner-workspace.tsx", "components/shell/insights-view.tsx", "components/shell/account-view.tsx"]) {
+    for (const file of ["components/owner-workspace.tsx", "components/shell/insights-view.tsx", "components/shell/account-view.tsx", "components/owner-frame.tsx"]) {
       assert.doesNotMatch(read(file), /checkout|stripe|users\.plan/i, `${file}: no checkout, no plan read`);
     }
-    const shell = ["kit-rail", "kit-strip", "share-kit", "edit-rail", "kit-menu-sheet", "today-view", "insights-view", "week-table", "account-view"];
-    for (const name of shell) {
-      const src = read(`components/shell/${name}.tsx`);
-      assert.doesNotMatch(src, /TODO\(wmds-gap\)/, `${name}: stand-in left`);
-      assert.doesNotMatch(src, /#[0-9a-fA-F]{3,8}\b|rgba?\(/, `${name}: raw colour`);
+    const files = [
+      "components/owner-frame.tsx",
+      "components/kit/kit-page.tsx",
+      "components/kit/kit-card.tsx",
+      "components/kit/kit-dialogs.tsx",
+      "components/shell/share-kit.tsx",
+      "components/shell/today-view.tsx",
+      "components/shell/insights-view.tsx",
+      "components/shell/insights-briefing.tsx",
+      "components/shell/week-table.tsx",
+      "components/shell/account-view.tsx",
+    ];
+    for (const file of files) {
+      const src = read(file);
+      assert.doesNotMatch(src, /TODO\(wmds-gap\)/, `${file}: stand-in left`);
+      assert.doesNotMatch(src, /#[0-9a-fA-F]{3,8}\b|rgba?\(/, `${file}: raw colour`);
     }
   });
 

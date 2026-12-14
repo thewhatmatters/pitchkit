@@ -2,7 +2,6 @@
 
 export {
   Accordion,
-  AppShell,
   AlertDialog,
   Avatar,
   Badge,
@@ -37,7 +36,6 @@ export {
   SkipLink,
   Stat,
   Status,
-  StickyHeader,
   Switch,
   Tab,
   Table,
