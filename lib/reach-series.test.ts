@@ -200,3 +200,28 @@ describe("Typical reach line and a pending today together (#113 + #115)", () => 
     assert.match(chart, /TODAY_PENDING_LABEL/);
   });
 });
+
+describe("New followers chart: one line, its own words, no typical series (#116 with #115)", () => {
+  it("no typical value → points carry no typical key, and every gap band comes from the plotted series", () => {
+    const points = reachSeriesToChartPoints(
+      [
+        { day: "2026-12-10", reach: 4 },
+        { day: "2026-12-11", reach: null },
+        { day: "2026-12-12", reach: 0 },
+      ],
+      null,
+    );
+    assert.ok(points.every((p) => !("typical" in p)));
+    assert.equal(reachGapRanges(points).length, 1);
+  });
+  it("Insights passes no typical value and the New followers words; the chart lists Typical reach only when it draws it", async () => {
+    const { readFileSync } = await import("node:fs");
+    const view = readFileSync("components/shell/insights-view.tsx", "utf8");
+    assert.match(view, /typicalReach=\{shownMetric === "reach" \? props\.typicalReach : null\}/);
+    assert.match(view, /subtitle: NEW_FOLLOWERS_CHART_SUBTITLE, seriesLabel: CHART_SERIES_NEW_FOLLOWERS/);
+    const chart = readFileSync("components/reach-chart.tsx", "utf8");
+    assert.match(chart, /: \[\{ key: "reach", label: seriesLabel \}\]/);
+    assert.match(chart, /seriesKeys=\{showTypical \? \["typical", "reach"\] : \["reach"\]\}/);
+    assert.match(chart, /\{ key: "typical", label: CHART_SERIES_TYPICAL_REACH \}/);
+  });
+});
