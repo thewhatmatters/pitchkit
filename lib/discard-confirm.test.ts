@@ -42,6 +42,14 @@ describe("bar dialog: discard confirmation on X, Escape and the scrim", () => {
   });
 });
 
+describe("bar dialog: focus returns to the opener after every close", () => {
+  it("remembers the opener on open and puts focus back when it drops to body or main", () => {
+    assert.match(src, /if \(open && !wasOpen\.current/);
+    assert.match(src, /opener\.current = active instanceof HTMLElement && active !== document\.body \? active : null/);
+    assert.match(src, /if \(lost\) \{\s*if \(el\.isConnected\) el\.focus\(\);/);
+  });
+});
+
 describe("range control: locked ranges are named with Pro", () => {
   it("90 days and Year are named \"90 days, Pro\" and \"Year, Pro\"", () => {
     const view = readFileSync(join(process.cwd(), "components/shell/insights-view.tsx"), "utf8");

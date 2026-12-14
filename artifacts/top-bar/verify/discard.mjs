@@ -29,11 +29,16 @@ if ((await page.locator("[data-pitch-row]").count()) === 0) {
 }
 
 const DIALOGS = [
-  { name: "Edit profile", path: "/insights?view=edit", open: () => page.getByRole("button", { name: /^Profile/ }).filter({ visible: true }).first().click(), field: () => dialog().getByLabel("City") },
-  { name: "Rates", path: "/insights?view=edit", open: () => page.getByRole("button", { name: /^Rates/ }).filter({ visible: true }).first().click(), field: () => dialog().getByLabel(/price \(USD\)/).first() },
-  { name: "New pitch", path: "/insights?view=pitches", open: () => page.getByRole("button", { name: /^New pitch$/ }).click(), field: () => dialog().getByRole("textbox", { name: "Brand", exact: true }) },
-  { name: "Edit pitch", path: "/insights?view=pitches", open: () => page.locator("[data-pitch-row]").getByRole("button", { name: "Edit", exact: true }).first().click(), field: () => dialog().getByRole("textbox", { name: "Brand", exact: true }) },
+  { name: "Edit profile", path: "/insights?view=edit", opener: () => page.getByRole("button", { name: /^Profile/ }).filter({ visible: true }).first(), field: () => dialog().getByLabel("City") },
+  { name: "Edit profile from the notice", path: "/insights?view=edit&contact=offer", opener: () => page.getByRole("button", { name: "Use a different email" }), field: () => dialog().getByLabel("City") },
+  { name: "Rates", path: "/insights?view=edit", opener: () => page.getByRole("button", { name: /^Rates/ }).filter({ visible: true }).first(), field: () => dialog().getByLabel(/price \(USD\)/).first() },
+  { name: "New pitch", path: "/insights?view=pitches", opener: () => page.getByRole("button", { name: /^New pitch$/ }), field: () => dialog().getByRole("textbox", { name: "Brand", exact: true }) },
+  { name: "Edit pitch", path: "/insights?view=pitches", opener: () => page.locator("[data-pitch-row]").getByRole("button", { name: "Edit", exact: true }).first(), field: () => dialog().getByRole("textbox", { name: "Brand", exact: true }) },
 ];
+// Open from the keyboard (focus the opener, Enter): WebKit doesn't focus a clicked button, so focus
+// return is a keyboard matter there.
+for (const d of DIALOGS) d.open = async () => { await d.opener().focus(); await page.keyboard.press("Enter"); };
+const onOpener = (d) => d.opener().evaluate((el) => el === document.activeElement).catch(() => false);
 const WAYS = [
   ["X", async () => dialog().getByRole("button", { name: "Close" }).click(), "close"],
   ["Escape in a field", async (f) => { await f.focus(); await page.keyboard.press("Escape"); }, true],
@@ -47,6 +52,8 @@ for (const d of DIALOGS) {
   await d.open(); await dialog().waitFor(); await page.waitForTimeout(300);
   await page.keyboard.press("Escape");
   await ok(`${d.name}: no changes, Escape closes`, (await gone(page.getByRole("dialog"))) && !(await confirm().count()));
+  await page.waitForTimeout(400);
+  await ok(`${d.name}: no changes, focus back on the opener`, await onOpener(d));
   if (width >= 768) {
     await d.open(); await dialog().waitFor(); await page.waitForTimeout(300);
     await page.mouse.click(8, 450);
@@ -74,7 +81,18 @@ for (const d of DIALOGS) {
   await dialog().getByRole("button", { name: "Close" }).click(); await page.waitForTimeout(300);
   await shown(confirm());
   await confirm().getByRole("button", { name: "Discard" }).click();
-  await ok(`${d.name}: Discard closes`, await gone(page.getByRole("dialog")));
+  await ok(`${d.name}: Discard (after X) closes`, await gone(page.getByRole("dialog")));
+  await page.waitForTimeout(400);
+  await ok(`${d.name}: Discard (after X) focus back on the opener`, await onOpener(d));
+  // Escape then Discard.
+  await d.open(); await dialog().waitFor(); await page.waitForTimeout(300);
+  await d.field().fill(`${(await d.field().inputValue()) || ""}8`);
+  await d.field().focus(); await page.keyboard.press("Escape");
+  await shown(confirm());
+  await confirm().getByRole("button", { name: "Discard" }).click();
+  await ok(`${d.name}: Discard (after Escape) closes`, await gone(page.getByRole("dialog")));
+  await page.waitForTimeout(400);
+  await ok(`${d.name}: Discard (after Escape) focus back on the opener`, await onOpener(d));
 }
 console.log(engineName, width, "fails", fails);
 await b.close();

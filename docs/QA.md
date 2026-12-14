@@ -198,7 +198,7 @@ Randy 2026-12-14 (top-bar-frame spec; replaces shell C). **Demo**; `&history=sam
 
 ## PK. Kit page and Edit kit (`?view=kit`, `?view=edit`)
 
-**Demo**. Dialogs follow the edit-profile-dialog spec: WMDS Dialog bar header (close X left, title, action right), centred, full screen on phones; closing with changes (X, Escape from a field or the dialog body, or a click on the scrim) asks "Discard your changes?" with focus on **Keep editing**; Keep editing returns focus to where it was (X for X); **Discard** closes without saving; without changes all three close at once. Applies to Edit profile, Rates, New pitch and Edit pitch (`artifacts/top-bar/verify/discard.mjs`, both engines, 1440 and 390). Saves: `artifacts/top-bar/verify/saves.mjs`.
+**Demo**. Dialogs follow the edit-profile-dialog spec: WMDS Dialog bar header (close X left, title, action right), centred, full screen on phones; closing with changes (X, Escape from a field or the dialog body, or a click on the scrim) asks "Discard your changes?" with focus on **Keep editing**; Keep editing returns focus to where it was (X for X); **Discard** closes without saving and focus returns to what opened the dialog (the Profile / Rates row, **Use a different email** on the notice, **New pitch**, the pitch's **Edit**); without changes all three close at once. Applies to Edit profile, Rates, New pitch and Edit pitch (`artifacts/top-bar/verify/discard.mjs`, both engines, 1440 and 390). Saves: `artifacts/top-bar/verify/saves.mjs`.
 
 | ID | Steps | Expected |
 |---|---|---|

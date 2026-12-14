@@ -77,6 +77,45 @@ export function BarDialog({
   children: ReactNode;
 }) {
   const [confirming, setConfirming] = useState(false);
+  // The element that opened the dialog, read while rendering the open (before the dialog moves focus),
+  // so every close (Save, X, Escape, scrim, Discard) can put focus back on it. Why Edit profile lost it:
+  // after Discard the AlertDialog hands focus back to the field it came from inside the closing dialog
+  // (City), and when the dialog's node is removed focus falls to body; the dialog's own return had
+  // already run. This watches until the dialog is gone instead of relying on that order.
+  const opener = useRef<HTMLElement | null>(null);
+  const wasOpen = useRef(false);
+  if (open && !wasOpen.current && typeof document !== "undefined") {
+    const active = document.activeElement;
+    opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
+  }
+  wasOpen.current = open;
+  useEffect(() => {
+    if (open) return;
+    const el = opener.current;
+    if (!el) return;
+    // Watch focus while the dialog animates out (up to ~1 s): if it drops to body or main (or stays in
+    // the closing dialog, whose node then goes), put it back on the opener. If something outside the
+    // dialog takes focus on purpose (New pitch → the new row), leave it.
+    let frame = 0;
+    let count = 0;
+    const tick = () => {
+      const active = document.activeElement;
+      const lost = !active || active === document.body || active.tagName === "MAIN" || !active.isConnected;
+      if (lost) {
+        if (el.isConnected) el.focus();
+        opener.current = null;
+        return;
+      }
+      const inDialog = active.closest('[role="dialog"], [role="alertdialog"]') != null;
+      if (!inDialog || ++count > 60) {
+        opener.current = null;
+        return;
+      }
+      frame = window.requestAnimationFrame(tick);
+    };
+    frame = window.requestAnimationFrame(tick);
+    return () => window.cancelAnimationFrame(frame);
+  }, [open]);
   // True while the confirm is open and for one frame after it closes, so the Escape that closes the
   // confirm (Keep editing) can't also reach the dialog underneath and ask again.
   const confirmOpen = useRef(false);
