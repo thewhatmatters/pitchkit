@@ -1,0 +1,61 @@
+PASS chromium 320 surface edge to edge left 0px right 0px radius 0px
+INFO chromium 320 gutter 16px (main padding 16px, tabs at x=16)
+PASS chromium 320 no grey behind Pitches heading surface rgb(255, 255, 255)
+PASS chromium 320 no grey behind Pitches form card surface rgb(255, 255, 255)
+PASS chromium 320 no grey behind Edit preview notice surface rgb(255, 255, 255)
+PASS chromium 390 surface edge to edge left 0px right 0px radius 0px
+INFO chromium 390 gutter 16px (main padding 16px, tabs at x=16)
+PASS chromium 390 no grey behind Pitches heading surface rgb(255, 255, 255)
+PASS chromium 390 no grey behind Pitches form card surface rgb(255, 255, 255)
+PASS chromium 390 no grey behind Edit preview notice surface rgb(255, 255, 255)
+PASS chromium 768 surface edge to edge left 0px right 0px radius 0px
+INFO chromium 768 gutter 24px (main padding 24px, tabs at x=24)
+PASS chromium 768 no grey behind Pitches heading surface rgb(255, 255, 255)
+PASS chromium 768 no grey behind Pitches form card surface rgb(255, 255, 255)
+PASS chromium 768 no grey behind Edit preview notice surface rgb(255, 255, 255)
+PASS chromium 1023 surface edge to edge left 0px right 0px radius 0px
+INFO chromium 1023 gutter 24px (main padding 24px, tabs at x=24)
+PASS chromium 1023 no grey behind Pitches heading surface rgb(255, 255, 255)
+PASS chromium 1023 no grey behind Pitches form card surface rgb(255, 255, 255)
+PASS chromium 1023 no grey behind Edit preview notice surface rgb(255, 255, 255)
+PASS chromium 1024 inset card kept from 1024 right 8px radius 16px
+INFO chromium 1024 gutter 24px (main padding 24px, tabs at x=472)
+PASS chromium 1024 no grey behind Pitches heading surface rgb(255, 255, 255)
+PASS chromium 1024 no grey behind Pitches form card surface rgb(255, 255, 255)
+PASS chromium 1024 no grey behind Edit preview notice surface rgb(255, 255, 255)
+PASS chromium 1440 inset card kept from 1024 right 8px radius 16px
+INFO chromium 1440 gutter 24px (main padding 24px, tabs at x=472)
+PASS chromium 1440 no grey behind Pitches heading surface rgb(255, 255, 255)
+PASS chromium 1440 no grey behind Pitches form card surface rgb(255, 255, 255)
+PASS chromium 1440 no grey behind Edit preview notice surface rgb(255, 255, 255)
+PASS webkit 320 surface edge to edge left 0px right 0px radius 0px
+INFO webkit 320 gutter 16px (main padding 16px, tabs at x=16)
+PASS webkit 320 no grey behind Pitches heading surface rgb(255, 255, 255)
+PASS webkit 320 no grey behind Pitches form card surface rgb(255, 255, 255)
+PASS webkit 320 no grey behind Edit preview notice surface rgb(255, 255, 255)
+PASS webkit 390 surface edge to edge left 0px right 0px radius 0px
+INFO webkit 390 gutter 16px (main padding 16px, tabs at x=16)
+PASS webkit 390 no grey behind Pitches heading surface rgb(255, 255, 255)
+PASS webkit 390 no grey behind Pitches form card surface rgb(255, 255, 255)
+PASS webkit 390 no grey behind Edit preview notice surface rgb(255, 255, 255)
+PASS webkit 768 surface edge to edge left 0px right 0px radius 0px
+INFO webkit 768 gutter 24px (main padding 24px, tabs at x=24)
+PASS webkit 768 no grey behind Pitches heading surface rgb(255, 255, 255)
+PASS webkit 768 no grey behind Pitches form card surface rgb(255, 255, 255)
+PASS webkit 768 no grey behind Edit preview notice surface rgb(255, 255, 255)
+PASS webkit 1023 surface edge to edge left 0px right 0px radius 0px
+INFO webkit 1023 gutter 24px (main padding 24px, tabs at x=24)
+PASS webkit 1023 no grey behind Pitches heading surface rgb(255, 255, 255)
+PASS webkit 1023 no grey behind Pitches form card surface rgb(255, 255, 255)
+PASS webkit 1023 no grey behind Edit preview notice surface rgb(255, 255, 255)
+PASS webkit 1024 inset card kept from 1024 right 8px radius 16px
+INFO webkit 1024 gutter 24px (main padding 24px, tabs at x=472)
+PASS webkit 1024 no grey behind Pitches heading surface rgb(255, 255, 255)
+PASS webkit 1024 no grey behind Pitches form card surface rgb(255, 255, 255)
+PASS webkit 1024 no grey behind Edit preview notice surface rgb(255, 255, 255)
+PASS webkit 1440 inset card kept from 1024 right 8px radius 16px
+INFO webkit 1440 gutter 24px (main padding 24px, tabs at x=472)
+PASS webkit 1440 no grey behind Pitches heading surface rgb(255, 255, 255)
+PASS webkit 1440 no grey behind Pitches form card surface rgb(255, 255, 255)
+PASS webkit 1440 no grey behind Edit preview notice surface rgb(255, 255, 255)
+ALL PASS
