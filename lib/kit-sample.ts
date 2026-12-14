@@ -95,14 +95,14 @@ export const SAMPLE_EXTRAS: KitExtras = {
 };
 
 export const SAMPLE_PITCH = {
-  brandName: "Tallow & Thyme",
+  brandName: "Sample Cast Iron Co.",
   note: "I cook with your cast iron most weeks already. I’d love to do a Reel on a $20 Sunday dinner for four, filmed at home.",
   validUntil: "Jan 9, 2027",
 };
 
 /** Long result labels, so the Chip wrap shows at 375px. */
 export const SAMPLE_PAST_BRANDS: PastBrand[] = [
-  { id: "hill-country", name: "Hill Country Grain Co.", result_label: "24K reach · 312 taps" },
+  { id: "sample-grain", name: "Sample Grain Co.", result_label: "24K reach · 312 taps" },
   { id: "barton-bean", name: "Barton Bean Roasters", result_label: "140 code redemptions" },
-  { id: "eastside", name: "Eastside Market" },
+  { id: "sample-corner-market", name: "Sample Corner Market" },
 ];

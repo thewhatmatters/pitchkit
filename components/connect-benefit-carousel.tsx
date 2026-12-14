@@ -49,7 +49,7 @@ function LiveNumbersArt({ desktop }: { desktop: boolean }) {
         className={`${desktop ? `${ART_DESKTOP_CLASS} h-[240px] gap-3 rounded-tl-[14px] p-4` : `${ART_CLASS} h-[130px] gap-2.5 rounded-tl-xl p-3`} flex flex-col bg-surface ${ART_SHADOW}`}
       >
         <div className="flex items-center gap-2.5">
-          <Avatar name={art.creator.name} src={art.creator.avatar} size="sm" />
+          <Avatar name={art.creator.name} size="sm" />
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="font-serif text-[15px] leading-[1.2] text-fg">{art.creator.name}</span>
             {desktop ? <span className="text-[11px] text-muted">{art.creator.handle}</span> : null}
