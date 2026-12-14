@@ -1,0 +1,4 @@
+chromium Kit: 30 tries, More flash 0, stuck 0, frames sampled 721
+chromium Insights: 30 tries, More flash 0, stuck 0, frames sampled 656
+chromium Pitches: 30 tries, More flash 0, stuck 0, frames sampled 747
+chromium total bad 0

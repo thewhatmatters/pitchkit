@@ -1,0 +1,16 @@
+resize chromium exit 0
+discard chromium 1440 exit 0
+overlays chromium 1440 exit 0
+saves chromium 1440 exit 0
+discard chromium 390 exit 0
+overlays chromium 390 exit 1
+saves chromium 390 exit 0
+shots chromium exit 1
+resize webkit exit 0
+discard webkit 1440 exit 0
+overlays webkit 1440 exit 0
+saves webkit 1440 exit 0
+discard webkit 390 exit 0
+overlays webkit 390 exit 1
+saves webkit 390 exit 0
+shots webkit exit 0
