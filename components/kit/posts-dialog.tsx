@@ -91,7 +91,8 @@ export function PostsDialog({
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <p className="type-label line-clamp-2 text-fg [overflow-wrap:anywhere]">{post.caption?.trim() || postKindLabel(post)}</p>
         <p className="type-caption text-muted">
-          {postKindLabel(post)} · {formatPostedAt(post.posted_at)}
+          {post.caption?.trim() ? `${postKindLabel(post)} · ` : ""}
+          {formatPostedAt(post.posted_at)}
         </p>
       </div>
       {isHidden ? (
