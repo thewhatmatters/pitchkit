@@ -1,13 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { ShellSentence } from "@/components/shell/today-view";
+import { PITCHES_NOT_COUNTED, PITCHES_SENTENCE } from "@/lib/copy";
 import { PitchQuoteEditor, quoteBody, quoteDraft, type QuoteDraft } from "@/components/pitch-quote-editor";
 import {
   PATTERN_CARD_WELL_CLASS,
-  PATTERN_HEADER_COPY_CLASS,
   PATTERN_HEADER_SECTION_CLASS,
   PATTERN_SUPPORTING_CLASS,
-  PATTERN_THEME_KIT_CLASS,
+  PATTERN_CONTENT_CLASS,
 } from "@/components/pattern-tokens";
 import {
   AlertDialog,
@@ -16,7 +17,6 @@ import {
   Card,
   Dialog,
   Input,
-  PageHeader,
   TextArea,
   TextLink,
   cardSubtitleClasses,
@@ -180,14 +180,12 @@ export function OwnerPitches({
   }
 
   return (
-    <div className={PATTERN_THEME_KIT_CLASS}>
-      <section className={PATTERN_HEADER_SECTION_CLASS}>
-        <PageHeader variant="page" as="h1" title="Pitches" />
-        <div className={PATTERN_HEADER_COPY_CLASS}>
-          <p className={PATTERN_SUPPORTING_CLASS}>
-            One link per brand. You see when it is opened and what they looked at. Your own views are not counted.
-          </p>
-        </div>
+    // One white surface in the shell (no grey ground); the shell's quiet h1 names the tab, and the
+    // view opens with its serif sentence, as Today and Insights do.
+    <div className={`col-span-full min-w-0 ${PATTERN_CONTENT_CLASS}`}>
+      <section className={`${PATTERN_HEADER_SECTION_CLASS} flex flex-col gap-2`}>
+        <ShellSentence>{PITCHES_SENTENCE}</ShellSentence>
+        <p className={PATTERN_SUPPORTING_CLASS}>{PITCHES_NOT_COUNTED}</p>
       </section>
 
       <Card as="section" variant="outlined" shape="rounded" aria-labelledby="new-pitch" className="col-span-full min-w-0">

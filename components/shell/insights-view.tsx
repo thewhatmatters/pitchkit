@@ -15,6 +15,7 @@ import {
   STAT_FOLLOWERS,
   STAT_OF_PEOPLE_REACHED,
   STAT_TYPICAL_REACH,
+  insightsMissingDaysSentence,
   insightsRangeSentence,
   statFollowersIn,
   statMedianOf,
@@ -144,7 +145,9 @@ export function InsightsView(props: {
   const sentence =
     summary.reach != null
       ? insightsRangeSentence(formatCount(summary.reach), RANGE_DAYS[range], summary.reachChangePercent)
-      : INSIGHTS_RANGE_EMPTY_SENTENCE;
+      : summary.missingDays != null && summary.missingDays > 0
+        ? insightsMissingDaysSentence(summary.missingDays, RANGE_DAYS[range])
+        : INSIGHTS_RANGE_EMPTY_SENTENCE;
   return (
     <OwnerChrome
       user={props.user}

@@ -35,6 +35,11 @@ export type RangeSummary = {
   reachChangePercent: number | null;
   followersChange: number | null;
   posts: number;
+  /**
+   * Days with no reach inside a window that is otherwise long enough (stored days reach back to its
+   * start). Null when there aren't enough days yet. 0 when the window is complete.
+   */
+  missingDays: number | null;
 };
 
 export type InsightsHistory = {
@@ -151,7 +156,18 @@ export function rangeSummary(input: {
     reachChangePercent,
     followersChange: windowFollowersChange(map, from, to),
     posts: postsIn(input.media, from, to).length,
+    missingDays: reach != null ? 0 : (missingInWindow(input.daily, from, to) ?? missingInWindow(input.reachSeries ?? [], from, to)),
   };
+}
+
+/** Days without reach in [from, to], when the source's first day is on or before `from`; else null. */
+export function missingInWindow(points: readonly { day: string; reach: number | null }[], from: string, to: string): number | null {
+  const first = points.reduce<string | null>((min, p) => (min == null || p.day < min ? p.day : min), null);
+  if (first == null || first > from) return null;
+  const have = new Map(points.map((p) => [p.day, p.reach]));
+  let missing = 0;
+  for (let day = from; day <= to; day = addDay(day, 1)) if (have.get(day) == null) missing++;
+  return missing;
 }
 
 /** Everything the Insights tab needs for every range, computed once on the server. */

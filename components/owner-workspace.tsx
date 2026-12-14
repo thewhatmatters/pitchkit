@@ -449,7 +449,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
               {tabsEnd ? <div className="shrink-0 max-lg:hidden">{tabsEnd}</div> : null}
             </div>
           )}
-          {onTab && view !== "pitches" ? <h1 className="sr-only">{shellTabLabel(view)}</h1> : null}
+          {onTab ? <h1 className="sr-only">{shellTabLabel(view)}</h1> : null}
           <div
             id={onTab ? "shell-panel" : undefined}
             role={onTab ? "tabpanel" : undefined}

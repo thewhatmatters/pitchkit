@@ -500,9 +500,10 @@ describe("critical page contracts", () => {
     assert.match(read("components/pattern-tokens.ts"), /examples-pitchkit--past-brands-owner/);
     assert.match(page, /OwnerWorkspace/);
     // Each segment's PageHeader is the page h1 (axe page-has-heading-one).
-    for (const file of ["owner-chrome", "owner-pitches"]) {
-      assert.match(read(`components/${file}.tsx`), /<PageHeader[^>]*as="h1"/);
-    }
+    assert.match(read("components/owner-chrome.tsx"), /<PageHeader[^>]*as="h1"/);
+    // Shell C: Pitches opens with the serif sentence; the shell's quiet h1 names the tab (one h1 per view).
+    assert.doesNotMatch(read("components/owner-pitches.tsx"), /<h1|as="h1"/);
+    assert.match(read("components/owner-pitches.tsx"), /<ShellSentence>\{PITCHES_SENTENCE\}<\/ShellSentence>/);
     assert.doesNotMatch(page, /<AppFrame|layout="stretch"|min-h-dvh/);
     assert.doesNotMatch(page, /Owner Insights\. Brands never see this page/);
     assert.match(read("components/pattern-tokens.ts"), /examples-pitchkit--creator-insights/);

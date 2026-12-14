@@ -151,3 +151,26 @@ describe("reach chart follows the range only as far as stored days go", () => {
     assert.equal(chartSeriesForRange({ range: "7d", reachDaily: [], graphSeries: graph }).covers, "7d");
   });
 });
+
+describe("missing days inside a window", () => {
+  it("counts days without reach only when stored days reach back to the window start", async () => {
+    const { missingInWindow, rangeSummary } = await import("./week-rows");
+    const gap = days("2026-12-12", 100, (i) => (i >= 58 && i <= 60 ? { reach: null } : {}));
+    assert.equal(rangeSummary({ daily: gap, media: [], today: "2026-12-12", days: 90 }).missingDays, 3);
+    assert.equal(rangeSummary({ daily: gap, media: [], today: "2026-12-12", days: 90 }).reach, null);
+    assert.equal(rangeSummary({ daily: gap, media: [], today: "2026-12-12", days: 30 }).missingDays, 0);
+    assert.equal(rangeSummary({ daily: gap, media: [], today: "2026-12-12", days: 365 }).missingDays, null, "not enough days yet");
+    const one = days("2026-12-12", 10, (i) => (i === 9 ? { reach: null } : {}));
+    assert.equal(rangeSummary({ daily: one, media: [], today: "2026-12-12", days: 7 }).missingDays, 1);
+    assert.equal(missingInWindow([], "2026-12-01", "2026-12-07"), null);
+  });
+  it("wording per range, singular and plural", async () => {
+    const { insightsMissingDaysSentence, INSIGHTS_RANGE_EMPTY_SENTENCE } = await import("./copy");
+    assert.equal(insightsMissingDaysSentence(1, 90), "Instagram sent no numbers for 1 of the last 90 days, so there is no 90-day total.");
+    assert.equal(insightsMissingDaysSentence(3, 30), "Instagram sent no numbers for 3 of the last 30 days, so there is no 30-day total.");
+    assert.equal(insightsMissingDaysSentence(1, 7), "Instagram sent no numbers for 1 of the last 7 days, so there is no 7-day total.");
+    assert.equal(insightsMissingDaysSentence(2, 365), "Instagram sent no numbers for 2 days of the last year, so there is no total for the year.");
+    assert.equal(insightsMissingDaysSentence(1, 365), "Instagram sent no numbers for 1 day of the last year, so there is no total for the year.");
+    assert.equal(INSIGHTS_RANGE_EMPTY_SENTENCE, "Pitchkit shows your reach here once Instagram has sent a full window of days.");
+  });
+});

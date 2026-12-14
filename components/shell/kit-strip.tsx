@@ -19,12 +19,12 @@ function NameButton({ kit, onMenu, compact }: { kit: ShellKit; onMenu: () => voi
   return (
     <Button
       role="ghost"
-      size="lg"
-      align="start"
+      layout="row"
+      width="fill"
       aria-haspopup="dialog"
       // Long names and addresses truncate here by design (spec: Long content); the sweep allows it.
       data-allow-truncate=""
-      className="h-auto min-h-11 min-w-0 flex-1 overflow-hidden px-0 [&>span]:min-w-0 [&>span]:max-w-full"
+      className="min-h-11 min-w-0 flex-1 overflow-hidden [&>span]:min-w-0 [&>span]:max-w-full"
       onClick={onMenu}
     >
       <span className="flex w-full min-w-0 flex-col text-start">
@@ -64,8 +64,11 @@ export function KitStrip({
       expanded={
         <div data-theme="paper" className="flex flex-col gap-4 bg-body px-4 pt-4 pb-4 text-fg">
           <div className="flex min-w-0 items-center gap-3">
-            <Avatar name={kit.name} src={kit.avatarUrl} size="lg" />
-            <NameButton kit={kit} onMenu={onMenu} compact={false} />
+            {/* 6px gap + the row button's 6px inset = 12px from the avatar to the name. */}
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              <Avatar name={kit.name} src={kit.avatarUrl} size="lg" />
+              <NameButton kit={kit} onMenu={onMenu} compact={false} />
+            </div>
             <IconButton data-edit-trigger role="outline" size="lg" icon={<Ellipsis />} aria-label={SHELL_KIT_MENU_LABEL} aria-haspopup="dialog" onClick={onMenu} />
           </div>
           <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-2">
@@ -88,8 +91,10 @@ export function KitStrip({
       }
       collapsed={
         <div data-theme="paper" className="flex h-full w-full min-w-0 items-center gap-3 bg-body px-4 text-fg">
-          <Avatar name={kit.name} src={kit.avatarUrl} size="md" />
-          <NameButton kit={kit} onMenu={onMenu} compact />
+          <div className="flex min-w-0 flex-1 items-center gap-1.5">
+            <Avatar name={kit.name} src={kit.avatarUrl} size="md" />
+            <NameButton kit={kit} onMenu={onMenu} compact />
+          </div>
           <IconButton data-sticky-key="copy" role="primary" size="lg" icon={<Copy />} aria-label={SHELL_COPY_LINK} onClick={copy} />
           <SharePopover
             kitUrl={kit.kitUrl}

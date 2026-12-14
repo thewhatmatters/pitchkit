@@ -433,7 +433,7 @@ export function OwnerPitchKit({
       </div>}
 
       {!preview && (details.contact_email == null || tokenBanner != null) ? (
-        <div data-theme="light" className="bg-body">
+        <div data-theme="light" className={inShell ? "bg-surface" : "bg-body"}>
           <div className={`${OWNER_BAR_CLASS} gap-y-3 py-3`}>
             {tokenBanner}
             {details.contact_email == null ? (

@@ -745,6 +745,11 @@ export const insightsRangeSentence = (reach: string, days: number, change: numbe
   return `Your posts reached ${reach} people in ${span}, ${Math.abs(change)}% ${change > 0 ? "more" : "fewer"} than the ${days === 365 ? "year" : `${days} days`} before.`;
 };
 export const INSIGHTS_RANGE_EMPTY_SENTENCE = "Pitchkit shows your reach here once Instagram has sent a full window of days.";
+/** A window long enough but with days Instagram sent no numbers for: no total (reach shows a dash). */
+export const insightsMissingDaysSentence = (missing: number, days: number) =>
+  days === 365
+    ? `Instagram sent no numbers for ${missing} ${missing === 1 ? "day" : "days"} of the last year, so there is no total for the year.`
+    : `Instagram sent no numbers for ${missing} of the last ${days} days, so there is no ${days}-day total.`;
 export const WEEKS_TITLE = "Week by week";
 export const WEEKS_EMPTY = "Weeks show up here after Pitchkit has a full week of your numbers.";
 export const WEEKS_COL_WEEK = "Week";
@@ -764,6 +769,8 @@ export const RANGE_CHART_TITLES = {
   "90d": "Reach, last 90 days",
   year: "Reach, last year",
 } as const;
+export const PITCHES_SENTENCE = "One link per brand. You see when it is opened and what they looked at.";
+export const PITCHES_NOT_COUNTED = "Your own views are not counted.";
 export const PITCHES_PRO_OPEN_NOTE = "Pitch links are Pro. They are open to everyone for now.";
 export const RANGE_LOCK_OPEN_NOTE = "90 days and Year are Pro. They are open to everyone for now.";
 
