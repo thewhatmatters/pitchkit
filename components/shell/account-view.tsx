@@ -1,6 +1,5 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { zonedMonthDay } from "@/lib/date-format";
 import { useOwnerZone } from "@/components/use-owner-zone";
@@ -11,7 +10,6 @@ import { copyKitUrl } from "@/components/shell/share-kit";
 import type { ShellKit } from "@/components/shell/shell-kit";
 import { Button, Notice } from "@/components/wmds";
 import {
-  ACCOUNT_BACK,
   ACCOUNT_DEVICE,
   ACCOUNT_EMAIL,
   ACCOUNT_EMAIL_BODY,
@@ -57,7 +55,6 @@ export function AccountView({
   plan,
   refusal,
   cancelledNote = null,
-  onBack,
 }: {
   kit: ShellKit;
   email: string | null;
@@ -66,7 +63,6 @@ export function AccountView({
   refusal: RefusalNoticeCopy | null;
   /** Reconnect cancelled on Instagram (`?error=oauth_cancelled`): a neutral note, not an error. */
   cancelledNote?: string | null;
-  onBack: () => void;
 }) {
   const [disconnectOpen, setDisconnectOpen] = useState(false);
   const [deleteRequest, setDeleteRequest] = useState(0);
@@ -92,11 +88,6 @@ export function AccountView({
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="lg:hidden">
-        <Button role="ghost" size="lg" icon={<ArrowLeft />} onClick={onBack}>
-          {ACCOUNT_BACK}
-        </Button>
-      </div>
       <h1 className="type-display-3 font-normal text-fg [--font-display-weight:400]">{ACCOUNT_TITLE}</h1>
       {shownRefusal ? <RefusalNotice ref={refusalRef} copy={shownRefusal} /> : null}
       {shownCancelled ? (

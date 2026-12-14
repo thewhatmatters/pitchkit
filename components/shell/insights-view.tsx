@@ -135,6 +135,8 @@ export function InsightsView(props: {
   retrieving: boolean;
   insightsPostCount: number;
   plan: string | null;
+  nonFollowerReachPercent?: number | null;
+  offline?: boolean;
 }) {
   const { range, history } = props;
   const summary = history.summaries[range];
@@ -165,6 +167,9 @@ export function InsightsView(props: {
       top={
         <div className="col-span-full flex min-w-0 flex-col gap-6">
           <RangeControl phone value={range} onChange={props.onRangeChange} className="lg:hidden" />
+          <div className="max-lg:hidden">
+            <RangeControl value={range} onChange={props.onRangeChange} />
+          </div>
           <ShellSentence>{sentence}</ShellSentence>
           <NumbersRow
             loading={props.retrieving}

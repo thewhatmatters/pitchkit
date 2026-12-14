@@ -10,7 +10,16 @@ import { OFFLINE_BODY, OFFLINE_DELETE_ACTION, OFFLINE_DELETE_LINE, OFFLINE_RECON
  * and 404s the kit, per AGENTS.md); shown for `?state=offline` on preview builds until Product
  * Designer and Randy say which one wins.
  */
-export function OfflineNotice({ children, onDelete }: { children: ReactNode; onDelete: () => void }) {
+export function OfflineNotice({
+  children,
+  onDelete,
+  withDeleteLine = true,
+}: {
+  children?: ReactNode;
+  onDelete: () => void;
+  /** Kit page: the Notice only; the delete line is parked (the footer has "Delete your data"). */
+  withDeleteLine?: boolean;
+}) {
   return (
     <div className="flex flex-col gap-8">
       <Notice
@@ -27,12 +36,12 @@ export function OfflineNotice({ children, onDelete }: { children: ReactNode; onD
         {OFFLINE_BODY}
       </Notice>
       {children}
-      <p className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-4 type-supporting text-muted">
+      {withDeleteLine ? <p className="flex flex-wrap items-center justify-between gap-3 border-y border-border py-4 type-supporting text-muted">
         <span>{OFFLINE_DELETE_LINE}</span>
         <Button role="ghost" size="lg" onClick={onDelete}>
           {OFFLINE_DELETE_ACTION}
         </Button>
-      </p>
+      </p> : null}
     </div>
   );
 }

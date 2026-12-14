@@ -832,3 +832,75 @@ export function pitchExpiredButton(name: string): string {
 }
 /** Pitches tab: the brand name is required on a new pitch and on Edit (Randy, 2026-12-13). Also the API's `message` for `brand_required`. */
 export const PITCH_BRAND_REQUIRED = "Add the brand’s name";
+
+// ── Top bar frame (Product Designer's top-bar-frame spec, Randy 2026-12-14) ─────────────────────────
+export const FRAME_TABS_LABEL = "Pitchkit pages";
+export const FRAME_SKIP = "Skip to content";
+export const FRAME_SHARE_KIT = "Share kit";
+export const FRAME_ACCOUNT_MENU = "Account menu";
+export const FRAME_MENU_ACCOUNT = "Account";
+export const FRAME_MENU_OPEN_KIT = "Open kit";
+export const FOOTER_DELETE_DATA = "Delete your data";
+export const FRAME_HOME = "Pitchkit, go to Insights";
+
+export const KIT_META_KIT = "Kit";
+export const kitMetaLook = (look: string) => `Look: ${look}`;
+export const KIT_CARD_CAPTION = "This is the top of your kit, as a brand sees it.";
+export const KIT_LINK_TITLE = "Your kit link";
+export const KIT_OPEN = "Open kit";
+export const KIT_EDIT = "Edit kit";
+export const KIT_EDIT_CARD = "Edit";
+export const KIT_EDIT_PROFILE = "Profile";
+export const KIT_EDIT_PROFILE_BODY = "About you, topics, city and contact";
+export const KIT_EDIT_RATES = "Rates";
+export const KIT_EDIT_RATES_BODY = "Your price for each kind of post";
+export const KIT_EDIT_BRANDS = "Past brands";
+export const KIT_EDIT_BRANDS_BODY = "Brands you have worked with";
+
+export const PROFILE_DIALOG_TITLE = "Edit profile";
+export const DIALOG_CLOSE = "Close";
+export const DIALOG_SAVE = "Save";
+export const DIALOG_SAVING = "Saving…";
+export const profileIdentityLine = (name: string | null, handle: string) => `${name ? `${name} · ` : ""}@${handle}`;
+export const PROFILE_IDENTITY_NOTE = "Your name, photo and numbers come from Instagram.";
+export const PROFILE_SAVED_TOAST = "Profile saved";
+export const PROFILE_SAVED_TOAST_BODY = "Your kit shows the new details.";
+export const PROFILE_SAVE_FAILED = "That didn’t save. Check your connection and try again.";
+export const DISCARD_TITLE = "Discard your changes?";
+export const DISCARD_CONFIRM = "Discard";
+export const DISCARD_KEEP = "Keep editing";
+
+export const NEW_PITCH = "New pitch";
+export const NEW_PITCH_CREATE = "Create and copy link";
+export const NEW_PITCH_CREATE_SHORT = "Create link";
+export const NEW_PITCH_CREATING = "Creating…";
+export const NEW_PITCH_LEAD = "Your kit, prepared for one brand, with your prices for them.";
+export const editPitchTitle = (brand: string) => `Edit the ${brand} pitch`;
+export const EDIT_PITCH_DESCRIPTION = "The link stays the same.";
+
+// Insights briefing (Product Designer's insights-briefing spec, 2026-12-14).
+export const briefingOneReel = (kind: string, caption: string) => `Most of the jump came from one ${kind}: ${caption}.`;
+export const changeVsPrevious = (value: string) => `${value} vs previous`;
+export const METRIC_PICKER_LABEL = "Chart shows";
+export const METRIC_REACH = "Reach";
+export const METRIC_FOLLOWERS = "Followers";
+export const bestDayCaption = (day: string, caption: string, kind: string, reached: string, times: string) =>
+  `${day} · ${caption} · ${kind} · ${reached} reached, ${times} typical`;
+export const WHO_SAW_TITLE = "Who saw your posts";
+export const WHO_SAW_LINE = "don’t follow you yet. That’s the reach brands pay extra for.";
+export const whoSawNotFollowing = (n: string) => `Not following · ${n}`;
+export const whoSawFollowers = (n: string) => `Followers · ${n}`;
+export const TOP_CITIES_TITLE = "Top cities";
+export const ALL_CITIES = "All cities";
+export const AGE_GENDER_TITLE = "Age and gender";
+export const ageHalfLine = (band: string) => `Half your audience is ${band}.`;
+export const ageLargestLine = (pct: number, band: string) => `${pct}% of your audience is ${band}.`;
+export const womenShare = (pct: number) => `${pct}% women`;
+export const menShare = (pct: number) => `${pct}% men`;
+export const AUDIENCE_NOT_AVAILABLE = "Not available yet";
+export const AUDIENCE_NOT_AVAILABLE_BODY = "Instagram shares this once 100 people engage with your posts.";
+export const POSTS_WORK_TITLE = "Posts that did the work";
+export const postsWorkLine = (sort: string, typical: string | null) =>
+  typical ? `Ranked by ${sort}. Each shows how it did against your typical ${typical}.` : `Ranked by ${sort}.`;
+export const POSTS_SORT_LABEL = "Sort posts by";
+export const timesTypical = (times: string) => `${times}× typical`;

@@ -2,35 +2,33 @@
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { KitSheet } from "@/components/kit-edit-sheet";
+import { EditProfileDialog, PastBrandsDialog, RatesDialog } from "@/components/kit/kit-dialogs";
+import { KitPage, type KitDialog } from "@/components/kit/kit-page";
+import { OwnerFrame } from "@/components/owner-frame";
 import { OwnerPitchKit } from "@/components/owner-pitchkit";
 import { OwnerPitches } from "@/components/owner-pitches";
 import { ProNote } from "@/components/shell/week-table";
 import { AccountView } from "@/components/shell/account-view";
-import { EditBar, EditRail } from "@/components/shell/edit-rail";
-import { InsightsView, RangeControl } from "@/components/shell/insights-view";
-import { KitMenuSheet } from "@/components/shell/kit-menu-sheet";
-import { KitRail } from "@/components/shell/kit-rail";
-import { KitStrip } from "@/components/shell/kit-strip";
-import { OfflineNotice } from "@/components/shell/offline-notice";
+import { InsightsView } from "@/components/shell/insights-view";
 import { copyKitUrl } from "@/components/shell/share-kit";
 import type { ShellKit, ShellKitStatus } from "@/components/shell/shell-kit";
-import { NumbersRow, TodayView } from "@/components/shell/today-view";
-import { SupportFooter } from "@/components/support-footer";
 import { TokenStatusBanner } from "@/components/token-status-banner";
-import { AppShell, Badge, Tab, toast } from "@/components/wmds";
+import { ContactOffer } from "@/components/kit/contact-offer";
+import { toast } from "@/components/wmds";
 import {
   PITCHES_PRO_OPEN_NOTE,
+  PROFILE_SAVED_TOAST,
+  PROFILE_SAVED_TOAST_BODY,
   SHELL_PLAN_FREE,
   SHELL_PLAN_PRO,
-  SHELL_PRO_TAG,
-  SHELL_RAIL_LABEL,
-  SHELL_SKIP_TO_TABS,
-  SHELL_TABS_LABEL,
   TOAST_KIT_PROFILE_FAILED_DESCRIPTION,
   TOAST_KIT_PROFILE_FAILED_TITLE,
+  TOAST_KIT_SAVED_DESCRIPTION,
+  TOAST_KIT_SAVED_TITLE,
+  TOAST_CONTACT_ADDED_TITLE,
   TOAST_THEME_SAVED_TITLE,
   railReadingSentence,
-  shellRefreshed,
+  toastContactAddedDescription,
   toastThemeSavedDescription,
   type RefusalNoticeCopy,
 } from "@/lib/copy";
@@ -50,6 +48,7 @@ import {
   PITCHKIT_THEME_LABELS,
   normalizeIntro,
   type KitDetails,
+  type KitProfilePatch,
   type PastBrand,
   type PitchKitTheme,
 } from "@/lib/kit-profile";
@@ -60,7 +59,7 @@ import { publicRates, type RateCard } from "@/lib/rate-card";
 import type { ReachPoint } from "@/lib/reach-series";
 import type { ClientUser, Media } from "@/lib/schema";
 import { isShellTab, shellTabLabel, shellTabs, type ShellView } from "@/lib/shell-tabs";
-import { doNextRows, railSentence, todayNumbers, todaySentence, todayVariant, type DoNextAction } from "@/lib/shell-today";
+import { doNextRows, railSentence, todaySentence, todayVariant, type DoNextAction } from "@/lib/shell-today";
 import type { InsightsHistory } from "@/lib/week-rows";
 
 type OwnerWorkspaceProps = {
@@ -98,6 +97,10 @@ type OwnerWorkspaceProps = {
   origin: string;
   defaultView?: ShellView;
   defaultRange?: InsightsRange;
+  /** `?view=edit` / old `?view=pitchkit`: open the Kit page in edit mode. */
+  defaultEditing?: boolean;
+  /** `?view=edit&full=1`: the parked full-kit edit mode (hide/restore posts, section Edit buttons). */
+  fullEdit?: boolean;
   /** Pitch rows when SQL is available; null hides the Pitches tab. */
   pitches?: PitchSummary[] | null;
   /** `/settings?error=oauth_account_connected`: the refusal Notice on Account. */
@@ -106,7 +109,7 @@ type OwnerWorkspaceProps = {
   cancelledNote?: string | null;
   /** Kit offline (Instagram disconnected): preview-only today, see OfflineNotice. */
   offline?: boolean;
-  /** Preview/demo deep link (`?menu=open`): opens the phone kit menu. */
+  /** Preview/demo deep link (`?menu=open`); the kit menu sheet is gone, kept for old links. */
   defaultMenuOpen?: boolean;
 };
 
@@ -137,7 +140,6 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
     typicalReach,
     typicalSaves,
     hasInsights,
-    details = EMPTY_KIT_DETAILS,
     gridReady,
     retrieving = false,
     history = EMPTY_OWNER_HISTORY,
@@ -146,60 +148,53 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
     pitches = null,
     origin,
   } = props;
-  const [view, setView] = useState<ShellView>(props.defaultView ?? "today");
+  const [view, setView] = useState<ShellView>(props.defaultView ?? "insights");
+  const [editing, setEditing] = useState(props.defaultEditing ?? false);
   const [range, setRange] = useState<InsightsRange>(props.defaultRange ?? "30d");
   const [posts, setPosts] = useState(ownerPosts);
-  // `?menu=open` (preview aid) opens the kit menu after mount, so server and client render the same tree.
-  const [menuOpen, setMenuOpen] = useState(false);
-  useEffect(() => {
-    if (props.defaultMenuOpen) setMenuOpen(true);
-  }, [props.defaultMenuOpen]);
+  const [dialog, setDialog] = useState<KitDialog | null>(null);
   const [sheet, setSheet] = useState<KitSheet | null>(null);
   const [preview, setPreview] = useState(false);
   const [theme, setTheme] = useState<PitchKitTheme>(props.theme ?? PITCHKIT_THEME_DEFAULT);
   const [intro, setIntro] = useState(normalizeIntro(props.intro ?? null));
-  // The server's clock, so "6 min ago" and the Today numbers render the same on the server and in the
-  // browser (a fresh `new Date()` in each could land on different minutes and break hydration).
+  const [details, setDetails] = useState<KitDetails>(props.details ?? EMPTY_KIT_DETAILS);
+  const [brands, setBrands] = useState<PastBrand[]>(() => [...(props.pastBrands ?? [])]);
+  const [rateCard, setRateCard] = useState<RateCard | null>(props.rateCard ?? null);
+  // The server's clock, so "6 min ago" renders the same on the server and in the browser.
   const now = useMemo(() => new Date(props.nowIso), [props.nowIso]);
   // Days and clock times switch to the owner's zone after hydration (UTC until then).
   const zone = useOwnerZone();
 
   useEffect(() => setPosts(ownerPosts), [ownerPosts]);
 
-  // Edit kit swaps the rail (and the phone strip), so the control that opened it unmounts: move focus
-  // into the editor on open, back to Edit (or the phone kit menu) on Done, and to a control that exists
-  // when Preview / Back to editing swap the buttons.
-  const previous = useRef({ view, preview });
+  // Edit kit swaps the kit link card for the Edit card and Done / Preview swap their buttons: focus
+  // moves to the Edit card's heading on open, back to Edit kit on Done, and to what remains on Preview.
+  const previous = useRef({ editing, preview });
   useEffect(() => {
     const before = previous.current;
-    previous.current = { view, preview };
-    if (before.view === view && before.preview === preview) return;
+    previous.current = { editing, preview };
+    if (before.editing === editing && before.preview === preview) return;
     let target: string | null = null;
-    if (view === "edit" && before.view !== "edit") target = "[data-edit-focus]";
-    else if (before.view === "edit" && view !== "edit") target = "[data-edit-trigger]";
-    else if (view === "edit" && preview && !before.preview) target = "[data-preview-exit], [data-edit-focus]";
-    else if (view === "edit" && !preview && before.preview) target = "[data-edit-focus]";
+    if (editing && !before.editing) target = "[data-edit-focus]";
+    else if (!editing && before.editing) target = "[data-edit-trigger]";
+    else if (editing && preview && !before.preview) target = "[data-preview-exit]";
+    else if (editing && !preview && before.preview) target = "[data-edit-focus]";
     if (target == null) return;
     const id = window.requestAnimationFrame(() => {
       const visible = [...document.querySelectorAll<HTMLElement>(target)].find((el) => el.getClientRects().length > 0);
-      // Only when the swap dropped focus (the pressed control unmounted); a control that stays keeps it.
-      // (A closing Sheet hands focus back to <main> when its trigger is gone: that counts as lost too.)
-      const a = document.activeElement;
-      const lost = a == null || a === document.body || a.tagName === "MAIN";
-      if (visible && lost) visible.focus();
+      visible?.focus();
     });
     return () => window.cancelAnimationFrame(id);
-  }, [view, preview]);
+  }, [editing, preview]);
 
-  // Keep the open view in the address bar so a reload or a shared link lands on the same tab.
+  // Keep the open view in the address bar so a reload or a shared link lands on the same page.
   useEffect(() => {
     const url = new URL(window.location.href);
-    if (view === "today") url.searchParams.delete("view");
-    else url.searchParams.set("view", view);
+    url.searchParams.set("view", view === "kit" && editing ? "edit" : view);
     if (view === "insights" && range !== "30d") url.searchParams.set("range", range);
     else url.searchParams.delete("range");
     window.history.replaceState(window.history.state, "", `${url.pathname}${url.search}${url.hash}`);
-  }, [view, range]);
+  }, [view, range, editing]);
 
   const tabs = shellTabs({ pitches: pitches != null });
   const identity = creatorIdentityFromUser(user, { lastSyncedAt: inventoryLastUpdated(posts) });
@@ -232,100 +227,154 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
 
   const insightsPostCount = posts.filter(hasInsightsReach).length;
   const variant = todayVariant({ gridReady, connectedAt: user.connected_at, now });
-  const hasRates = publicRates(props.rateCard ?? null) != null || props.sampleRates != null;
+  const hasRates = publicRates(rateCard) != null || props.sampleRates != null;
 
-  function openEdit(next: KitSheet | null = null) {
+  function navigate(next: ShellView) {
+    setView(next);
+    if (next !== "kit") {
+      setEditing(false);
+      setPreview(false);
+    }
+  }
+
+  function openEdit(next: KitDialog | null = null) {
+    setView("kit");
     setPreview(false);
-    setView("edit");
-    setSheet(next);
+    setEditing(true);
+    if (next) setDialog(next);
   }
 
   async function saveTheme(next: PitchKitTheme) {
-    const previous = theme;
+    const previousTheme = theme;
     setTheme(next);
     const result = await saveKitProfile({ theme: next });
     if (result.ok) {
       toast.add({ title: TOAST_THEME_SAVED_TITLE, description: toastThemeSavedDescription(PITCHKIT_THEME_LABELS[next]) });
     } else {
-      setTheme(previous);
+      setTheme(previousTheme);
       toast.add({ title: TOAST_KIT_PROFILE_FAILED_TITLE, description: result.error || TOAST_KIT_PROFILE_FAILED_DESCRIPTION });
     }
+  }
+
+  // Same request as main's profile and contact saves (`/api/kit/profile`, a patch of what changed).
+  async function saveProfile(patch: Pick<KitProfilePatch, "intro" | "details">) {
+    const result = await saveKitProfile(patch);
+    if (!result.ok) return false;
+    if (patch.intro !== undefined) setIntro(patch.intro);
+    if (patch.details !== undefined) setDetails((current) => ({ ...current, ...patch.details }));
+    toast.add({ title: PROFILE_SAVED_TOAST, description: PROFILE_SAVED_TOAST_BODY });
+    return true;
+  }
+
+  async function useSignInEmail(email: string) {
+    const result = await saveKitProfile({ details: { contact_email: email } });
+    if (!result.ok) {
+      toast.add({ title: TOAST_KIT_PROFILE_FAILED_TITLE, description: result.error || TOAST_KIT_PROFILE_FAILED_DESCRIPTION });
+      return false;
+    }
+    setDetails((current) => ({ ...current, contact_email: email }));
+    toast.add({ title: TOAST_CONTACT_ADDED_TITLE, description: toastContactAddedDescription(email) });
+    return true;
+  }
+
+  function saveBrands(next: PastBrand[]) {
+    const previousBrands = brands;
+    setBrands(next);
+    void saveKitProfile({ past_brands: next }).then((result) => {
+      if (result.ok) toast.add({ title: TOAST_KIT_SAVED_TITLE, description: TOAST_KIT_SAVED_DESCRIPTION });
+      else {
+        setBrands(previousBrands);
+        toast.add({ title: TOAST_KIT_PROFILE_FAILED_TITLE, description: result.error || TOAST_KIT_PROFILE_FAILED_DESCRIPTION });
+      }
+    });
   }
 
   function onDoNext(id: DoNextAction) {
     if (id === "copy") void copyKitUrl(kitUrl);
     else if (id === "intro") openEdit("profile");
     else if (id === "rates") openEdit("rates");
-    else openEdit("theme");
+    else openEdit();
   }
 
-  const editing = view === "edit";
-  const onTab = isShellTab(view);
-
-  const rail = editing ? (
-    <EditRail
-      theme={theme}
-      onThemeChange={(t) => void saveTheme(t)}
-      onSheet={setSheet}
-      preview={preview}
-      onPreviewChange={setPreview}
-      onDone={() => setView("today")}
-    />
-  ) : (
-    <KitRail
-      kit={kit}
-      onEdit={() => openEdit()}
-      onAccount={() => setView("account")}
-      accountCurrent={view === "account"}
-    />
-  );
-
-  const strip = editing ? (
-    <EditBar title={shellTabLabel("edit")} preview={preview} onPreviewChange={setPreview} onDone={() => setView("today")} />
-  ) : (
-    <KitStrip kit={kit} resting={view === "today"} onMenu={() => setMenuOpen(true)} />
-  );
-
   const refreshed = relativeAgo(inventoryLastUpdated(posts), now.getTime(), zone);
-  const tabsEnd =
-    view === "insights" ? (
-      <RangeControl value={range} onChange={setRange} className="max-lg:hidden" />
-    ) : view === "today" && refreshed && gridReady ? (
-      <p className="type-eyebrow text-muted max-lg:hidden">{shellRefreshed(refreshed)}</p>
-    ) : null;
-
   const followerHistory =
     props.kitFollowerHistory ??
     followerHistoryPoints(history.months.map((m) => ({ month: m.month, followersEnd: m.followersEnd, partial: m.partial })));
 
+  // The kit itself (KitProfileLayout): Preview shows it as brands do; `?view=edit&full=1` keeps the
+  // parked full-kit edit mode (hide/restore posts, section Edit buttons; see artifacts/top-bar/NO-HOME.md).
+  const fullKit = (previewMode: boolean) => (
+    <OwnerPitchKit
+      inShell
+      sheet={sheet}
+      onSheetChange={setSheet}
+      preview={previewMode}
+      onPreviewChange={setPreview}
+      onThemeChange={(t) => void saveTheme(t)}
+      user={user}
+      posts={posts}
+      onPostsChange={setPosts}
+      engagementRate={engagementRate}
+      typicalReach={typicalReach}
+      typicalSaves={typicalSaves}
+      hasInsights={hasInsights}
+      audience={props.audience}
+      intro={intro}
+      pastBrands={brands}
+      theme={theme}
+      details={details}
+      rateCard={rateCard}
+      sampleRates={props.sampleRates}
+      nonFollowerReachPercent={props.nonFollowerReachPercent}
+      followerHistory={followerHistory}
+      tokenBanner={null}
+      signInEmail={props.signInEmail}
+    />
+  );
+
   let content: ReactNode;
-  if (editing) {
+  if (view === "kit" && editing && props.fullEdit) {
+    content = fullKit(preview);
+  } else if (view === "kit") {
     content = (
-      <OwnerPitchKit
-        inShell
-        sheet={sheet}
-        onSheetChange={setSheet}
+      <KitPage
+        kit={kit}
+        sentence={todaySentence({
+          variant,
+          firstName: firstName(user.name, user.handle),
+          posts,
+          typicalReach,
+          reach30: insightsHistory.summaries["30d"].reach,
+          reach7: insightsHistory.summaries["7d"].reach,
+          now,
+          timeZone: zone,
+        })}
+        refreshed={refreshed}
+        rows={doNextRows({ variant, hasIntro: intro != null, hasRates, typicalReach })}
+        reading={!gridReady}
+        offline={props.offline ?? false}
+        editing={editing}
         preview={preview}
+        theme={theme}
+        onAction={onDoNext}
+        onEdit={() => openEdit()}
+        onDone={() => {
+          setPreview(false);
+          setEditing(false);
+        }}
         onPreviewChange={setPreview}
         onThemeChange={(t) => void saveTheme(t)}
-        user={user}
-        posts={posts}
-        onPostsChange={setPosts}
-        engagementRate={engagementRate}
-        typicalReach={typicalReach}
-        typicalSaves={typicalSaves}
-        hasInsights={hasInsights}
-        audience={props.audience}
-        intro={intro}
-        pastBrands={props.pastBrands}
-        theme={theme}
-        details={details}
-        rateCard={props.rateCard}
-        sampleRates={props.sampleRates}
-        nonFollowerReachPercent={props.nonFollowerReachPercent}
-        followerHistory={followerHistory}
-        tokenBanner={tokenBanner ? <TokenStatusBanner banner={tokenBanner} /> : null}
-        signInEmail={props.signInEmail}
+        onDialog={setDialog}
+        onDeleteData={() => navigate("account")}
+        editExtra={
+          <ContactOffer
+            contactEmail={details.contact_email}
+            signInEmail={props.signInEmail ?? null}
+            onUse={useSignInEmail}
+            onOpenProfile={() => setDialog("profile")}
+          />
+        }
+        previewContent={fullKit(true)}
       />
     );
   } else if (view === "account") {
@@ -337,17 +386,16 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
         plan={props.plan ?? null}
         refusal={props.refusal ?? null}
         cancelledNote={props.cancelledNote ?? null}
-        onBack={() => setView("today")}
       />
     );
   } else if (view === "pitches" && pitches != null) {
     content = (
       <div className="flex flex-col gap-6">
-        <OwnerPitches initialPitches={pitches} rateCard={props.rateCard} />
+        <OwnerPitches initialPitches={pitches} rateCard={rateCard} />
         <ProNote>{PITCHES_PRO_OPEN_NOTE}</ProNote>
       </div>
     );
-  } else if (view === "insights") {
+  } else {
     content = (
       <InsightsView
         range={range}
@@ -366,120 +414,48 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
         retrieving={retrieving}
         insightsPostCount={insightsPostCount}
         plan={props.plan ?? null}
-      />
-    );
-  } else {
-    const summary30 = insightsHistory.summaries["30d"];
-    const numbers = todayNumbers({
-      variant: props.offline ? "first" : variant,
-      followers: user.followers,
-      typicalReach,
-      engagementRate,
-      insightsPostCount,
-      summary30,
-      summary7: insightsHistory.summaries["7d"],
-      posts,
-      now,
-    });
-    content = props.offline ? (
-      <div className="flex flex-col gap-8">
-        <OfflineNotice onDelete={() => setView("account")}>
-          <NumbersRow numbers={numbers} />
-        </OfflineNotice>
-      </div>
-    ) : (
-      <TodayView
-        variant={variant}
-        sentence={todaySentence({
-          variant,
-          firstName: firstName(user.name, user.handle),
-          posts,
-          typicalReach,
-          reach30: summary30.reach,
-          reach7: insightsHistory.summaries["7d"].reach,
-          now,
-          timeZone: zone,
-        })}
-        rows={doNextRows({ variant, hasIntro: intro != null, hasRates, typicalReach })}
-        numbers={numbers}
-        onAction={onDoNext}
-        onSeeInsights={() => setView("insights")}
+        nonFollowerReachPercent={props.nonFollowerReachPercent ?? null}
+        offline={props.offline ?? false}
       />
     );
   }
 
-  const tabList = (value: string, withPanel: boolean) => (
-    <Tab.Group aria-label={SHELL_TABS_LABEL} size="md" className="min-w-0 flex-1" value={value} onValueChange={(next) => isShellTab(next) && setView(next)}>
-      {tabs.map((tab) => (
-        <Tab
-          key={tab.id}
-          value={tab.id}
-          panelId={withPanel ? "shell-panel" : undefined}
-          end={
-            tab.proTag ? (
-              <Badge size="sm" emphasis="outline" mono>
-                {SHELL_PRO_TAG}
-              </Badge>
-            ) : undefined
-          }
-        >
-          {tab.label}
-        </Tab>
-      ))}
-    </Tab.Group>
-  );
-
+  const onTab = isShellTab(view);
   return (
-    <>
-      {/* AppShell owns <main> and the skip link to it, which jumps past the rail to the tabs. */}
-      {/* insetBelowLg={false}: under 1024 the strip and the white side run edge to edge (artboard C Kit
-          Rail Phone); the inset card over paper stays from 1024. */}
-      <AppShell
-        height="viewport"
-        insetBelowLg={false}
-        labels={{ rail: SHELL_RAIL_LABEL, skipToContent: SHELL_SKIP_TO_TABS }}
-        rail={rail}
-        railStrip={strip}
-      >
-        <div className={`[--font-display:var(--font-serif)] ${editing ? "min-w-0" : "flex min-w-0 flex-col"}`}>
-          {editing ? null : (
-            <div
-              className={`flex min-w-0 items-center justify-between gap-4 border-b border-border bg-surface max-lg:sticky max-lg:top-[60px] max-lg:z-10 ${view === "account" ? "max-lg:hidden" : ""}`}
-            >
-              {/* Account is not a tab: the row stays on desktop with no tab selected. */}
-              {tabList(view === "account" ? "" : view, view !== "account")}
-              {/* Desktop only: an empty wrapper on phones would still take the row's 16px gap from the tabs. */}
-              {tabsEnd ? <div className="shrink-0 max-lg:hidden">{tabsEnd}</div> : null}
-            </div>
-          )}
-          {onTab ? <h1 className="sr-only">{shellTabLabel(view)}</h1> : null}
-          <div
-            id={onTab ? "shell-panel" : undefined}
-            role={onTab ? "tabpanel" : undefined}
-            aria-label={onTab ? shellTabLabel(view) : undefined}
-            className={
-              editing
-                ? "min-w-0"
-                : "grid-page min-w-0 gap-y-8 pt-8 [--grid-column-gap:8px] [--grid-max:none] [--grid-pad:0px] [padding-inline:0]"
-            }
-          >
-            {!editing && tokenBanner ? (
-              <div className="col-span-full min-w-0">
-                <TokenStatusBanner banner={tokenBanner} />
-              </div>
-            ) : null}
-            {editing || view === "insights" ? content : <div className="col-span-full min-w-0">{content}</div>}
-          </div>
-          {editing ? null : <SupportFooter />}
-        </div>
-      </AppShell>
-      <KitMenuSheet
-        kit={kit}
-        open={menuOpen}
-        onOpenChange={setMenuOpen}
-        onEdit={() => openEdit()}
-        onAccount={() => setView("account")}
+    <OwnerFrame
+      tabs={tabs}
+      view={onTab ? view : ""}
+      onNavigate={navigate}
+      name={kit.name}
+      handle={user.handle}
+      avatarUrl={kit.avatarUrl}
+      kitUrl={kitUrl}
+      kitPath={kit.kitPath}
+      onAccount={() => navigate("account")}
+    >
+      {onTab ? <h1 className="sr-only">{shellTabLabel(view)}</h1> : null}
+      <div className="flex min-w-0 flex-col gap-8">
+        {tokenBanner ? <TokenStatusBanner banner={tokenBanner} /> : null}
+        {content}
+      </div>
+      <EditProfileDialog
+        open={dialog === "profile"}
+        onClose={() => setDialog(null)}
+        name={user.name ?? null}
+        handle={user.handle}
+        avatarUrl={kit.avatarUrl}
+        intro={intro}
+        details={details}
+        onSave={saveProfile}
       />
-    </>
+      <RatesDialog
+        open={dialog === "rates"}
+        onClose={() => setDialog(null)}
+        rateCard={rateCard}
+        posts={posts}
+        onSaved={setRateCard}
+      />
+      <PastBrandsDialog open={dialog === "brands"} onClose={() => setDialog(null)} brands={brands} onBrandsChange={saveBrands} />
+    </OwnerFrame>
   );
 }

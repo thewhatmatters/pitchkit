@@ -1,14 +1,14 @@
 /**
- * Shell C ("Kit rail") tabs: the one config every tab list reads. History is a
- * range on Insights (Randy, 2026-12-13), so it is not a tab; its old deep
- * link opens Insights on the Year range.
+ * The top bar frame's tabs (Product Designer's top-bar-frame spec, Randy 2026-12-14): the one config
+ * every tab list reads. Insights, Kit, Pitches; no Today and no History tab. History is a range on
+ * Insights, so `?view=history` opens Insights on Year. Edit kit is a mode of the Kit page.
  */
 
 import { INSIGHTS_RANGE_DEFAULT, isInsightsRange, type InsightsRange } from "./insights-range";
 
-export type ShellTab = "today" | "insights" | "pitches";
-/** Tabs plus the two views reached from the rail: Account and Edit kit. */
-export type ShellView = ShellTab | "account" | "edit";
+export type ShellTab = "insights" | "kit" | "pitches";
+/** Tabs plus Account (reached from the avatar menu; no tab selected). */
+export type ShellView = ShellTab | "account";
 
 export type ShellTabConfig = {
   id: ShellTab;
@@ -20,8 +20,8 @@ export type ShellTabConfig = {
 };
 
 export const SHELL_TABS: readonly ShellTabConfig[] = [
-  { id: "today", label: "Today" },
   { id: "insights", label: "Insights" },
+  { id: "kit", label: "Kit" },
   { id: "pitches", label: "Pitches", proTag: true, needsPitches: true },
 ];
 
@@ -35,34 +35,36 @@ export function isShellTab(value: string): value is ShellTab {
 
 export function shellTabLabel(view: ShellView): string {
   if (view === "account") return "Account";
-  if (view === "edit") return "Edit your kit";
-  return SHELL_TABS.find((tab) => tab.id === view)?.label ?? "Today";
+  return SHELL_TABS.find((tab) => tab.id === view)?.label ?? "Insights";
 }
 
 /**
- * `?view=` → the view to open, keeping every older link working:
- * `history` → Insights on Year; `pitchkit` (the old owner kit tab) → Edit kit;
- * `pitches` without pitch storage → Today; anything else → Today.
+ * `?view=` → the view to open, keeping every older link working. Default: Insights, or Kit during the
+ * first sync and when the kit is offline. `history` → Insights on Year; `today` → Kit; `edit` and the
+ * old `pitchkit` → Kit in edit mode; `pitches` without pitch storage → the default.
  */
 export function shellViewFromQuery(
   view: string | undefined,
   range: string | undefined,
-  options: { pitches: boolean },
-): { view: ShellView; range: InsightsRange } {
+  options: { pitches: boolean; kitFirst?: boolean },
+): { view: ShellView; range: InsightsRange; editing: boolean } {
   const pickedRange = isInsightsRange(range) ? range : INSIGHTS_RANGE_DEFAULT;
+  const fallback: ShellView = options.kitFirst ? "kit" : "insights";
   switch (view) {
     case "history":
-      return { view: "insights", range: isInsightsRange(range) ? range : "year" };
+      return { view: "insights", range: isInsightsRange(range) ? range : "year", editing: false };
     case "pitchkit":
     case "edit":
-      return { view: "edit", range: pickedRange };
-    case "insights":
+      return { view: "kit", range: pickedRange, editing: true };
     case "today":
+    case "kit":
+      return { view: "kit", range: pickedRange, editing: false };
+    case "insights":
     case "account":
-      return { view, range: pickedRange };
+      return { view, range: pickedRange, editing: false };
     case "pitches":
-      return { view: options.pitches ? "pitches" : "today", range: pickedRange };
+      return { view: options.pitches ? "pitches" : fallback, range: pickedRange, editing: false };
     default:
-      return { view: "today", range: pickedRange };
+      return { view: fallback, range: pickedRange, editing: false };
   }
 }

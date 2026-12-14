@@ -45,6 +45,8 @@ type InsightsProps = {
     /** `/settings` forwards a refused connect here (Account shows the Notice). */
     error?: string;
     handle?: string;
+    /** `?view=edit&full=1`: the parked full-kit edit mode (hide/restore posts, per-section Edit buttons). */
+    full?: string;
   }>;
 };
 
@@ -62,6 +64,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
     state: stateParam,
     error: errorParam,
     handle: refusedHandle,
+    full: fullParam,
   } = await searchParams;
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
@@ -105,7 +108,11 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
     reachSeries: ownerKit.reach_series,
     today: now.toISOString().slice(0, 10),
   });
-  const shell = shellViewFromQuery(view, rangeParam, { pitches: pitches != null });
+  // Default tab: Insights; Kit during the first sync (no numbers yet) and when the kit is offline.
+  const shell = shellViewFromQuery(view, rangeParam, {
+    pitches: pitches != null,
+    kitFirst: !gridReady || (previewOnly && stateParam === "offline"),
+  });
   // `?sample=kit`: same gate as `/k/demo?sample=kit` (seed `demo`, no live secrets). Fills the
   // PitchKit tab with the kit sample (display only: saves still go to the demo's real profile).
   const sample = previewOnly && session.handle === DEMO_HANDLE && sampleParam === "kit";
@@ -194,6 +201,8 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       nowIso={now.toISOString()}
       defaultView={shell.view}
       defaultRange={shell.range}
+      defaultEditing={shell.editing}
+      fullEdit={fullParam === "1"}
       refusal={settingsRefusalCopy(errorParam, sanitizeIgHandle(refusedHandle))}
       cancelledNote={settingsCancelledNote(errorParam, ownerKit.user.disconnected_at == null)}
       offline={previewOnly && stateParam === "offline"}
