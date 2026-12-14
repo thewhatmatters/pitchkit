@@ -145,6 +145,8 @@ describe("Kit page preview: messages, inert links, motion", () => {
     assert.match(parent, /KIT_PREVIEW_RETRY/);
     assert.match(parent, /<Notice tone="info" title=\{KIT_PREVIEW_READING_NOTE\}/);
     assert.match(parent, /offline \? "opacity-60"/);
+    // Product Designer: the live caption is left out in first sync and offline (their own lines stand alone).
+    assert.match(parent, /\{reading \|\| offline \? null : <p className="type-caption text-muted max-lg:hidden">\{KIT_PREVIEW_CAPTION\}<\/p>\}/);
   });
 });
 

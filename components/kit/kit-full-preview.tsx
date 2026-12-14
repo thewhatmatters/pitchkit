@@ -194,7 +194,8 @@ export function KitFullPreview(props: KitFullPreviewProps) {
         </div>
       </div>
       {offline && props.savedOn ? <p className="type-caption text-muted">{kitPreviewOfflineLine(props.savedOn)}</p> : null}
-      <p className="type-caption text-muted max-lg:hidden">{KIT_PREVIEW_CAPTION}</p>
+      {/* First sync and offline have their own line; the "whole kit, live" caption is for the live kit only. */}
+      {reading || offline ? null : <p className="type-caption text-muted max-lg:hidden">{KIT_PREVIEW_CAPTION}</p>}
       <div className="lg:hidden">
         <Button role="outline" size="lg" className="w-full" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
           {expanded ? KIT_PREVIEW_SHOW_LESS : KIT_PREVIEW_SHOW_ALL}
