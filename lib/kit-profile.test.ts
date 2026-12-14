@@ -21,6 +21,7 @@ import {
   pastBrandIdFromName,
   pitchKitIntroIsEmpty,
   pitchKitIntroStatus,
+  renameLegacySeedBrand,
   resolvePastBrandLogoKey,
   reorderPastBrand,
   shouldShowPastBrands,
@@ -64,7 +65,34 @@ describe("fictional brands carry no real logo (QA KP-1)", () => {
       assert.equal(brand.logo_key, undefined, `${brand.name} must not carry a curated mark`);
       assert.equal(resolvePastBrandLogoKey(brand.logo_key), undefined);
     }
-    assert.ok(SEED_PAST_BRANDS.some((brand) => brand.name === "Studio Line"));
+    assert.deepEqual(
+      SEED_PAST_BRANDS.map((brand) => brand.name),
+      ["Sample Home Co.", "Sample Studio", "Sample Market"],
+    );
+  });
+
+  it("no shown sample brand reuses a name that matched a real company (2026-12-13)", () => {
+    const retired = [
+      "Hearth & Home", "Studio Line", "Market Co.", "Hill Country Grain Co.", "Eastside Market",
+      "Tallow & Thyme", "Saltwater Supply", "Fieldwork Coffee",
+    ];
+    for (const brand of [...SEED_PAST_BRANDS, ...SAMPLE_PAST_BRANDS]) {
+      assert.ok(!retired.includes(brand.name), brand.name);
+    }
+  });
+
+  it("a pre-rename demo brand shows its new seed name unless the owner renamed it", () => {
+    assert.deepEqual(renameLegacySeedBrand({ id: "hearth-home", name: "Hearth & Home", result_label: "3.2x ROAS" }), {
+      id: "hearth-home",
+      name: "Sample Home Co.",
+      result_label: "3.2x ROAS",
+    });
+    assert.equal(renameLegacySeedBrand({ id: "market-co", name: "Market Co." }).name, "Sample Market");
+    assert.equal(renameLegacySeedBrand({ id: "studio-line", name: "Studio Line" }).name, "Sample Studio");
+    const renamedByOwner = { id: "studio-line", name: "Studio Lane Ceramics" };
+    assert.deepEqual(renameLegacySeedBrand(renamedByOwner), renamedByOwner);
+    const other = { id: "acme", name: "Acme" };
+    assert.deepEqual(renameLegacySeedBrand(other), other);
   });
 });
 
@@ -103,8 +131,8 @@ describe("kit intro + past brands contract", () => {
     assert.equal(normalizePastBrands(nine).length, PITCHKIT_BRANDS_MAX);
     assert.equal(shouldShowPastBrands([]), false);
     assert.equal(shouldShowPastBrands([{ id: "acme", name: "Acme" }]), true);
-    assert.equal(pastBrandIdFromName("Hearth & Home", []), "hearth-home");
-    assert.equal(pastBrandIdFromName("Hearth & Home", ["hearth-home"]), "hearth-home-2");
+    assert.equal(pastBrandIdFromName("Sample Home Co.", []), "sample-home-co");
+    assert.equal(pastBrandIdFromName("Sample Home Co.", ["sample-home-co"]), "sample-home-co-2");
     const brands = [
       { id: "a", name: "A" },
       { id: "b", name: "B" },
@@ -262,8 +290,8 @@ describe("kit intro + past brands contract", () => {
     const profile = {
       intro: "I shoot tables for hosts.",
       past_brands: [
-        { id: "hearth-home", name: "Hearth & Home", result_label: "3.2x ROAS" },
-        { id: "studio-line", name: "Studio Line" },
+        { id: "sample-home-co", name: "Sample Home Co.", result_label: "3.2x ROAS" },
+        { id: "sample-studio", name: "Sample Studio" },
       ],
       theme: "report" as const,
       details: EMPTY_KIT_DETAILS,
@@ -340,7 +368,8 @@ describe("kit intro + past brands contract", () => {
     assert.equal(shouldShowPastBrands(omitted?.past_brands), false);
     assert.equal(omitted?.theme, "studio");
 
-    // A demo snapshot that still stores a curated mark (written before KP-1) shows a letter avatar.
+    // A demo snapshot that still stores a curated mark (written before KP-1) and a pre-rename seed name
+    // shows a letter avatar under the new name.
     assert.equal(
       await persistOwnerKitProfile(
         { handle: DEMO_HANDLE, userId: DEMO_USER_ID },
@@ -354,7 +383,7 @@ describe("kit intro + past brands contract", () => {
       true,
     );
     const stale = await loadPublicKit(DEMO_HANDLE, NOW);
-    assert.deepEqual(stale?.past_brands, [{ id: "studio-line", name: "Studio Line" }]);
+    assert.deepEqual(stale?.past_brands, [{ id: "studio-line", name: "Sample Studio" }]);
   });
 
   it("live public kit includes Graph KPIs from the snapshot", async () => {

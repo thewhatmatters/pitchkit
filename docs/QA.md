@@ -114,7 +114,7 @@ Live for the signed-out rows; **Dev** `/signin?preview=signin` for anything that
 
 | ID | Steps | Expected |
 |---|---|---|
-| CI-1 | Open it. | Dialog (phone: bottom sheet) "Build your live media kit", subtitle "Connect Instagram once and Pitchkit keeps your numbers, audience and best posts up to date."; carousel "What you get"; Platforms: Instagram row with the Professional note and **Connect** (name "Connect Instagram"), focused on open; then the disclosure "We use your email to sign you in and to send you account and kit alerts. We only use your public posts…"; then "Signed in as {email}" + **Sign out**. Outside the panel a pill with Privacy · Support · Delete your data. |
+| CI-1 | Open it. | Dialog (phone: bottom sheet) "Build your live media kit", subtitle "Connect Instagram once and Pitchkit keeps your numbers, audience and best posts up to date."; carousel "What you get" (the sample creator on slide 1 is the letter avatar "NH", never a photo of a person); Platforms: Instagram row with the Professional note and **Connect** (name "Connect Instagram"), focused on open; then the disclosure "We use your email to sign you in and to send you account and kit alerts. We only use your public posts…"; then "Signed in as {email}" + **Sign out**. Outside the panel a pill with Privacy · Support · Delete your data. |
 | CI-2 | **Next slide** to the end, then **Previous slide** back. | Three slides ("Your numbers, live", "Rates beside your numbers", "One link per pitch"), counter "1 of 3" to "3 of 3", one slide per press both ways. Previous disabled on slide 1, Next on slide 3 (no wrap). No autoplay. |
 | CI-3 | Resize mid-carousel (1440→900→1440) *(desktop)*; rotate *(phone)*. Then Previous back to the start. | Still one slide per press; Back never stuck. |
 | CI-4 | Swipe *(phone)*; arrow keys with the carousel focused *(desktop)*. | Moves one slide; the page doesn't scroll sideways. |
@@ -230,7 +230,7 @@ Live `/k/demo` (seed), plus `?sample=kit|pitch&theme=paper|studio|report` on bui
 
 | ID | Steps | Expected |
 |---|---|---|
-| KP-1 | `/k/demo` signed out. | Identity (avatar, name, @handle, intro), headline, Stats that are sourced, posts (likes/comments only), past brands and contact when set, "How these numbers were checked". No edit chrome. Brand marks are letter avatars or curated logos that match the brand named (the demo's "Studio Line" is the letter avatar "SL", never another company's logo). |
+| KP-1 | `/k/demo` signed out. | Identity (avatar, name, @handle, intro), headline, Stats that are sourced, posts (likes/comments only), past brands and contact when set, "How these numbers were checked". No edit chrome. Brand marks are letter avatars or curated logos that match the brand named (the demo's "Sample Home Co.", "Sample Studio" and "Sample Market" are the letter avatars "SH", "SS" and "SM", never another company's logo). Every brand on the demo, the sample kit (`?sample=kit` / `?sample=pitch`) and the sample art is plainly made up or checked against real businesses; none reuses a real company's name. |
 | KP-2 | Footer. | "Make your own kit" link to `/signin` for signed-out visitors only. |
 | KP-3 | `/k/does-not-exist`, `/k/DEMO`, `/k/demo%20`, `/k/demo/<bad-slug>`. | 404 status; "Not found" / "This kit doesn’t exist or was deleted." / **Back to Pitchkit**. |
 | KP-4 | Post images. | All load; carousel shows its first frame, video its poster. |

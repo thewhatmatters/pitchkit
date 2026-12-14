@@ -26,6 +26,7 @@ import {
   PITCHKIT_THEME_DEFAULT,
   SEED_INTRO,
   SEED_PAST_BRANDS,
+  renameLegacySeedBrand,
   type KitProfile,
 } from "./kit-profile";
 import { encryptTokenIfPossible } from "./token-crypto";
@@ -107,9 +108,13 @@ async function resolveDemoKitProfile(access: HiddenKitAccess = "page"): Promise<
     };
   }
   // The demo creator and its brands are invented: never show a real company's curated mark on them,
-  // even from a demo snapshot written before the seed dropped its logo (QA KP-1).
+  // even from a demo snapshot written before the seed dropped its logo (QA KP-1), and never the
+  // pre-rename seed names that matched real companies (`renameLegacySeedBrand`).
   const profile = snapshotKitProfile(snapshot);
-  return { ...profile, past_brands: profile.past_brands.map(({ logo_key: _logo, ...brand }) => brand) };
+  return {
+    ...profile,
+    past_brands: profile.past_brands.map(({ logo_key: _logo, ...brand }) => renameLegacySeedBrand(brand)),
+  };
 }
 
 export async function loadPublicKit(
