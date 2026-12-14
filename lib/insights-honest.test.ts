@@ -125,3 +125,20 @@ describe("?state=low demo (an account like Randy's)", () => {
     assert.match(read("app/insights/page.tsx"), /stateParam === "low"/);
   });
 });
+
+describe("narrow round after QA (Engagement rate fallback words, under-100 week table)", () => {
+  it("Engagement rate says which posts it falls back to; inside the range it stays as it was", () => {
+    assert.equal(copy.statOfAccountsReachedLast(2), "of accounts reached, last 2 posts");
+    assert.equal(copy.statOfAccountsReachedLast(1), "of accounts reached, last 1 post");
+    const view = read("components/shell/insights-view.tsx");
+    // Fallback: no rate for the range's own posts → the kit's posts, named; else "of accounts reached".
+    assert.match(view, /w\.engagementRate == null && input\.kitTypicalPostCount > 0\s*\? statOfAccountsReachedLast\(input\.kitTypicalPostCount\)\s*: STAT_OF_PEOPLE_REACHED/);
+  });
+  it("under 100 followers the desktop week table leaves the New followers column out", () => {
+    const table = read("components/shell/week-table.tsx");
+    assert.match(table, /\{showFollowers \? <TableHead>\{WEEKS_COL_FOLLOWERS\}<\/TableHead> : null\}/);
+    assert.match(table, /\{showFollowers \? <TableCell>\{followers\(row\)\}<\/TableCell> : null\}/);
+    assert.match(table, /\{showFollowers \? <TableCell>\{dash\}<\/TableCell> : null\}/);
+    assert.match(read("components/shell/insights-view.tsx"), /showFollowers=\{!under100\}/);
+  });
+});

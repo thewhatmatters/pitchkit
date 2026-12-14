@@ -750,6 +750,8 @@ export const statMedianOf = (n: number) => `median of ${n} ${n === 1 ? "post" : 
 /** Typical reach falls back to posts older than the range. */
 export const statMedianOfLast = (n: number) => `median of your last ${n} ${n === 1 ? "post" : "posts"}`;
 export const STAT_OF_PEOPLE_REACHED = "of accounts reached";
+/** Engagement rate falling back to posts older than the range (as Typical reach does). */
+export const statOfAccountsReachedLast = (n: number) => `of accounts reached, last ${n} ${n === 1 ? "post" : "posts"}`;
 export const statFollowersIn = (delta: string, days: number) => `${delta} in ${days} days`;
 export const statInAll = (total: string) => `${total} in all`;
 export const statVsBefore = (pct: string, days: number) => (days === 7 ? `${pct} vs the week before` : `${pct} vs the ${days} days before`);

@@ -41,9 +41,12 @@ export function WeekTable({
   weeks,
   lockNote,
   today,
+  showFollowers = true,
 }: {
   weeks: WeekRow[];
   lockNote: "free" | "open";
+  /** False under 100 followers: Instagram sends no follower numbers, so the column is left out (not dashes). */
+  showFollowers?: boolean;
   /** While today's numbers are still coming in, a Today row leads the table saying so (weeks end before today). */
   today?: TodayState | null;
 }) {
@@ -67,7 +70,7 @@ export function WeekTable({
                   <TableHead>{WEEKS_COL_WEEK}</TableHead>
                   <TableHead>{WEEKS_COL_REACH}</TableHead>
                   <TableHead>{WEEKS_COL_POSTS}</TableHead>
-                  <TableHead>{WEEKS_COL_FOLLOWERS}</TableHead>
+                  {showFollowers ? <TableHead>{WEEKS_COL_FOLLOWERS}</TableHead> : null}
                   <TableHead>{WEEKS_COL_ENGAGEMENT}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -81,7 +84,7 @@ export function WeekTable({
                       </Badge>
                     </TableCell>
                     <TableCell>{pending.posts}</TableCell>
-                    <TableCell>{dash}</TableCell>
+                    {showFollowers ? <TableCell>{dash}</TableCell> : null}
                     <TableCell>{dash}</TableCell>
                   </TableRow>
                 ) : null}
@@ -90,7 +93,7 @@ export function WeekTable({
                     <TableCell>{row.label}</TableCell>
                     <TableCell>{reach(row)}</TableCell>
                     <TableCell>{row.posts}</TableCell>
-                    <TableCell>{followers(row)}</TableCell>
+                    {showFollowers ? <TableCell>{followers(row)}</TableCell> : null}
                     <TableCell>{rate(row)}</TableCell>
                   </TableRow>
                 ))}

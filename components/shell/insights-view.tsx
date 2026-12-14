@@ -28,6 +28,7 @@ import {
   reachUpFrom,
   statDailyReachFor,
   statMedianOfLast,
+  statOfAccountsReachedLast,
   STAT_TYPICAL_REACH,
   METRIC_FOLLOWERS,
   METRIC_FOLLOWERS_TITLES,
@@ -201,7 +202,14 @@ function rangeNumbers(input: {
     {
       label: STAT_ENGAGEMENT,
       value: rate != null ? formatEngagementRate(rate) : null,
-      context: rate != null ? (rateChange != null ? changeVsPrevious(rateChange) : STAT_OF_PEOPLE_REACHED) : null,
+      context:
+        rate == null
+          ? null
+          : rateChange != null
+            ? changeVsPrevious(rateChange)
+            : w.engagementRate == null && input.kitTypicalPostCount > 0
+              ? statOfAccountsReachedLast(input.kitTypicalPostCount)
+              : STAT_OF_PEOPLE_REACHED,
     },
   ];
 }
@@ -332,7 +340,7 @@ export function InsightsView(props: {
       <div className={muted}>
         <PostsWork posts={inRange} typicalReach={typical} typicalSaves={props.typicalSaves} />
       </div>
-      {open ? <WeekTable weeks={weeksForRange(history.weeks, range)} lockNote={rangeShowsProLock(range) ? "open" : "free"} today={today} /> : null}
+      {open ? <WeekTable weeks={weeksForRange(history.weeks, range)} lockNote={rangeShowsProLock(range) ? "open" : "free"} today={today} showFollowers={!under100} /> : null}
     </div>
   );
 }
