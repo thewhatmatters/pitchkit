@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { BarDialog } from "@/components/kit/kit-dialogs";
-import { AlertDialog, Badge, Button, toast } from "@/components/wmds";
+import { AlertDialog, Badge, Button, Notice, toast } from "@/components/wmds";
 import {
   HIDE_POST_BODY,
   HIDE_POST_CONFIRM,
@@ -46,11 +46,15 @@ export function PostsDialog({
   onPostsChange: SetPosts;
 }) {
   const [pending, setPending] = useState<Media | null>(null);
+  // The dialog is modal, so the toast's Undo can't be reached while it is open: the same Undo sits
+  // in the dialog, in a status Notice, until the next action.
+  const [undo, setUndo] = useState<Media | null>(null);
   const byDate = [...posts].sort((a, b) => b.posted_at.localeCompare(a.posted_at));
   const shown = byDate.filter((p) => p.hidden_from_kit_at == null);
   const hidden = byDate.filter((p) => p.hidden_from_kit_at != null);
 
   async function restore(post: Media) {
+    setUndo(null);
     const before = post.hidden_from_kit_at;
     onPostsChange((current) => clearHiddenFromKit(current, post.id));
     const result = await restoreToKit(post.id);
@@ -72,6 +76,7 @@ export function PostsDialog({
     }
     const at = result.hiddenFromKitAt;
     if (at != null) onPostsChange((current) => stampHiddenFromKit(current, post.id, at));
+    setUndo({ ...post, hidden_from_kit_at: at });
     toast.add({
       title: TOAST_POST_HIDDEN_TITLE,
       description: TOAST_POST_HIDDEN_DESCRIPTION,
@@ -103,9 +108,23 @@ export function PostsDialog({
 
   return (
     <>
-      <BarDialog open={open} onClose={onClose} title={POSTS_DIALOG_TITLE} dirty={false}>
+      <BarDialog open={open} onClose={() => { setUndo(null); onClose(); }} title={POSTS_DIALOG_TITLE} dirty={false}>
         <div className="flex min-w-0 flex-col gap-6">
           <p className="type-supporting text-muted">{POSTS_DIALOG_LEAD}</p>
+          {undo ? (
+            <Notice
+              tone="info"
+              live="status"
+              title={TOAST_POST_HIDDEN_TITLE}
+              action={
+                <Button role="secondary" size="md" onClick={() => void restore(undo)}>
+                  Undo
+                </Button>
+              }
+            >
+              {TOAST_POST_HIDDEN_DESCRIPTION}
+            </Notice>
+          ) : null}
           <section className="flex flex-col gap-1" aria-label={POSTS_SHOWN}>
             <h3 className="type-eyebrow text-muted">{POSTS_SHOWN}</h3>
             <ul className="flex flex-col">{shown.map((p) => row(p, false))}</ul>

@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight, Copy, ExternalLink, Eye, Pencil } from "lucide-react";
+import { ChevronRight, Copy, Eye, Pencil } from "lucide-react";
 import type { ReactNode } from "react";
 import { KitCard } from "@/components/kit/kit-card";
 import { copyKitUrl } from "@/components/shell/share-kit";
@@ -60,11 +60,12 @@ function MetaLine({ start, end }: { start: ReactNode; end: ReactNode }) {
 function EditRow({ title, body, onClick }: { title: string; body: string; onClick: () => void }) {
   return (
     <li className="border-t border-border first:border-t-0">
-      <Button role="ghost" layout="row" width="fill" className="min-h-14" endIcon={<ChevronRight />} onClick={onClick}>
+      <Button role="ghost" layout="row" width="fill" className="min-h-14" onClick={onClick}>
         <span className="flex min-w-0 flex-col text-start">
           <span className="type-label text-fg">{title}</span>
           <span className="type-caption font-normal text-muted">{body}</span>
         </span>
+        <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />
       </Button>
     </li>
   );
@@ -160,20 +161,19 @@ export function KitPage({
               {kit.kitPath}
             </span>
           </p>
-          <Button role="primary" size="lg" width="fill" icon={<Copy />} onClick={() => void copyKitUrl(kit.kitUrl)}>
+          <Button role="primary" size="md" icon={<Copy />} onClick={() => void copyKitUrl(kit.kitUrl)}>
             {SHELL_COPY_KIT_LINK}
           </Button>
           <div className="grid grid-cols-2 gap-2">
             <Button
               role="outline"
-              size="lg"
-              icon={<ExternalLink />}
+              size="md"
               disabled={offline}
               render={offline ? undefined : <a href={kit.kitPath} target="_blank" rel="noopener" />}
             >
               {KIT_OPEN}
             </Button>
-            <Button data-edit-trigger="" role="outline" size="lg" icon={<Pencil />} onClick={onEdit}>
+            <Button data-edit-trigger="" role="outline" size="md" onClick={onEdit}>
               {KIT_EDIT}
             </Button>
           </div>

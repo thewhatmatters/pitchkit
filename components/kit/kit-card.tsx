@@ -38,17 +38,20 @@ export function KitCard({ kit }: { kit: ShellKit }) {
           </div>
         </div>
         <p className="type-heading-3 font-serif font-normal text-pretty text-fg">{kit.sentence}</p>
-        <div className="grid grid-cols-3 gap-2">
-          <Stat variant="tile" size="sm" label={STAT_FOLLOWERS} loading={reading} value={compactCount(kit.followers)} />
-          <Stat
-            variant="tile"
-            size="sm"
-            label={STAT_TYPICAL_REACH}
-            loading={reading}
-            value={kit.typicalReach != null ? compactCount(kit.typicalReach) : "—"}
-          />
-          <Stat variant="tile" size="sm" label={STAT_ENGAGEMENT} loading={reading} value={formatEngagementRate(kit.engagementRate)} />
-        </div>
+        {/* Three across at every width; under 360 the tiles drop their box so "Followers" fits. */}
+        {(["tile", "plain"] as const).map((variant) => (
+          <div key={variant} className={`grid grid-cols-3 gap-2 ${variant === "tile" ? "max-[359px]:hidden" : "min-[360px]:hidden"}`}>
+            <Stat variant={variant} size="sm" label={STAT_FOLLOWERS} loading={reading} value={compactCount(kit.followers)} />
+            <Stat
+              variant={variant}
+              size="sm"
+              label={STAT_TYPICAL_REACH}
+              loading={reading}
+              value={kit.typicalReach != null ? compactCount(kit.typicalReach) : "—"}
+            />
+            <Stat variant={variant} size="sm" label={STAT_ENGAGEMENT} loading={reading} value={formatEngagementRate(kit.engagementRate)} />
+          </div>
+        ))}
         <div className="grid grid-cols-3 gap-2">
           {[0, 1, 2].map((i) =>
             kit.posts[i] && !reading ? (

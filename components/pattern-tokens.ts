@@ -240,7 +240,7 @@ export const PATTERN_BRAND_ROW_START_CLASS = "flex min-w-0 items-center gap-3";
 
 export const PATTERN_BRAND_NAME_CLASS = "type-label text-fg";
 
-export const PATTERN_BRAND_REORDER_CLASS = "flex shrink-0 items-center";
+export const PATTERN_BRAND_REORDER_CLASS = "flex shrink-0 items-center gap-1";
 
 /** Public rail — static row when items fit; wrap only for reduced motion. */
 export const PATTERN_BRAND_RAIL_HOST_CLASS = "relative col-span-full min-w-0";

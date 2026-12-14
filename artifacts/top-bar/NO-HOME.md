@@ -20,3 +20,16 @@ Listed before anything was deleted (2026-12-14). None of these were decided by m
 | 14 | Insights "Recent proof" sort "Engagement" | Insights posts | **No home**: the briefing's posts sort by Reach, Saves or Shares. Kept in the parked ProofPosts component. |
 | 15 | Audience country mix and the gender mix bars | Insights Audience card | **No home**: briefing has Top cities and Age and gender ("64% women" only). Country mix parked in `AudienceFit`. |
 | 16 | Reach chart's "Typical reach" reference line | Insights chart | **No home** in the briefing's bars; WMDS Chart has no bars anyway (see gaps), so the line chart stays for now. |
+
+## Decisions (Product Designer's design check, round 1) and what was done
+
+| # | Decision | Done |
+|---|---|---|
+| 1, 2 | Leave out | `todayNumbers()`, `postBreakdown()` and the `TODAY_SEE_INSIGHTS` import removed; `NumbersRow` stays (Insights uses it). |
+| 3 | Keep on Kit under the sentence | As built (`?grid=pulling`). |
+| 4–8, 12, 13 | As built | Unchanged. |
+| 9, 11 | Fourth Edit card row "Posts" ("Choose which posts show on your kit") → bar dialog with Hide (confirm), Undo, Restore | `components/kit/posts-dialog.tsx`. `?view=edit&full=1`, `OwnerPitchKit` and `KitEditSheet` deleted; the app renders no per-section Edit buttons. `KitProfileLayout` still accepts its `edit` / owner mode, which nothing passes now (removal with its tests is a follow-up). |
+| 10 | Above the Edit card; "Add your email" / "Use a different email" open Edit profile focused on Contact email | Done (`focusContact`). |
+| 14 | Drop the Engagement sort | Not in the briefing; `ProofPosts` (with it) is no longer mounted anywhere in the owner frame. |
+| 15 | Countries into the All cities sheet as "Top countries"; gender bars dropped | Done. |
+| 16 | Keep the typical reach line while the chart is a line | Kept. |
