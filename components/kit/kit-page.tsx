@@ -1,8 +1,8 @@
 "use client";
 
-import { ChevronRight, Copy, Eye, Pencil } from "lucide-react";
+import { ChevronRight, Copy } from "lucide-react";
 import type { ReactNode } from "react";
-import { KitCard } from "@/components/kit/kit-card";
+import { KitFullPreview, type KitFullPreviewProps } from "@/components/kit/kit-full-preview";
 import { copyKitUrl } from "@/components/shell/share-kit";
 import { KitStatusBadge } from "@/components/shell/kit-status";
 import { OfflineNotice } from "@/components/shell/offline-notice";
@@ -10,10 +10,8 @@ import type { ShellKit } from "@/components/shell/shell-kit";
 import { DoNextList, ShellSentence } from "@/components/shell/today-view";
 import { Button, Card, Progress, SegmentedControl, cardTitleClasses } from "@/components/wmds";
 import {
-  EDIT_BACK,
   EDIT_DONE,
   EDIT_LOOK,
-  EDIT_PREVIEW,
   EDIT_RAIL_LABEL,
   KIT_EDIT,
   KIT_EDIT_BRANDS,
@@ -60,7 +58,18 @@ function MetaLine({ start, end }: { start: ReactNode; end: ReactNode }) {
 function EditRow({ title, body, onClick }: { title: string; body: string; onClick: () => void }) {
   return (
     <li className="border-t border-border first:border-t-0">
-      <Button role="ghost" layout="row" width="fill" className="min-h-14" onClick={onClick}>
+      <Button
+        role="ghost"
+        layout="row"
+        width="fill"
+        className="min-h-14"
+        onClick={(event) => {
+          // WebKit doesn't focus a tapped button, so the dialog would hand focus back to the page, not
+          // this row. Focus it first (no scroll) so every engine returns to the row on close.
+          event.currentTarget.focus({ preventScroll: true });
+          onClick();
+        }}
+      >
         <span className="flex min-w-0 flex-col text-start">
           <span className="type-label text-fg">{title}</span>
           <span className="type-caption font-normal text-muted">{body}</span>
@@ -72,10 +81,11 @@ function EditRow({ title, body, onClick }: { title: string; body: string; onClic
 }
 
 /**
- * The Kit page (top-bar-frame spec): what the rail and Today held. Desktop: meta line, the Today
- * sentence, then the kit card (460px) beside the kit link card and Do next. Phones: sentence, kit
- * link card, Do next, kit card. Edit kit is a mode of this page: the link card becomes the Edit card
- * (Look + Profile, Rates, Past brands, each a centred dialog); Preview shows the public kit.
+ * The Kit page (top-bar-frame spec + kit-full-preview spec §1). Desktop: meta line, the Today
+ * sentence, then the whole public kit in a phone frame (438px) beside the kit link card and Do next.
+ * Phones: sentence, kit link card, the kit (first 560px, then "Show the whole kit"), Do next. Edit kit
+ * is a mode of this page: the link card becomes the Edit card (Look + Profile, Rates, Past brands,
+ * Posts, each a centred dialog); the kit stays on the page and reloads after each save.
  */
 export function KitPage({
   kit,
@@ -85,17 +95,15 @@ export function KitPage({
   reading,
   offline,
   editing,
-  preview,
   theme,
   onAction,
   onEdit,
   onDone,
-  onPreviewChange,
   onThemeChange,
   onDialog,
   onDeleteData,
   editExtra,
-  previewContent,
+  kitPreview,
 }: {
   kit: ShellKit;
   sentence: string;
@@ -104,39 +112,26 @@ export function KitPage({
   reading: boolean;
   offline: boolean;
   editing: boolean;
-  preview: boolean;
   theme: PitchKitTheme;
   onAction: (id: DoNextAction) => void;
   onEdit: () => void;
   onDone: () => void;
-  onPreviewChange: (preview: boolean) => void;
   onThemeChange: (theme: PitchKitTheme) => void;
   onDialog: (dialog: KitDialog) => void;
   onDeleteData: () => void;
   /** Edit mode, above the Edit card: the contact Notice (kept from main's edit mode). */
   editExtra?: ReactNode;
-  /** Preview: the public kit layout. */
-  previewContent: ReactNode;
+  /** The whole public kit in its frame (always on the page; Preview is gone). */
+  kitPreview: Omit<KitFullPreviewProps, "theme" | "reading" | "offline" | "editing">;
 }) {
   const metaStart = editing
     ? EDIT_RAIL_LABEL
     : [KIT_META_KIT, STATUS_WORD[kit.status], refreshed && !reading ? shellRefreshed(refreshed) : null].filter(Boolean).join(" · ");
 
   const editActions = (
-    <>
-      <Button
-        role="outline"
-        size="lg"
-        icon={preview ? <Pencil /> : <Eye />}
-        data-preview-exit={preview ? "" : undefined}
-        onClick={() => onPreviewChange(!preview)}
-      >
-        {preview ? EDIT_BACK : EDIT_PREVIEW}
-      </Button>
-      <Button role="primary" size="lg" onClick={onDone}>
-        {EDIT_DONE}
-      </Button>
-    </>
+    <Button role="primary" size="lg" onClick={onDone}>
+      {EDIT_DONE}
+    </Button>
   );
 
   const linkCard = (
@@ -239,40 +234,36 @@ export function KitPage({
         start={metaStart}
         end={editing ? editActions : <span className="type-eyebrow text-muted">{kitMetaLook(kit.themeLabel)}</span>}
       />
-      {editing && preview ? (
-        previewContent
-      ) : (
-        <>
-          {offline && !editing ? <OfflineNotice withDeleteLine={false} onDelete={onDeleteData} /> : null}
-          {editing ? null : (
-            <div className="flex flex-col gap-4">
-              <ShellSentence>{sentence}</ShellSentence>
-              {reading ? (
-                <>
-                  <p className="type-lead max-w-xl text-muted">{TODAY_READING_BODY}</p>
-                  <Progress label={TODAY_READING_PROGRESS} timeLeft={TODAY_READING_NEXT} className="max-w-xl" />
-                </>
-              ) : null}
-            </div>
-          )}
-          <div className="grid min-w-0 gap-8 lg:grid-cols-[460px_minmax(0,1fr)] max-lg:gap-6">
-            <div className="order-3 min-w-0 lg:order-1">
-              <KitCard kit={kit} />
-            </div>
-            <div className="order-1 flex min-w-0 flex-col gap-8 max-lg:contents lg:order-2">
-              <div className="order-1 flex min-w-0 flex-col gap-4">
-                {editing ? editExtra : null}
-                {editing ? editCard : linkCard}
-              </div>
-              {editing ? null : <div className="order-2 min-w-0">{doNext}</div>}
-            </div>
-          </div>
-        </>
+      {offline && !editing ? <OfflineNotice withDeleteLine={false} onDelete={onDeleteData} /> : null}
+      {editing ? null : (
+        <div className="flex flex-col gap-4">
+          <ShellSentence>{sentence}</ShellSentence>
+          {reading ? (
+            <>
+              <p className="type-lead max-w-xl text-muted">{TODAY_READING_BODY}</p>
+              <Progress label={TODAY_READING_PROGRESS} timeLeft={TODAY_READING_NEXT} className="max-w-xl" />
+            </>
+          ) : null}
+        </div>
       )}
+      {/* Desktop: the phone (438px) and the owner cards, 40px apart (32px at 1024). Phones: the
+          link card (or the Edit card), then the kit, then Do next. */}
+      <div className="grid min-w-0 gap-8 lg:grid-cols-[438px_minmax(0,1fr)] xl:gap-10 max-lg:gap-6">
+        <div className="order-2 min-w-0 lg:order-1">
+          <KitFullPreview {...kitPreview} theme={theme} reading={reading} offline={offline} editing={editing} />
+        </div>
+        <div className="order-1 flex min-w-0 flex-col gap-8 max-lg:contents lg:order-2">
+          <div className="order-1 flex min-w-0 flex-col gap-4">
+            {editing ? editExtra : null}
+            {editing ? editCard : linkCard}
+          </div>
+          {editing ? null : <div className="order-3 min-w-0">{doNext}</div>}
+        </div>
+      </div>
       {editing ? (
-        // Phones: Done and Preview pinned to the bottom, 44px.
+        // Phones: Done pinned to the bottom, 44px.
         <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface px-4 pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] lg:hidden">
-          <div className="mx-auto grid max-w-xl grid-cols-2 gap-3">{editActions}</div>
+          <div className="mx-auto grid max-w-xl">{editActions}</div>
         </div>
       ) : null}
     </div>

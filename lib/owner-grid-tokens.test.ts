@@ -52,7 +52,7 @@ describe("fail-closed: owner grid gutter tokens (WHA-309)", () => {
   it("Insights and public kit copy the Pattern page shell", () => {
     const insights = read("app/insights/page.tsx");
     const workspace = read("components/owner-workspace.tsx");
-    const kit = read("app/k/[handle]/page.tsx");
+    const kit = [read("app/k/[handle]/page.tsx"), read("components/public-kit-page.tsx")].join("\n");
 
     assert.equal(
       CREATOR_INSIGHTS_PAGE_CLASS,

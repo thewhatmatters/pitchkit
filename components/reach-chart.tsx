@@ -32,6 +32,7 @@ import {
 import {
   hasTypicalReachReference,
   reachChartSurface,
+  reachGapRanges,
   reachSeriesToChartPoints,
   shouldShowReachChart,
   type ReachPoint,
@@ -174,7 +175,7 @@ function ReachChartCard({
  */
 function ReachCartesianChart(
   props: ComponentProps<typeof Chart.Cartesian> & {
-    noData: { label: string };
+    noData: { label: string; ranges?: { start: Date; end: Date }[] };
   },
 ) {
   return <Chart.Cartesian {...(props as ComponentProps<typeof Chart.Cartesian>)} />;
@@ -216,11 +217,13 @@ function ReachChartBand({
         <ReachCartesianChart
           data={data}
           config={config}
-          seriesKeys={["reach"]}
+          // Typical reach is drawn as its reference line (Product Designer: it stays while this is a
+          // line chart); the "No data" bands still come from daily reach alone.
+          seriesKeys={showTypical ? ["typical", "reach"] : ["reach"]}
           periodKind="month"
           minHeight={PATTERN_REACH_CHART_MIN_HEIGHT}
           animate="none"
-          noData={{ label: REACH_NO_DATA_LABEL }}
+          noData={showTypical ? { label: REACH_NO_DATA_LABEL, ranges: reachGapRanges(data) } : { label: REACH_NO_DATA_LABEL }}
           aria-label={todayPending ? chartTodayPendingLabel(title) : title}
         />
         <Chart.Legend config={config} />

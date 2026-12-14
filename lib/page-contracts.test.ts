@@ -103,16 +103,17 @@ describe("critical page contracts", () => {
   });
 
   it("public kit is Product Designer's profile layout; owner Edit stays off /k/", () => {
-    const page = read("app/k/[handle]/page.tsx");
+    const page = [read("app/k/[handle]/page.tsx"), read("components/public-kit-page.tsx"), read("lib/public-kit-view.ts"), read("lib/public-kit-load.ts")].join("\n");
     const kit = read("components/kit-profile.tsx");
-    const ownerKit = ["components/owner-workspace.tsx", "components/kit/kit-dialogs.tsx", "components/kit/posts-dialog.tsx", "components/kit/kit-preview.tsx"].map(read).join("\n");
+    const ownerKit = ["components/owner-workspace.tsx", "components/kit/kit-dialogs.tsx", "components/kit/posts-dialog.tsx", "components/kit/kit-page.tsx", "components/kit/kit-full-preview.tsx"].map(read).join("\n");
     const workspace = read("components/owner-workspace.tsx");
     assert.match(page, /<KitProfileLayout/);
     assert.match(page, /data-theme=\{PITCHKIT_WMDS_THEME\[theme\]\}/);
     assert.match(page, /resolveSession/);
-    assert.match(page, /showCreateBand=\{session == null\}/);
+    assert.match(page, /signedIn: session != null/);
+    assert.match(page, /showCreateBand: !input\.signedIn/);
     // Sample sections only on the seed demo with no live secrets.
-    assert.match(page, /handle === DEMO_HANDLE && !hasLiveAuthSecrets/);
+    assert.match(page, /handle === DEMO_HANDLE && !liveSecrets/);
     assert.doesNotMatch(page, /sessionOwnsHandle|KitEdit|OwnerNav|AppFrame/);
     assert.doesNotMatch(page, /MoreMenu|Hide from kit|label="Edit"|Coming soon|PitchKitComingSoon|OwnerPitchKit/);
     assert.match(kit, /<aside className="col-span-full flex min-w-0 flex-col gap-6 lg:col-span-4">/);
@@ -141,11 +142,10 @@ describe("critical page contracts", () => {
     assert.match(read("lib/kit-profile.ts"), /logo_key\?: string \| null/);
     assert.match(read("lib/kit-profile.ts"), /PITCHKIT_BRAND_RESULT_MAX = 24/);
     assert.doesNotMatch(workspace, /KitEdit|PitchKitComingSoon|Coming soon/);
-    // Edit kit (design check round 1): Look, Profile / Rates / Past brands / Posts dialogs; Preview is
-    // the public layout in the owner's theme; no per-section Edit buttons, no full-kit edit route.
-    assert.match(workspace, /<KitPreview/);
-    assert.match(ownerKit, /<KitProfileLayout\s+mode="public"/);
-    assert.match(ownerKit, /data-theme=\{PITCHKIT_WMDS_THEME\[props\.theme\]\}/);
+    // Edit kit (design check round 1): Look, Profile / Rates / Past brands / Posts dialogs. The Kit page
+    // frames the public kit itself (`/kit-preview`, same PublicKitPage as /k/); no full-kit edit route.
+    assert.match(ownerKit, /<KitFullPreview/);
+    assert.doesNotMatch(ownerKit, /<KitProfileLayout/);
     assert.match(read("components/kit/kit-page.tsx"), /PITCHKIT_THEMES\.map/);
     assert.match(ownerKit, /<PostsDialog|export function PostsDialog/);
     assert.match(ownerKit, /hideFromKit/);
@@ -160,7 +160,8 @@ describe("critical page contracts", () => {
     assert.doesNotMatch(ownerKit, /latestProfile|currentProfile/);
     assert.match(read("components/rates-editor.tsx"), /label=\{`Show \$\{label\} on kit`\}/);
     assert.match(read("db/017_kit_theme.sql"), /Run AFTER the app/);
-    assert.match(ownerKit, /rates: publicRates\(props\.rateCard\)/);
+    // Public rates only (the kit and the owner's frame share lib/public-kit-view.ts).
+    assert.match(page, /const storedRates = publicRates\(loaded\.rate_card, now\)/);
     assert.doesNotMatch(page, /KitInventory/);
   });
 
@@ -170,7 +171,7 @@ describe("critical page contracts", () => {
     const barrel = read("components/wmds.ts");
     const insights = read("app/insights/page.tsx");
     const workspace = read("components/owner-workspace.tsx");
-    const kit = read("app/k/[handle]/page.tsx");
+    const kit = [read("app/k/[handle]/page.tsx"), read("components/public-kit-page.tsx")].join("\n");
     const settings = read("app/settings/page.tsx");
 
     assert.match(barrel, /SegmentedControl/);
@@ -258,7 +259,7 @@ describe("critical page contracts", () => {
     const files = [
       "components/owner-frame.tsx",
       "components/kit/kit-page.tsx",
-      "components/kit/kit-card.tsx",
+      "components/kit/kit-full-preview.tsx",
       "components/kit/kit-dialogs.tsx",
       "components/shell/share-kit.tsx",
       "components/shell/today-view.tsx",
@@ -278,7 +279,7 @@ describe("critical page contracts", () => {
     const frame = read("components/app-frame.tsx");
     const chrome = read("components/owner-chrome.tsx");
     const insights = read("app/insights/page.tsx");
-    const kit = read("app/k/[handle]/page.tsx");
+    const kit = [read("app/k/[handle]/page.tsx"), read("components/public-kit-page.tsx")].join("\n");
     const layout = read("app/layout.tsx");
 
     assert.doesNotMatch(frame, /<OwnerGridOverlay|<GridOverlay|ExampleGridControls/);
@@ -308,7 +309,7 @@ describe("critical page contracts", () => {
     const proof = read("components/proof-posts.tsx");
     const copy = read("lib/copy.ts");
     const layout = read("app/layout.tsx");
-    const ownerKit = ["components/owner-workspace.tsx", "components/kit/kit-dialogs.tsx", "components/kit/posts-dialog.tsx", "components/kit/kit-preview.tsx"].map(read).join("\n");
+    const ownerKit = ["components/owner-workspace.tsx", "components/kit/kit-dialogs.tsx", "components/kit/posts-dialog.tsx", "components/kit/kit-page.tsx", "components/kit/kit-full-preview.tsx"].map(read).join("\n");
     const sources = [share, proof, read("components/owner-workspace.tsx"), read("components/kit/posts-dialog.tsx")];
     const blocks = sources.flatMap(toastAddBlocks);
 
@@ -560,10 +561,12 @@ describe("critical page contracts", () => {
       /REACH_INSUFFICIENT_BODY =\s*"Connect more Instagram activity to plot the last 30 days\."/,
     );
     assert.doesNotMatch(read("lib/copy.ts"), /Not enough reach history yet|invent a chart from a/);
-    assert.match(chart, /noData=\{\{ label: REACH_NO_DATA_LABEL \}\}/);
+    assert.match(chart, /\{ label: REACH_NO_DATA_LABEL \}/);
+    assert.match(chart, /ranges: reachGapRanges\(data\)/);
     assert.match(chart, /as ComponentProps<typeof Chart\.Cartesian>/);
     assert.match(chart, /function ReachCartesianChart/);
-    assert.match(chart, /seriesKeys=\{\["reach"\]\}/);
+    // Typical reach is drawn whenever the legend lists it (lost in #41 when seriesKeys became ["reach"]).
+    assert.match(chart, /seriesKeys=\{showTypical \? \["typical", "reach"\] : \["reach"\]\}/);
     assert.match(read("lib/copy.ts"), /REACH_NO_DATA_LABEL = "No data"/);
     assert.match(read("lib/reach-series.ts"), /fillReachCalendarGaps/);
     assert.doesNotMatch(chart, /backgroundPatternDiagonalLines|hatchPattern/);
@@ -599,8 +602,8 @@ describe("critical page contracts", () => {
       read("components/pattern-tokens.ts"),
       /PATTERN_PLACEHOLDER_BODY_CLASS = "type-body text-fg max-w-md text-muted"/,
     );
-    assert.doesNotMatch(read("components/kit/kit-preview.tsx"), /aria-label="Public kit preview"|PATTERN_THEME_PREVIEW_CLASS/);
-    assert.match(read("components/owner-workspace.tsx"), /<KitPreview/);
+    assert.doesNotMatch(read("components/kit/kit-full-preview.tsx"), /aria-label="Public kit preview"|PATTERN_THEME_PREVIEW_CLASS/);
+    assert.match(read("components/kit/kit-page.tsx"), /<KitFullPreview/);
     assert.doesNotMatch(read("components/owner-workspace.tsx"), /PitchKitComingSoon|Coming soon/);
     assert.doesNotMatch(read("lib/copy.ts"), /PITCHKIT_COMING_SOON|Coming soon/);
     assert.match(read("app/layout.tsx"), /className="bg-body min-h-screen"/);
@@ -616,7 +619,7 @@ describe("critical page contracts", () => {
     const schema = read("lib/schema.ts");
     const kit = read("lib/kit.ts");
     const insights = read("app/insights/page.tsx");
-    const publicKit = read("app/k/[handle]/page.tsx");
+    const publicKit = [read("app/k/[handle]/page.tsx"), read("components/public-kit-page.tsx")].join("\n");
 
     assert.match(hide, /mediaVisibilityResponse/);
     assert.match(hide, /"hide"/);

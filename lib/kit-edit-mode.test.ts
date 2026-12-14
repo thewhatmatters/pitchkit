@@ -14,17 +14,19 @@ const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 describe("kit edit mode (one layout, owner edit controls)", () => {
   it("the public pages never pass edit", () => {
     for (const path of ["app/k/[handle]/page.tsx", "app/k/[handle]/[slug]/page.tsx"]) {
-      const page = read(path);
+      // `/k/[handle]` renders the shared PublicKitPage (lib/public-kit-view.ts shapes its props).
+      const page = path === "app/k/[handle]/page.tsx" ? `${read(path)}\n${read("components/public-kit-page.tsx")}` : read(path);
       assert.match(page, /<KitProfileLayout/);
       assert.doesNotMatch(page, /\bedit=|KitEditDialog|onEdit|OwnerPitchKit/);
     }
   });
 
-  it("Edit kit Preview renders the public layout; the app has no per-section Edit buttons", () => {
-    const preview = read("components/kit/kit-preview.tsx");
-    assert.match(preview, /<KitProfileLayout/);
-    assert.match(preview, /mode="public"/);
-    assert.doesNotMatch(preview, /\bedit=/);
+  it("the Kit page frames the public kit (no edit props); the app has no per-section Edit buttons", () => {
+    const frame = read("components/kit/kit-full-preview.tsx");
+    assert.match(frame, /KIT_PREVIEW_PATH/);
+    assert.doesNotMatch(frame, /<KitProfileLayout|\bedit=/);
+    assert.match(read("app/kit-preview/page.tsx"), /<PublicKitPage view=\{view\} framed>/);
+    assert.match(read("components/public-kit-page.tsx"), /<KitProfileLayout \{\.\.\.view\.layout\} \/>/);
     const workspace = read("components/owner-workspace.tsx");
     assert.doesNotMatch(workspace, /OwnerPitchKit|KitEditSheet|fullEdit/);
     assert.equal(existsSync(join(process.cwd(), "components/owner-pitchkit.tsx")), false);
