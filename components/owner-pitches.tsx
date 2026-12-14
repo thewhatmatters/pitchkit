@@ -2,7 +2,21 @@
 
 import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
 import { ShellSentence } from "@/components/shell/today-view";
-import { PITCHES_NOT_COUNTED, PITCHES_SENTENCE } from "@/lib/copy";
+import { Plus } from "lucide-react";
+import { BarDialog, focusAfterOpen } from "@/components/kit/kit-dialogs";
+import {
+  DIALOG_SAVE,
+  DIALOG_SAVING,
+  EDIT_PITCH_DESCRIPTION,
+  NEW_PITCH,
+  NEW_PITCH_CREATE,
+  NEW_PITCH_CREATE_SHORT,
+  NEW_PITCH_CREATING,
+  NEW_PITCH_LEAD,
+  PITCHES_NOT_COUNTED,
+  PITCHES_SENTENCE,
+  editPitchTitle,
+} from "@/lib/copy";
 import { PitchQuoteEditor, quoteBody, quoteDraft, type QuoteDraft } from "@/components/pitch-quote-editor";
 import {
   PATTERN_CARD_WELL_CLASS,
@@ -15,7 +29,6 @@ import {
   Badge,
   Button,
   Card,
-  Dialog,
   Input,
   TextArea,
   TextLink,
@@ -120,12 +133,16 @@ async function brandRefused(res: Response): Promise<boolean> {
 
 const usd = (value: number) => `$${value.toLocaleString("en-US")}`;
 
+type PitchDialog = { mode: "new" } | { mode: "edit"; id: string };
+
 /**
- * Owner Pitches tab (V1-PLAN-2026-12 §8), in the PitchKit tab's composition:
- * page header, a "New pitch link" card (brand, note, valid-until and an
- * optional quote for that brand), then one card per pitch with the opens line,
- * Preview (opens the link without counting), Copy link, Edit (Dialog; the
- * form scrolls inside it), and Archive (confirmed) / Restore. Mounted only when pitch storage is available.
+ * Owner Pitches tab (V1-PLAN-2026-12 §8; top-bar-frame spec): the serif sentence with **New pitch**
+ * beside it (full width under it on phones), then one card per pitch with the opens line, Preview
+ * (opens the link without counting), Copy link, Edit and Archive (confirmed) / Restore. New pitch and
+ * Edit pitch are the bar dialog (full screen on phones; closing with changes asks first). Brand is
+ * required: the action is disabled while Brand is empty; a spaces-only brand or a server refusal
+ * shows PITCH_BRAND_REQUIRED on the field, focuses it, and the dialog stays open. Request bodies are
+ * main's, unchanged. Mounted only when pitch storage is available.
  */
 export function OwnerPitches({
   initialPitches,
@@ -137,73 +154,84 @@ export function OwnerPitches({
   const kitQuote = useMemo(() => quoteFromRateCard(rateCard), [rateCard]);
   const emptyForm = (): FormValues => ({ brand: "", note: "", validUntil: "", quote: quoteDraft(null, kitQuote) });
   const [pitches, setPitches] = useState(initialPitches);
-  const [form, setForm] = useState<FormValues>(emptyForm);
+  const [dialog, setDialog] = useState<PitchDialog | null>(null);
+  const [values, setValues] = useState<FormValues>(emptyForm);
+  const [initial, setInitial] = useState<FormValues>(emptyForm);
+  const [checked, setChecked] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState<{ id: string; values: FormValues; checked?: boolean } | null>(null);
-  // Brand is required (PITCH_BRAND_REQUIRED): the buttons stay enabled and a submit without one
-  // shows the error under the field and focuses it. The error follows the value, so typing clears it.
-  const [createChecked, setCreateChecked] = useState(false);
-  const createBrandRef = useRef<HTMLInputElement>(null);
-  const editBrandRef = useRef<HTMLInputElement>(null);
-  const createBrandError = createChecked ? pitchBrandIssue(form.brand) : null;
-  const editBrandError = editing?.checked ? pitchBrandIssue(editing.values.brand) : null;
+  const [focusRow, setFocusRow] = useState<string | null>(null);
+  const brandRef = useRef<HTMLInputElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const brandError = checked ? pitchBrandIssue(values.brand) : null;
+  const dirty = JSON.stringify(values) !== JSON.stringify(initial);
   const [archiving, setArchiving] = useState<PitchSummary | null>(null);
   const lines = useLocalLines(pitches);
 
   const replace = (pitch: PitchSummary) => setPitches((rows) => rows.map((row) => (row.id === pitch.id ? pitch : row)));
 
-  async function create(event: FormEvent) {
-    event.preventDefault();
-    if (busy) return;
-    if (pitchBrandIssue(form.brand)) {
-      setCreateChecked(true);
-      createBrandRef.current?.focus();
-      return;
-    }
-    setBusy(true);
-    try {
-      const res = await postJson("/api/pitches", body(form));
-      if (await brandRefused(res)) {
-        setCreateChecked(true);
-        createBrandRef.current?.focus();
-        return;
-      }
-      if (!res.ok) throw new Error(String(res.status));
-      const { pitch } = (await res.json()) as { pitch: PitchSummary };
-      setPitches((rows) => [pitch, ...rows]);
-      setForm(emptyForm());
-      setCreateChecked(false);
-      // Not awaited: a clipboard write can hang (permission prompt) and must not keep the form busy.
-      void copyLink(pitch.path);
-    } catch {
-      toast.add({ title: "Couldn't create the pitch link", description: "Check the prices and try again." });
-    } finally {
-      setBusy(false);
+  // Brand takes focus when a dialog opens.
+  useEffect(() => {
+    if (!dialog) return;
+    return focusAfterOpen(() => brandRef.current);
+  }, [dialog]);
+
+  // After a create, focus the new row's title.
+  useEffect(() => {
+    if (!focusRow) return;
+    document.querySelector<HTMLElement>(`[data-pitch-title="${CSS.escape(focusRow)}"]`)?.focus();
+    setFocusRow(null);
+  }, [focusRow, pitches]);
+
+  function open(next: PitchDialog, start: FormValues) {
+    opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    setValues(start);
+    setInitial(start);
+    setChecked(false);
+    setDialog(next);
+  }
+
+  function close(focusOpener = true) {
+    setDialog(null);
+    if (focusOpener) {
+      const el = opener.current;
+      window.requestAnimationFrame(() => el?.focus());
     }
   }
 
-  async function saveEdit() {
-    if (!editing || busy) return;
-    if (pitchBrandIssue(editing.values.brand)) {
-      setEditing({ ...editing, checked: true });
-      editBrandRef.current?.focus();
-      return;
-    }
+  function refuseBrand() {
+    setChecked(true);
+    brandRef.current?.focus();
+  }
+
+  async function submit() {
+    if (!dialog || busy) return;
+    if (pitchBrandIssue(values.brand)) return refuseBrand();
     setBusy(true);
     try {
-      const res = await postJson("/api/pitches/update", { pitchId: editing.id, ...body(editing.values) });
-      if (await brandRefused(res)) {
-        setEditing({ ...editing, checked: true });
-        editBrandRef.current?.focus();
-        return;
-      }
+      const res =
+        dialog.mode === "new"
+          ? await postJson("/api/pitches", body(values))
+          : await postJson("/api/pitches/update", { pitchId: dialog.id, ...body(values) });
+      if (await brandRefused(res)) return refuseBrand();
       if (!res.ok) throw new Error(String(res.status));
       const { pitch } = (await res.json()) as { pitch: PitchSummary };
-      replace(pitch);
-      setEditing(null);
-      toast.add({ title: "Pitch saved", description: "The link shows the new details. Its address didn't change." });
+      if (dialog.mode === "new") {
+        setPitches((rows) => [pitch, ...rows]);
+        close(false);
+        setFocusRow(pitch.id);
+        // Not awaited: a clipboard write can hang (permission prompt) and must not keep the form busy.
+        void copyLink(pitch.path);
+      } else {
+        replace(pitch);
+        close();
+        toast.add({ title: "Pitch saved", description: "The link shows the new details. Its address didn't change." });
+      }
     } catch {
-      toast.add({ title: "Couldn't save the pitch", description: "Check the prices and try again." });
+      toast.add(
+        dialog.mode === "new"
+          ? { title: "Couldn't create the pitch link", description: "Check the prices and try again." }
+          : { title: "Couldn't save the pitch", description: "Check the prices and try again." },
+      );
     } finally {
       setBusy(false);
     }
@@ -228,42 +256,44 @@ export function OwnerPitches({
     }
   }
 
-  return (
-    // One white surface in the shell (no grey ground); the shell's quiet h1 names the tab, and the
-    // view opens with its serif sentence, as Today and Insights do.
-    <div className={`col-span-full min-w-0 ${PATTERN_CONTENT_CLASS}`}>
-      <section className={`${PATTERN_HEADER_SECTION_CLASS} flex flex-col gap-2`}>
-        <ShellSentence>{PITCHES_SENTENCE}</ShellSentence>
-        <p className={PATTERN_SUPPORTING_CLASS}>{PITCHES_NOT_COUNTED}</p>
-      </section>
+  const isNew = dialog?.mode === "new";
+  const action = (
+    <Button
+      role="primary"
+      size="md"
+      disabled={values.brand.length === 0 || (!isNew && !dirty)}
+      status={busy ? "loading" : undefined}
+      statusLabels={{ loading: isNew ? NEW_PITCH_CREATING : DIALOG_SAVING }}
+      onClick={() => void submit()}
+    >
+      {isNew ? (
+        <>
+          <span className="max-[479px]:hidden">{NEW_PITCH_CREATE}</span>
+          <span className="min-[480px]:hidden">{NEW_PITCH_CREATE_SHORT}</span>
+        </>
+      ) : (
+        DIALOG_SAVE
+      )}
+    </Button>
+  );
 
-      <Card as="section" variant="outlined" shape="rounded" aria-labelledby="new-pitch" className="col-span-full min-w-0">
-        <Card.Header
-          start={
-            <>
-              <h2 id="new-pitch" className={cardTitleClasses}>
-                New pitch link
-              </h2>
-              <p className={cardSubtitleClasses}>Your kit, prepared for one brand, with your prices for them.</p>
-            </>
-          }
-        />
-        <Card.Body>
-          <form className={PATTERN_CARD_WELL_CLASS} onSubmit={create}>
-            <PitchFields values={form} onChange={setForm} brandError={createBrandError} brandRef={createBrandRef} />
-            <div>
-              <Button
-                type="submit"
-                role="primary"
-                status={busy && !editing ? "loading" : undefined}
-                statusLabels={{ loading: "Creating…" }}
-              >
-                Create and copy link
-              </Button>
-            </div>
-          </form>
-        </Card.Body>
-      </Card>
+  return (
+    <div className={`col-span-full min-w-0 ${PATTERN_CONTENT_CLASS}`}>
+      <section className={`${PATTERN_HEADER_SECTION_CLASS} flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between`}>
+        <div className="flex min-w-0 flex-col gap-2">
+          <ShellSentence>{PITCHES_SENTENCE}</ShellSentence>
+          <p className={PATTERN_SUPPORTING_CLASS}>{PITCHES_NOT_COUNTED}</p>
+        </div>
+        <Button
+          role="primary"
+          size="lg"
+          icon={<Plus />}
+          className="shrink-0 max-sm:w-full"
+          onClick={() => open({ mode: "new" }, emptyForm())}
+        >
+          {NEW_PITCH}
+        </Button>
+      </section>
 
       <section aria-labelledby="your-pitches" className="col-span-full flex min-w-0 flex-col gap-3">
         <div>
@@ -280,7 +310,9 @@ export function OwnerPitches({
                   start={
                     <div className="flex min-w-0 flex-col gap-1">
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <h3 className="type-label text-fg">{pitch.brand_name}</h3>
+                        <h3 data-pitch-title={pitch.id} tabIndex={-1} className="type-label text-fg focus-visible:outline-none">
+                          {pitch.brand_name}
+                        </h3>
                         {pitch.archived_at ? (
                           <Badge variant="neutral" emphasis="muted" size="sm">
                             Archived
@@ -296,7 +328,7 @@ export function OwnerPitches({
                 />
                 <Card.Body>
                   <div className={`${PATTERN_CARD_WELL_CLASS} sm:flex-row sm:flex-wrap sm:items-center sm:justify-between`}>
-                    <TextLink href={pitch.path} external>
+                    <TextLink href={pitch.path} external className="[overflow-wrap:anywhere]">
                       {pitch.path}
                     </TextLink>
                     <div className="flex flex-wrap items-center gap-2">
@@ -320,15 +352,15 @@ export function OwnerPitches({
                             role="ghost"
                             size="sm"
                             onClick={() =>
-                              setEditing({
-                                id: pitch.id,
-                                values: {
+                              open(
+                                { mode: "edit", id: pitch.id },
+                                {
                                   brand: pitch.brand_name,
                                   note: pitch.note ?? "",
                                   validUntil: pitch.valid_until ?? "",
                                   quote: quoteDraft(pitch.quote, kitQuote),
                                 },
-                              })
+                              )
                             }
                           >
                             Edit
@@ -347,38 +379,24 @@ export function OwnerPitches({
         </ul>
       </section>
 
-      {/* WMDS ≥ f6a532f4 caps the Dialog height: the form scrolls inside, Save stays on screen. */}
-      <Dialog open={editing != null} onOpenChange={(open) => (open ? null : setEditing(null))}>
-        <Dialog.Content
-          size="md"
-          title={editing?.values.brand.trim() ? `Edit the ${editing.values.brand.trim()} pitch` : "Edit pitch"}
-          description="The link stays the same."
-          footer={
-            <div className="flex w-full flex-wrap justify-end gap-2">
-              <Button role="secondary" onClick={() => setEditing(null)}>
-                Cancel
-              </Button>
-              <Button
-                role="primary"
-                status={busy && editing ? "loading" : undefined}
-                statusLabels={{ loading: "Saving…" }}
-                onClick={() => void saveEdit()}
-              >
-                Save
-              </Button>
-            </div>
-          }
+      <BarDialog
+        open={dialog != null}
+        onClose={() => close()}
+        title={isNew ? NEW_PITCH : initial.brand.trim() ? editPitchTitle(initial.brand.trim()) : "Edit pitch"}
+        description={isNew ? NEW_PITCH_LEAD : EDIT_PITCH_DESCRIPTION}
+        dirty={dirty}
+        action={action}
+      >
+        <form
+          className="flex min-w-0 flex-col gap-4"
+          onSubmit={(event: FormEvent) => {
+            event.preventDefault();
+            void submit();
+          }}
         >
-          {editing ? (
-            <PitchFields
-              values={editing.values}
-              onChange={(values) => setEditing({ ...editing, values })}
-              brandError={editBrandError}
-              brandRef={editBrandRef}
-            />
-          ) : null}
-        </Dialog.Content>
-      </Dialog>
+          <PitchFields values={values} onChange={setValues} brandError={brandError} brandRef={brandRef} />
+        </form>
+      </BarDialog>
 
       <AlertDialog
         open={archiving != null}
