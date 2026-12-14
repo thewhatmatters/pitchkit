@@ -1,9 +1,14 @@
 /**
  * Shell C Insights: the week table and the per-range numbers, as pure
  * functions over stored rows (account_daily + media). UTC days throughout.
- * Weeks are rolling 7-day windows ending today, newest first. Never fill a
- * gap: a total needs every day of its window, else it is null and the UI
+ * Weeks are rolling 7-day windows ending on the window end, newest first. Never
+ * fill a gap: a total needs every day of its window, else it is null and the UI
  * shows a dash.
+ *
+ * Today (the current UTC calendar day, the same rule account_daily rows are keyed
+ * by: `snapshotToday`) is pending until a stored value for it exists. A pending
+ * today is not a missing day: it is left out of every window, total, delta and
+ * chart series, and the UI says "Gathering data" for it instead of a gap.
  */
 
 import { utcDayOfMonth, utcMonthDay } from "./date-format";
@@ -49,7 +54,37 @@ export type InsightsHistory = {
   reachDaily: ReachPoint[];
   /** Daily follower counts in the chart's point shape (`reach` holds followers), for the metric picker. */
   followersDaily?: ReachPoint[];
+  /** Today (UTC) and whether its numbers are still coming in, per chart metric. */
+  today: TodayState;
 };
+
+export type TodayState = {
+  /** `YYYY-MM-DD`, UTC (`snapshotToday`). */
+  day: string;
+  /** No stored reach for today yet: the chart and week table say "Gathering data", never a gap. */
+  reachPending: boolean;
+  followersPending: boolean;
+  /** Posts published today (UTC), for the week table's Today row. */
+  posts: number;
+};
+
+/** "Today" by the snapshot rule: account_daily rows are keyed by UTC calendar day, so today is the UTC date of `now`. */
+export function snapshotToday(now: Date): string {
+  return now.toISOString().slice(0, 10);
+}
+
+/**
+ * A day that can be drawn or counted: any past day (a missing value there is a real gap), or today
+ * once its value is stored. Today without a value and future days are pending, never gaps.
+ */
+export function settledDay(day: string, value: number | null | undefined, today: string): boolean {
+  return day < today || (day === today && value != null);
+}
+
+/** Drops today while pending (and any future day): the series ends on the latest settled day. */
+export function withoutPendingToday<T extends { day: string; reach: number | null }>(points: readonly T[], today: string): T[] {
+  return points.filter((p) => settledDay(p.day, p.reach, today));
+}
 
 type WeekMedia = Pick<Media, "posted_at" | "like_count" | "comments_count" | "reach" | "saves" | "shares">;
 
@@ -172,33 +207,45 @@ export function missingInWindow(points: readonly { day: string; reach: number | 
   return missing;
 }
 
-/** Everything the Insights tab needs for every range, computed once on the server. */
 /**
- * The day windows end on: the latest stored day (Meta's daily numbers arrive up to 48h late, so
- * "today" is rarely complete), else the latest Graph series day, else yesterday.
+ * The day windows end on: the latest stored day (Meta's daily numbers arrive up to 48h late), else the
+ * latest Graph series day, else yesterday. Today counts only once its reach is stored: a pending today
+ * never ends a window, so it never makes a total or a delta incomplete.
  */
 export function windowEnd(daily: readonly DailyPoint[], reachSeries: readonly ReachPoint[] | null | undefined, today: string): string {
-  const last = (days: string[]) => days.filter((d) => d <= today).sort().at(-1) ?? null;
-  return last(daily.map((p) => p.day)) ?? last((reachSeries ?? []).map((p) => p.day)) ?? addDay(today, -1);
+  const last = (points: readonly { day: string; reach: number | null }[]) =>
+    points.filter((p) => settledDay(p.day, p.reach, today)).map((p) => p.day).sort().at(-1) ?? null;
+  return last(daily) ?? last(reachSeries ?? []) ?? addDay(today, -1);
 }
+
+/** Everything the Insights tab needs for every range, computed once on the server. */
 
 export function buildInsightsHistory(input: {
   daily: readonly DailyPoint[];
   media: readonly WeekMedia[];
   reachSeries?: readonly ReachPoint[] | null;
-  /** UTC today; windows end on `windowEnd(...)`. */
+  /** UTC today (`snapshotToday`); windows end on `windowEnd(...)`. */
   today: string;
 }): InsightsHistory {
-  const end = windowEnd(input.daily, input.reachSeries, input.today);
-  input = { ...input, today: end };
+  const today = input.today;
+  const end = windowEnd(input.daily, input.reachSeries, today);
+  const windowed = { ...input, today: end };
   const summaries = Object.fromEntries(
-    INSIGHTS_RANGES.map((range) => [range, rangeSummary({ ...input, days: RANGE_DAYS[range] })]),
+    INSIGHTS_RANGES.map((range) => [range, rangeSummary({ ...windowed, days: RANGE_DAYS[range] })]),
   ) as Record<InsightsRange, RangeSummary>;
+  const stored = input.daily.find((p) => p.day === today);
+  const graphToday = (input.reachSeries ?? []).find((p) => p.day === today)?.reach;
   return {
-    weeks: buildWeekRows({ ...input, days: RANGE_DAYS.year }),
+    weeks: buildWeekRows({ ...windowed, days: RANGE_DAYS.year }),
     summaries,
-    reachDaily: input.daily.map((p) => ({ day: p.day, reach: p.reach })),
-    followersDaily: input.daily.map((p) => ({ day: p.day, reach: p.followers })),
+    reachDaily: withoutPendingToday(input.daily.map((p) => ({ day: p.day, reach: p.reach })), today),
+    followersDaily: withoutPendingToday(input.daily.map((p) => ({ day: p.day, reach: p.followers })), today),
+    today: {
+      day: today,
+      reachPending: stored?.reach == null && graphToday == null,
+      followersPending: stored?.followers == null,
+      posts: postsIn(input.media, today, today).length,
+    },
   };
 }
 
@@ -217,15 +264,18 @@ export function chartSeriesForRange(input: {
   range: InsightsRange;
   reachDaily: readonly ReachPoint[];
   graphSeries: readonly ReachPoint[] | null | undefined;
+  /** UTC today: a pending today (no value yet) is dropped from both sources, never drawn as a gap. */
+  today?: string;
 }): { series: ReachPoint[]; covers: InsightsRange } {
   const days = RANGE_DAYS[input.range];
-  const daily = input.reachDaily;
+  const settle = (points: readonly ReachPoint[]) => (input.today ? withoutPendingToday(points, input.today) : [...points]);
+  const daily = settle(input.reachDaily);
   const last = daily.at(-1)?.day;
   if (last) {
     const start = addDay(last, -(days - 1));
     if (daily[0]!.day <= start) return { series: daily.filter((p) => p.day >= start), covers: input.range };
   }
-  const graph = [...(input.graphSeries ?? [])];
+  const graph = settle(input.graphSeries ?? []);
   if (days <= 30) return { series: graph.slice(-days), covers: input.range };
   return { series: graph, covers: "30d" };
 }

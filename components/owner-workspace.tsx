@@ -407,6 +407,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
         nonFollowerReachPercent={props.nonFollowerReachPercent ?? null}
         offline={props.offline ?? false}
         now={now}
+        refreshed={refreshed}
       />
     );
   }

@@ -19,7 +19,7 @@ import { sampleDailyRows, sampleOwnerHistory } from "@/lib/seed-history";
 import { settingsCancelledNote, settingsRefusalCopy } from "@/lib/copy";
 import { sanitizeIgHandle } from "@/lib/handle";
 import { shellViewFromQuery } from "@/lib/shell-tabs";
-import { buildInsightsHistory, dailyPoints } from "@/lib/week-rows";
+import { buildInsightsHistory, dailyPoints, snapshotToday } from "@/lib/week-rows";
 import { followerHistoryPoints } from "@/lib/kit-layout";
 import { SAMPLE_AUDIENCE, SAMPLE_EXTRAS, SAMPLE_PAST_BRANDS, sampleFollowerMonths } from "@/lib/kit-sample";
 import { DEMO_HANDLE } from "@/lib/seed";
@@ -114,7 +114,8 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
     daily: full ? dailyPoints(fullPreviewDaily(now)) : sampleHistory ? dailyPoints(sampleDailyRows(now)) : emptyHistory ? [] : loaded.daily,
     media: emptyHistory ? [] : (fullPosts ?? ownerKit.posts),
     reachSeries: ownerKit.reach_series,
-    today: now.toISOString().slice(0, 10),
+    // Today = the UTC calendar day, the rule account_daily rows are keyed by (lib/snapshots.ts).
+    today: snapshotToday(now),
   });
   // Default tab: Insights; Kit during the first sync (no numbers yet) and when the kit is offline.
   const shell = shellViewFromQuery(view, rangeParam, {

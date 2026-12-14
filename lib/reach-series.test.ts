@@ -171,3 +171,32 @@ describe("reachGapRanges (No data bands with the Typical reach line drawn)", () 
     assert.deepEqual(reachGapRanges(points), []);
   });
 });
+
+describe("Typical reach line and a pending today together (#113 + #115)", () => {
+  it("today pending is dropped before the chart, so only the real past gap is hatched", async () => {
+    const { chartSeriesForRange } = await import("./week-rows");
+    const today = "2026-12-14";
+    // Ten stored days to Dec 13 (one real gap on Dec 11), and today with no reach yet.
+    const daily = [
+      ...Array.from({ length: 10 }, (_, i) => {
+        const day = new Date(Date.UTC(2026, 11, 4 + i)).toISOString().slice(0, 10);
+        return { day, reach: day === "2026-12-11" ? null : 5 + i };
+      }),
+      { day: today, reach: null },
+    ];
+    const { series } = chartSeriesForRange({ range: "7d", reachDaily: daily, graphSeries: null, today });
+    const points = reachSeriesToChartPoints(series, 6);
+    assert.equal(points.at(-1)?.date.toISOString().slice(0, 10), "2026-12-13");
+    const ranges = reachGapRanges(points);
+    assert.equal(ranges.length, 1);
+    assert.ok(ranges[0]!.start < new Date("2026-12-11T00:00:00Z") && ranges[0]!.end > new Date("2026-12-11T00:00:00Z"));
+  });
+  it("the chart keeps both: the typical line with explicit gap ranges, and the pending name and badge", async () => {
+    const { readFileSync } = await import("node:fs");
+    const chart = readFileSync("components/reach-chart.tsx", "utf8");
+    assert.match(chart, /seriesKeys=\{showTypical \? \["typical", "reach"\] : \["reach"\]\}/);
+    assert.match(chart, /ranges: reachGapRanges\(data\)/);
+    assert.match(chart, /aria-label=\{todayPending \? chartTodayPendingLabel\(title\) : title\}/);
+    assert.match(chart, /TODAY_PENDING_LABEL/);
+  });
+});

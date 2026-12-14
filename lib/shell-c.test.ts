@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { RANGE_LOCK_NOTE } from "./copy";
-import { INSIGHTS_RANGES, rangeOpen, rangeShowsProLock } from "./insights-range";
+import { INSIGHTS_RANGES, RANGE_DAYS, rangeOpen, rangeShowsProLock } from "./insights-range";
 import { SELECT_HISTORY_BATCH_SQL } from "./history-store";
 import { SHELL_TABS, shellViewFromQuery } from "./shell-tabs";
 import { doNextRows, hotPost, railSentence, todaySentence, todayVariant } from "./shell-today";
@@ -178,5 +178,126 @@ describe("missing days inside a window", () => {
     assert.equal(insightsMissingDaysSentence(2, 365), "Instagram sent no numbers for 2 days of the last year, so there is no total for the year.");
     assert.equal(insightsMissingDaysSentence(1, 365), "Instagram sent no numbers for 1 day of the last year, so there is no total for the year.");
     assert.equal(INSIGHTS_RANGE_EMPTY_SENTENCE, "Pitchkit shows your reach here once Instagram has sent a full window of days.");
+  });
+});
+
+describe("today is pending, not missing (Randy, 2026-12-14)", () => {
+  const TODAY = "2026-12-14";
+  const media: Media[] = [];
+  const pastOnly = (n: number) => days("2026-12-13", n);
+
+  it("today is the UTC calendar day of now (the snapshot rule), across the day boundary", async () => {
+    const { snapshotToday } = await import("./week-rows");
+    assert.equal(snapshotToday(new Date("2026-12-14T23:59:59.999Z")), "2026-12-14");
+    assert.equal(snapshotToday(new Date("2026-12-15T00:00:00.000Z")), "2026-12-15");
+    // Los Angeles evening is already the next UTC day: today follows UTC, like account_daily.
+    assert.equal(snapshotToday(new Date("2026-12-14T17:00:00-08:00")), "2026-12-15");
+  });
+
+  it("first sync: no stored days → today pending, no totals, no missing days, no week rows", async () => {
+    const { buildInsightsHistory } = await import("./week-rows");
+    const h = buildInsightsHistory({ daily: [], media, reachSeries: null, today: TODAY });
+    assert.equal(h.today.reachPending, true);
+    assert.equal(h.today.day, TODAY);
+    for (const r of INSIGHTS_RANGES) {
+      assert.equal(h.summaries[r].reach, null);
+      assert.equal(h.summaries[r].missingDays, null);
+    }
+    assert.deepEqual(h.weeks, []);
+    assert.deepEqual(h.reachDaily, []);
+  });
+
+  it("today pending with every past day present: totals and deltas stay complete at 7, 30, 90 days and Year", async () => {
+    const { buildInsightsHistory, chartSeriesForRange } = await import("./week-rows");
+    // 730 past days, plus a today row Meta sent followers for but no reach yet.
+    const daily = [...pastOnly(730), { day: TODAY, reach: null, followers: 2000 }];
+    const h = buildInsightsHistory({ daily, media, reachSeries: null, today: TODAY });
+    assert.equal(h.today.reachPending, true);
+    assert.equal(h.today.followersPending, false);
+    for (const r of INSIGHTS_RANGES) {
+      const s = h.summaries[r];
+      assert.equal(s.reach, 100 * RANGE_DAYS[r], r);
+      assert.equal(s.missingDays, 0, r);
+      assert.equal(s.reachChangePercent, 0, r);
+      assert.notEqual(s.followersChange, null, r);
+      const chart = chartSeriesForRange({ range: r, reachDaily: h.reachDaily, graphSeries: null, today: TODAY });
+      assert.equal(chart.series.length, RANGE_DAYS[r], r);
+      assert.equal(chart.series.at(-1)?.day, "2026-12-13", r);
+      assert.ok(chart.series.every((p) => p.reach != null), `${r}: no gap drawn for today`);
+    }
+    assert.equal(h.weeks[0]?.to, "2026-12-13");
+    assert.equal(h.weeks[0]?.reach, 700);
+    // The followers series keeps today: its value is stored.
+    assert.equal(h.followersDaily?.at(-1)?.day, TODAY);
+  });
+
+  it("today pending plus a real past gap: only the past day counts as missing", async () => {
+    const { buildInsightsHistory, chartSeriesForRange } = await import("./week-rows");
+    const daily = [...pastOnly(100).map((d) => (d.day === "2026-12-10" ? { ...d, reach: null } : d)), { day: TODAY, reach: null, followers: null }];
+    const h = buildInsightsHistory({ daily, media, reachSeries: null, today: TODAY });
+    assert.equal(h.today.reachPending, true);
+    assert.equal(h.today.followersPending, true);
+    assert.equal(h.summaries["7d"].reach, null);
+    assert.equal(h.summaries["7d"].missingDays, 1);
+    assert.equal(h.summaries["30d"].missingDays, 1);
+    assert.equal(h.summaries["90d"].missingDays, 1);
+    const chart = chartSeriesForRange({ range: "7d", reachDaily: h.reachDaily, graphSeries: null, today: TODAY });
+    assert.deepEqual(chart.series.filter((p) => p.reach == null).map((p) => p.day), ["2026-12-10"]);
+    assert.equal(chart.series.at(-1)?.day, "2026-12-13");
+  });
+
+  it("today collected: a normal point that ends every window", async () => {
+    const { buildInsightsHistory, chartSeriesForRange } = await import("./week-rows");
+    const daily = days(TODAY, 100);
+    const h = buildInsightsHistory({ daily, media, reachSeries: null, today: TODAY });
+    assert.equal(h.today.reachPending, false);
+    assert.equal(h.summaries["7d"].reach, 700);
+    assert.equal(h.summaries["7d"].missingDays, 0);
+    assert.equal(h.weeks[0]?.to, TODAY);
+    assert.equal(chartSeriesForRange({ range: "30d", reachDaily: h.reachDaily, graphSeries: null, today: TODAY }).series.at(-1)?.day, TODAY);
+  });
+
+  it("the Graph 30-day series: a null today is dropped, a stored one is drawn", async () => {
+    const { chartSeriesForRange, windowEnd } = await import("./week-rows");
+    const graph = [...days("2026-12-13", 30).map((d) => ({ day: d.day, reach: 5 })), { day: TODAY, reach: null }];
+    const pending = chartSeriesForRange({ range: "30d", reachDaily: [], graphSeries: graph, today: TODAY });
+    assert.equal(pending.series.length, 30);
+    assert.equal(pending.series.at(-1)?.day, "2026-12-13");
+    assert.equal(windowEnd([], graph, TODAY), "2026-12-13");
+    const collected = [...graph.slice(0, -1), { day: TODAY, reach: 7 }];
+    assert.equal(chartSeriesForRange({ range: "30d", reachDaily: [], graphSeries: collected, today: TODAY }).series.at(-1)?.day, TODAY);
+    assert.equal(windowEnd([], collected, TODAY), TODAY);
+  });
+
+  it("the day boundary: yesterday's late row is a past day; the new today starts pending", async () => {
+    const { buildInsightsHistory, snapshotToday } = await import("./week-rows");
+    const daily = [...days("2026-12-14", 10)];
+    const before = buildInsightsHistory({ daily, media, reachSeries: null, today: snapshotToday(new Date("2026-12-14T23:59:00Z")) });
+    assert.equal(before.today.reachPending, false);
+    const after = buildInsightsHistory({ daily, media, reachSeries: null, today: snapshotToday(new Date("2026-12-15T00:01:00Z")) });
+    assert.equal(after.today.day, "2026-12-15");
+    assert.equal(after.today.reachPending, true);
+    assert.equal(after.summaries["7d"].reach, 700);
+    assert.equal(after.reachDaily.at(-1)?.day, "2026-12-14");
+  });
+
+  it("the UI words live in lib/copy.ts and are wired into the chart and the week table", () => {
+    const copy = read("lib/copy.ts");
+    assert.match(copy, /TODAY_PENDING_LABEL = "Gathering data"/);
+    assert.match(copy, /TODAY_PENDING_CAPTION = "Today’s numbers are still coming in\."/);
+    assert.match(read("components/reach-chart.tsx"), /chartTodayPendingLabel\(title\)/);
+    assert.match(read("components/shell/week-table.tsx"), /TODAY_PENDING_LABEL/);
+    // Never a "no data" gap for today: the chart's hatch label is only for past days.
+    assert.doesNotMatch(read("components/reach-chart.tsx"), /noData=\{\{ label: TODAY_PENDING_LABEL/);
+  });
+});
+
+describe("range picker is size sm at every width (Product Designer, 2026-12-14)", () => {
+  it("one size, sm; lock icons and the ', Pro' names stay", () => {
+    const src = read("components/shell/insights-view.tsx");
+    assert.match(src, /aria-label=\{RANGE_CONTROL_LABEL\}\s+size="sm"/);
+    assert.doesNotMatch(src, /size=\{phone \? "lg"/);
+    assert.match(src, /RANGE_PRO_SUFFIX/);
+    assert.match(src, /<Lock aria-hidden \/>/);
   });
 });

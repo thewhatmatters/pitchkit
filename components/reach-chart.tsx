@@ -18,7 +18,14 @@ import {
   cardTitleClasses,
   chartSeriesConfigFromKeys,
 } from "@/components/wmds";
-import { REACH_INSUFFICIENT_BODY, REACH_INSUFFICIENT_TITLE, REACH_NO_DATA_LABEL } from "@/lib/copy";
+import {
+  REACH_INSUFFICIENT_BODY,
+  REACH_INSUFFICIENT_TITLE,
+  REACH_NO_DATA_LABEL,
+  TODAY_PENDING_CAPTION,
+  TODAY_PENDING_LABEL,
+  chartTodayPendingLabel,
+} from "@/lib/copy";
 import {
   hasTypicalReachReference,
   reachChartSurface,
@@ -35,6 +42,12 @@ type ReachChartProps = {
   retrieving?: boolean;
   /** Card title: the period the series covers (Shell C passes the range's, e.g. "Reach, last 90 days"). */
   title?: string;
+  /**
+   * Today (UTC) has no stored value yet. The series already leaves today out (never a gap, never a
+   * zero); this adds the "Gathering data" line under the plot and to the chart's accessible name.
+   * WMDS Chart.Cartesian has no pending-point mark yet, so the caption is the fallback.
+   */
+  todayPending?: boolean;
 };
 
 /**
@@ -52,6 +65,7 @@ export function ReachChart({
   hasInsights = false,
   retrieving = false,
   title = "Reach over 30 days",
+  todayPending = false,
 }: ReachChartProps) {
   const surface = reachChartSurface(series, hasInsights);
 
@@ -93,7 +107,7 @@ export function ReachChart({
     return null;
   }
 
-  return <ReachChartBand series={series} typicalReach={typicalReach} title={title} />;
+  return <ReachChartBand series={series} typicalReach={typicalReach} title={title} todayPending={todayPending} />;
 }
 
 function ReachChartCard({
@@ -152,10 +166,12 @@ function ReachChartBand({
   series,
   typicalReach,
   title,
+  todayPending,
 }: {
   series?: ReachPoint[] | null;
   typicalReach?: number | null;
   title: string;
+  todayPending: boolean;
 }) {
   const showTypical = hasTypicalReachReference(typicalReach);
   const data = reachSeriesToChartPoints(series, typicalReach);
@@ -185,9 +201,18 @@ function ReachChartBand({
           minHeight={PATTERN_REACH_CHART_MIN_HEIGHT}
           animate="none"
           noData={showTypical ? { label: REACH_NO_DATA_LABEL, ranges: reachGapRanges(data) } : { label: REACH_NO_DATA_LABEL }}
-          aria-label={title}
+          aria-label={todayPending ? chartTodayPendingLabel(title) : title}
         />
         <Chart.Legend config={config} />
+        {todayPending ? (
+          // Today is pending, not missing: no hatch, no zero; the line ends on the latest stored day.
+          <p data-today-pending="" className="flex flex-wrap items-center gap-2 type-caption text-muted">
+            <Badge status="active" dot size="sm">
+              {TODAY_PENDING_LABEL}
+            </Badge>
+            <span>{TODAY_PENDING_CAPTION}</span>
+          </p>
+        ) : null}
       </div>
     </ReachChartCard>
   );

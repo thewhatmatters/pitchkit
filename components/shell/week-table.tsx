@@ -6,6 +6,7 @@ import {
   RANGE_LOCK_NOTE,
   RANGE_LOCK_OPEN_NOTE,
   SHELL_PRO_TAG,
+  TODAY_PENDING_LABEL,
   WEEKS_COL_ENGAGEMENT,
   WEEKS_COL_FOLLOWERS,
   WEEKS_COL_POSTS,
@@ -14,12 +15,13 @@ import {
   WEEKS_EMPTY,
   WEEKS_REACHED,
   WEEKS_TITLE,
+  WEEKS_TODAY,
   weeksRowMeta,
 } from "@/lib/copy";
 import { formatEngagementRate } from "@/lib/engagement";
 import { compactCount } from "@/lib/kit-layout";
 import { signed } from "@/lib/shell-today";
-import type { WeekRow } from "@/lib/week-rows";
+import type { TodayState, WeekRow } from "@/lib/week-rows";
 
 const dash = "—";
 const reach = (row: WeekRow) => (row.reach != null ? compactCount(row.reach) : dash);
@@ -31,7 +33,17 @@ const rate = (row: WeekRow) => (row.engagementRate != null ? formatEngagementRat
  * list on phones (the artboard). `lockNote`: "free" under 7/30 days (older weeks are saved and open with
  * 90 days / Year on Pro); "open" under a Pro range (display only: shown to everyone for now).
  */
-export function WeekTable({ weeks, lockNote }: { weeks: WeekRow[]; lockNote: "free" | "open" }) {
+export function WeekTable({
+  weeks,
+  lockNote,
+  today,
+}: {
+  weeks: WeekRow[];
+  lockNote: "free" | "open";
+  /** While today's numbers are still coming in, a Today row leads the table saying so (weeks end before today). */
+  today?: TodayState | null;
+}) {
+  const pending = today?.reachPending ? today : null;
   return (
     <div className="col-span-full flex min-w-0 flex-col gap-3">
       <h2 id="weeks-title" className="type-heading-5 text-fg">
@@ -53,6 +65,19 @@ export function WeekTable({ weeks, lockNote }: { weeks: WeekRow[]; lockNote: "fr
                 </TableRow>
               </TableHeader>
               <TableBody>
+                {pending ? (
+                  <TableRow data-today-pending="">
+                    <TableCell>{WEEKS_TODAY}</TableCell>
+                    <TableCell>
+                      <Badge status="active" dot size="sm">
+                        {TODAY_PENDING_LABEL}
+                      </Badge>
+                    </TableCell>
+                    <TableCell>{pending.posts}</TableCell>
+                    <TableCell>{dash}</TableCell>
+                    <TableCell>{dash}</TableCell>
+                  </TableRow>
+                ) : null}
                 {weeks.map((row) => (
                   <TableRow key={row.from}>
                     <TableCell>{row.label}</TableCell>
@@ -66,6 +91,17 @@ export function WeekTable({ weeks, lockNote }: { weeks: WeekRow[]; lockNote: "fr
             </Table>
           </div>
           <ul className="flex flex-col border-t border-border md:hidden">
+            {pending ? (
+              <li data-today-pending="" className="flex items-center justify-between gap-4 border-b border-border py-4">
+                <div className="flex min-w-0 flex-col gap-0.5">
+                  <span className="type-label text-fg">{WEEKS_TODAY}</span>
+                  <span className="type-caption text-muted">{weeksRowMeta(pending.posts, dash, dash)}</span>
+                </div>
+                <Badge status="active" dot size="sm" className="shrink-0">
+                  {TODAY_PENDING_LABEL}
+                </Badge>
+              </li>
+            ) : null}
             {weeks.map((row) => (
               <li key={row.from} className="flex items-center justify-between gap-4 border-b border-border py-4">
                 <div className="flex min-w-0 flex-col gap-0.5">
