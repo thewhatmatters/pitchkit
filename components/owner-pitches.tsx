@@ -383,7 +383,7 @@ export function OwnerPitches({
         open={dialog != null}
         onClose={() => close()}
         title={isNew ? NEW_PITCH : initial.brand.trim() ? editPitchTitle(initial.brand.trim()) : "Edit pitch"}
-        description={isNew ? NEW_PITCH_LEAD : EDIT_PITCH_DESCRIPTION}
+        description={isNew ? undefined : EDIT_PITCH_DESCRIPTION}
         dirty={dirty}
         action={action}
       >
@@ -394,6 +394,7 @@ export function OwnerPitches({
             void submit();
           }}
         >
+          {isNew ? <p className="type-supporting text-muted">{NEW_PITCH_LEAD}</p> : null}
           <PitchFields values={values} onChange={setValues} brandError={brandError} brandRef={brandRef} />
         </form>
       </BarDialog>
