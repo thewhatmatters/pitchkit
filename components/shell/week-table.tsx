@@ -27,6 +27,9 @@ const reach = (row: WeekRow) => (row.reach != null ? compactCount(row.reach) : d
 // New followers in the week: a count of follows (Instagram has no unfollows), never a signed change.
 const followers = (row: WeekRow) => (row.newFollowers != null ? compactCount(row.newFollowers) : dash);
 const rate = (row: WeekRow) => (row.engagementRate != null ? formatEngagementRate(row.engagementRate) : dash);
+// Phones: no dashes in the line under the week; a part with no value is left out.
+const followersOrNull = (row: WeekRow) => (row.newFollowers != null ? compactCount(row.newFollowers) : null);
+const rateOrNull = (row: WeekRow) => (row.engagementRate != null ? formatEngagementRate(row.engagementRate) : null);
 
 /**
  * The week table: a section that mounts under Insights (History option 2). Table from md; a stacked
@@ -95,7 +98,7 @@ export function WeekTable({
               <li data-today-pending="" className="flex items-center justify-between gap-4 border-b border-border py-4">
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <span className="type-label text-fg">{WEEKS_TODAY}</span>
-                  <span className="type-caption text-muted">{weeksRowMeta(pending.posts, dash, dash)}</span>
+                  <span className="type-caption text-muted">{weeksRowMeta(pending.posts, null, null)}</span>
                 </div>
                 <Badge status="active" dot size="sm" className="shrink-0">
                   {TODAY_PENDING_LABEL}
@@ -107,7 +110,7 @@ export function WeekTable({
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <span className="type-label text-fg">{row.label}</span>
                   <span className="type-caption text-muted">
-                    {weeksRowMeta(row.posts, followers(row), rate(row))}
+                    {weeksRowMeta(row.posts, followersOrNull(row), rateOrNull(row))}
                   </span>
                 </div>
                 <div className="flex shrink-0 flex-col items-end">

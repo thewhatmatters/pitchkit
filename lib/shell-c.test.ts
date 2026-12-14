@@ -320,7 +320,17 @@ describe("New followers is Instagram's follower_count: new follows per day, summ
     assert.equal(copy.METRIC_FOLLOWERS, "New followers");
     assert.equal(copy.CHART_SERIES_NEW_FOLLOWERS, "New followers");
     assert.equal(copy.statNewFollowers("345"), "345 new in this period");
-    assert.equal(copy.weeksRowMeta(2, "84", "—"), "2 posts · 84 new followers · —");
+    // Phones leave out a part with no value (Product Designer): no "— new followers".
+    assert.equal(copy.weeksRowMeta(1, "100", "19.5%"), "1 post · 100 new followers · 19.5%");
+    assert.equal(copy.weeksRowMeta(0, null, null), "0 posts");
+    assert.equal(copy.weeksRowMeta(2, null, "4.1%"), "2 posts · 4.1%");
+    assert.equal(copy.weeksRowMeta(3, "84", null), "3 posts · 84 new followers");
+    const table = read("components/shell/week-table.tsx");
+    assert.match(table, /weeksRowMeta\(pending\.posts, null, null\)/);
+    assert.match(table, /weeksRowMeta\(row\.posts, followersOrNull\(row\), rateOrNull\(row\)\)/);
+    // The Today row keeps its "Gathering data" badge (#113); the desktop table keeps its dashes.
+    assert.match(table, /data-today-pending=""[\s\S]*?TODAY_PENDING_LABEL[\s\S]*?data-today-pending=""[\s\S]*?TODAY_PENDING_LABEL/);
+    assert.match(table, /<TableCell>\{dash\}<\/TableCell>/);
     for (const title of Object.values(copy.METRIC_FOLLOWERS_TITLES)) assert.match(title, /^New followers, last /);
     assert.doesNotMatch(copy.NEW_FOLLOWERS_CHART_SUBTITLE, /grow|net|gain/i);
     const view = read("components/shell/insights-view.tsx");

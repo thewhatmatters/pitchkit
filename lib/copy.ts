@@ -769,8 +769,9 @@ export const WEEKS_COL_REACH = "Reach";
 export const WEEKS_COL_POSTS = "Posts";
 export const WEEKS_COL_FOLLOWERS = "New followers";
 export const WEEKS_COL_ENGAGEMENT = "Engagement rate";
-export const weeksRowMeta = (posts: number, followers: string, rate: string) =>
-  `${posts} ${posts === 1 ? "post" : "posts"} · ${followers} new followers · ${rate}`;
+/** Phone week line: parts with no value are left out (no dashes): "0 posts", "1 post · 100 new followers · 19.5%". */
+export const weeksRowMeta = (posts: number, followers: string | null, rate: string | null) =>
+  [`${posts} ${posts === 1 ? "post" : "posts"}`, followers != null ? `${followers} new followers` : null, rate].filter(Boolean).join(" · ");
 export const WEEKS_REACHED = "reached";
 // Free keeps saving after 1 month (Randy, 2026-12-13); the lock itself is display only for now.
 export const RANGE_LOCK_NOTE = "Pitchkit keeps saving your numbers. Weeks older than a month open with 90 days or Year, on Pro.";
