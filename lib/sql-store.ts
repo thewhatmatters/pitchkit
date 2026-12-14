@@ -361,7 +361,7 @@ export const DELETE_USER_MEDIA_SQL = deleteCreatorTableSql("media");
 
 /** Kit profile row plus the contact email, which lives on `users` (db/006). Null when no kit_profile row. */
 export const SELECT_KIT_PROFILE_SQL = `
-SELECT kp.intro, kp.past_brands, kp.theme, kp.topics, kp.city, kp.reply_note, u.contact_email
+SELECT kp.intro, kp.past_brands, kp.theme, to_jsonb(kp.topics) AS topics, kp.city, kp.reply_note, u.contact_email
 FROM kit_profile kp
 JOIN users u ON u.id = kp.user_id
 WHERE kp.user_id = $1
@@ -370,7 +370,7 @@ LIMIT 1
 
 export const UPSERT_KIT_PROFILE_SQL = `
 INSERT INTO kit_profile (user_id, intro, past_brands, theme, topics, city, reply_note, updated_at)
-VALUES ($1, $2, $3::jsonb, $4, $5::text[], $6, $7, now())
+VALUES ($1, $2, $3::text::jsonb, $4, $5::text[], $6, $7, now())
 ON CONFLICT (user_id) DO UPDATE SET
   intro = EXCLUDED.intro,
   past_brands = EXCLUDED.past_brands,
@@ -395,7 +395,7 @@ WHERE user_id = $1
  */
 export const REPLACE_RATE_CARD_SQL = `
 WITH input AS (
-  SELECT * FROM jsonb_to_recordset($2::jsonb) AS r(
+  SELECT * FROM jsonb_to_recordset($2::text::jsonb) AS r(
     deliverable text, suggested_low integer, suggested_high integer, model_version text,
     inputs jsonb, price integer, visible boolean
   )
@@ -406,7 +406,7 @@ WITH input AS (
 INSERT INTO rate_cards (user_id, deliverable, suggested_low, suggested_high, model_version, inputs, price,
   currency, usage_lines, whitelisting_monthly, valid_days, visible, updated_at)
 SELECT $1, deliverable, suggested_low, suggested_high, model_version, inputs, price,
-  $3, $4::jsonb, $5, $6, visible, $7::timestamptz
+  $3, $4::text::jsonb, $5, $6, visible, $7::timestamptz
 FROM input
 ON CONFLICT (user_id, deliverable) DO UPDATE SET
   suggested_low = EXCLUDED.suggested_low,

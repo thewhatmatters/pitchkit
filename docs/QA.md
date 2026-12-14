@@ -187,6 +187,7 @@ Use a test Instagram, never Randy's main kit, for disconnect and switch.
 | PK-7 | Hide a post from the kit, then Undo / Restore. | AlertDialog confirm, toast with Undo; "N shown" updates; the public kit drops/regains it after reload. |
 | PK-8 | Theme paper/studio/report. | Kit repaints; public kit matches after reload. |
 | PK-9 | Preview. | Visitor view with "Back to editing"; no edit marks. |
+| PK-10 | **Profile save persists.** Signed in, **Edit profile**: set **City** (e.g. `Chicago, Illinois`) and one other field (**Topics** `Food, Travel` or **About you**), **Save**. Reload `/insights?view=pitchkit`, then open `/k/<handle>` (demo: `/k/demo`). Then the failure path: block `POST /api/kit/profile` in devtools (request blocking or offline), change City, **Save**. **Demo** on a Workers preview; **Randy-only** on live (the SQL/Hyperdrive path: the 2026-12-14 bug only failed there, Demo on KV always passed). **Unit**: `lib/postgres-params.test.ts`. | "Saving…", "Saved" toast, sheet closes. After reload both values show on the owner kit and the public kit (city in the `@handle · City` line, topics as chips). Failure: toast "Could not save kit profile" with the reason, announced (Toaster live region); the sheet stays open with the typed values; nothing changes after reload. |
 
 ## PT. Pitches
 

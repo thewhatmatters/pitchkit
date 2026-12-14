@@ -128,7 +128,7 @@ ORDER BY captured_on DESC LIMIT 1
 
 export const UPSERT_AUDIENCE_SQL = `
 INSERT INTO account_audience (user_id, captured_on, audience, fetched_at)
-VALUES ($1, $2::date, $3::jsonb, $4)
+VALUES ($1, $2::date, $3::text::jsonb, $4)
 ON CONFLICT (user_id, captured_on) DO UPDATE SET audience = EXCLUDED.audience, fetched_at = EXCLUDED.fetched_at
 `.trim();
 
@@ -155,7 +155,7 @@ const MONTHLY_COLUMNS = [
 
 export const UPSERT_MONTHLY_SQL = `
 INSERT INTO account_monthly (${MONTHLY_COLUMNS.join(", ")})
-VALUES (${MONTHLY_COLUMNS.map((c, i) => (c === "audience" ? `$${i + 1}::jsonb` : `$${i + 1}`)).join(", ")})
+VALUES (${MONTHLY_COLUMNS.map((c, i) => (c === "audience" ? `$${i + 1}::text::jsonb` : `$${i + 1}`)).join(", ")})
 ON CONFLICT (user_id, month) DO UPDATE SET
 ${MONTHLY_COLUMNS.slice(2).map((c) => `  ${c} = EXCLUDED.${c}`).join(",\n")}
 `.trim();

@@ -49,14 +49,36 @@ export function asQueryRows<T extends SqlQueryRow = SqlQueryRow>(
   return rows as unknown as T[];
 }
 
+/**
+ * A JS array → a Postgres array literal (`{"a","b"}`), for `$n::text[]` params.
+ * With `fetch_types: false` postgres.js has no array serializers and sends an
+ * array as `'' + value` (`["Food"]` → `Food`, `[]` → ``), which Postgres
+ * rejects (22P02 malformed array literal) — that broke every `kit_profile`
+ * save (topics) once Hyperdrive was on. Elements are quoted and escaped;
+ * null → NULL. One level only (no SQL here takes a nested array).
+ */
+export function toPgArrayLiteral(values: readonly unknown[]): string {
+  const items = values.map((item) => {
+    if (item == null) return "NULL";
+    if (Array.isArray(item)) throw new TypeError("Nested arrays are not supported as SQL params");
+    return `"${String(item).replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
+  });
+  return `{${items.join(",")}}`;
+}
+
+/** Every value postgres.js would mangle (a plain JS array) becomes an array literal. */
+export function toSqlParams(values: readonly unknown[]): unknown[] {
+  return values.map((value) => (Array.isArray(value) ? toPgArrayLiteral(value) : value));
+}
+
 type Unsafe = Pick<postgres.Sql, "unsafe">;
 
-function queryOn(sql: Unsafe) {
+export function queryOn(sql: Unsafe) {
   return async <T extends SqlQueryRow = SqlQueryRow>(
     text: string,
     values: readonly unknown[] = [],
   ): Promise<T[]> => {
-    const rows = await sql.unsafe(text, values as never[]);
+    const rows = await sql.unsafe(text, toSqlParams(values) as never[]);
     return asQueryRows<T>([...rows]);
   };
 }
