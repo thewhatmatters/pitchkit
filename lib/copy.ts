@@ -770,7 +770,7 @@ export const WEEKS_COL_POSTS = "Posts";
 export const WEEKS_COL_FOLLOWERS = "New followers";
 export const WEEKS_COL_ENGAGEMENT = "Engagement rate";
 export const weeksRowMeta = (posts: number, followers: string, rate: string) =>
-  `${posts} ${posts === 1 ? "post" : "posts"} · ${followers} followers · ${rate}`;
+  `${posts} ${posts === 1 ? "post" : "posts"} · ${followers} new followers · ${rate}`;
 export const WEEKS_REACHED = "reached";
 // Free keeps saving after 1 month (Randy, 2026-12-13); the lock itself is display only for now.
 export const RANGE_LOCK_NOTE = "Pitchkit keeps saving your numbers. Weeks older than a month open with 90 days or Year, on Pro.";
@@ -896,7 +896,19 @@ export const briefingOneReel = (kind: string, caption: string) =>
 export const changeVsPrevious = (value: string) => `${value} vs previous`;
 export const METRIC_PICKER_LABEL = "Chart shows";
 export const METRIC_REACH = "Reach";
-export const METRIC_FOLLOWERS = "Followers";
+/**
+ * Instagram's `follower_count` insight is NEW followers per day (follows only; there is no unfollows
+ * metric), not the follower total. Every word about it says "new followers", never growth or net change.
+ */
+export const METRIC_FOLLOWERS = "New followers";
+/** The Followers stat's context: the sum of daily new followers over the range (not a net change). */
+export const statNewFollowers = (n: string) => `${n} new in this period`;
+/** Reach chart card: subtitle and series names. */
+export const REACH_CHART_SUBTITLE = "Typical performance with unusual spikes left visible.";
+export const CHART_SERIES_DAILY_REACH = "Daily reach";
+export const CHART_SERIES_TYPICAL_REACH = "Typical reach";
+export const NEW_FOLLOWERS_CHART_SUBTITLE = "People who started following you each day. Instagram doesn’t report unfollows.";
+export const CHART_SERIES_NEW_FOLLOWERS = "New followers";
 export const bestDayCaption = (day: string, caption: string, kind: string, reached: string, times: string) =>
   `${day} · ${caption} · ${kind} · ${reached} reached, ${times} typical`;
 export const WHO_SAW_TITLE = "Who saw your posts";
@@ -919,10 +931,10 @@ export const POSTS_SORT_LABEL = "Sort posts by";
 export const timesTypical = (times: string) => `${times}× typical`;
 export const bestDayPlain = (day: string, reached: string) => `Best day: ${day} · ${reached} reached`;
 export const METRIC_FOLLOWERS_TITLES = {
-  "7d": "Followers, last 7 days",
-  "30d": "Followers, last 30 days",
-  "90d": "Followers, last 90 days",
-  year: "Followers, last year",
+  "7d": "New followers, last 7 days",
+  "30d": "New followers, last 30 days",
+  "90d": "New followers, last 90 days",
+  year: "New followers, last year",
 } as const;
 export const POSTS_SORT = { reach: "Reach", saves: "Saves", shares: "Shares" } as const;
 export const ALL_CITIES_TITLE = "Where your audience lives";

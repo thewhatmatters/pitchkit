@@ -38,7 +38,8 @@ export type RangeSummary = {
   previousReach: number | null;
   /** Whole percent change vs the window before; null unless both windows are complete. */
   reachChangePercent: number | null;
-  followersChange: number | null;
+  /** Sum of daily new followers (Instagram `follower_count`) over the window; null unless every day has one. */
+  newFollowers: number | null;
   posts: number;
   /**
    * Days with no reach inside a window that is otherwise long enough (stored days reach back to its
@@ -52,7 +53,7 @@ export type InsightsHistory = {
   summaries: Record<InsightsRange, RangeSummary>;
   /** Daily reach for the reach chart (oldest first). */
   reachDaily: ReachPoint[];
-  /** Daily follower counts in the chart's point shape (`reach` holds followers), for the metric picker. */
+  /** Daily NEW followers in the chart's point shape (`reach` holds the day's new followers), for the metric picker. */
   followersDaily?: ReachPoint[];
   /** Today (UTC) and whether its numbers are still coming in, per chart metric. */
   today: TodayState;
@@ -117,11 +118,19 @@ export function windowReach(map: Map<string, DailyPoint>, from: string, to: stri
   return total;
 }
 
-/** Followers at the end of `to` minus followers at the end of the day before `from`. */
-export function windowFollowersChange(map: Map<string, DailyPoint>, from: string, to: string): number | null {
-  const start = map.get(addDay(from, -1))?.followers;
-  const end = map.get(to)?.followers;
-  return start != null && end != null ? end - start : null;
+/**
+ * New followers over [from, to]: the sum of the stored daily values, null unless every day has one.
+ * `account_daily.followers` holds Instagram's `follower_count` insight, which is the number of NEW
+ * followers each day (follows only, no unfollows), not a running total: never subtract two days of it.
+ */
+export function windowNewFollowers(map: Map<string, DailyPoint>, from: string, to: string): number | null {
+  let total = 0;
+  for (let day = from; day <= to; day = addDay(day, 1)) {
+    const value = map.get(day)?.followers;
+    if (value == null) return null;
+    total += value;
+  }
+  return total;
 }
 
 function postsIn<T extends WeekMedia>(media: readonly T[], from: string, to: string): T[] {
@@ -154,7 +163,7 @@ export function buildWeekRows(input: {
       label: weekLabel(from, to),
       reach: windowReach(map, from, to),
       posts: posts.length,
-      newFollowers: windowFollowersChange(map, from, to),
+      newFollowers: windowNewFollowers(map, from, to),
       engagementRate: engagementRate(posts),
     });
   }
@@ -191,7 +200,7 @@ export function rangeSummary(input: {
     reach,
     previousReach,
     reachChangePercent,
-    followersChange: windowFollowersChange(map, from, to),
+    newFollowers: windowNewFollowers(map, from, to),
     posts: postsIn(input.media, from, to).length,
     missingDays: reach != null ? 0 : (missingInWindow(input.daily, from, to) ?? missingInWindow(input.reachSeries ?? [], from, to)),
   };

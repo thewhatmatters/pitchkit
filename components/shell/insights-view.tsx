@@ -24,6 +24,9 @@ import {
   STAT_TYPICAL_REACH,
   METRIC_FOLLOWERS,
   METRIC_FOLLOWERS_TITLES,
+  NEW_FOLLOWERS_CHART_SUBTITLE,
+  CHART_SERIES_NEW_FOLLOWERS,
+  statNewFollowers,
   METRIC_PICKER_LABEL,
   METRIC_REACH,
   briefingOneReel,
@@ -47,7 +50,7 @@ import type { KitAudience } from "@/lib/kit";
 import { compactCount } from "@/lib/kit-layout";
 import type { ReachPoint } from "@/lib/reach-series";
 import type { ClientUser, Media } from "@/lib/schema";
-import { signed, type TodayNumber } from "@/lib/shell-today";
+import type { TodayNumber } from "@/lib/shell-today";
 import { chartSeriesForRange, weeksForRange, type InsightsHistory } from "@/lib/week-rows";
 
 /** 7 / 30 days free; 90 days and Year with a lock icon (display only). */
@@ -157,7 +160,8 @@ function rangeNumbers(input: {
     {
       label: STAT_FOLLOWERS,
       value: formatCount(input.followers),
-      context: s.followersChange != null ? changeVsPrevious(signed(s.followersChange)) : null,
+      // The sum of daily new followers in the range (follows only): never shown as a net change.
+      context: s.newFollowers != null ? statNewFollowers(formatCount(s.newFollowers)) : null,
     },
     {
       label: STAT_ENGAGEMENT,
@@ -273,6 +277,9 @@ export function InsightsView(props: {
           retrieving={props.retrieving}
           title={(shownMetric === "reach" ? RANGE_CHART_TITLES : METRIC_FOLLOWERS_TITLES)[chart.covers]}
           todayPending={shownMetric === "reach" ? today.reachPending : today.followersPending}
+          {...(shownMetric === "followers"
+            ? { subtitle: NEW_FOLLOWERS_CHART_SUBTITLE, seriesLabel: CHART_SERIES_NEW_FOLLOWERS }
+            : {})}
         />
         {shownMetric === "reach" ? <BestDayLine series={chart.series} posts={props.posts} typicalReach={props.typicalReach} /> : null}
       </div>

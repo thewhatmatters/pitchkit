@@ -25,7 +25,8 @@ export function sampleDailyRows(now: Date, userId = "demo"): AccountDaily[] {
       day: new Date(t).toISOString().slice(0, 10),
       source: i < 90 ? "backfill" : "poll",
       fetched_at: new Date(t + DAY_MS).toISOString(),
-      followers: 24_100 + i * 12 + (i % 7) * 3,
+      // New followers that day (Instagram follower_count is daily new follows, not the total).
+      followers: 6 + ((i * 5) % 11),
       reach: 3_000 + ((i * 37) % 900),
       views: null,
       accounts_engaged: null,

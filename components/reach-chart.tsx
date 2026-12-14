@@ -21,6 +21,9 @@ import {
 import {
   REACH_INSUFFICIENT_BODY,
   REACH_INSUFFICIENT_TITLE,
+  REACH_CHART_SUBTITLE,
+  CHART_SERIES_DAILY_REACH,
+  CHART_SERIES_TYPICAL_REACH,
   REACH_NO_DATA_LABEL,
   TODAY_PENDING_CAPTION,
   TODAY_PENDING_LABEL,
@@ -47,6 +50,9 @@ type ReachChartProps = {
    * WMDS Chart.Cartesian has no pending-point mark yet, so the caption is the fallback.
    */
   todayPending?: boolean;
+  /** Card subtitle and the plotted series' name (the New followers metric passes its own). */
+  subtitle?: string;
+  seriesLabel?: string;
 };
 
 /**
@@ -65,6 +71,8 @@ export function ReachChart({
   retrieving = false,
   title = "Reach over 30 days",
   todayPending = false,
+  subtitle = REACH_CHART_SUBTITLE,
+  seriesLabel = CHART_SERIES_DAILY_REACH,
 }: ReachChartProps) {
   const surface = reachChartSurface(series, hasInsights);
 
@@ -74,7 +82,7 @@ export function ReachChart({
 
   if (retrieving) {
     return (
-      <ReachChartCard slot="retrieving" title={title} label={`Retrieving ${title.toLowerCase()}`}>
+      <ReachChartCard slot="retrieving" title={title} subtitle={subtitle} label={`Retrieving ${title.toLowerCase()}`}>
         <div className={PATTERN_CARD_WELL_CLASS}>
           <Chart.Loading
             label={`Retrieving ${title.toLowerCase()}`}
@@ -87,7 +95,7 @@ export function ReachChart({
 
   if (surface === "empty") {
     return (
-      <ReachChartCard slot="empty" title={title}>
+      <ReachChartCard slot="empty" title={title} subtitle={subtitle}>
         <div
           className={PATTERN_REACH_EMPTY_WELL_CLASS}
           style={{ minHeight: PATTERN_REACH_CHART_MIN_HEIGHT } satisfies CSSProperties}
@@ -106,17 +114,28 @@ export function ReachChart({
     return null;
   }
 
-  return <ReachChartBand series={series} typicalReach={typicalReach} title={title} todayPending={todayPending} />;
+  return (
+    <ReachChartBand
+      series={series}
+      typicalReach={typicalReach}
+      title={title}
+      todayPending={todayPending}
+      subtitle={subtitle}
+      seriesLabel={seriesLabel}
+    />
+  );
 }
 
 function ReachChartCard({
   slot,
   title,
+  subtitle,
   label,
   children,
 }: {
   slot: "retrieving" | "empty" | "reach";
   title: string;
+  subtitle: string;
   label?: string;
   children: ReactNode;
 }) {
@@ -135,7 +154,7 @@ function ReachChartCard({
           <>
             <h2 className={cardTitleClasses}>{title}</h2>
             <p className={cardSubtitleClasses}>
-              Typical performance with unusual spikes left visible.
+              {subtitle}
             </p>
           </>
         }
@@ -166,21 +185,25 @@ function ReachChartBand({
   typicalReach,
   title,
   todayPending,
+  subtitle,
+  seriesLabel,
 }: {
   series?: ReachPoint[] | null;
   typicalReach?: number | null;
   title: string;
   todayPending: boolean;
+  subtitle: string;
+  seriesLabel: string;
 }) {
   const showTypical = hasTypicalReachReference(typicalReach);
   const data = reachSeriesToChartPoints(series, typicalReach);
   const config = chartSeriesConfigFromKeys(
     showTypical
       ? [
-          { key: "typical", label: "Typical reach" },
-          { key: "reach", label: "Daily reach" },
+          { key: "typical", label: CHART_SERIES_TYPICAL_REACH },
+          { key: "reach", label: seriesLabel },
         ]
-      : [{ key: "reach", label: "Daily reach" }],
+      : [{ key: "reach", label: seriesLabel }],
   );
 
   if (data.length === 0) {
@@ -188,7 +211,7 @@ function ReachChartBand({
   }
 
   return (
-    <ReachChartCard slot="reach" title={title}>
+    <ReachChartCard slot="reach" title={title} subtitle={subtitle}>
       <div className={PATTERN_CARD_WELL_CLASS}>
         <ReachCartesianChart
           data={data}

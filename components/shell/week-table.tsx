@@ -20,12 +20,12 @@ import {
 } from "@/lib/copy";
 import { formatEngagementRate } from "@/lib/engagement";
 import { compactCount } from "@/lib/kit-layout";
-import { signed } from "@/lib/shell-today";
 import type { TodayState, WeekRow } from "@/lib/week-rows";
 
 const dash = "—";
 const reach = (row: WeekRow) => (row.reach != null ? compactCount(row.reach) : dash);
-const followers = (row: WeekRow) => (row.newFollowers != null ? signed(row.newFollowers) : dash);
+// New followers in the week: a count of follows (Instagram has no unfollows), never a signed change.
+const followers = (row: WeekRow) => (row.newFollowers != null ? compactCount(row.newFollowers) : dash);
 const rate = (row: WeekRow) => (row.engagementRate != null ? formatEngagementRate(row.engagementRate) : dash);
 
 /**

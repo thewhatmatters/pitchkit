@@ -81,10 +81,11 @@ describe("week rows", () => {
     assert.deepEqual([rows[0]!.from, rows[0]!.to], ["2026-12-07", "2026-12-13"]);
     assert.equal(rows[0]!.reach, 700);
     assert.equal(rows[0]!.posts, 1);
-    assert.equal(rows[0]!.newFollowers, 7);
+    // New followers = the sum of the days' new followers (Instagram follower_count), never end − start.
+    assert.equal(rows[0]!.newFollowers, 1014 + 1015 + 1016 + 1017 + 1018 + 1019 + 1020);
     assert.equal(rows[0]!.engagementRate, 10 / 500);
     assert.equal(rows[2]!.reach, null, "the week with the missing day");
-    assert.equal(rows[2]!.newFollowers, null, "no day before the first stored day");
+    assert.equal(rows[2]!.newFollowers, 1000 + 1001 + 1002 + 1003 + 1004 + 1005 + 1006);
     assert.equal(weeksForRange(rows, "7d").length, 1);
   });
   it("range summary compares only complete windows; falls back to the Graph series", () => {
@@ -219,7 +220,7 @@ describe("today is pending, not missing (Randy, 2026-12-14)", () => {
       assert.equal(s.reach, 100 * RANGE_DAYS[r], r);
       assert.equal(s.missingDays, 0, r);
       assert.equal(s.reachChangePercent, 0, r);
-      assert.notEqual(s.followersChange, null, r);
+      assert.notEqual(s.newFollowers, null, r);
       const chart = chartSeriesForRange({ range: r, reachDaily: h.reachDaily, graphSeries: null, today: TODAY });
       assert.equal(chart.series.length, RANGE_DAYS[r], r);
       assert.equal(chart.series.at(-1)?.day, "2026-12-13", r);
@@ -299,5 +300,37 @@ describe("range picker is size sm at every width (Product Designer, 2026-12-14)"
     assert.doesNotMatch(src, /size=\{phone \? "lg"/);
     assert.match(src, /RANGE_PRO_SUFFIX/);
     assert.match(src, /<Lock aria-hidden \/>/);
+  });
+});
+
+describe("New followers is Instagram's follower_count: new follows per day, summed, never a net change", () => {
+  it("a window's new followers is the sum of its days; a missing day leaves it empty", async () => {
+    const { rangeSummary, windowNewFollowers } = await import("./week-rows");
+    const daily = days("2026-12-13", 14, (i) => ({ followers: i === 2 ? null : 5 }));
+    const map = new Map(daily.map((p) => [p.day, p]));
+    assert.equal(windowNewFollowers(map, "2026-12-07", "2026-12-13"), 35);
+    assert.equal(windowNewFollowers(map, "2026-11-30", "2026-12-06"), null, "Dec 2 has no value");
+    // A day with 0 new followers is a value, not a gap.
+    const zero = new Map(days("2026-12-13", 7, () => ({ followers: 0 })).map((p) => [p.day, p]));
+    assert.equal(windowNewFollowers(zero, "2026-12-07", "2026-12-13"), 0);
+    assert.equal(rangeSummary({ daily, media: [], today: "2026-12-13", days: 7 }).newFollowers, 35);
+  });
+  it("the words say new followers, never growth or a signed change", async () => {
+    const copy = await import("./copy");
+    assert.equal(copy.METRIC_FOLLOWERS, "New followers");
+    assert.equal(copy.CHART_SERIES_NEW_FOLLOWERS, "New followers");
+    assert.equal(copy.statNewFollowers("345"), "345 new in this period");
+    assert.equal(copy.weeksRowMeta(2, "84", "—"), "2 posts · 84 new followers · —");
+    for (const title of Object.values(copy.METRIC_FOLLOWERS_TITLES)) assert.match(title, /^New followers, last /);
+    assert.doesNotMatch(copy.NEW_FOLLOWERS_CHART_SUBTITLE, /grow|net|gain/i);
+    const view = read("components/shell/insights-view.tsx");
+    assert.match(view, /statNewFollowers\(formatCount\(s\.newFollowers\)\)/);
+    assert.match(view, /subtitle: NEW_FOLLOWERS_CHART_SUBTITLE, seriesLabel: CHART_SERIES_NEW_FOLLOWERS/);
+    assert.doesNotMatch(read("components/shell/week-table.tsx"), /signed\(row\.newFollowers\)/);
+  });
+  it("the chart card takes its subtitle and series name from props (no hardcoded Reach words)", () => {
+    const chart = read("components/reach-chart.tsx");
+    assert.doesNotMatch(chart, /"Daily reach"|"Typical reach"|Typical performance with/);
+    assert.match(chart, /\{ key: "reach", label: seriesLabel \}/);
   });
 });

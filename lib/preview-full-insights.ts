@@ -50,7 +50,8 @@ export function fullPreviewDaily(now: Date, userId = "demo"): AccountDaily[] {
       day: new Date(t).toISOString().slice(0, 10),
       source: "poll",
       fetched_at: new Date(t + DAY_MS).toISOString(),
-      followers: 24_100 + i * 14 + (i % 7) * 3,
+      // New followers that day (Instagram follower_count is daily new follows, not the total).
+      followers: 9 + ((i * 7) % 13),
       reach,
       views: null,
       accounts_engaged: null,
