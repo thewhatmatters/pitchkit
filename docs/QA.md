@@ -195,9 +195,10 @@ Use a test Instagram, never Randy's main kit, for disconnect and switch.
 
 | ID | Steps | Expected |
 |---|---|---|
-| PT-1 | New pitch: brand, note, valid-until, optional quote. | **Create and copy link** stays disabled while the brand is empty (no message: **gap raised with Randy 2026-12-12**). On create: card with Preview, Copy link, Edit, Archive; link copied; toast "Pitch link copied". |
+| PT-1 | New pitch: brand, note, valid-until, optional quote. | On create: card with Preview, Copy link, Edit, Archive; brand shown trimmed; link copied; toast "Pitch link copied". |
+| PT-1a | Brand is required (Randy 2026-12-13). Keyboard only: with Brand empty, Tab to **Create and copy link** and press Enter; then type only spaces and press Enter; then type a name. | **Create and copy link** stays enabled. Empty or spaces only: nothing is created, "Add the brand’s name" appears under Brand (`aria-invalid`, described by the message, announced), focus moves to Brand. Typing a name clears the error. `POST /api/pitches` with an empty or spaces-only `brand_name` answers 400 `{ error: "brand_required", message: "Add the brand’s name" }`; over 80 characters stays 400 `brand_too_long`. |
 | PT-2 | Preview (`?preview=1`). | Pitch page with a "not counted" bar; no view counted. |
-| PT-3 | Edit. | Dialog; the form scrolls inside on phone; slug unchanged after save. |
+| PT-3 | Edit. Also clear Brand (or spaces only) and press **Save**. | Dialog; the form scrolls inside on phone; slug unchanged after save. Empty or spaces only: **Save** stays enabled, the pitch isn't saved, "Add the brand’s name" under Brand, focus moves to it, the title reads "Edit pitch" until a name is typed; `POST /api/pitches/update` answers the same 400. |
 | PT-4 | Archive → "Keep pitch" / "Archive" → Restore. | Toast "Pitch archived". Today the archived link shows the plain kit and opens aren't tracked (**gap raised with Randy 2026-12-12:** should it 404?). Restore shows the pitch again. |
 | PT-5 | Quote. | "Quote for {brand}" with the total (creator's number or the sum); no quote → kit rates under "Rates". |
 

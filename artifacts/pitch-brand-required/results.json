@@ -1,0 +1,610 @@
+[
+  {
+    "tag": "chromium-1440",
+    "checks": [
+      {
+        "label": "Create enabled while empty",
+        "ok": true
+      },
+      {
+        "label": "empty: aria-invalid + message + focus",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": ""
+        }
+      },
+      {
+        "label": "whitespace typed: error stays",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": "   "
+        }
+      },
+      {
+        "label": "whitespace: blocked, error, focus",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": "   "
+        }
+      },
+      {
+        "label": "typing clears error",
+        "ok": true,
+        "detail": {
+          "invalid": null,
+          "described": [],
+          "focused": true,
+          "value": "  Glossier chromium 1440 30372 "
+        }
+      },
+      {
+        "label": "card heading trimmed",
+        "ok": true
+      },
+      {
+        "label": "form reset, no error",
+        "ok": true,
+        "detail": {
+          "invalid": null,
+          "described": [],
+          "focused": true,
+          "value": ""
+        }
+      },
+      {
+        "label": "Edit dialog title",
+        "ok": true
+      },
+      {
+        "label": "Save enabled while empty",
+        "ok": true
+      },
+      {
+        "label": "edit empty: aria-invalid + message + focus",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": ""
+        }
+      },
+      {
+        "label": "edit title falls back",
+        "ok": true
+      },
+      {
+        "label": "edit whitespace: blocked + focus",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": " "
+        }
+      },
+      {
+        "label": "edit typing clears",
+        "ok": true,
+        "detail": {
+          "invalid": null,
+          "described": [],
+          "focused": true,
+          "value": "Glossier chromium 1440 30372 Co."
+        }
+      },
+      {
+        "label": "edit saved",
+        "ok": true
+      },
+      {
+        "label": "API whitespace 400 + message",
+        "ok": true,
+        "detail": {
+          "status": 400,
+          "body": {
+            "error": "brand_required",
+            "message": "Add the brand’s name"
+          }
+        }
+      }
+    ],
+    "axe": [
+      {
+        "label": "initial",
+        "violations": []
+      },
+      {
+        "label": "empty-submit",
+        "violations": []
+      },
+      {
+        "label": "whitespace",
+        "violations": []
+      },
+      {
+        "label": "valid",
+        "violations": []
+      },
+      {
+        "label": "edit-empty",
+        "violations": []
+      }
+    ]
+  },
+  {
+    "tag": "chromium-390",
+    "checks": [
+      {
+        "label": "Create enabled while empty",
+        "ok": true
+      },
+      {
+        "label": "empty: aria-invalid + message + focus",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": ""
+        }
+      },
+      {
+        "label": "whitespace typed: error stays",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": "   "
+        }
+      },
+      {
+        "label": "whitespace: blocked, error, focus",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": "   "
+        }
+      },
+      {
+        "label": "typing clears error",
+        "ok": true,
+        "detail": {
+          "invalid": null,
+          "described": [],
+          "focused": true,
+          "value": "  Glossier chromium 390 36812 "
+        }
+      },
+      {
+        "label": "card heading trimmed",
+        "ok": true
+      },
+      {
+        "label": "form reset, no error",
+        "ok": true,
+        "detail": {
+          "invalid": null,
+          "described": [],
+          "focused": true,
+          "value": ""
+        }
+      },
+      {
+        "label": "Edit dialog title",
+        "ok": true
+      },
+      {
+        "label": "Save enabled while empty",
+        "ok": true
+      },
+      {
+        "label": "edit empty: aria-invalid + message + focus",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": ""
+        }
+      },
+      {
+        "label": "edit title falls back",
+        "ok": true
+      },
+      {
+        "label": "edit whitespace: blocked + focus",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": " "
+        }
+      },
+      {
+        "label": "edit typing clears",
+        "ok": true,
+        "detail": {
+          "invalid": null,
+          "described": [],
+          "focused": true,
+          "value": "Glossier chromium 390 36812 Co."
+        }
+      },
+      {
+        "label": "edit saved",
+        "ok": true
+      },
+      {
+        "label": "API whitespace 400 + message",
+        "ok": true,
+        "detail": {
+          "status": 400,
+          "body": {
+            "error": "brand_required",
+            "message": "Add the brand’s name"
+          }
+        }
+      }
+    ],
+    "axe": [
+      {
+        "label": "initial",
+        "violations": []
+      },
+      {
+        "label": "empty-submit",
+        "violations": []
+      },
+      {
+        "label": "whitespace",
+        "violations": []
+      },
+      {
+        "label": "valid",
+        "violations": []
+      },
+      {
+        "label": "edit-empty",
+        "violations": []
+      }
+    ]
+  },
+  {
+    "tag": "webkit-1440",
+    "checks": [
+      {
+        "label": "Create enabled while empty",
+        "ok": true
+      },
+      {
+        "label": "empty: aria-invalid + message + focus",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": ""
+        }
+      },
+      {
+        "label": "whitespace typed: error stays",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": "   "
+        }
+      },
+      {
+        "label": "whitespace: blocked, error, focus",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": "   "
+        }
+      },
+      {
+        "label": "typing clears error",
+        "ok": true,
+        "detail": {
+          "invalid": null,
+          "described": [],
+          "focused": true,
+          "value": "  Glossier webkit 1440 43761 "
+        }
+      },
+      {
+        "label": "card heading trimmed",
+        "ok": true
+      },
+      {
+        "label": "form reset, no error",
+        "ok": true,
+        "detail": {
+          "invalid": null,
+          "described": [],
+          "focused": true,
+          "value": ""
+        }
+      },
+      {
+        "label": "Edit dialog title",
+        "ok": true
+      },
+      {
+        "label": "Save enabled while empty",
+        "ok": true
+      },
+      {
+        "label": "edit empty: aria-invalid + message + focus",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": ""
+        }
+      },
+      {
+        "label": "edit title falls back",
+        "ok": true
+      },
+      {
+        "label": "edit whitespace: blocked + focus",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": " "
+        }
+      },
+      {
+        "label": "edit typing clears",
+        "ok": true,
+        "detail": {
+          "invalid": null,
+          "described": [],
+          "focused": true,
+          "value": "Glossier webkit 1440 43761 Co."
+        }
+      },
+      {
+        "label": "edit saved",
+        "ok": true
+      },
+      {
+        "label": "API whitespace 400 + message",
+        "ok": true,
+        "detail": {
+          "status": 400,
+          "body": {
+            "error": "brand_required",
+            "message": "Add the brand’s name"
+          }
+        }
+      }
+    ],
+    "axe": [
+      {
+        "label": "initial",
+        "violations": []
+      },
+      {
+        "label": "empty-submit",
+        "violations": []
+      },
+      {
+        "label": "whitespace",
+        "violations": []
+      },
+      {
+        "label": "valid",
+        "violations": []
+      },
+      {
+        "label": "edit-empty",
+        "violations": []
+      }
+    ]
+  },
+  {
+    "tag": "webkit-390",
+    "checks": [
+      {
+        "label": "Create enabled while empty",
+        "ok": true
+      },
+      {
+        "label": "empty: aria-invalid + message + focus",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": ""
+        }
+      },
+      {
+        "label": "whitespace typed: error stays",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": "   "
+        }
+      },
+      {
+        "label": "whitespace: blocked, error, focus",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": "   "
+        }
+      },
+      {
+        "label": "typing clears error",
+        "ok": true,
+        "detail": {
+          "invalid": null,
+          "described": [],
+          "focused": true,
+          "value": "  Glossier webkit 390 50576 "
+        }
+      },
+      {
+        "label": "card heading trimmed",
+        "ok": true
+      },
+      {
+        "label": "form reset, no error",
+        "ok": true,
+        "detail": {
+          "invalid": null,
+          "described": [],
+          "focused": true,
+          "value": ""
+        }
+      },
+      {
+        "label": "Edit dialog title",
+        "ok": true
+      },
+      {
+        "label": "Save enabled while empty",
+        "ok": true
+      },
+      {
+        "label": "edit empty: aria-invalid + message + focus",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": ""
+        }
+      },
+      {
+        "label": "edit title falls back",
+        "ok": true
+      },
+      {
+        "label": "edit whitespace: blocked + focus",
+        "ok": true,
+        "detail": {
+          "invalid": "true",
+          "described": [
+            "Error: Add the brand’s name"
+          ],
+          "focused": true,
+          "value": " "
+        }
+      },
+      {
+        "label": "edit typing clears",
+        "ok": true,
+        "detail": {
+          "invalid": null,
+          "described": [],
+          "focused": true,
+          "value": "Glossier webkit 390 50576 Co."
+        }
+      },
+      {
+        "label": "edit saved",
+        "ok": true
+      },
+      {
+        "label": "API whitespace 400 + message",
+        "ok": true,
+        "detail": {
+          "status": 400,
+          "body": {
+            "error": "brand_required",
+            "message": "Add the brand’s name"
+          }
+        }
+      }
+    ],
+    "axe": [
+      {
+        "label": "initial",
+        "violations": []
+      },
+      {
+        "label": "empty-submit",
+        "violations": []
+      },
+      {
+        "label": "whitespace",
+        "violations": []
+      },
+      {
+        "label": "valid",
+        "violations": []
+      },
+      {
+        "label": "edit-empty",
+        "violations": []
+      }
+    ]
+  }
+]
