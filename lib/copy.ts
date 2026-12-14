@@ -642,3 +642,18 @@ export const LANDING_SAMPLE = {
   pitchUrl: "pitchkit.app/k/noor.eats/juniper",
   pitchStatus: "Sent",
 } as const;
+
+/**
+ * Archived pitch link (`/k/<handle>/<slug>`, Product Designer's "Pitch Link Expired", 2026-12-13).
+ * Never the brand's name, the offer or the price. The page title takes the layout's " · Pitchkit".
+ */
+export const PITCH_EXPIRED_TITLE = "This link has expired";
+/** Over this many characters the button says "See their kit"; the body keeps the full name. */
+export const PITCH_EXPIRED_NAME_MAX = 24;
+export function pitchExpiredBody(name: string): string {
+  return `${name} closed this pitch. Their kit is still live, with this week’s numbers.`;
+}
+/** Names ending in s still take ’s ("See Chris’s kit"). */
+export function pitchExpiredButton(name: string): string {
+  return Array.from(name).length > PITCH_EXPIRED_NAME_MAX ? "See their kit" : `See ${name}’s kit`;
+}

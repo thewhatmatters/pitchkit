@@ -1,0 +1,314 @@
+[
+ {
+  "engine": "chromium",
+  "width": 320,
+  "status": 410,
+  "sideways": false,
+  "headings": 1,
+  "footerBottom": 640,
+  "viewport": 640,
+  "docHeight": 640,
+  "footerLinkHeights": [
+   44,
+   44,
+   44
+  ],
+  "button": {
+   "text": "See Demo Creator’s kit",
+   "w": 288,
+   "h": 48,
+   "left": 16
+  },
+  "avatar": 56,
+  "h1Size": "36px",
+  "h1Font": "\"Geist Serif\"",
+  "body": "Demo Creator closed this pitch. Their kit is still live, with this week’s numbers.",
+  "address": "pitchkit.app/k/demo",
+  "animations": 0,
+  "bg": "rgb(243, 238, 230)",
+  "axe": [],
+  "tabStops": [
+   "a:Skip to content",
+   "a:See Demo Creator’s kit",
+   "a:Make your own kit",
+   "a:Privacy",
+   "a:Support"
+  ],
+  "beacons": 0,
+  "consoleErrors": 1,
+  "screenshot": "../wd-shots/chromium-workerd-320.png"
+ },
+ {
+  "engine": "chromium",
+  "width": 390,
+  "status": 410,
+  "sideways": false,
+  "headings": 1,
+  "footerBottom": 844,
+  "viewport": 844,
+  "docHeight": 844,
+  "footerLinkHeights": [
+   44,
+   44,
+   44
+  ],
+  "button": {
+   "text": "See Demo Creator’s kit",
+   "w": 358,
+   "h": 48,
+   "left": 16
+  },
+  "avatar": 56,
+  "h1Size": "36px",
+  "h1Font": "\"Geist Serif\"",
+  "body": "Demo Creator closed this pitch. Their kit is still live, with this week’s numbers.",
+  "address": "pitchkit.app/k/demo",
+  "animations": 0,
+  "bg": "rgb(243, 238, 230)",
+  "axe": [],
+  "tabStops": [
+   "a:Skip to content",
+   "a:See Demo Creator’s kit",
+   "a:Make your own kit",
+   "a:Privacy",
+   "a:Support"
+  ],
+  "beacons": 0,
+  "consoleErrors": 1,
+  "screenshot": "../wd-shots/chromium-workerd-390.png"
+ },
+ {
+  "engine": "chromium",
+  "width": 768,
+  "status": 410,
+  "sideways": false,
+  "headings": 1,
+  "footerBottom": 1024,
+  "viewport": 1024,
+  "docHeight": 1024,
+  "footerLinkHeights": [
+   44,
+   44,
+   44
+  ],
+  "button": {
+   "text": "See Demo Creator’s kit",
+   "w": 256,
+   "h": 48,
+   "left": 256
+  },
+  "avatar": 64,
+  "h1Size": "48px",
+  "h1Font": "\"Geist Serif\"",
+  "body": "Demo Creator closed this pitch. Their kit is still live, with this week’s numbers.",
+  "address": "pitchkit.app/k/demo",
+  "animations": 0,
+  "bg": "rgb(243, 238, 230)",
+  "axe": [],
+  "tabStops": [
+   "a:Skip to content",
+   "a:See Demo Creator’s kit",
+   "a:Make your own kit",
+   "a:Privacy",
+   "a:Support"
+  ],
+  "beacons": 0,
+  "consoleErrors": 1,
+  "screenshot": "../wd-shots/chromium-workerd-768.png"
+ },
+ {
+  "engine": "chromium",
+  "width": 1440,
+  "status": 410,
+  "sideways": false,
+  "headings": 1,
+  "footerBottom": 900,
+  "viewport": 900,
+  "docHeight": 900,
+  "footerLinkHeights": [
+   44,
+   44,
+   44
+  ],
+  "button": {
+   "text": "See Demo Creator’s kit",
+   "w": 256,
+   "h": 48,
+   "left": 592
+  },
+  "avatar": 64,
+  "h1Size": "48px",
+  "h1Font": "\"Geist Serif\"",
+  "body": "Demo Creator closed this pitch. Their kit is still live, with this week’s numbers.",
+  "address": "pitchkit.app/k/demo",
+  "animations": 0,
+  "bg": "rgb(243, 238, 230)",
+  "axe": [],
+  "tabStops": [
+   "a:Skip to content",
+   "a:See Demo Creator’s kit",
+   "a:Make your own kit",
+   "a:Privacy",
+   "a:Support"
+  ],
+  "beacons": 0,
+  "consoleErrors": 1,
+  "screenshot": "../wd-shots/chromium-workerd-1440.png"
+ },
+ {
+  "engine": "webkit",
+  "width": 320,
+  "status": 410,
+  "sideways": false,
+  "headings": 1,
+  "footerBottom": 640,
+  "viewport": 640,
+  "docHeight": 640,
+  "footerLinkHeights": [
+   44,
+   44,
+   44
+  ],
+  "button": {
+   "text": "See Demo Creator’s kit",
+   "w": 288,
+   "h": 48,
+   "left": 16
+  },
+  "avatar": 56,
+  "h1Size": "36px",
+  "h1Font": "Geist Serif",
+  "body": "Demo Creator closed this pitch. Their kit is still live, with this week’s numbers.",
+  "address": "pitchkit.app/k/demo",
+  "animations": 0,
+  "bg": "rgb(243, 238, 230)",
+  "axe": [],
+  "tabStops": [
+   "a:Skip to content",
+   "a:See Demo Creator’s kit",
+   "a:Make your own kit",
+   "a:Privacy",
+   "a:Support"
+  ],
+  "beacons": 0,
+  "consoleErrors": 1,
+  "screenshot": "../wd-shots/webkit-workerd-320.png"
+ },
+ {
+  "engine": "webkit",
+  "width": 390,
+  "status": 410,
+  "sideways": false,
+  "headings": 1,
+  "footerBottom": 844,
+  "viewport": 844,
+  "docHeight": 844,
+  "footerLinkHeights": [
+   44,
+   44,
+   44
+  ],
+  "button": {
+   "text": "See Demo Creator’s kit",
+   "w": 358,
+   "h": 48,
+   "left": 16
+  },
+  "avatar": 56,
+  "h1Size": "36px",
+  "h1Font": "Geist Serif",
+  "body": "Demo Creator closed this pitch. Their kit is still live, with this week’s numbers.",
+  "address": "pitchkit.app/k/demo",
+  "animations": 0,
+  "bg": "rgb(243, 238, 230)",
+  "axe": [],
+  "tabStops": [
+   "a:Skip to content",
+   "a:See Demo Creator’s kit",
+   "a:Make your own kit",
+   "a:Privacy",
+   "a:Support"
+  ],
+  "beacons": 0,
+  "consoleErrors": 1,
+  "screenshot": "../wd-shots/webkit-workerd-390.png"
+ },
+ {
+  "engine": "webkit",
+  "width": 768,
+  "status": 410,
+  "sideways": false,
+  "headings": 1,
+  "footerBottom": 1024,
+  "viewport": 1024,
+  "docHeight": 1024,
+  "footerLinkHeights": [
+   44,
+   44,
+   44
+  ],
+  "button": {
+   "text": "See Demo Creator’s kit",
+   "w": 256,
+   "h": 48,
+   "left": 256
+  },
+  "avatar": 64,
+  "h1Size": "48px",
+  "h1Font": "Geist Serif",
+  "body": "Demo Creator closed this pitch. Their kit is still live, with this week’s numbers.",
+  "address": "pitchkit.app/k/demo",
+  "animations": 0,
+  "bg": "rgb(243, 238, 230)",
+  "axe": [],
+  "tabStops": [
+   "a:Skip to content",
+   "a:See Demo Creator’s kit",
+   "a:Make your own kit",
+   "a:Privacy",
+   "a:Support"
+  ],
+  "beacons": 0,
+  "consoleErrors": 1,
+  "screenshot": "../wd-shots/webkit-workerd-768.png"
+ },
+ {
+  "engine": "webkit",
+  "width": 1440,
+  "status": 410,
+  "sideways": false,
+  "headings": 1,
+  "footerBottom": 900,
+  "viewport": 900,
+  "docHeight": 900,
+  "footerLinkHeights": [
+   44,
+   44,
+   44
+  ],
+  "button": {
+   "text": "See Demo Creator’s kit",
+   "w": 256,
+   "h": 48,
+   "left": 592
+  },
+  "avatar": 64,
+  "h1Size": "48px",
+  "h1Font": "Geist Serif",
+  "body": "Demo Creator closed this pitch. Their kit is still live, with this week’s numbers.",
+  "address": "pitchkit.app/k/demo",
+  "animations": 0,
+  "bg": "rgb(243, 238, 230)",
+  "axe": [],
+  "tabStops": [
+   "a:Skip to content",
+   "a:See Demo Creator’s kit",
+   "a:Make your own kit",
+   "a:Privacy",
+   "a:Support"
+  ],
+  "beacons": 0,
+  "consoleErrors": 1,
+  "screenshot": "../wd-shots/webkit-workerd-1440.png"
+ }
+]

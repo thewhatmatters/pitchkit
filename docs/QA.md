@@ -197,7 +197,7 @@ Use a test Instagram, never Randy's main kit, for disconnect and switch.
 | PT-1 | New pitch: brand, note, valid-until, optional quote. | **Create and copy link** stays disabled while the brand is empty (no message: **gap raised with Randy 2026-12-12**). On create: card with Preview, Copy link, Edit, Archive; link copied; toast "Pitch link copied". |
 | PT-2 | Preview (`?preview=1`). | Pitch page with a "not counted" bar; no view counted. |
 | PT-3 | Edit. | Dialog; the form scrolls inside on phone; slug unchanged after save. |
-| PT-4 | Archive → "Keep pitch" / "Archive" → Restore. | Toast "Pitch archived". Today the archived link shows the plain kit and opens aren't tracked (**gap raised with Randy 2026-12-12:** should it 404?). Restore shows the pitch again. |
+| PT-4 | Archive → "Keep pitch" / "Archive" → Restore. | Toast "Pitch archived". The archived link shows "This link has expired" ([PE](#pe-expired-pitch-link-khandleslug-archived)); Restore shows the pitch again. |
 | PT-5 | Quote. | "Quote for {brand}" with the total (creator's number or the sum); no quote → kit rates under "Rates". |
 
 ## AS. Account settings (`/settings`, Avatar → Account settings)
@@ -223,6 +223,21 @@ Confirm only on a throwaway account; on the demo session it acts on the seed.
 | DA-4 | `/delete` signed out. | Meta-review page with instructions; no delete without a session. |
 | DA-5 | `/delete?preview=email` (email account, no Instagram). **Dev** | Confirm word is the email (or `DELETE` when there isn't one); copy `EMAIL_ACCOUNT_DELETE_CONFIRM`. |
 | DA-6 | `/data-deletion/status?code=bogus`. | Plain not-found state, no error page. |
+
+## PE. Expired pitch link (`/k/<handle>/<slug>`, archived)
+
+**Demo** with `PITCHKIT_DEV_MEMORY_PITCHES=1`: create a pitch, copy its link, Archive it, then open the link in a private window (signed out). The 410 status comes from the Worker (`worker.ts`): check it on `npm run preview` or a Workers preview; `next dev` answers 200 with the same page. Unit: `lib/pitch-link-expired.test.ts`.
+
+| ID | Steps | Expected |
+|---|---|---|
+| PE-1 | Open the archived link. | Paper ground; "Pitchkit" brand row (not a link); letter avatar; H1 "This link has expired" (the only heading); "{Name} closed this pitch. Their kit is still live, with this week’s numbers."; **See {Name}’s kit** → `/k/<handle>` in the same tab; `pitchkit.app/k/<handle>` as plain text; footer "Make your own kit" (signed out only) · Privacy · Support, links 44px tall, at the bottom of the viewport. Desktop centred; phone left-aligned with a full-width button. Nothing animates. |
+| PE-2 | Status and metadata. | Status 410 (Worker); `<meta name="robots">` noindex. `<title>` and `og:title` "This link has expired · Pitchkit"; `og:image` the static `/og.png`, not the kit card. The brand's name, the note, the quote and the rates appear nowhere in the HTML or metadata. |
+| PE-3 | Name over 24 characters; a name ending in s. **Unit** | Button "See their kit", body keeps the full name and wraps; "See Chris’s kit". No sideways scroll at 320. |
+| PE-4 | Keyboard. | Tab: Skip to content, then the button, then the footer links. |
+| PE-5 | Not counted. | No beacon request (`/api/v/…`) from the page; the pitch's views stay the same in the Pitches tab. **Unit** for the beacon endpoint (archived → nothing stored). |
+| PE-6 | Restore the pitch, reload the link. | The pitch page again (status 200, beacon back). |
+| PE-7 | Archived pitch whose kit is offline (Disconnect Instagram) or deleted. **Unit** | Today's "Not found" 404, unchanged; nothing says a pitch existed. |
+| PE-8 | A slug that never existed; a pitch past its valid-until date. | Unchanged: 404 "Not found"; a past valid-until still shows the pitch page. |
 
 ## KP. Public kit (`/k/<handle>`)
 
