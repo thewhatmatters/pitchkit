@@ -1,7 +1,7 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import { EngagementRateFormulaTooltip } from "@/components/engagement-rate-info";
+import { DailyReachInfoTooltip, EngagementRateFormulaTooltip } from "@/components/engagement-rate-info";
 import { Button, IconButton, Stat } from "@/components/wmds";
 import {
   STAT_ENGAGEMENT,
@@ -22,10 +22,15 @@ export function NumbersRow({ numbers, loading = false }: { numbers: TodayNumber[
           // The formula tooltip sits on the context line, not the label row, so all four labels and
           // figures share one line (an icon button in the label row makes that row taller).
           context={
-            n.label === STAT_ENGAGEMENT && n.value != null ? (
+            (n.info === "engagement" || n.label === STAT_ENGAGEMENT) && n.value != null ? (
               <span className="inline-flex items-center gap-1">
                 {n.context}
                 <EngagementRateFormulaTooltip />
+              </span>
+            ) : n.info === "dailyReach" && n.value != null ? (
+              <span className="inline-flex items-center gap-1">
+                {n.context}
+                <DailyReachInfoTooltip />
               </span>
             ) : (
               (n.context ?? undefined)

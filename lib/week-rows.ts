@@ -11,6 +11,7 @@
  * chart series, and the UI says "Gathering data" for it instead of a gap.
  */
 
+import { guardedPercent } from "./percent";
 import { utcDayOfMonth, utcMonthDay } from "./date-format";
 import { engagementRate } from "./engagement";
 import { addDay } from "./owner-history";
@@ -191,10 +192,8 @@ export function rangeSummary(input: {
   const reachFor = (a: string, b: string) => windowReach(map, a, b) ?? windowReach(series, a, b);
   const reach = reachFor(from, to);
   const previousReach = reachFor(prevFrom, prevTo);
-  const reachChangePercent =
-    reach != null && previousReach != null && previousReach > 0
-      ? Math.round(((reach - previousReach) / previousReach) * 100)
-      : null;
+  // No percent on a small base (lib/percent.ts): the tile shows the absolute change instead.
+  const reachChangePercent = guardedPercent(reach, previousReach);
   return {
     days: input.days,
     reach,

@@ -14,6 +14,7 @@
  */
 
 import { engagementRate, median } from "./engagement";
+import { utcDayFromGraphEndTime } from "./reach-series";
 import type { Media } from "./schema";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -177,8 +178,8 @@ export function dailyRowsFromGraph(input: {
     for (const point of series.values ?? []) {
       const end = new Date(point.end_time);
       if (Number.isNaN(end.getTime())) continue;
-      // The value covers the day that ends at `end_time`.
-      const day = utcDay(new Date(end.getTime() - DAY_MS));
+      // The value covers the day that ends at `end_time` (one rule with reach_series: utcDayFromGraphEndTime).
+      const day = utcDayFromGraphEndTime(point.end_time);
       const row = byDay.get(day) ?? emptyDaily(input.userId, day, input.source, input.fetchedAt);
       const value = typeof point.value === "number" ? point.value : Number(point.value);
       row[column] = typeof point.value !== "object" && Number.isFinite(value) ? value : null;

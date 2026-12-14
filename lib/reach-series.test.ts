@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { readFileSync } from "node:fs";
 import {
   REACH_CHART_DATE_TICK,
   reachChartDateTickCount,
   fillReachCalendarGaps,
   reachChartSurface,
-  reachGapRanges,
   reachSeriesToChartPoints,
   sanitizeReachSeries,
   shouldRenderReachChartBand,
@@ -25,10 +25,10 @@ function chartMaxTicksForWidth(
 }
 
 describe("reach_series chart hide rules", () => {
-  it("uses the UTC date from Graph end_time", () => {
-    assert.equal(utcDayFromGraphEndTime("2026-09-06T00:00:00+0000"), "2026-09-06");
-    assert.equal(utcDayFromGraphEndTime("2026-09-06T23:15:00+0000"), "2026-09-06");
-    assert.equal(utcDayFromGraphEndTime("2026-09-07T00:00:00-0500"), "2026-09-07");
+  it("keys a Graph value by the day it describes: the UTC date 24h before end_time (as account_daily)", () => {
+    assert.equal(utcDayFromGraphEndTime("2026-09-06T07:00:00+0000"), "2026-09-05");
+    assert.equal(utcDayFromGraphEndTime("2026-09-06T08:00:00+0000"), "2026-09-05");
+    assert.equal(utcDayFromGraphEndTime("2026-09-07T05:00:00-0500"), "2026-09-06");
   });
 
   it("does not paint Cartesian when series is empty, omitted, or only invalid points", () => {
@@ -114,18 +114,14 @@ describe("reach_series chart hide rules", () => {
     assert.equal(reachSeriesToChartPoints([]).length, 0);
   });
 
-  it("adds a constant Typical reach reference from the existing median, including gap days", () => {
-    const series = [
+  it("points carry daily reach only: no Typical reach series (a post's lifetime median is another unit)", () => {
+    const points = reachSeriesToChartPoints([
       { day: "2026-09-01", reach: 1200 },
       { day: "2026-09-03", reach: 1400 },
-    ];
-    const points = reachSeriesToChartPoints(series, 2175);
+    ]);
     assert.equal(points.length, 3);
-    assert.equal(points[0]!.typical, 2175);
-    assert.equal(points[1]!.reach, null);
-    assert.equal(points[1]!.typical, 2175);
-    assert.equal(points[2]!.typical, 2175);
-    assert.equal(reachSeriesToChartPoints(series, null)[0]!.typical, undefined);
+    assert.equal(points[1]!.reach, null, "the missing day stays a gap");
+    assert.ok(points.every((p) => !("typical" in p)));
   });
 });
 
@@ -143,37 +139,9 @@ describe("reach chart date ticks", () => {
   });
 });
 
-describe("reachGapRanges (No data bands with the Typical reach line drawn)", () => {
-  const d = (day: string) => new Date(`${day}T00:00:00.000Z`);
-  const mid = (a: string, b: string) => new Date((d(a).getTime() + d(b).getTime()) / 2);
-  it("one band per run of missing days, midway to the neighbours, edges at the plot ends", () => {
-    const points = reachSeriesToChartPoints(
-      [
-        { day: "2026-12-01", reach: null },
-        { day: "2026-12-02", reach: 10 },
-        { day: "2026-12-03", reach: null },
-        { day: "2026-12-04", reach: null },
-        { day: "2026-12-05", reach: 0 },
-        { day: "2026-12-06", reach: null },
-      ],
-      500,
-    );
-    // Typical reach is on every day, so the chart could not find these gaps by itself.
-    assert.ok(points.every((p) => p.typical === 500));
-    assert.deepEqual(reachGapRanges(points), [
-      { start: d("2026-12-01"), end: mid("2026-12-01", "2026-12-02") },
-      { start: mid("2026-12-02", "2026-12-03"), end: mid("2026-12-04", "2026-12-05") },
-      { start: mid("2026-12-05", "2026-12-06"), end: d("2026-12-06") },
-    ]);
-  });
-  it("no missing days → no bands; 0 is a value, not a gap", () => {
-    const points = reachSeriesToChartPoints([{ day: "2026-12-01", reach: 0 }, { day: "2026-12-02", reach: 3 }], 2);
-    assert.deepEqual(reachGapRanges(points), []);
-  });
-});
-
-describe("Typical reach line and a pending today together (#113 + #115)", () => {
-  it("today pending is dropped before the chart, so only the real past gap is hatched", async () => {
+describe("Daily reach chart: no Typical reach line; gaps and a pending today (#113, #115 reverted, #116)", () => {
+  const chart = () => readFileSync("components/reach-chart.tsx", "utf8");
+  it("today pending is dropped before the chart, so only the real past gap is a null point", async () => {
     const { chartSeriesForRange } = await import("./week-rows");
     const today = "2026-12-14";
     // Ten stored days to Dec 13 (one real gap on Dec 11), and today with no reach yet.
@@ -185,43 +153,45 @@ describe("Typical reach line and a pending today together (#113 + #115)", () => 
       { day: today, reach: null },
     ];
     const { series } = chartSeriesForRange({ range: "7d", reachDaily: daily, graphSeries: null, today });
-    const points = reachSeriesToChartPoints(series, 6);
+    const points = reachSeriesToChartPoints(series);
     assert.equal(points.at(-1)?.date.toISOString().slice(0, 10), "2026-12-13");
-    const ranges = reachGapRanges(points);
-    assert.equal(ranges.length, 1);
-    assert.ok(ranges[0]!.start < new Date("2026-12-11T00:00:00Z") && ranges[0]!.end > new Date("2026-12-11T00:00:00Z"));
+    assert.deepEqual(points.filter((p) => p.reach == null).map((p) => p.date.toISOString().slice(0, 10)), ["2026-12-11"]);
   });
-  it("the chart keeps both: the typical line with explicit gap ranges, and the pending name and badge", async () => {
-    const { readFileSync } = await import("node:fs");
-    const chart = readFileSync("components/reach-chart.tsx", "utf8");
-    assert.match(chart, /seriesKeys=\{showTypical \? \["typical", "reach"\] : \["reach"\]\}/);
-    assert.match(chart, /ranges: reachGapRanges\(data\)/);
-    assert.match(chart, /aria-label=\{todayPending \? chartTodayPendingLabel\(title\) : title\}/);
-    assert.match(chart, /TODAY_PENDING_LABEL/);
+  it("draws daily reach only, lists only it in the legend, and lets WMDS hatch the gaps from it", () => {
+    const src = chart();
+    assert.match(src, /seriesKeys=\{\["reach"\]\}/);
+    assert.match(src, /chartSeriesConfigFromKeys\(\[\{ key: "reach", label: seriesLabel \}\]\)/);
+    assert.match(src, /noData=\{\{ label: REACH_NO_DATA_LABEL \}\}/);
+    assert.doesNotMatch(src, /"typical"|typicalReach|CHART_SERIES_TYPICAL_REACH|reachGapRanges/);
+    // The pending today keeps its badge and accessible name.
+    assert.match(src, /aria-label=\{todayPending \? chartTodayPendingLabel\(title\) : title\}/);
+    assert.match(src, /TODAY_PENDING_LABEL/);
+  });
+  it("Insights passes no typical value to the chart; New followers passes its own words", () => {
+    const view = readFileSync("components/shell/insights-view.tsx", "utf8");
+    assert.doesNotMatch(view, /<ReachChart[^>]*typicalReach/);
+    assert.match(view, /subtitle: NEW_FOLLOWERS_CHART_SUBTITLE, seriesLabel: CHART_SERIES_NEW_FOLLOWERS/);
   });
 });
 
-describe("New followers chart: one line, its own words, no typical series (#116 with #115)", () => {
-  it("no typical value → points carry no typical key, and every gap band comes from the plotted series", () => {
-    const points = reachSeriesToChartPoints(
-      [
-        { day: "2026-12-10", reach: 4 },
-        { day: "2026-12-11", reach: null },
-        { day: "2026-12-12", reach: 0 },
-      ],
-      null,
-    );
-    assert.ok(points.every((p) => !("typical" in p)));
-    assert.equal(reachGapRanges(points).length, 1);
+describe("one day rule for account_daily and reach_series (randy-insights-investigation)", () => {
+  it("the same Graph value lands on the same day in both sources", async () => {
+    const { dailyRowsFromGraph } = await import("./snapshots");
+    const { parseReachTimeSeries } = await import("./graph");
+    const end_time = "2026-12-02T08:00:00+0000";
+    const rows = dailyRowsFromGraph({ userId: "u", series: [{ name: "reach", values: [{ value: 7, end_time }] }], source: "poll", fetchedAt: end_time });
+    const series = parseReachTimeSeries({ data: [{ name: "reach", values: [{ value: 7, end_time }] }] });
+    assert.equal(rows[0]!.day, "2026-12-01");
+    assert.equal(series[0]!.day, rows[0]!.day);
   });
-  it("Insights passes no typical value and the New followers words; the chart lists Typical reach only when it draws it", async () => {
-    const { readFileSync } = await import("node:fs");
-    const view = readFileSync("components/shell/insights-view.tsx", "utf8");
-    assert.match(view, /typicalReach=\{shownMetric === "reach" \? props\.typicalReach : null\}/);
-    assert.match(view, /subtitle: NEW_FOLLOWERS_CHART_SUBTITLE, seriesLabel: CHART_SERIES_NEW_FOLLOWERS/);
-    const chart = readFileSync("components/reach-chart.tsx", "utf8");
-    assert.match(chart, /: \[\{ key: "reach", label: seriesLabel \}\]/);
-    assert.match(chart, /seriesKeys=\{showTypical \? \["typical", "reach"\] : \["reach"\]\}/);
-    assert.match(chart, /\{ key: "typical", label: CHART_SERIES_TYPICAL_REACH \}/);
+  it("a stored series without the marker is shifted back one day on read; a marked one is kept", async () => {
+    const { readStoredReachSeries, REACH_SERIES_KEYS } = await import("./reach-series");
+    const stored = [{ day: "2026-12-02", reach: 7 }, { day: "2026-12-03", reach: null }];
+    assert.deepEqual(readStoredReachSeries(stored, undefined), [{ day: "2026-12-01", reach: 7 }, { day: "2026-12-02", reach: null }]);
+    assert.deepEqual(readStoredReachSeries(stored, REACH_SERIES_KEYS), stored);
+    const store = readFileSync("lib/graph-store.ts", "utf8");
+    // Read side only: both parsers shift; every write records the marker; no migration rewrites rows.
+    assert.equal(store.match(/readStoredReachSeries\(parsed\.reach_series, parsed\.reach_series_keys\)/g)?.length, 2);
+    assert.match(store, /snapshot = \{ \.\.\.snapshot, reach_series_keys: REACH_SERIES_KEYS \};/);
   });
 });

@@ -36,7 +36,7 @@ import {
 } from "./kit-profile";
 import type { ReachFollowType } from "./reach-follow-type";
 import { normalizeRateCard, type RateCard } from "./rate-card";
-import type { ReachPoint } from "./reach-series";
+import { readStoredReachSeries, REACH_SERIES_KEYS, type ReachPoint, type ReachSeriesKeys } from "./reach-series";
 import type { Media, User } from "./schema";
 import { DEMO_HANDLE, seedOwnerMedia, seedReachSeries, seedUsers } from "./seed";
 import { resolveSqlStore, type SqlStore } from "./sql-store";
@@ -66,6 +66,8 @@ export type GraphSnapshot = {
   user: User;
   media: Media[];
   reach_series: ReachPoint[];
+  /** How `reach_series` days are keyed (`measured_day`); absent on series stored before the fix. */
+  reach_series_keys?: ReachSeriesKeys;
   audience: AudienceMixes;
   polled_at: string;
   /** Pitchkit-owned intro. Optional on disk — parse stays tolerant. */
@@ -100,6 +102,7 @@ function payloadKey(userId: string): string {
 
 export type GraphPayloadExtras = {
   reach_series: ReachPoint[];
+  reach_series_keys?: ReachSeriesKeys;
   audience: AudienceMixes;
   polled_at: string;
   intro?: string | null;
@@ -113,6 +116,7 @@ function extrasFromSnapshot(snapshot: GraphSnapshot): GraphPayloadExtras {
   const profile = kitProfileFromUnknown(snapshot.intro, snapshot.past_brands, snapshot.theme, snapshot.details);
   return {
     reach_series: snapshot.reach_series,
+    reach_series_keys: REACH_SERIES_KEYS,
     audience: snapshot.audience,
     polled_at: snapshot.polled_at,
     ...(snapshot.reach_follow_type ? { reach_follow_type: snapshot.reach_follow_type } : {}),
@@ -153,7 +157,9 @@ function parsePayloadExtras(raw: string | null): GraphPayloadExtras | null {
   }
   try {
     const parsed: unknown = JSON.parse(raw);
-    return isPayloadExtras(parsed) ? parsed : null;
+    if (!isPayloadExtras(parsed)) return null;
+    // Read-side only: an unmarked (older) series is keyed one day late; nothing in storage changes here.
+    return { ...parsed, reach_series: readStoredReachSeries(parsed.reach_series, parsed.reach_series_keys), reach_series_keys: REACH_SERIES_KEYS };
   } catch {
     return null;
   }
@@ -201,6 +207,7 @@ function snapshotFromSql(
     user,
     media,
     reach_series: extras.reach_series,
+    ...(extras.reach_series_keys ? { reach_series_keys: extras.reach_series_keys } : {}),
     audience: extras.audience,
     polled_at: extras.polled_at,
     ...(extras.reach_follow_type ? { reach_follow_type: extras.reach_follow_type } : {}),
@@ -425,6 +432,9 @@ function parseSnapshot(raw: string | null): GraphSnapshot | null {
     const profile = kitProfileFromUnknown(parsed.intro, parsed.past_brands, parsed.theme, parsed.details);
     return {
       ...parsed,
+      // Read-side only: an unmarked (older) series is keyed one day late.
+      reach_series: readStoredReachSeries(parsed.reach_series, parsed.reach_series_keys),
+      reach_series_keys: REACH_SERIES_KEYS,
       intro: profile.intro,
       past_brands: profile.past_brands,
       theme: profile.theme,
@@ -542,6 +552,9 @@ export async function writeGraphSnapshot(
   snapshot: GraphSnapshot,
   access: HiddenKitAccess = "page",
 ): Promise<boolean> {
+  // Every series in memory is keyed by the day it describes (new polls parse that way; older stored
+  // series are shifted on read), so each write records that.
+  snapshot = { ...snapshot, reach_series_keys: REACH_SERIES_KEYS };
   try {
     const sql = await resolveSqlStore(access);
     if (sql) {

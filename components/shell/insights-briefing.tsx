@@ -8,6 +8,7 @@ import {
   ALL_CITIES_TITLE,
   AUDIENCE_NOT_AVAILABLE,
   AUDIENCE_NOT_AVAILABLE_BODY,
+  AUDIENCE_UNDER_100_BODY,
   POSTS_SORT,
   POSTS_SORT_LABEL,
   POSTS_WORK_TITLE,
@@ -56,13 +57,14 @@ function BriefCard({ title, end, children }: { title: string; end?: React.ReactN
   );
 }
 
-function NotAvailable() {
+/** Under 100 followers Instagram sends no demographics; otherwise the engagement wording stays. */
+function NotAvailable({ under100 = false }: { under100?: boolean }) {
   return (
     <div className="flex flex-col gap-2">
       <Badge variant="neutral" emphasis="muted" size="sm" className="w-fit">
         {AUDIENCE_NOT_AVAILABLE}
       </Badge>
-      <p className="type-supporting text-muted">{AUDIENCE_NOT_AVAILABLE_BODY}</p>
+      <p className="type-supporting text-muted">{under100 ? AUDIENCE_UNDER_100_BODY : AUDIENCE_NOT_AVAILABLE_BODY}</p>
     </div>
   );
 }
@@ -116,7 +118,7 @@ const bars = (rows: readonly Share[]) =>
   rows.map((r) => ({ label: r.label.split(",")[0]!.trim(), value: r.percent, valueLabel: `${Math.round(r.percent)}%` }));
 
 /** Row 7: top five cities, all of them in a Sheet. */
-export function TopCitiesCard({ city, country }: { city: readonly Share[]; country: readonly Share[] }) {
+export function TopCitiesCard({ city, country, under100 = false }: { city: readonly Share[]; country: readonly Share[]; under100?: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <BriefCard
@@ -130,7 +132,7 @@ export function TopCitiesCard({ city, country }: { city: readonly Share[]; count
       }
     >
       {city.length === 0 ? (
-        <NotAvailable />
+        <NotAvailable under100={under100} />
       ) : (
         <Chart.RankedBars aria-label={TOP_CITIES_TITLE} items={bars(city.slice(0, 5))} animate="none" />
       )}
@@ -152,7 +154,7 @@ export function TopCitiesCard({ city, country }: { city: readonly Share[]; count
 }
 
 /** Row 8: age bands, the women / men share, one line about the largest band. */
-export function AgeGenderCard({ age, gender }: { age: readonly Share[]; gender: readonly Share[] }) {
+export function AgeGenderCard({ age, gender, under100 = false }: { age: readonly Share[]; gender: readonly Share[]; under100?: boolean }) {
   const women = gender.find((g) => g.label === "F");
   const men = gender.find((g) => g.label === "M");
   const share = women ? womenShare(Math.round(women.percent)) : men ? menShare(Math.round(men.percent)) : null;
@@ -161,7 +163,7 @@ export function AgeGenderCard({ age, gender }: { age: readonly Share[]; gender: 
   return (
     <BriefCard title={AGE_GENDER_TITLE} end={share && age.length > 0 ? <span className="type-supporting text-muted">{share}</span> : undefined}>
       {age.length === 0 ? (
-        <NotAvailable />
+        <NotAvailable under100={under100} />
       ) : (
         <>
           <Chart.RankedBars aria-label={AGE_GENDER_TITLE} items={bars(ordered).map((b) => ({ ...b, label: b.label.replace("-", "–") }))} animate="none" />

@@ -21,6 +21,13 @@ import {
   STAT_ENGAGEMENT,
   STAT_FOLLOWERS,
   STAT_OF_PEOPLE_REACHED,
+  STAT_DAILY_REACH_SUM,
+  STAT_FOLLOWERS_UNDER_100,
+  reachDownFrom,
+  reachSameAs,
+  reachUpFrom,
+  statDailyReachFor,
+  statMedianOfLast,
   STAT_TYPICAL_REACH,
   METRIC_FOLLOWERS,
   METRIC_FOLLOWERS_TITLES,
@@ -35,7 +42,6 @@ import {
   insightsRangeSentence,
   shellRefreshed,
   statMedianOf,
-  statReachFor,
 } from "@/lib/copy";
 import { formatCount, formatEngagementRate } from "@/lib/engagement";
 import {
@@ -46,7 +52,8 @@ import {
   rangeShowsProLock,
   type InsightsRange,
 } from "@/lib/insights-range";
-import type { KitAudience } from "@/lib/kit";
+import { excludeHiddenFromPublicKit, selectSixPosts, type KitAudience } from "@/lib/kit";
+import { rangeReachChange, rangeReachFigure, type ReachChange } from "@/lib/insights-reach";
 import { compactCount } from "@/lib/kit-layout";
 import type { ReachPoint } from "@/lib/reach-series";
 import type { ClientUser, Media } from "@/lib/schema";
@@ -122,17 +129,40 @@ function InsightsMeta({ refreshed, children }: { refreshed: string | null; child
   );
 }
 
+/**
+ * Under 100 followers Instagram sends no daily follower numbers and no audience: detected from the
+ * data (a total under 100 and no stored daily follower value), never from a named account.
+ */
+export function followersUnder100(followers: number, history: InsightsHistory): boolean {
+  return followers < 100 && !(history.followersDaily ?? []).some((p) => p.reach != null);
+}
+
+/** The reach tile's context: a percent (floor applied), else the absolute change, else how it adds up. */
+function reachTileContext(change: ReachChange, days: number): string {
+  if (change == null) return STAT_DAILY_REACH_SUM;
+  if (change.kind === "percent") return changeVsPrevious(signedPercent(change.percent));
+  const previous = compactCount(change.previous);
+  return change.direction === "up"
+    ? reachUpFrom(previous, days)
+    : change.direction === "down"
+      ? reachDownFrom(previous, days)
+      : reachSameAs(days);
+}
+
 function rangeNumbers(input: {
   range: InsightsRange;
   history: InsightsHistory;
   followers: number;
   typicalReach: number | null;
   engagementRate: number | null;
-  insightsPostCount: number;
+  /** Posts behind the kit's typical (the fallback when the range has no post with reach). */
+  kitTypicalPostCount: number;
+  under100: boolean;
   window: ReturnType<typeof windowStats>;
 }): TodayNumber[] {
   const s = input.history.summaries[input.range];
   const w = input.window;
+  const figure = rangeReachFigure(s, input.range);
   // Typical reach and Engagement rate follow the range when it has posts with Insights; else the
   // kit's 30-day figures (no change line then: there is no previous period to compare).
   const typical = w.typicalReach ?? input.typicalReach;
@@ -141,9 +171,10 @@ function rangeNumbers(input: {
   const rateChange = w.engagementRate != null ? signedPoints(w.engagementRate, w.previousEngagementRate) : null;
   return [
     {
-      label: statReachFor(RANGE_LABELS[input.range]),
-      value: s.reach != null ? compactCount(s.reach) : null,
-      context: s.reachChangePercent != null ? changeVsPrevious(signedPercent(s.reachChangePercent)) : null,
+      label: statDailyReachFor(RANGE_LABELS[input.range]),
+      value: figure != null ? compactCount(figure.value) : null,
+      context: figure != null ? reachTileContext(rangeReachChange(s), RANGE_DAYS[input.range]) : null,
+      info: figure?.kind === "sum" ? "dailyReach" : undefined,
     },
     {
       label: STAT_TYPICAL_REACH,
@@ -153,15 +184,19 @@ function rangeNumbers(input: {
           ? changeVsPrevious(signedPercent(typicalChange))
           : w.typicalReach != null
             ? statMedianOf(w.postCount)
-            : input.insightsPostCount > 0
-              ? statMedianOf(input.insightsPostCount)
+            : input.kitTypicalPostCount > 0
+              ? statMedianOfLast(input.kitTypicalPostCount)
               : null,
     },
     {
       label: STAT_FOLLOWERS,
       value: formatCount(input.followers),
       // The sum of daily new followers in the range (follows only): never shown as a net change.
-      context: s.newFollowers != null ? statNewFollowers(formatCount(s.newFollowers)) : null,
+      context: input.under100
+        ? STAT_FOLLOWERS_UNDER_100
+        : s.newFollowers != null
+          ? statNewFollowers(formatCount(s.newFollowers))
+          : null,
     },
     {
       label: STAT_ENGAGEMENT,
@@ -188,7 +223,6 @@ export function InsightsView(props: {
   audience?: KitAudience | null;
   gridReady: boolean;
   retrieving: boolean;
-  insightsPostCount: number;
   plan: string | null;
   nonFollowerReachPercent?: number | null;
   offline?: boolean;
@@ -214,10 +248,17 @@ export function InsightsView(props: {
   const inRange = postsInWindow(props.posts, days, now);
   const window = windowStats(props.posts, days, now);
   const typical = window.typicalReach ?? props.typicalReach;
+  // No percent (small base) → no "most of the jump" line either: jumpDriver needs the percent.
   const driver = jumpDriver(inRange, typical, summary.reachChangePercent);
+  const under100 = followersUnder100(props.user.followers, history);
+  // The kit's typical is the median of its six posts with reach (selectSixPosts): count those.
+  const kitTypicalPostCount = selectSixPosts(excludeHiddenFromPublicKit(props.posts), now).filter(
+    (p) => p.reach != null && p.reach > 0,
+  ).length;
+  const figure = rangeReachFigure(summary, range);
   const sentence =
-    summary.reach != null
-      ? insightsRangeSentence(formatCount(summary.reach), days, summary.reachChangePercent)
+    figure != null
+      ? insightsRangeSentence(formatCount(figure.value), days, summary.reachChangePercent)
       : summary.missingDays != null && summary.missingDays > 0
         ? insightsMissingDaysSentence(summary.missingDays, days)
         : INSIGHTS_RANGE_EMPTY_SENTENCE;
@@ -250,7 +291,8 @@ export function InsightsView(props: {
             followers: props.user.followers,
             typicalReach: props.typicalReach,
             engagementRate: props.engagementRate,
-            insightsPostCount: props.insightsPostCount,
+            kitTypicalPostCount,
+            under100,
             window,
           })}
         />
@@ -272,7 +314,6 @@ export function InsightsView(props: {
         ) : null}
         <ReachChart
           series={chart.series}
-          typicalReach={shownMetric === "reach" ? props.typicalReach : null}
           hasInsights={props.hasInsights}
           retrieving={props.retrieving}
           title={(shownMetric === "reach" ? RANGE_CHART_TITLES : METRIC_FOLLOWERS_TITLES)[chart.covers]}
@@ -285,8 +326,8 @@ export function InsightsView(props: {
       </div>
       <div className={`flex min-w-0 flex-col gap-8 max-lg:gap-6 min-[1280px]:flex-row ${muted}`}>
         <WhoSawCard percent={props.nonFollowerReachPercent ?? null} reach={history.summaries["30d"].reach} />
-        <TopCitiesCard city={mixes.city} country={mixes.country} />
-        <AgeGenderCard age={mixes.age} gender={mixes.gender} />
+        <TopCitiesCard city={mixes.city} country={mixes.country} under100={under100} />
+        <AgeGenderCard age={mixes.age} gender={mixes.gender} under100={under100} />
       </div>
       <div className={muted}>
         <PostsWork posts={inRange} typicalReach={typical} typicalSaves={props.typicalSaves} />

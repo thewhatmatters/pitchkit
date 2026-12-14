@@ -118,7 +118,7 @@ describe("Today", () => {
     );
     assert.equal(
       todaySentence({ variant: "returning", firstName: "Noor", posts: [], typicalReach: 1000, reach30: null, reach7: 26100, now }),
-      "Your posts reached 26,100 people in the last 7 days.",
+      "Your daily reach added up to 26,100 over the last 7 days.",
     );
   });
   it("Do next: no notifications or waiting-on-you rows; intro and rates only when missing", () => {

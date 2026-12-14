@@ -1,6 +1,7 @@
 "use client";
 
 import type { ComponentProps, CSSProperties, ReactNode } from "react";
+import { compactCount } from "@/lib/kit-layout";
 import {
   PATTERN_CARD_WELL_CLASS,
   PATTERN_EMPTY_BODY_CLASS,
@@ -23,16 +24,13 @@ import {
   REACH_INSUFFICIENT_TITLE,
   REACH_CHART_SUBTITLE,
   CHART_SERIES_DAILY_REACH,
-  CHART_SERIES_TYPICAL_REACH,
   REACH_NO_DATA_LABEL,
   TODAY_PENDING_CAPTION,
   TODAY_PENDING_LABEL,
   chartTodayPendingLabel,
 } from "@/lib/copy";
 import {
-  hasTypicalReachReference,
   reachChartSurface,
-  reachGapRanges,
   reachSeriesToChartPoints,
   shouldShowReachChart,
   type ReachPoint,
@@ -40,7 +38,6 @@ import {
 
 type ReachChartProps = {
   series?: ReachPoint[] | null;
-  typicalReach?: number | null;
   hasInsights?: boolean;
   retrieving?: boolean;
   /** Card title: the period the series covers (Shell C passes the range's, e.g. "Reach, last 90 days"). */
@@ -67,7 +64,6 @@ type ReachChartProps = {
  */
 export function ReachChart({
   series,
-  typicalReach = null,
   hasInsights = false,
   retrieving = false,
   title = "Reach over 30 days",
@@ -118,7 +114,6 @@ export function ReachChart({
   return (
     <ReachChartBand
       series={series}
-      typicalReach={typicalReach}
       title={title}
       todayPending={todayPending}
       subtitle={subtitle}
@@ -175,37 +170,35 @@ function ReachChartCard({
  */
 function ReachCartesianChart(
   props: ComponentProps<typeof Chart.Cartesian> & {
-    noData: { label: string; ranges?: { start: Date; end: Date }[] };
+    noData: { label: string };
   },
 ) {
   return <Chart.Cartesian {...(props as ComponentProps<typeof Chart.Cartesian>)} />;
 }
 
+/** Reach and follower counts are whole numbers: no label on a fractional tick. */
+export function integerTickLabel(value: number): string {
+  if (!Number.isInteger(value)) return "";
+  return Math.abs(value) >= 10_000 ? compactCount(value) : value.toLocaleString("en-US");
+}
+
 function ReachChartBand({
   series,
-  typicalReach,
   title,
   todayPending,
   subtitle,
   seriesLabel,
 }: {
   series?: ReachPoint[] | null;
-  typicalReach?: number | null;
   title: string;
   todayPending: boolean;
   subtitle: string;
   seriesLabel: string;
 }) {
-  const showTypical = hasTypicalReachReference(typicalReach);
-  const data = reachSeriesToChartPoints(series, typicalReach);
-  const config = chartSeriesConfigFromKeys(
-    showTypical
-      ? [
-          { key: "typical", label: CHART_SERIES_TYPICAL_REACH },
-          { key: "reach", label: seriesLabel },
-        ]
-      : [{ key: "reach", label: seriesLabel }],
-  );
+  // Daily account reach only. Typical reach (the median lifetime reach of a post) is a different unit
+  // from a day's account reach, so it is its own tile, never a line here; the legend lists what is drawn.
+  const data = reachSeriesToChartPoints(series);
+  const config = chartSeriesConfigFromKeys([{ key: "reach", label: seriesLabel }]);
 
   if (data.length === 0) {
     return null;
@@ -217,16 +210,18 @@ function ReachChartBand({
         <ReachCartesianChart
           data={data}
           config={config}
-          // Typical reach is drawn as its reference line (Product Designer: it stays while this is a
-          // line chart); the "No data" bands still come from daily reach alone.
-          seriesKeys={showTypical ? ["typical", "reach"] : ["reach"]}
+          seriesKeys={["reach"]}
+          // Small daily counts (0 to 2): WMDS picks fractional ticks and rounds their labels, so "1" and
+          // "2" would repeat. Label whole numbers only; the in-between gridlines stay unlabelled.
+          yTickFormat={integerTickLabel}
           periodKind="month"
           minHeight={PATTERN_REACH_CHART_MIN_HEIGHT}
           animate="none"
-          noData={showTypical ? { label: REACH_NO_DATA_LABEL, ranges: reachGapRanges(data) } : { label: REACH_NO_DATA_LABEL }}
+          // Past days with no reach are hatched; only daily reach is drawn, so WMDS finds the gaps itself.
+          noData={{ label: REACH_NO_DATA_LABEL }}
           aria-label={todayPending ? chartTodayPendingLabel(title) : title}
         />
-        <Chart.Legend config={config} />
+        {/* One series: no legend, the title names it (Product Designer, 2026-12-14). */}
         {todayPending ? (
           // Today is pending, not missing: no hatch, no zero; the line ends on the latest stored day.
           <p data-today-pending="" className="flex flex-wrap items-center gap-2 type-caption text-muted">

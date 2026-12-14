@@ -33,7 +33,6 @@ import {
 } from "@/lib/copy";
 import { zonedMonthDay } from "@/lib/date-format";
 import { useOwnerZone } from "@/components/use-owner-zone";
-import { hasInsightsReach } from "@/lib/engagement";
 import { creatorIdentityFromUser } from "@/lib/creator-identity";
 import type { InsightsRange } from "@/lib/insights-range";
 import { inventoryLastUpdated } from "@/lib/inventory";
@@ -224,7 +223,6 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
     };
   }, [posts, now, user, identity.displayName, identity.profilePictureUrl, details, status, typicalReach, engagementRate, props.nonFollowerReachPercent, props.plan, kitUrl, theme]);
 
-  const insightsPostCount = posts.filter(hasInsightsReach).length;
   const variant = todayVariant({ gridReady, connectedAt: user.connected_at, now });
   const hasRates = publicRates(rateCard) != null || props.sampleRates != null;
 
@@ -384,7 +382,6 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
         audience={props.audience}
         gridReady={gridReady}
         retrieving={retrieving}
-        insightsPostCount={insightsPostCount}
         plan={props.plan ?? null}
         nonFollowerReachPercent={props.nonFollowerReachPercent ?? null}
         offline={props.offline ?? false}

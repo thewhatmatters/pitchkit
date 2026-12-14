@@ -30,7 +30,7 @@ import {
 } from "./graph-store";
 import { isSeedDemoUser } from "./seed";
 import { decryptToken } from "./token-crypto";
-import { shouldShowReachChart, type ReachPoint } from "./reach-series";
+import { REACH_SERIES_KEYS, shouldShowReachChart, type ReachPoint } from "./reach-series";
 import type { Media, User } from "./schema";
 
 export const POLL_STALE_MS = 6 * 60 * 60 * 1000;
@@ -328,6 +328,7 @@ export async function pollInsights(options: PollOptions): Promise<PollResult> {
       user,
       media: withInsights,
       reach_series: reachSeries,
+      reach_series_keys: REACH_SERIES_KEYS,
       audience,
       polled_at: fetchedAt,
       ...(reachFollowType ? { reach_follow_type: reachFollowType } : {}),

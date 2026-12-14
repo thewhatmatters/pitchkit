@@ -717,12 +717,29 @@ export const todayFirstSentence = (first: string, reach: string | null) =>
     : `You’re connected, ${first}. Your kit is live and already says what Instagram shows.`;
 export const todayHotPostSentence = (weekday: string, kind: string, times: string) =>
   `${weekday}’s ${kind} is already at ${times} your typical reach. It’s a good week to send your kit.`;
-export const todayReachSentence = (reach: string, days: number) => `Your posts reached ${reach} people in the last ${days} days.`;
+/** Kit page sentence: the same honest sum as Insights ("accounts", "your content"; never "people", "posts"). */
+export const todayReachSentence = (reach: string, days: number) => `Your daily reach added up to ${reach} over the last ${days} days.`;
 export const TODAY_QUIET_SENTENCE = "Your kit is live and up to date with Instagram.";
 export const shellRefreshed = (when: string) => `Refreshed ${when}`;
 
 export const STAT_REACH_30 = "Reach, 30 days";
 export const statReachFor = (range: string) => `Reach, ${range.toLowerCase()}`;
+/**
+ * Insights reach tile (Product Designer, 2026-12-14, option 2b): the range's daily reach added up.
+ * Instagram's reach is unique accounts per day, so a sum counts an account once per day it saw you.
+ */
+export const statDailyReachFor = (range: string) => `Daily reach, ${range.toLowerCase()}`;
+export const STAT_DAILY_REACH_SUM = "added up day by day";
+export const DAILY_REACH_INFO =
+  "Instagram counts the accounts that saw your content each day. This adds those days together, so an account that saw you on three days counts three times.";
+export const DAILY_REACH_INFO_LABEL = "How daily reach is added up";
+const beforeSpan = (days: number) => (days === 365 ? "the year before" : `the ${days} days before`);
+/** Under the percent floor (lib/percent.ts): the absolute change with the window before. */
+export const reachUpFrom = (previous: string, days: number) => `Up from ${previous} ${beforeSpan(days)}`;
+export const reachDownFrom = (previous: string, days: number) => `Down from ${previous} ${beforeSpan(days)}`;
+export const reachSameAs = (days: number) => `Same as ${beforeSpan(days)}`;
+/** Under 100 followers Instagram sends no daily follower numbers (and no audience). */
+export const STAT_FOLLOWERS_UNDER_100 = "Instagram shares daily numbers at 100 followers.";
 export const STAT_REACH_7 = "Reach, last 7 days";
 export const STAT_TYPICAL_REACH = "Typical reach";
 export const STAT_FOLLOWERS = "Followers";
@@ -730,7 +747,9 @@ export const STAT_ENGAGEMENT = "Engagement rate";
 export const STAT_POSTS_WEEK = "Posts this week";
 export const STAT_NEW_FOLLOWERS = "New followers";
 export const statMedianOf = (n: number) => `median of ${n} ${n === 1 ? "post" : "posts"}`;
-export const STAT_OF_PEOPLE_REACHED = "of people reached";
+/** Typical reach falls back to posts older than the range. */
+export const statMedianOfLast = (n: number) => `median of your last ${n} ${n === 1 ? "post" : "posts"}`;
+export const STAT_OF_PEOPLE_REACHED = "of accounts reached";
 export const statFollowersIn = (delta: string, days: number) => `${delta} in ${days} days`;
 export const statInAll = (total: string) => `${total} in all`;
 export const statVsBefore = (pct: string, days: number) => (days === 7 ? `${pct} vs the week before` : `${pct} vs the ${days} days before`);
@@ -739,10 +758,11 @@ export const RANGE_LABELS = { "7d": "7 days", "30d": "30 days", "90d": "90 days"
 /** Under 360px (visible only; the full label stays the accessible name). */
 export const RANGE_SHORT_LABELS = { "7d": "7d", "30d": "30d", "90d": "90d", year: "1y" } as const;
 export const RANGE_CONTROL_LABEL = "Insights range";
+/** The range sentence: daily reach added up (option 2b). The comparison clause only with a percent (floor applied). */
 export const insightsRangeSentence = (reach: string, days: number, change: number | null) => {
   const span = days === 365 ? "the last year" : `the last ${days} days`;
-  if (change == null || change === 0) return `Your posts reached ${reach} people in ${span}.`;
-  return `Your posts reached ${reach} people in ${span}, ${Math.abs(change)}% ${change > 0 ? "more" : "fewer"} than the ${days === 365 ? "year" : `${days} days`} before.`;
+  if (change == null || change === 0) return `Your daily reach added up to ${reach} over ${span}.`;
+  return `Your daily reach added up to ${reach} over ${span}, ${Math.abs(change)}% ${change > 0 ? "more" : "less"} than ${beforeSpan(days)}.`;
 };
 export const INSIGHTS_RANGE_EMPTY_SENTENCE = "Pitchkit shows your reach here once Instagram has sent a full window of days.";
 /** A window long enough but with days Instagram sent no numbers for: no total (reach shows a dash). */
@@ -765,22 +785,24 @@ export const INSIGHTS_META = "Insights";
 export const WEEKS_TITLE = "Week by week";
 export const WEEKS_EMPTY = "Weeks show up here after Pitchkit has a full week of your numbers.";
 export const WEEKS_COL_WEEK = "Week";
-export const WEEKS_COL_REACH = "Reach";
+export const WEEKS_COL_REACH = "Daily reach";
+/** One line under the Week by week title: each week's reach is a sum too. */
+export const WEEKS_REACH_NOTE = "Reach is each day’s count, added up.";
 export const WEEKS_COL_POSTS = "Posts";
 export const WEEKS_COL_FOLLOWERS = "New followers";
 export const WEEKS_COL_ENGAGEMENT = "Engagement rate";
 /** Phone week line: parts with no value are left out (no dashes): "0 posts", "1 post · 100 new followers · 19.5%". */
 export const weeksRowMeta = (posts: number, followers: string | null, rate: string | null) =>
   [`${posts} ${posts === 1 ? "post" : "posts"}`, followers != null ? `${followers} new followers` : null, rate].filter(Boolean).join(" · ");
-export const WEEKS_REACHED = "reached";
+export const WEEKS_REACHED = "daily reach";
 // Free keeps saving after 1 month (Randy, 2026-12-13); the lock itself is display only for now.
 export const RANGE_LOCK_NOTE = "Pitchkit keeps saving your numbers. Weeks older than a month open with 90 days or Year, on Pro.";
 /** Reach chart title: the period its series really covers (the range, or the last 30 days when older days aren't stored). */
 export const RANGE_CHART_TITLES = {
-  "7d": "Reach, last 7 days",
-  "30d": "Reach, last 30 days",
-  "90d": "Reach, last 90 days",
-  year: "Reach, last year",
+  "7d": "Daily reach, last 7 days",
+  "30d": "Daily reach, last 30 days",
+  "90d": "Daily reach, last 90 days",
+  year: "Daily reach, last year",
 } as const;
 export const PITCHES_SENTENCE = "One link per brand. You see when it is opened and what they looked at.";
 export const PITCHES_NOT_COUNTED = "Your own views are not counted.";
@@ -922,14 +944,13 @@ export const METRIC_FOLLOWERS = "New followers";
 /** The Followers stat's context: the sum of daily new followers over the range (not a net change). */
 export const statNewFollowers = (n: string) => `${n} new in this period`;
 /** Reach chart card: subtitle and series names. */
-export const REACH_CHART_SUBTITLE = "Typical performance with unusual spikes left visible.";
+export const REACH_CHART_SUBTITLE = "Accounts that saw any of your content each day.";
 export const CHART_SERIES_DAILY_REACH = "Daily reach";
-export const CHART_SERIES_TYPICAL_REACH = "Typical reach";
 export const NEW_FOLLOWERS_CHART_SUBTITLE = "People who started following you each day. Instagram doesn’t report unfollows.";
 export const CHART_SERIES_NEW_FOLLOWERS = "New followers";
 export const bestDayCaption = (day: string, caption: string, kind: string, reached: string, times: string) =>
   `${day} · ${caption} · ${kind} · ${reached} reached, ${times} typical`;
-export const WHO_SAW_TITLE = "Who saw your posts";
+export const WHO_SAW_TITLE = "Who saw your content";
 export const WHO_SAW_LINE = "don’t follow you yet. That’s the reach brands pay extra for.";
 export const whoSawNotFollowing = (n: string) => `Not following · ${n}`;
 export const whoSawFollowers = (n: string) => `Followers · ${n}`;
@@ -942,6 +963,8 @@ export const womenShare = (pct: number) => `${pct}% women`;
 export const menShare = (pct: number) => `${pct}% men`;
 export const AUDIENCE_NOT_AVAILABLE = "Not available yet";
 export const AUDIENCE_NOT_AVAILABLE_BODY = "Instagram shares this once 100 people engage with your posts.";
+/** Under 100 followers: Instagram sends no follower demographics. */
+export const AUDIENCE_UNDER_100_BODY = "Instagram shares this at 100 followers.";
 export const POSTS_WORK_TITLE = "Posts that did the work";
 export const postsWorkLine = (sort: string, typical: string | null) =>
   typical ? `Ranked by ${sort}. Each shows how it did against your typical ${typical}.` : `Ranked by ${sort}.`;

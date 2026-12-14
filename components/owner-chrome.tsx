@@ -88,7 +88,7 @@ export function OwnerChrome({
       <>
         {top}
         <div className={PATTERN_DASHBOARD_GRID_CLASS}>
-          <ReachChart series={reachSeries} typicalReach={typicalReach} hasInsights={hasInsights} retrieving={retrieving} title={reachTitle} />
+          <ReachChart series={reachSeries} hasInsights={hasInsights} retrieving={retrieving} title={reachTitle} />
           <AudienceFit country={mixes.country} city={mixes.city} age={mixes.age} gender={mixes.gender} retrieving={retrieving} />
         </div>
         <ProofPosts posts={posts} hasInsights={hasInsights} onPostsChange={onPostsChange} />
@@ -134,7 +134,6 @@ export function OwnerChrome({
         <div className={PATTERN_DASHBOARD_GRID_CLASS}>
           <ReachChart
             series={reachSeries}
-            typicalReach={typicalReach}
             hasInsights={hasInsights}
             retrieving={retrieving}
           />

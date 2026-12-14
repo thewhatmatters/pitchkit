@@ -14,6 +14,7 @@ import {
   WEEKS_COL_WEEK,
   WEEKS_EMPTY,
   WEEKS_REACHED,
+  WEEKS_REACH_NOTE,
   WEEKS_TITLE,
   WEEKS_TODAY,
   weeksRowMeta,
@@ -49,9 +50,12 @@ export function WeekTable({
   const pending = today?.reachPending ? today : null;
   return (
     <div className="col-span-full flex min-w-0 flex-col gap-3">
-      <h2 id="weeks-title" className="type-heading-5 text-fg">
-        {WEEKS_TITLE}
-      </h2>
+      <div className="flex flex-col gap-1">
+        <h2 id="weeks-title" className="type-heading-5 text-fg">
+          {WEEKS_TITLE}
+        </h2>
+        <p className="type-supporting text-muted">{WEEKS_REACH_NOTE}</p>
+      </div>
       {weeks.length === 0 ? (
         <p className="type-supporting text-muted">{WEEKS_EMPTY}</p>
       ) : (

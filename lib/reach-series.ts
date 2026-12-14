@@ -12,9 +12,31 @@ export type ReachPoint = {
 
 const UTC_DAY = /^\d{4}-\d{2}-\d{2}$/;
 
-/** Graph `end_time` → UTC `YYYY-MM-DD`. Do not use the local timezone. */
+/**
+ * Graph `end_time` → the day the value describes, UTC `YYYY-MM-DD`. `end_time` is the END of the
+ * measured day (the next midnight Pacific, 07:00/08:00Z), so the day is the UTC date 24h before it.
+ * One rule for `account_daily` (lib/snapshots.ts) and the Insights-load `reach_series`.
+ */
 export function utcDayFromGraphEndTime(endTime: string): string {
-  return new Date(endTime).toISOString().slice(0, 10);
+  return new Date(new Date(endTime).getTime() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/**
+ * How a stored `reach_series` is keyed. Written with every new poll. Series stored before it carry no
+ * marker and were keyed by `end_time`'s own UTC date (one day late): they are shifted back on read,
+ * never rewritten in storage.
+ */
+export const REACH_SERIES_KEYS = "measured_day" as const;
+export type ReachSeriesKeys = typeof REACH_SERIES_KEYS;
+
+function shiftDay(day: string, n: number): string {
+  return new Date(Date.parse(`${day}T00:00:00.000Z`) + n * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+}
+
+/** A stored series as the day each value describes: legacy (unmarked) series move back one day. */
+export function readStoredReachSeries(series: readonly ReachPoint[], keys: string | null | undefined): ReachPoint[] {
+  if (keys === REACH_SERIES_KEYS) return [...series];
+  return series.map((point) => (isUtcDay(point.day) ? { ...point, day: shiftDay(point.day, -1) } : point));
 }
 
 export function isUtcDay(value: string): boolean {
@@ -122,53 +144,14 @@ export function fillReachCalendarGaps(series: ReachPoint[] | null | undefined): 
 }
 
 /**
- * Daily account reach plus an optional Typical reach reference.
- * Typical is the existing post-median Stat (`typicalReach`), drawn as a
- * constant like the canvas — not a second Graph time series.
- * Calendar holes are `reach: null` (hatch). `0` stays 0.
+ * Daily account reach as chart points. Calendar holes are `reach: null` (hatch). `0` stays 0.
+ * No Typical reach series: a post's median lifetime reach is not a day's account reach.
  */
-export function reachSeriesToChartPoints(
-  series: ReachPoint[] | null | undefined,
-  typicalReach?: number | null,
-) {
-  const typical =
-    typeof typicalReach === "number" && Number.isFinite(typicalReach) ? typicalReach : null;
-
+export function reachSeriesToChartPoints(series: ReachPoint[] | null | undefined) {
   return fillReachCalendarGaps(series).map((point) => ({
     date: new Date(`${point.day}T00:00:00.000Z`),
     reach: point.reach,
-    ...(typical != null ? { typical } : {}),
   }));
-}
-
-/**
- * The chart's "No data" bands, from daily reach alone. Chart.Cartesian derives gaps only where every
- * drawn series is missing, and the Typical reach reference is a constant on every day, so with it
- * drawn the chart would find no gaps. These explicit spans are the same bands WMDS derives for a run
- * of missing days (midway to the neighbouring days; to the plot edge at either end).
- */
-export function reachGapRanges(points: readonly { date: Date; reach: number | null }[]): { start: Date; end: Date }[] {
-  const mid = (a: Date, b: Date) => new Date((a.getTime() + b.getTime()) / 2);
-  const ranges: { start: Date; end: Date }[] = [];
-  let i = 0;
-  while (i < points.length) {
-    if (isPlottedReach(points[i]!.reach)) {
-      i++;
-      continue;
-    }
-    const first = i;
-    while (i < points.length && !isPlottedReach(points[i]!.reach)) i++;
-    const last = i - 1;
-    ranges.push({
-      start: first === 0 ? points[0]!.date : mid(points[first - 1]!.date, points[first]!.date),
-      end: last === points.length - 1 ? points[last]!.date : mid(points[last]!.date, points[last + 1]!.date),
-    });
-  }
-  return ranges;
-}
-
-export function hasTypicalReachReference(typicalReach?: number | null): boolean {
-  return typeof typicalReach === "number" && Number.isFinite(typicalReach);
 }
 
 /**
