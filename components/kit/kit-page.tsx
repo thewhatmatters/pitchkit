@@ -150,7 +150,7 @@ export function KitPage({
       <Card.Body>
         <div className="flex min-w-0 flex-col gap-3 px-4 pb-4">
           <CopyField aria-label={SHELL_KIT_LINK_LABEL} value={kit.kitUrl} copyLabel={SHELL_COPY_LINK} copiedLabel={SHELL_COPIED} />
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
             <Button
               role="outline"
               size="lg"

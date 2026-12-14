@@ -35,7 +35,7 @@ export function KitCard({ kit }: { kit: ShellKit }) {
           </div>
         </div>
         <p className="type-heading-3 font-serif font-normal text-pretty text-fg">{kit.sentence}</p>
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3">
           <Stat variant="tile" size="sm" label={STAT_FOLLOWERS} loading={reading} value={compactCount(kit.followers)} />
           <Stat
             variant="tile"
