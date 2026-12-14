@@ -90,6 +90,11 @@ export default async function PitchPage({ params, searchParams }: PitchPageProps
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
 
   // Archived (kit still live): "This link has expired", 410 (worker.ts), no beacon, so never an open.
+  // Ordering guarantee: for an HTML request Next sends the status only once the shell has rendered,
+  // and this page is in the shell (no loading.tsx, template or Suspense above it), the same rule that
+  // gives notFound() its 404. So this call runs before handler.fetch resolves. Keep it that way
+  // (lib/pitch-link-expired.test.ts checks). RSC requests stream at once and stay 200, as Next's
+  // own notFound() does for them; the client router still renders this page.
   if (!pitch) {
     setResponseStatus(410);
     return (

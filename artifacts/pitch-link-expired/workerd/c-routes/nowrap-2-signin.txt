@@ -1,0 +1,10 @@
+HTTP/1.1 200 OK
+Transfer-Encoding: chunked
+Content-Type: text/html; charset=utf-8
+Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate
+Content-Encoding: identity
+Link: </>; rel=preconnect; crossorigin="", </sample/post-1.jpg>; rel=preload; as="image", </sample/post-2.jpg>; rel=preload; as="image", </sample/post-3.jpg>; rel=preload; as="image"
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch
+x-opennext: 1
+x-powered-by: Next.js
+

@@ -3,7 +3,7 @@
  * each state, the copy rules, 410 through the worker, and never counted as an open.
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { pitchExpiredBody, pitchExpiredButton, PITCH_EXPIRED_NAME_MAX } from "./copy";
@@ -182,7 +182,33 @@ describe("expired pitch link page contract", () => {
   });
 });
 
+describe("410 ordering guarantee", () => {
+  it("no loading.tsx, template or Suspense above the pitch page, so it renders in the shell before headers go out", () => {
+    for (const file of ["app/loading.tsx", "app/template.tsx", "app/k/loading.tsx", "app/k/[handle]/loading.tsx", "app/k/[handle]/[slug]/loading.tsx", "app/k/layout.tsx", "app/k/[handle]/layout.tsx", "app/k/[handle]/[slug]/layout.tsx", "app/k/[handle]/template.tsx", "app/k/[handle]/[slug]/template.tsx"]) {
+      assert.equal(existsSync(join(process.cwd(), file)), false, `${file} would stream the page after the status is sent`);
+    }
+    for (const file of ["app/layout.tsx", "app/k/[handle]/[slug]/page.tsx", "components/pitch-link-expired.tsx"]) {
+      assert.doesNotMatch(read(file), /<Suspense|from "react".*Suspense/, file);
+    }
+    // The call sits in the page body before it returns, not in a child component or after an await in JSX.
+    assert.match(read("app/k/[handle]/[slug]/page.tsx"), /if \(!pitch\) \{\s*setResponseStatus\(410\);\s*return \(/);
+  });
+});
+
 describe("response status override", () => {
+  it("keeps every header: content-type, cache-control, vary and each Set-Cookie", async () => {
+    const headers = new Headers({ "content-type": "text/html; charset=utf-8", "cache-control": "private, no-store", vary: "rsc" });
+    headers.append("set-cookie", "a=1; Path=/");
+    headers.append("set-cookie", "b=2; Path=/; HttpOnly");
+    const res = await withResponseStatus(async () => {
+      setResponseStatus(410);
+      return new Response("body", { status: 200, headers });
+    });
+    assert.equal(res.status, 410);
+    assert.deepEqual([...res.headers], [...headers]);
+    assert.deepEqual(res.headers.getSetCookie(), ["a=1; Path=/", "b=2; Path=/; HttpOnly"]);
+  });
+
   it("a rendered 200 becomes 410 when the page asks; anything else passes through; no scope → no-op", async () => {
     const ok = await withResponseStatus(async () => {
       await Promise.resolve();
