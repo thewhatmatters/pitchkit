@@ -182,7 +182,7 @@ const VIEW_COLUMNS =
 
 export const INSERT_PITCH_SQL = `
 INSERT INTO pitches (id, user_id, brand_name, slug, note, valid_until, created_at, quote)
-VALUES ($1, $2, $3, $4, $5, $6::date, $7::timestamptz, $8::jsonb)
+VALUES ($1, $2, $3, $4, $5, $6::date, $7::timestamptz, $8::text::jsonb)
 ON CONFLICT (slug) DO NOTHING
 RETURNING ${PITCH_COLUMNS}
 `.trim();
@@ -202,7 +202,7 @@ RETURNING ${PITCH_COLUMNS}
 /** $6 = true: replace the quote with $7 (null clears it); false: keep it. */
 export const UPDATE_PITCH_SQL = `
 UPDATE pitches SET brand_name = $3, note = $4, valid_until = $5::date,
-  quote = CASE WHEN $6::boolean THEN $7::jsonb ELSE quote END
+  quote = CASE WHEN $6::boolean THEN $7::text::jsonb ELSE quote END
 WHERE id = $2 AND user_id = $1
 RETURNING ${PITCH_COLUMNS}
 `.trim();
@@ -213,7 +213,7 @@ ORDER BY last_seen_at DESC LIMIT 1
 `.trim();
 export const INSERT_VIEW_SQL = `
 INSERT INTO pitch_views (id, pitch_id, user_id, started_at, last_seen_at, dwell_ms, sections, country, device, referrer_host, visitor_hash, counted, filtered_reason)
-VALUES ($1, $2, $3, $4::timestamptz, $5::timestamptz, $6, $7::jsonb, $8, $9, $10, $11, $12, $13)
+VALUES ($1, $2, $3, $4::timestamptz, $5::timestamptz, $6, $7::text::jsonb, $8, $9, $10, $11, $12, $13)
 ON CONFLICT (pitch_id, visitor_hash) WHERE visitor_hash IS NOT NULL DO UPDATE SET
   last_seen_at = GREATEST(pitch_views.last_seen_at, EXCLUDED.last_seen_at),
   dwell_ms = pitch_views.dwell_ms + EXCLUDED.dwell_ms,
@@ -229,7 +229,7 @@ UPDATE pitch_views SET
   dwell_ms = dwell_ms + $3,
   sections = (
     SELECT COALESCE(jsonb_agg(DISTINCT s), '[]'::jsonb)
-    FROM jsonb_array_elements_text(sections || $4::jsonb) AS t(s)
+    FROM jsonb_array_elements_text(sections || $4::text::jsonb) AS t(s)
   )
 WHERE id = $1
 `.trim();

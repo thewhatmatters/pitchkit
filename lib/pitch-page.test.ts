@@ -25,7 +25,7 @@ describe("pitch page loader", () => {
     assert.equal(pitchTitle(page!.kit, page!.pitch), `${page!.kit.user.name} (@demo) for Glossier`);
   });
 
-  it("archived → plain kit (pitch null, so no band and no beacon)", async () => {
+  it("archived → pitch null (the expired page: no band, no beacon)", async () => {
     const pitch = await store.insertPitch(seedUser.id, { brand_name: "Glossier", note: null, valid_until: null }, "glossier-7fk2qm9xt4hab", NOW);
     await store.archivePitch(seedUser.id, pitch!.id, NOW);
     const page = await loadPitchPage(DEMO_HANDLE, "glossier-7fk2qm9xt4hab");

@@ -1,0 +1,7 @@
+window.next.router.push: function
+GET 200 text/x-component rsc=1 prefetch=1 /k/demo/glossier-archived-8sfja5jgrxeyj?_rsc=aqlWP7yN9IiQO2vd
+GET 200 text/x-component rsc=1 prefetch=1 /k/demo/glossier-archived-8sfja5jgrxeyj?_rsc=CtIwUG_IU9IZl7Ax
+GET 200 text/x-component rsc=1 prefetch=- /k/demo/glossier-archived-8sfja5jgrxeyj?_rsc=4zW7uRV6MEWCgH1C
+before push: 1:Demo Creator (@demo) · Pitchkit
+after push: {"url":"/k/demo/glossier-archived-8sfja5jgrxeyj","title":"This link has expired · Pitchkit","h1":"This link has expired","navType":"navigate","theme":"paper"}
+after button: /k/demo Demo Creator (@demo) · Pitchkit

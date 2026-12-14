@@ -1,0 +1,10 @@
+HTTP/1.1 404 Not Found
+Transfer-Encoding: chunked
+Content-Type: text/html; charset=utf-8
+Cache-Control: private, no-cache, no-store, max-age=0, must-revalidate
+Content-Encoding: identity
+Link: </>; rel=preconnect; crossorigin="", </_next/static/chunks/0510jzw-1ks8d.css>; rel=preload; as="style"
+Vary: rsc, next-router-state-tree, next-router-prefetch, next-router-segment-prefetch
+x-opennext: 1
+x-powered-by: Next.js
+

@@ -200,7 +200,7 @@ export function connectSlideLabel(index: number, total: number): string {
 }
 /** Decorative slide art (`aria-hidden`): sample creator, rates and pitches. */
 export const CONNECT_SLIDE_ART = {
-  creator: { name: "Noor Haddad", handle: "@noor.cooks · Food and travel", avatar: "/sample/noor.jpg" },
+  creator: { name: "Noor Haddad", handle: "@noor.cooks · Food and travel", },
   stats: [
     { value: "48.2K", label: "Followers" },
     { value: "4.7%", label: "Engagement" },
@@ -221,8 +221,8 @@ export const CONNECT_SLIDE_ART = {
   ],
   pitches: [
     { brand: "Juniper Oat Co.", offer: "Reel + 3 stories · $840", status: "Sent today" },
-    { brand: "Saltwater Supply", offer: "Feed post · $420", status: "Sent Dec 4" },
-    { brand: "Fieldwork Coffee", offer: "Reel · $650", status: "Draft" },
+    { brand: "Sample Supply Co.", offer: "Feed post · $420", status: "Sent Dec 4" },
+    { brand: "Sample Coffee Co.", offer: "Reel · $650", status: "Draft" },
   ],
 } as const;
 /** Platform list row: the visible label is "Connect"; the accessible name is "Connect Instagram". */
@@ -808,3 +808,27 @@ export const OFFLINE_BODY = "Your numbers stopped updating. Reconnect and the ki
 export const OFFLINE_RECONNECT = "Reconnect Instagram";
 export const OFFLINE_DELETE_LINE = "Done with Pitchkit? You can delete your kit and every number we hold.";
 export const OFFLINE_DELETE_ACTION = "Delete my data";
+/**
+ * Archived pitch link (`/k/<handle>/<slug>`, Product Designer's "Pitch Link Expired", 2026-12-13).
+ * Never the brand's name, the offer or the price. The page title takes the layout's " · Pitchkit".
+ */
+export const PITCH_EXPIRED_TITLE = "This link has expired";
+/** Over this many characters the button says "See their kit"; the body keeps the full name. */
+export const PITCH_EXPIRED_NAME_MAX = 24;
+export function pitchExpiredBody(name: string): string {
+  return `${name} closed this pitch. Their kit is still live, with this week’s numbers.`;
+}
+/**
+ * Longest unbroken run (between spaces or hyphens) that keeps the 320px button to two lines; measured
+ * in Chromium and WebKit with all-caps W/M (artifacts/pitch-link-expired/README.md). Longer → "See their kit".
+ */
+export const PITCH_EXPIRED_WORD_MAX = 11;
+/** Names ending in s still take ’s ("See Chris’s kit"). */
+export function pitchExpiredButton(name: string): string {
+  const longestWord = Math.max(0, ...name.split(/[\s-]+/).map((word) => Array.from(word).length));
+  return Array.from(name).length > PITCH_EXPIRED_NAME_MAX || longestWord > PITCH_EXPIRED_WORD_MAX
+    ? "See their kit"
+    : `See ${name}’s kit`;
+}
+/** Pitches tab: the brand name is required on a new pitch and on Edit (Randy, 2026-12-13). Also the API's `message` for `brand_required`. */
+export const PITCH_BRAND_REQUIRED = "Add the brand’s name";

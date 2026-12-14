@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type RefObject } from "react";
 import { ShellSentence } from "@/components/shell/today-view";
 import { PITCHES_NOT_COUNTED, PITCHES_SENTENCE } from "@/lib/copy";
 import { PitchQuoteEditor, quoteBody, quoteDraft, type QuoteDraft } from "@/components/pitch-quote-editor";
@@ -24,6 +24,7 @@ import {
   toast,
 } from "@/components/wmds";
 import { quoteFromRateCard, quoteTotal } from "@/lib/pitch-quote";
+import { pitchBrandIssue } from "@/lib/pitch-brand";
 import { pitchLine, type PitchSummary } from "@/lib/pitch-views";
 import type { RateCard } from "@/lib/rate-card";
 
@@ -59,13 +60,26 @@ async function copyLink(path: string) {
 
 type FormValues = { brand: string; note: string; validUntil: string; quote: QuoteDraft };
 
-function PitchFields({ values, onChange }: { values: FormValues; onChange: (next: FormValues) => void }) {
+function PitchFields({
+  values,
+  onChange,
+  brandError = null,
+  brandRef,
+}: {
+  values: FormValues;
+  onChange: (next: FormValues) => void;
+  /** Shown after a submit with no brand (WMDS message slot: aria-invalid, described by, role=alert). */
+  brandError?: string | null;
+  brandRef?: RefObject<HTMLInputElement | null>;
+}) {
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <Input
+        ref={brandRef}
         label="Brand"
         value={values.brand}
         maxLength={BRAND_MAX}
+        {...(brandError ? { status: "error" as const, message: brandError } : {})}
         onChange={(e) => onChange({ ...values, brand: e.target.value })}
       />
       <TextArea
@@ -97,6 +111,13 @@ function body(values: FormValues) {
   };
 }
 
+/** The server refused the brand (`brand_required`, e.g. whitespace another client let through). */
+async function brandRefused(res: Response): Promise<boolean> {
+  if (res.status !== 400) return false;
+  const data = (await res.clone().json().catch(() => null)) as { error?: unknown } | null;
+  return data?.error === "brand_required";
+}
+
 const usd = (value: number) => `$${value.toLocaleString("en-US")}`;
 
 /**
@@ -118,7 +139,14 @@ export function OwnerPitches({
   const [pitches, setPitches] = useState(initialPitches);
   const [form, setForm] = useState<FormValues>(emptyForm);
   const [busy, setBusy] = useState(false);
-  const [editing, setEditing] = useState<{ id: string; values: FormValues } | null>(null);
+  const [editing, setEditing] = useState<{ id: string; values: FormValues; checked?: boolean } | null>(null);
+  // Brand is required (PITCH_BRAND_REQUIRED): the buttons stay enabled and a submit without one
+  // shows the error under the field and focuses it. The error follows the value, so typing clears it.
+  const [createChecked, setCreateChecked] = useState(false);
+  const createBrandRef = useRef<HTMLInputElement>(null);
+  const editBrandRef = useRef<HTMLInputElement>(null);
+  const createBrandError = createChecked ? pitchBrandIssue(form.brand) : null;
+  const editBrandError = editing?.checked ? pitchBrandIssue(editing.values.brand) : null;
   const [archiving, setArchiving] = useState<PitchSummary | null>(null);
   const lines = useLocalLines(pitches);
 
@@ -126,14 +154,25 @@ export function OwnerPitches({
 
   async function create(event: FormEvent) {
     event.preventDefault();
-    if (!form.brand.trim() || busy) return;
+    if (busy) return;
+    if (pitchBrandIssue(form.brand)) {
+      setCreateChecked(true);
+      createBrandRef.current?.focus();
+      return;
+    }
     setBusy(true);
     try {
       const res = await postJson("/api/pitches", body(form));
+      if (await brandRefused(res)) {
+        setCreateChecked(true);
+        createBrandRef.current?.focus();
+        return;
+      }
       if (!res.ok) throw new Error(String(res.status));
       const { pitch } = (await res.json()) as { pitch: PitchSummary };
       setPitches((rows) => [pitch, ...rows]);
       setForm(emptyForm());
+      setCreateChecked(false);
       // Not awaited: a clipboard write can hang (permission prompt) and must not keep the form busy.
       void copyLink(pitch.path);
     } catch {
@@ -144,10 +183,20 @@ export function OwnerPitches({
   }
 
   async function saveEdit() {
-    if (!editing || !editing.values.brand.trim() || busy) return;
+    if (!editing || busy) return;
+    if (pitchBrandIssue(editing.values.brand)) {
+      setEditing({ ...editing, checked: true });
+      editBrandRef.current?.focus();
+      return;
+    }
     setBusy(true);
     try {
       const res = await postJson("/api/pitches/update", { pitchId: editing.id, ...body(editing.values) });
+      if (await brandRefused(res)) {
+        setEditing({ ...editing, checked: true });
+        editBrandRef.current?.focus();
+        return;
+      }
       if (!res.ok) throw new Error(String(res.status));
       const { pitch } = (await res.json()) as { pitch: PitchSummary };
       replace(pitch);
@@ -201,14 +250,13 @@ export function OwnerPitches({
         />
         <Card.Body>
           <form className={PATTERN_CARD_WELL_CLASS} onSubmit={create}>
-            <PitchFields values={form} onChange={setForm} />
+            <PitchFields values={form} onChange={setForm} brandError={createBrandError} brandRef={createBrandRef} />
             <div>
               <Button
                 type="submit"
                 role="primary"
                 status={busy && !editing ? "loading" : undefined}
                 statusLabels={{ loading: "Creating…" }}
-                disabled={!form.brand.trim()}
               >
                 Create and copy link
               </Button>
@@ -303,7 +351,7 @@ export function OwnerPitches({
       <Dialog open={editing != null} onOpenChange={(open) => (open ? null : setEditing(null))}>
         <Dialog.Content
           size="md"
-          title={editing ? `Edit the ${editing.values.brand || "pitch"} pitch` : "Edit pitch"}
+          title={editing?.values.brand.trim() ? `Edit the ${editing.values.brand.trim()} pitch` : "Edit pitch"}
           description="The link stays the same."
           footer={
             <div className="flex w-full flex-wrap justify-end gap-2">
@@ -314,7 +362,6 @@ export function OwnerPitches({
                 role="primary"
                 status={busy && editing ? "loading" : undefined}
                 statusLabels={{ loading: "Saving…" }}
-                disabled={!editing?.values.brand.trim()}
                 onClick={() => void saveEdit()}
               >
                 Save
@@ -323,7 +370,12 @@ export function OwnerPitches({
           }
         >
           {editing ? (
-            <PitchFields values={editing.values} onChange={(values) => setEditing({ ...editing, values })} />
+            <PitchFields
+              values={editing.values}
+              onChange={(values) => setEditing({ ...editing, values })}
+              brandError={editBrandError}
+              brandRef={editBrandRef}
+            />
           ) : null}
         </Dialog.Content>
       </Dialog>

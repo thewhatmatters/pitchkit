@@ -374,6 +374,16 @@ describe("Connect Instagram dialog (restyle)", () => {
   });
 });
 
+describe("Connect dialog sample art: no real-person photo (2026-12-13)", () => {
+  it("the sample creator is a letter avatar and the photo file is gone", async () => {
+    const copy = await import("./copy");
+    assert.equal("avatar" in copy.CONNECT_SLIDE_ART.creator, false);
+    assert.equal(existsSync(join(process.cwd(), "public/sample/noor.jpg")), false);
+    const carousel = readFileSync(join(process.cwd(), "components/connect-benefit-carousel.tsx"), "utf8");
+    assert.match(carousel, /<Avatar name=\{art\.creator\.name\} size="sm" \/>/);
+  });
+});
+
 describe("Connect dialog error copy names the Connect button", () => {
   it("OAuth retries say Press Connect to try again; other errors are unchanged", async () => {
     const copy = await import("./copy");
