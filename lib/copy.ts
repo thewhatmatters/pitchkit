@@ -665,3 +665,5 @@ export function pitchExpiredButton(name: string): string {
     ? "See their kit"
     : `See ${name}’s kit`;
 }
+/** Pitches tab: the brand name is required on a new pitch and on Edit (Randy, 2026-12-13). Also the API's `message` for `brand_required`. */
+export const PITCH_BRAND_REQUIRED = "Add the brand’s name";
