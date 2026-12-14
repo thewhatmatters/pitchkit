@@ -38,7 +38,17 @@ type Share = { label: string; percent: number };
 function BriefCard({ title, end, children }: { title: string; end?: React.ReactNode; children: React.ReactNode }) {
   return (
     <Card as="section" variant="outlined" shape="rounded" className="min-w-0 min-[1280px]:flex-1 min-[1280px]:basis-0" aria-label={title}>
-      <Card.Header start={<h2 className={cardTitleClasses}>{title}</h2>} end={end} />
+      {/* The end item (All cities, "64% women") sits in the title's row, on its line: the WMDS header
+          row tops-aligns its end slot, which put a 44px button's label lower. */}
+      <Card.Header
+        start={
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <h2 className={cardTitleClasses}>{title}</h2>
+            {/* Negative block margin: a 44px button keeps its hit area without making the row taller. */}
+            {end ? <div className="-my-3 flex items-center">{end}</div> : null}
+          </div>
+        }
+      />
       <Card.Body>
         <div className="flex min-w-0 flex-col gap-3 px-4 pb-4">{children}</div>
       </Card.Body>

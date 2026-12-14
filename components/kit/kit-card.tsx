@@ -11,6 +11,14 @@ import { compactCount } from "@/lib/kit-layout";
  * The kit card (was the rail's kit card; its insides are unchanged): identity, status chip, the kit
  * sentence, three stats, three recent posts, on the kit's paper surface, then the caption.
  */
+const STAT_WRAP = "min-w-0";
+// Soft hyphens: on a narrow phone the tile breaks "Engage-ment", "Fol-lowers", "Typi-cal" inside its
+// padding instead of running past the edge; elsewhere they are invisible (and not read out).
+const SHY = "\u00AD";
+const LABEL_FOLLOWERS = STAT_FOLLOWERS.replace("Followers", `Fol${SHY}low${SHY}ers`);
+const LABEL_TYPICAL = STAT_TYPICAL_REACH.replace("Typical", `Typi${SHY}cal`);
+const LABEL_ENGAGEMENT = STAT_ENGAGEMENT.replace("Engagement", `Engage${SHY}ment`);
+
 export function KitCard({ kit }: { kit: ShellKit }) {
   const reading = kit.status === "reading";
   return (
@@ -38,20 +46,20 @@ export function KitCard({ kit }: { kit: ShellKit }) {
           </div>
         </div>
         <p className="type-heading-3 font-serif font-normal text-pretty text-fg">{kit.sentence}</p>
-        {/* Three across at every width; under 360 the tiles drop their box so "Followers" fits. */}
-        {(["tile", "plain"] as const).map((variant) => (
-          <div key={variant} className={`grid grid-cols-3 gap-2 ${variant === "tile" ? "max-[359px]:hidden" : "min-[360px]:hidden"}`}>
-            <Stat variant={variant} size="sm" label={STAT_FOLLOWERS} loading={reading} value={compactCount(kit.followers)} />
-            <Stat
-              variant={variant}
-              size="sm"
-              label={STAT_TYPICAL_REACH}
-              loading={reading}
-              value={kit.typicalReach != null ? compactCount(kit.typicalReach) : "—"}
-            />
-            <Stat variant={variant} size="sm" label={STAT_ENGAGEMENT} loading={reading} value={formatEngagementRate(kit.engagementRate)} />
-          </div>
-        ))}
+        {/* Three across at every width. Long labels ("Engagement rate") wrap inside the tile's own
+            padding: hyphens and overflow-wrap are inherited, so they reach the WMDS label. */}
+        <div className="grid grid-cols-3 gap-2">
+          <Stat variant="tile" size="sm" className={STAT_WRAP} label={LABEL_FOLLOWERS} loading={reading} value={compactCount(kit.followers)} />
+          <Stat
+            variant="tile"
+            size="sm"
+            className={STAT_WRAP}
+            label={LABEL_TYPICAL}
+            loading={reading}
+            value={kit.typicalReach != null ? compactCount(kit.typicalReach) : "—"}
+          />
+          <Stat variant="tile" size="sm" className={STAT_WRAP} label={LABEL_ENGAGEMENT} loading={reading} value={formatEngagementRate(kit.engagementRate)} />
+        </div>
         <div className="grid grid-cols-3 gap-2">
           {[0, 1, 2].map((i) =>
             kit.posts[i] && !reading ? (

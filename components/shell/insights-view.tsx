@@ -240,7 +240,7 @@ export function InsightsView(props: {
         />
         {shownMetric === "reach" ? <BestDayLine series={chart.series} posts={props.posts} typicalReach={props.typicalReach} /> : null}
       </div>
-      <div className={`flex min-w-0 flex-col gap-8 max-lg:gap-6 min-[1280px]:flex-row min-[1280px]:items-start ${muted}`}>
+      <div className={`flex min-w-0 flex-col gap-8 max-lg:gap-6 min-[1280px]:flex-row ${muted}`}>
         <WhoSawCard percent={props.nonFollowerReachPercent ?? null} reach={history.summaries["30d"].reach} />
         <TopCitiesCard city={mixes.city} country={mixes.country} />
         <AgeGenderCard age={mixes.age} gender={mixes.gender} />

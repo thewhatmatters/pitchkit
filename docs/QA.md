@@ -18,7 +18,7 @@ Every user flow, with steps and the expected result. QA Engineer runs the affect
 |---|---|
 | (none) | Live https://pitchkit.app signed out, a Workers preview, or Dev. |
 | **Dev** | Local `next dev` with the preview flags (setup below). No email is sent and no live data changes. |
-| **Demo** | Dev, signed in as the seed `demo` session (setup below). Covers display of Insights, History, Your Pitchkit, Pitches, Account settings and the Disconnect/Delete dialogs. |
+| **Demo** | Dev, signed in as the seed `demo` session (setup below). Covers display of Insights (and History), Kit and Edit kit with its dialogs, Pitches, Account and the Disconnect/Delete dialogs. |
 | **Inbox** | Needs a real email inbox QA can read. Not available today (Randy declined a test user on live, 2026-12-12). |
 | **Randy-only** | Needs a real Instagram Professional login (and on live, email sign-in with Supabase + Hyperdrive). Randy runs it. |
 | **Unit** | Production-data shaped; covered by the named unit test, not by hand. |
@@ -31,7 +31,7 @@ Every user flow, with steps and the expected result. QA Engineer runs the affect
    - `/signin?preview=connect[&returning=1][&disconnected=1][&error=…&handle=…]`
    - `/settings?preview=settings[&error=oauth_account_connected&handle=…]`
    - `/delete?preview=email`
-3. **Demo session:** on `/signin` (no `?preview`) press **Continue with Instagram**; with no Instagram secrets it signs you in as `demo`. Then `/insights?view=pitchkit&contact=offer|offer-long`, `?view=pitchkit&sample=kit`, `?view=history&history=sample`, `?token=expiring|dead`, `?grid=pulling|retrieving`, `?menu=open`, `?view=pitches` (needs the pitches flag).
+3. **Demo session:** on `/signin` (no `?preview`) press **Continue with Instagram**; with no Instagram secrets it signs you in as `demo`. Then `/insights?state=full` (every Insights briefing part filled), `?grid=pulling` (first sync: opens on Kit, Reading chip), `?state=offline` (offline: opens on Kit), `?state=first|long`, `?view=edit&contact=offer|offer-long`, `?view=history&history=sample`, `?history=empty`, `?token=expiring|dead`, `?grid=retrieving`, `?view=pitches` (needs `PITCHKIT_DEV_MEMORY_PITCHES=1`; archive a pitch there and open its link for "This link has expired").
 4. `/k/demo?sample=kit|pitch&theme=paper|studio|report` needs no session (no live Instagram secrets).
 
 ### Rules
@@ -57,7 +57,7 @@ Run on every page a change touches, at both widths.
 | X-7 | Emulate `prefers-reduced-motion: reduce`. | No auto-moving content (the brand marquee wraps instead). |
 | X-8 | Headings and landmarks (axe or the a11y tree). | One `h1`; a `main` landmark; every input labelled; images have alt (decorative ones empty alt). |
 | X-9 | Text contrast on each kit theme (paper, studio, report; legacy light/soft read as paper, dark as studio). | Body text ≥ 4.5:1, large text and UI ≥ 3:1. |
-| X-10 | Footer links. | **Privacy** opens `/privacy`; **Support** is a `mailto:` link. |
+| X-10 | Footer links. | **Privacy** opens `/privacy`; **Support** is a `mailto:` link; on inside pages **Delete your data** opens Account at the Danger zone. |
 
 ## SI. Sign in: email step (`/signin`)
 
@@ -135,16 +135,16 @@ Use a test Instagram, never Randy's main kit, for disconnect and switch.
 |---|---|---|
 | IG-1 | Connect a Professional Instagram for the first time. **Randy-only** | Skeleton loading, then `/insights` with real numbers; `/k/<handle>` public right away. |
 | IG-2 | Connect a Personal Instagram. **Randy-only** | `/signin?error=personal` with the Professional copy; no kit. |
-| IG-3 | Account settings → **Disconnect Instagram…**. **Demo** | AlertDialog "Disconnect Instagram?", focus on **Keep connected**; tells you to remove Pitchkit in Instagram's settings; "Want to erase everything instead? Use Delete account". |
+| IG-3 | Account → **Disconnect Instagram…**. **Demo** | AlertDialog "Disconnect Instagram?", focus on **Keep connected**; tells you to remove Pitchkit in Instagram's settings; "Want to erase everything instead? Use Delete account". |
 | IG-4 | **Keep connected**. **Demo** | Closes, focus back on the trigger, nothing changes. |
 | IG-5 | **Disconnect Instagram**. **Randy-only** | "Disconnecting…", then the Connect screen returning variant with the "Instagram disconnected" Notice once; `/k/<handle>` 404s; still signed in. |
 | IG-5b | **Disconnect Instagram** on the demo session. **Demo** | Refused: "Couldn’t disconnect. Nothing changed. Try again." inside the confirm, focused. |
-| IG-5c | **Delete account** link in the Disconnect confirm. **Demo** | Closes it and opens the Delete confirm in Account settings. |
+| IG-5c | **Delete account** link in the Disconnect confirm. **Demo** | Closes it and opens the Delete confirm on Account. |
 | IG-6 | Reconnect the same Instagram. **Randy-only** | Same handle and URL; history, intro, rates, pitches and hidden posts back; kit live again. |
 | IG-7 | Reconnect after renaming on Instagram. | **Not built (WHA-313):** no UI offers "Update kit URL to @{new}"; only `update_handle=1` on the OAuth callback. Expected today: the URL stays the old handle. |
 | IG-8 | Disconnect, connect a different Instagram. **Randy-only** | New kit from zero at its own handle (`-2` on collision); old `/k/<old>` 404s; no contact email (the offer banner returns). |
 | IG-9 | Disconnect the new one, reconnect the first. **Randy-only** | First kit back with history, profile, rates, pitches; second parked (404). |
-| IG-10 | Still connected, connect a different Instagram. Dev `/settings?preview=settings&error=oauth_account_connected&handle=x` | `/settings` with a Notice at the top of Account settings, focused, `role=alert`: "@x wasn’t connected", "…Disconnect it below first, then connect @x."; `error`/`handle` drop from the URL; never in the first-connect dialog. |
+| IG-10 | Still connected, connect a different Instagram. Dev `/settings?preview=settings&error=oauth_account_connected&handle=x` | `/settings` redirects to Account with a Notice at the top, focused, `role=alert`: "@x wasn’t connected", "…Disconnect it below first, then connect @x."; `error`/`handle` drop from the URL; never in the first-connect dialog. |
 | IG-11 | Instagram on another Pitchkit account. Dev `/signin?preview=connect&returning=1&error=oauth_account_taken&handle=x` | Notice replaces the carousel, focused, `role=alert`, "@x is already on another Pitchkit account", nothing about the other account; button **Connect a different Instagram**. |
 | IG-12 | Switch refused by leftover data (a no-login row holding that Instagram). **Unit** `lib/switch-instagram.test.ts` | Connect succeeds onto the account (claim), never refused or signed in as `demo`. |
 | IG-13 | Token banners. **Demo** `?token=expiring|dead` | "Your Instagram connection expires soon" / "Your stats stopped updating" + **Reconnect Instagram**; public kit keeps the last snapshot. |
@@ -183,10 +183,10 @@ Randy 2026-12-14 (top-bar-frame spec; replaces shell C). **Demo**; `&history=sam
 | IN-9 | Change lines. | Under each number, vs the same-length window before: Reach "+38% vs previous", Typical reach "+9% vs previous", Followers "+612 vs previous", Engagement rate "−0.4 pts vs previous". No previous period: the old line (median of N posts / of people reached) and no change. Sign and words, never colour alone. |
 | IN-10 | Metric picker and chart. | The chart follows the range (title and data). SegmentedControl "Chart shows" offers only metrics with a daily series: Reach, and Followers when daily follower counts are stored; with Reach alone the picker is left out. Line chart (bars, pins and comparison marks are a WMDS follow-up); the typical reach line stays. Under the reach chart, one caption: "Dec 11 · <caption> · Reel · 6,400 reached, 3.2× typical", or "Best day: Dec 11 · 3,889 reached" when nothing was posted that day. |
 | IN-11 | Who saw your posts. | The non-follower share in serif ("71%"), "don’t follow you yet. That’s the reach brands pay extra for.", a Meter, "Not following · 43.6K" and "Followers · 17.8K" (30-day reach). No data: the card is left out. |
-| IN-12 | Top cities; Age and gender. | Top five cities as ranked bars; **All cities** opens a Sheet with every city and a second list, "Top countries". Age bands as ranked bars; no gender bars ("64% women" covers it). "64% women" at the top right and "Half your audience is 25–34." (or "<n>% of your audience is <band>."). Under 100 engaged followers: "Not available yet" / "Instagram shares this once 100 people engage with your posts." |
-| IN-13 | Layout. | 1280 and up: the three cards in one row, five post tiles across. 1024–1279: cards stacked, tiles three across. Under 1024: one column, numbers two across (one under 360), tiles two across. Offline: numbers, chart and cards mute. |
+| IN-12 | Top cities; Age and gender. | Top five cities as ranked bars; **All cities** sits on the "Top cities" title's line and opens a Sheet with every city and a second list, "Top countries". Age bands as ranked bars; no gender bars ("64% women" covers it). "64% women" at the top right and "Half your audience is 25–34." (or "<n>% of your audience is <band>."). Under 100 engaged followers: "Not available yet" / "Instagram shares this once 100 people engage with your posts." |
+| IN-13 | Layout. | 1280 and up: the three cards in one row at one height, five post tiles across. 1024–1279: cards stacked, tiles three across. Under 1024: one column, numbers two across (one under 360), tiles two across. Offline: numbers, chart and cards mute. |
 | IN-7 | Sign out. | No confirm; `/signin`; `/k/<handle>` still public; `/insights` now goes to `/signin`. |
-| IN-8 | Copy link and Share. | The Kit page's CopyField copies `{current origin}/k/<handle>` and confirms inline: its button reads "Copied" for 2 s and a polite status announces every copy, including a repeat (WMDS CopyField; the button keeps its name "Copy link", so during the 2 s hold the visible "Copied" is not in the accessible name: known and accepted). No toast from the field. Do next **Copy link** on Kit and Account's **Copy link** copy the same URL and show the toast "Kit link copied" / "The public kit URL is ready to paste." On a non-secure origin (the `http://Bos-Mac-mini.local` preview) the browser refuses the clipboard: the field shows and announces "Press Cmd/Ctrl+C to copy.", selects the value and puts focus on it; the toast buttons show "Couldn't copy". Share: popover (sheet on phone) with Copy link, Email a brand (mail app), Add to your Instagram bio (copies + where to paste). |
+| IN-8 | Copy link and Share. | The Kit page's **Copy kit link**, Do next **Copy link** and Account's **Copy link** copy `{current origin}/k/<handle>` and show the toast "Kit link copied" / "The public kit URL is ready to paste." On a non-secure origin (the `http://Bos-Mac-mini.local` preview) the browser refuses the clipboard and the toast reads "Couldn't copy". Share: popover (sheet on phone) with Copy link, Email a brand (mail app), Add to your Instagram bio (copies + where to paste). |
 
 ## HI. History
 
@@ -202,7 +202,7 @@ Randy 2026-12-14 (top-bar-frame spec; replaces shell C). **Demo**; `&history=sam
 
 | ID | Steps | Expected |
 |---|---|---|
-| PK-1 | Kit tab, 1440 and 1024. | Meta line "Kit · Live · Refreshed …" / "Look: Paper"; the Kit sentence; the kit card (460px, paper look: avatar, name + status chip, three numbers, three posts; "This is the top of your kit, as a brand sees it.") beside "Your kit link" (the address as host and path, no protocol; primary **Copy kit link** full width; Open kit and Edit kit side by side under it) and Do next. Phones: sentence, link card (the only Live chip), Do next, kit card; the kit card's numbers stay three across (under 360 without tile boxes). At 390 and 320 the address truncates the host first so `/k/<handle>` stays visible. |
+| PK-1 | Kit tab, 1440 and 1024. | Meta line "Kit · Live · Refreshed …" / "Look: Paper"; the Kit sentence; the kit card (460px, paper look: avatar, name + status chip, three numbers, three posts; "This is the top of your kit, as a brand sees it.") beside "Your kit link" (the address as host and path, no protocol; primary **Copy kit link** full width; Open kit and Edit kit side by side under it) and Do next. Phones: sentence, link card (the only Live chip), Do next, kit card; the kit card's numbers stay three across in their tiles at 390 and 320; long labels wrap inside the tile padding at a hyphen ("Engage-ment rate", "Fol-lowers", "Typi-cal"), never past the edge. At 390 and 320 the address truncates the host first so `/k/<handle>` stays visible. |
 | PK-1a | First sync (`?grid=pulling`) and offline (`?state=offline`). | First sync: sentence, "Audience and reach come next." and the progress bar. Offline: the offline Notice with Reconnect; Open kit disabled. |
 | PK-2 | No contact email, email account: `&contact=offer` and `offer-long` in edit mode. | "Brands can’t reach you yet" above the Edit card, with **Use {sign-in email}** and **Use a different email** (opens Edit profile with focus on Contact email; **Add your email** does the same). A long email wraps inside the banner (X-1). |
 | PK-3 | **Use {email}**. | "Saving…", then toast "Contact email added"; banner gone. Nothing saved before the press. |
