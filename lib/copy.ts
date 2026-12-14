@@ -750,6 +750,18 @@ export const insightsMissingDaysSentence = (missing: number, days: number) =>
   days === 365
     ? `Instagram sent no numbers for ${missing} ${missing === 1 ? "day" : "days"} of the last year, so there is no total for the year.`
     : `Instagram sent no numbers for ${missing} of the last ${days} days, so there is no ${days}-day total.`;
+/**
+ * Today's slot while its numbers are still coming in (chart caption badge, week table Today row, the
+ * chart's accessible description). Randy's word for now; Product Designer prefers "Still counting":
+ * a one-line change here.
+ */
+export const TODAY_PENDING_LABEL = "Gathering data";
+export const TODAY_PENDING_CAPTION = "Today’s numbers are still coming in.";
+/** The chart's accessible name while today is pending: the title, then the pending words. */
+export const chartTodayPendingLabel = (title: string) => `${title}. ${TODAY_PENDING_LABEL}: ${TODAY_PENDING_CAPTION}`;
+export const WEEKS_TODAY = "Today";
+/** Insights meta row (desktop): the same mono line the Kit page has. */
+export const INSIGHTS_META = "Insights";
 export const WEEKS_TITLE = "Week by week";
 export const WEEKS_EMPTY = "Weeks show up here after Pitchkit has a full week of your numbers.";
 export const WEEKS_COL_WEEK = "Week";

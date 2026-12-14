@@ -1,0 +1,9 @@
+PASS chromium 320 coarse=true box 24 / tap 44, box 24 / tap 44, box 24 / tap 44, box 24 / tap 44
+PASS chromium 390 coarse=true box 24 / tap 44, box 24 / tap 44, box 24 / tap 44, box 24 / tap 44
+PASS chromium 768 coarse=true box 24 / tap 44, box 24 / tap 44, box 24 / tap 44, box 24 / tap 44
+PASS chromium 1023 coarse=true box 24 / tap 44, box 24 / tap 44, box 24 / tap 44, box 24 / tap 44
+PASS webkit 320 coarse=true box 24 / tap 44, box 24 / tap 44, box 24 / tap 44, box 24 / tap 44
+PASS webkit 390 coarse=true box 24 / tap 44, box 24 / tap 44, box 24 / tap 44, box 24 / tap 44
+PASS webkit 768 coarse=true box 24 / tap 44, box 24 / tap 44, box 24 / tap 44, box 24 / tap 44
+PASS webkit 1023 coarse=true box 24 / tap 44, box 24 / tap 44, box 24 / tap 44, box 24 / tap 44
+ALL PASS
