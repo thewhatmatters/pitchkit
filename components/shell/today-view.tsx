@@ -60,7 +60,8 @@ export function DoNextList({ title, rows, onAction }: { title: string; rows: DoN
               <h3 className="type-label text-fg">{row.title}</h3>
               <p className="type-supporting text-muted">{row.body}</p>
             </div>
-            <Button role="outline" size="lg" endIcon={<ArrowRight />} className="max-sm:hidden" onClick={() => onAction(row.id)}>
+            {/* The label stays on one line; the row's text wraps instead (narrow columns: Desktop preview, 1024). */}
+            <Button role="outline" size="lg" endIcon={<ArrowRight />} className="shrink-0 whitespace-nowrap max-sm:hidden" onClick={() => onAction(row.id)}>
               {row.action}
             </Button>
             {/* Phones: the artboard's arrow-only row; the name is the action. */}
