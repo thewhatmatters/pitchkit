@@ -1,7 +1,7 @@
 /**
  * Interpolated Show code class strings from WMDS Examples/PitchKit, first at
  * `3b75f96e1ea78bffb1a533131502e44148a80c89`; pin now
- * `a1f458af6075c6e81ecda4954abd946209e82534` (WMDS main, PRs #151–#163 merged: Carousel layout-space measure (#163), Sheet.Outside, CodeInput without JS, CodeInput, ResendButton, Carousel controls, ConnectionList, Dialog.Outside, AlertDialog sheet-on-mobile + buttonSize).
+ * `7515025b0beb9537d0a0f91b1d5dac6f732234e0` (WMDS main after #166 merged: Skeleton reduced-motion hydration, no More flash after a big resize; PRs #151–#165 merged: Carousel layout-space measure (#163), Sheet.Outside, CodeInput without JS, CodeInput, ResendButton, Carousel controls, ConnectionList, Dialog.Outside, AlertDialog sheet-on-mobile + buttonSize).
  *
  * Stories:
  * - `examples-pitchkit--account-settings-owner` (Pattern — account settings (owner))

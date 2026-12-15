@@ -1,0 +1,4 @@
+webkit Kit: 30 tries, More flash 0, stuck 0, frames sampled 2187
+webkit Insights: 30 tries, More flash 0, stuck 0, frames sampled 2187
+webkit Pitches: 30 tries, More flash 0, stuck 0, frames sampled 2204
+webkit total bad 0
