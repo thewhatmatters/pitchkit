@@ -188,7 +188,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
     : ownerKit.posts;
   const previewUser =
     low
-      ? { ...ownerKit.user, followers: PREVIEW_LOW_FOLLOWERS }
+      ? { ...ownerKit.user, followers: PREVIEW_LOW_FOLLOWERS, ...(stateParam === "randy-first" ? { connected_at: now.toISOString() } : {}) }
       : midnight
       ? { ...ownerKit.user, connected_at: midnightAt }
       : previewOnly && stateParam === "first"

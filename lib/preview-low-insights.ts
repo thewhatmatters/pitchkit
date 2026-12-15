@@ -24,9 +24,9 @@ const PREVIOUS_30 = [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0,
 
 export type LowPreviewVariant = "pending" | "gap" | "complete" | "most" | "none" | "h5" | "h20";
 
-/** `?state=randy` is the Randy fixture (same data as `low`: yesterday not yet reported, today in progress). */
+/** `?state=randy` is the Randy fixture (same data as `low`: yesterday not yet reported, today in progress); `randy-first` is the same data on a first visit (connected just now). */
 export function lowPreviewVariant(state: string | undefined): LowPreviewVariant | null {
-  return state === "low" || state === "randy"
+  return state === "low" || state === "randy" || state === "randy-first"
     ? "pending"
     : state === "low-gap" || state === "randy-gap"
       ? "gap"

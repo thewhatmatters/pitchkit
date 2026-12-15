@@ -580,8 +580,10 @@ function Posts({
       ) : null}
       <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
         {posts.map((post, index) => (
-          <li key={post.id} className="min-w-0">
-            <Card as="article" variant="outlined" shape="rounded" className="h-full">
+          // Subgrid: each card's header, image and footer share row tracks with the cards beside it, so
+          // a wrapped eyebrow ("Carousel · Dec 2025" at 390) never pushes one image below its neighbour.
+          <li key={post.id} className="row-span-3 grid min-w-0 grid-rows-subgrid">
+            <Card as="article" variant="outlined" shape="rounded" className="row-span-3 grid grid-rows-subgrid">
               <Card.Header
                 start={
                   <p className={PATTERN_SECTION_EYEBROW_CLASS}>
