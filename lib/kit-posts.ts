@@ -42,25 +42,29 @@ export function kitPostsPick(total: number, inWindow: number): KitPostsPick {
  * Title and ranking label for the kit's posts (Product Designer, 2026-12-15). "Recent posts" only when
  * every shown post is inside the 30 days, else "Posts". A label only when ranking chose the posts:
  * "Most saved, last 30 days" (`recent`), "Most saved" (`ranked`); none for `all` and `mixed`. "liked"
- * when the shown posts carry no Instagram saves (the ranking then falls to likes).
+ * only when the shown posts carry neither saves nor reach (likes did the ranking); no saves but reach → none.
  */
 export function kitPostsHeading(
-  posts: readonly Pick<Media, "posted_at" | "saves">[],
+  posts: readonly Pick<Media, "posted_at" | "saves" | "reach">[],
   pick: KitPostsPick,
   now: Date,
 ): { title: string; label: string | null } {
   const recent = posts.length > 0 && posts.every((post) => inKitPostWindow(post, now));
+  // The label names what really ordered the posts (compareMediaRank: saves, then reach, then likes):
+  // saves when any shown post has them; likes only when none has saves or reach; reach → no label.
   const saved = posts.some((post) => post.saves != null);
+  const liked = !saved && posts.every((post) => post.reach == null);
+  const metric = saved ? "saved" : liked ? "liked" : null;
   const label =
-    pick === "recent"
-      ? saved
-        ? KIT_POSTS_SAVED_30D
-        : KIT_POSTS_LIKED_30D
-      : pick === "ranked"
-        ? saved
+    metric == null || (pick !== "recent" && pick !== "ranked")
+      ? null
+      : pick === "recent"
+        ? metric === "saved"
+          ? KIT_POSTS_SAVED_30D
+          : KIT_POSTS_LIKED_30D
+        : metric === "saved"
           ? KIT_POSTS_SAVED
-          : KIT_POSTS_LIKED
-        : null;
+          : KIT_POSTS_LIKED;
   return { title: recent ? KIT_POSTS_TITLE_RECENT : KIT_POSTS_TITLE, label };
 }
 
@@ -77,11 +81,11 @@ function zonedParts(date: Date): { year: string; month: string; day: string } {
 
 /**
  * Kit post card date, in Instagram's day zone (America/Los_Angeles): "Oct 31" for a post from `now`'s
- * year, "Dec 2025" (month and year only, every width) for any other year.
+ * year, "Dec 2025" (month and year only, every width; a no-break space keeps them on one line) for any other year.
  */
 export function kitPostDate(iso: string, now: Date): string {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return "";
   const post = zonedParts(date);
-  return post.year === zonedParts(now).year ? `${post.month} ${post.day}` : `${post.month} ${post.year}`;
+  return post.year === zonedParts(now).year ? `${post.month} ${post.day}` : `${post.month}\u00a0${post.year}`;
 }

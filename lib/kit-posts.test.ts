@@ -34,7 +34,7 @@ describe("kit posts: title and label follow the real selection (Product Designer
     const h = heading(lowPreviewPosts(seedOwnerMedia, NOW));
     assert.equal(h.pick, "all");
     assert.deepEqual([h.title, h.label], ["Posts", null]);
-    assert.deepEqual(h.posts.map((p) => kitPostDate(p.posted_at, NOW)), ["Oct 31", "Dec 2025"]);
+    assert.deepEqual(h.posts.map((p) => kitPostDate(p.posted_at, NOW)), ["Oct 31", "Dec\u00a02025"]);
   });
 
   it("all posts older than 30 days, more than six: ranked across all posts → Posts, Most saved", () => {
@@ -75,11 +75,23 @@ describe("kit posts: title and label follow the real selection (Product Designer
     assert.match(readFileSync("components/kit-profile.tsx", "utf8"), /if \(posts\.length === 0\) return null;/);
   });
 
-  it("no Instagram saves on the shown posts: the ranking falls to likes", () => {
-    const recent = [1, 2, 3, 4, 5, 6, 7].map((d) => post(`l${d}`, ago(d), null));
+  it("no saves and no reach on the shown posts: likes did the ranking → Most liked", () => {
+    const recent = [1, 2, 3, 4, 5, 6, 7].map((d, i) => ({ ...post(`l${d}`, ago(d), null), like_count: i }));
     assert.equal(heading(recent).label, "Most liked, last 30 days");
-    const older = [40, 50, 60, 70, 80, 90, 100].map((d) => post(`k${d}`, ago(d), null));
+    const older = [40, 50, 60, 70, 80, 90, 100].map((d, i) => ({ ...post(`k${d}`, ago(d), null), like_count: i }));
     assert.equal(heading(older).label, "Most liked");
+  });
+
+  it("no saves but reach decided the order (QA probe: 8 older, reach rising, likes falling): no label", () => {
+    const media = Array.from({ length: 8 }, (_, i) => ({
+      ...post(`q${i}`, ago(40 + i), null),
+      reach: 100 + i * 50,
+      like_count: 100 - i * 10,
+    }));
+    const h = heading(media);
+    assert.equal(h.pick, "ranked");
+    assert.deepEqual(h.posts.map((p) => p.id), ["q7", "q6", "q5", "q4", "q3", "q2"], "reach ordered them, not likes");
+    assert.deepEqual([h.title, h.label], ["Posts", null]);
   });
 
   for (const [zone, now] of [
@@ -118,7 +130,7 @@ describe("kit posts: title and label follow the real selection (Product Designer
 describe("kit post dates: month and day this year, month and year otherwise (America/Los_Angeles)", () => {
   it("this year keeps the day; another year is month and year only", () => {
     assert.equal(kitPostDate("2026-10-31T18:00:00.000Z", NOW), "Oct 31");
-    assert.equal(kitPostDate("2025-12-17T16:00:00.000Z", NOW), "Dec 2025");
+    assert.equal(kitPostDate("2025-12-17T16:00:00.000Z", NOW), "Dec\u00a02025");
     assert.equal(kitPostDate("not-a-date", NOW), "");
   });
   it("New Year: 6 pm Central Dec 31 is still Dec 31 in Pacific, so a December post is this year", () => {
@@ -129,7 +141,7 @@ describe("kit post dates: month and day this year, month and year otherwise (Ame
     const before = new Date("2026-12-31T23:59:59-08:00");
     const after = new Date("2027-01-01T00:00:00-08:00");
     assert.equal(kitPostDate("2026-12-05T18:00:00.000Z", before), "Dec 5");
-    assert.equal(kitPostDate("2026-12-05T18:00:00.000Z", after), "Dec 2026");
+    assert.equal(kitPostDate("2026-12-05T18:00:00.000Z", after), "Dec\u00a02026");
   });
   it("New Year: Jan 1 00:00 UTC is still the old year in Pacific; a post at that instant is Dec 31", () => {
     const now = new Date("2027-01-01T00:00:00Z");
@@ -175,5 +187,13 @@ describe("Kit page first sentence: daily reach, never people", () => {
   it("the owner page takes the 30-day dates from the same coverage as Insights", () => {
     assert.match(readFileSync("components/owner-workspace.tsx", "utf8"), /reach30Partial: rangePartial\(insightsHistory, "30d"\)/);
     assert.doesNotMatch(readFileSync("lib/copy.ts", "utf8"), /reached \$\{reach\} people/);
+  });
+});
+
+describe("post cards in a row stay aligned when an eyebrow wraps", () => {
+  it("each card's header, image and footer are subgrid rows of the list", () => {
+    const src = readFileSync("components/kit-profile.tsx", "utf8");
+    assert.match(src, /<li key=\{post\.id\} className="row-span-3 grid min-w-0 grid-rows-subgrid">/);
+    assert.match(src, /<Card as="article" variant="outlined" shape="rounded" className="row-span-3 grid grid-rows-subgrid">/);
   });
 });
