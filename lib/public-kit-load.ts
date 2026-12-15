@@ -2,7 +2,9 @@
 
 import { hasLiveAuthSecrets, readSecrets } from "./env";
 import { assemblePublicKit, type PublicKit } from "./kit";
+import type { Media } from "./schema";
 import { PREVIEW_LOW_FOLLOWERS, lowPreviewPosts, lowPreviewVariant, previewNow } from "./preview-low-insights";
+import { kitFixturePosts, kitPostsFixture } from "./preview-kit-posts";
 import { DEMO_HANDLE, seedOwnerMedia } from "./seed";
 import { loadKitFollowerHistory } from "./owner-history-load";
 import { publicKitLayoutProps, publicKitSample, type KitSampleQuery, type PublicKitView } from "./public-kit-view";
@@ -25,10 +27,17 @@ export async function loadPublicKitView(
   if (!stored) return null;
   const liveSecrets = hasLiveAuthSecrets(await readSecrets("page"));
   const sample = publicKitSample(handle, options.query, liveSecrets);
-  // `?state=randy…` (`&at=`): the Randy fixture's posts on the demo kit (preview builds, seed demo only).
-  const randy = handle === DEMO_HANDLE && !liveSecrets && !sample && lowPreviewVariant(options.query.state) != null;
-  const now = (randy ? previewNow(options.query.at) : null) ?? options.now;
-  const loaded = randy ? randyKit(stored, now) : stored;
+  // `?state=randy…` (`&at=`): the Randy fixture's posts; `?state=kit-ranked|kit-mixed`: the posts title
+  // and label fixtures (docs/QA.md KP-8). Preview builds, seed demo only, never with `sample`.
+  const fixtureGate = handle === DEMO_HANDLE && !liveSecrets && !sample;
+  const randy = fixtureGate && lowPreviewVariant(options.query.state) != null;
+  const postsFixture = fixtureGate ? kitPostsFixture(options.query.state) : null;
+  const now = (randy || postsFixture ? previewNow(options.query.at) : null) ?? options.now;
+  const loaded = randy
+    ? withPosts(stored, lowPreviewPosts(seedOwnerMedia, now), now, PREVIEW_LOW_FOLLOWERS)
+    : postsFixture
+      ? withPosts(stored, kitFixturePosts(seedOwnerMedia, postsFixture, now), now)
+      : stored;
   return publicKitLayoutProps({
     loaded,
     now,
@@ -38,11 +47,11 @@ export async function loadPublicKitView(
   });
 }
 
-/** The demo kit with the Randy fixture's posts (all older than 30 days, one from the year before) and 97 followers. */
-function randyKit(stored: PublicKit, now: Date): PublicKit {
-  const user = { ...stored.user, followers: PREVIEW_LOW_FOLLOWERS };
-  const kit = assemblePublicKit(user, lowPreviewPosts(seedOwnerMedia, now), now);
+/** The demo kit with fixture posts (and followers), chosen and ranked as a real kit's are. */
+function withPosts(stored: PublicKit, media: Media[], now: Date, followers?: number): PublicKit {
+  const user = followers == null ? stored.user : { ...stored.user, followers };
+  const kit = assemblePublicKit(user, media, now);
   if (!kit) return stored;
-  const { posts, engagementRate, hasInsights, typicalReach, typicalSaves } = kit;
-  return { ...stored, user, posts, engagementRate, hasInsights, typicalReach, typicalSaves };
+  const { posts, postsPick, postsAt, engagementRate, hasInsights, typicalReach, typicalSaves } = kit;
+  return { ...stored, user, posts, postsPick, postsAt, engagementRate, hasInsights, typicalReach, typicalSaves };
 }

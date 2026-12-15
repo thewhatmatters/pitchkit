@@ -77,6 +77,8 @@ type OwnerWorkspaceProps = {
   rateCard?: RateCard | null;
   /** Demo preview only (`?sample=kit`): the Kit page's frame loads `/kit-preview?sample=kit`. */
   kitSample?: boolean;
+  /** Preview builds, demo only: the kit posts fixture the Kit page frame loads (`?state=`, `&at=`). */
+  kitFixture?: { state: string; at?: string } | null;
   /** Demo preview only (`?sample=kit`): rates the kit shows until real ones are saved. */
   sampleRates?: KitRates | null;
   theme?: PitchKitTheme;
@@ -301,6 +303,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
     version: previewReload.version,
     target: previewReload.target,
     sample: props.kitSample ?? false,
+    fixture: props.kitFixture ?? null,
     savedOn: formatKitDate(inventoryLastUpdated(posts)),
     holdScroll: dialog != null,
     identity: { name: kit.name, handle: user.handle, avatarUrl: kit.avatarUrl, intro },
@@ -316,10 +319,11 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
           firstName: firstName(user.name, user.handle),
           posts,
           typicalReach,
-          // "in the last 30 days" only for a whole 30-day total, never a partial one.
-          reach30: insightsHistory.summaries["30d"].partial ? null : insightsHistory.summaries["30d"].reach,
+          reach30: insightsHistory.summaries["30d"].reach,
+          // A partial 30-day total names its dates, as the Insights headline does.
+          reach30Partial: rangePartial(insightsHistory, "30d"),
           reach7: insightsHistory.summaries["7d"].reach,
-          reach7Partial: reach7Partial(insightsHistory),
+          reach7Partial: rangePartial(insightsHistory, "7d"),
           now,
           timeZone: zone,
         })}
@@ -447,8 +451,8 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   );
 }
 
-/** The Kit sentence's dates when the 7-day reach is a partial total (same words as the Insights headline). */
-function reach7Partial(history: InsightsHistory): { start: string; end: string; missing: number } | null {
-  const p = history.summaries["7d"].partial;
+/** The Kit sentence's dates when a reach total is partial (same words as the Insights headline). */
+function rangePartial(history: InsightsHistory, range: "7d" | "30d"): { start: string; end: string; missing: number } | null {
+  const p = history.summaries[range].partial;
   return p ? { start: coverageDay(p.start, history.today.day), end: utcMonthDay(p.end), missing: p.missingDays } : null;
 }

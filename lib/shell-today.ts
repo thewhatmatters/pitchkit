@@ -19,6 +19,7 @@ import {
   TODAY_SEND_TITLE,
   TODAY_SEND_TITLE_FIRST,
   SHELL_COPY_LINK,
+  todayFirstPartialSentence,
   todayFirstSentence,
   todayHotPostSentence,
   todayRatesBody,
@@ -92,12 +93,18 @@ export function todaySentence(input: {
   reach7: number | null;
   /** The 7-day reach is a partial total: its dates (formatted) and gap count (the Insights headline's words). */
   reach7Partial?: { start: string; end: string; missing: number } | null;
+  /** The same for the 30-day reach (the first-visit sentence). */
+  reach30Partial?: { start: string; end: string; missing: number } | null;
   now: Date;
   /** The owner's zone after hydration (undefined = UTC, the server render). */
   timeZone?: string;
 }): string {
   if (input.variant === "reading") return TODAY_READING_SENTENCE;
   if (input.variant === "first") {
+    const p = input.reach30Partial;
+    if (input.reach30 != null && p) {
+      return todayFirstPartialSentence(input.firstName, formatCount(input.reach30), p.start, p.end, p.missing);
+    }
     return todayFirstSentence(input.firstName, input.reach30 != null ? formatCount(input.reach30) : null);
   }
   const hot = hotPost(input.posts, input.typicalReach, input.now);

@@ -16,6 +16,7 @@ import { loadOwnerPitches } from "@/lib/pitch-page";
 import { markOwnerBrowser } from "@/lib/pitch-owner-mark";
 import { EMPTY_OWNER_HISTORY, ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
 import { sampleDailyRows, sampleOwnerHistory } from "@/lib/seed-history";
+import { kitPostsFixture } from "@/lib/preview-kit-posts";
 import { PREVIEW_LOW_FOLLOWERS, lowPreviewDaily, lowPreviewPosts, lowPreviewVariant, previewNow } from "@/lib/preview-low-insights";
 import { settingsCancelledNote, settingsRefusalCopy } from "@/lib/copy";
 import { sanitizeIgHandle } from "@/lib/handle";
@@ -218,6 +219,11 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       rateCard={ownerKit.rate_card}
       sampleRates={sample ? (SAMPLE_EXTRAS.rates ?? null) : null}
       kitSample={sample}
+      kitFixture={
+        previewOnly && session.handle === DEMO_HANDLE && stateParam && (low || kitPostsFixture(stateParam))
+          ? { state: stateParam, ...(atParam ? { at: atParam } : {}) }
+          : null
+      }
       gridReady={gridReady}
       retrieving={retrieving}
       history={history}

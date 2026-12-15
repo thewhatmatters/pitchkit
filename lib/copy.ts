@@ -712,8 +712,11 @@ export const TODAY_READING_PROGRESS = "Reading your posts";
 export const TODAY_READING_NEXT = "Audience and reach come next.";
 export const todayFirstSentence = (first: string, reach: string | null) =>
   reach
-    ? `You’re connected, ${first}. Your posts reached ${reach} people in the last 30 days, and your kit already says so.`
+    ? `You’re connected, ${first}. Your daily reach added up to ${reach} over the last 30 days, and your kit already says so.`
     : `You’re connected, ${first}. Your kit is live and already says what Instagram shows.`;
+/** First-visit sentence for a partial 30-day total: the Insights headline's dates (and missing days). */
+export const todayFirstPartialSentence = (first: string, reach: string, start: string, end: string, missing: number) =>
+  `You’re connected, ${first}. Your daily reach added up to ${reach} from ${start} to ${end}${missing > 0 ? `, with ${dayWord(missing)} missing` : ""}, and your kit already says so.`;
 export const todayHotPostSentence = (weekday: string, kind: string, times: string) =>
   `${weekday}’s ${kind} is already at ${times} your typical reach. It’s a good week to send your kit.`;
 /** Kit page sentence: the same honest sum as Insights ("accounts", "your content"; never "people", "posts"). */
@@ -918,13 +921,15 @@ export const FOOTER_DELETE_DATA = "Delete your data";
 export const FRAME_HOME = "Pitchkit, go to Insights";
 
 /**
- * Kit Recent posts label (`kitPostsLabel`): the window only when every shown post is inside the last
- * 30 days; "saved" only when the posts carry Instagram saves. Pending Product Designer's confirmation.
+ * Kit posts section (`kitPostsHeading`, Product Designer 2026-12-15): the ranking label only when ranking
+ * chose the posts; the title "Recent posts" only when every shown post is from the last 30 days.
  */
+export const KIT_POSTS_TITLE_RECENT = "Recent posts";
+export const KIT_POSTS_TITLE = "Posts";
 export const KIT_POSTS_SAVED_30D = "Most saved, last 30 days";
-export const KIT_POSTS_SAVED = "Most saved posts";
 export const KIT_POSTS_LIKED_30D = "Most liked, last 30 days";
-export const KIT_POSTS_LIKED = "Most liked posts";
+export const KIT_POSTS_SAVED = "Most saved";
+export const KIT_POSTS_LIKED = "Most liked";
 export const KIT_META_KIT = "Kit";
 export const kitMetaLook = (look: string) => `Look: ${look}`;
 /** Kit page: the whole public kit in a phone frame (Product Designer, kit-full-preview spec §1). */

@@ -1,5 +1,5 @@
 import type { RankedShare } from "./audience";
-import { inKitPostWindow } from "./kit-posts";
+import { inKitPostWindow, kitPostsPick, type KitPostsPick } from "./kit-posts";
 import { engagementRate, typicalFromPosts } from "./engagement";
 import { nonFollowerReachPercent } from "./reach-follow-type";
 import { normalizeRateCard, type RateCard } from "./rate-card";
@@ -29,6 +29,10 @@ export type KitAudience = {
 export type PublicKit = {
   user: User;
   posts: Media[];
+  /** How the posts were chosen (`selectKitPosts`). */
+  postsPick: KitPostsPick;
+  /** The instant the posts were chosen at: the page's title, label and dates use the same one. */
+  postsAt: string;
   engagementRate: number | null;
   hasInsights: boolean;
   /**
@@ -119,6 +123,11 @@ export function excludeHiddenFromPublicKit(media: Media[]): Media[] {
  * Fill from older fetched posts only if we do not have six in-window.
  */
 export function selectSixPosts(media: Media[], now: Date = new Date()): Media[] {
+  return selectKitPosts(media, now).posts;
+}
+
+/** `selectSixPosts` plus how the six were chosen (`KitPostsPick`: the kit's posts title and label follow it). */
+export function selectKitPosts(media: Media[], now: Date = new Date()): { posts: Media[]; pick: KitPostsPick } {
   const inWindow: Media[] = [];
   const older: Media[] = [];
 
@@ -135,7 +144,7 @@ export function selectSixPosts(media: Media[], now: Date = new Date()): Media[] 
     picked.push(...[...older].sort(compareMediaRank).slice(0, 6 - picked.length));
   }
 
-  return picked;
+  return { posts: picked, pick: kitPostsPick(media.length, inWindow.length) };
 }
 
 /** Insights missing → hide Engagement rate (or —); hide reach, saves, and the chart. */
@@ -160,13 +169,15 @@ export function assemblePublicKit(
     return null;
   }
 
-  const posts = selectSixPosts(media, now);
+  const { posts, pick: postsPick } = selectKitPosts(media, now);
   const typical = typicalFromPosts(posts);
   const hasInsights = kitHasInsights(posts);
 
   return {
     user,
     posts,
+    postsPick,
+    postsAt: now.toISOString(),
     engagementRate: engagementRate(posts),
     hasInsights,
     typicalReach: typical.typicalReach,

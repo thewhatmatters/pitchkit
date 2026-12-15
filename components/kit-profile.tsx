@@ -33,7 +33,7 @@ import { MAKE_YOUR_OWN_KIT } from "@/lib/copy";
 import { creatorIdentityFromUser } from "@/lib/creator-identity";
 import { formatEngagementRate } from "@/lib/engagement";
 import type { KitAudience } from "@/lib/kit";
-import { kitPostsLabel } from "@/lib/kit-posts";
+import { kitPostDate, kitPostsHeading, type KitPostsPick } from "@/lib/kit-posts";
 import {
   AUDIENCE_SECTIONS,
   audienceBars,
@@ -48,7 +48,6 @@ import {
   type KitRates,
 } from "@/lib/kit-layout";
 import { shouldShowPastBrands, type PastBrand, type PitchKitTheme } from "@/lib/kit-profile";
-import { formatPostedAtShort } from "@/lib/posted-at";
 import { publicObjectUrl } from "@/lib/r2";
 import type { ClientUser, Media } from "@/lib/schema";
 
@@ -155,8 +154,10 @@ export function growthStartsOn(connectedAt: string | null | undefined, now: Date
 export type KitProfileLayoutProps = {
   user: ClientUser;
   posts: Media[];
-  /** When the posts were picked (`selectSixPosts`): Recent posts names the 30-day window only when it holds. */
-  now: Date;
+  /** How the posts were chosen (`PublicKit.postsPick`): the label shows only when ranking chose them. */
+  postsPick: KitPostsPick;
+  /** The instant they were chosen at (`PublicKit.postsAt`): the title, label and dates use it, never a second clock. */
+  postsAt: string;
   engagementRate: number | null;
   typicalReach: number | null;
   typicalSaves: number | null;
@@ -486,7 +487,7 @@ function Numbers({
           }
         />
         {typicalReach != null ? (
-          <Stat label="Typical reach" value={compactCount(typicalReach)} context={`Median of ${postCount} posts`} />
+          <Stat label="Typical reach" value={compactCount(typicalReach)} context={`Median of ${postCount} ${postCount === 1 ? "post" : "posts"}`} />
         ) : null}
         {engagementRate != null ? (
           <Stat label="Engagement rate" value={formatEngagementRate(engagementRate)} context="Of the people reached" />
@@ -542,29 +543,35 @@ function postFormat(post: Media): string {
 
 function Posts({
   posts,
-  now,
+  pick,
+  at,
   renderPostMenu,
   notice,
   edit,
 }: {
   posts: Media[];
-  /** The render's instant: the label's 30-day window and whether a date needs its year. */
-  now: Date;
+  pick: KitPostsPick;
+  /** ISO instant the posts were chosen at. */
+  at: string;
   renderPostMenu?: (post: Media, index: number) => ReactNode;
   notice?: string | null;
   edit: KitEdit | null;
 }) {
   if (posts.length === 0) return null;
+  const now = new Date(at);
+  const { title, label } = kitPostsHeading(posts, pick, now);
   return (
     <section aria-labelledby="posts" className="flex min-w-0 flex-col gap-4" data-pitch-section="Posts">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h2 id="posts" className={cardTitleClasses}>
-          Recent posts
+          {title}
         </h2>
-        <div className="flex items-center gap-2">
-          {edit ? <FromInstagram /> : null}
-          <p className={cardSubtitleClasses}>{kitPostsLabel(posts, now)}</p>
-        </div>
+        {edit || label ? (
+          <div className="flex items-center gap-2">
+            {edit ? <FromInstagram /> : null}
+            {label ? <p className={cardSubtitleClasses}>{label}</p> : null}
+          </div>
+        ) : null}
       </div>
       {notice ? (
         <p className={PATTERN_SUPPORTING_CLASS} role="status">
@@ -578,7 +585,7 @@ function Posts({
               <Card.Header
                 start={
                   <p className={PATTERN_SECTION_EYEBROW_CLASS}>
-                    {postFormat(post)} · {formatPostedAtShort(post.posted_at, now)}
+                    {postFormat(post)} · {kitPostDate(post.posted_at, now)}
                   </p>
                 }
                 end={renderPostMenu ? renderPostMenu(post, index) : undefined}
@@ -818,7 +825,8 @@ function latestStamp(posts: Media[]): string | null {
 export function KitProfileLayout({
   user,
   posts,
-  now,
+  postsPick,
+  postsAt,
   engagementRate,
   typicalReach,
   typicalSaves,
@@ -914,7 +922,7 @@ export function KitProfileLayout({
           </div>
         ) : null}
         <Audience audience={audience} asOf={formatKitDate(latestStamp(posts))} edit={edit} />
-        <Posts posts={posts} now={now} renderPostMenu={renderPostMenu} notice={postNotice} edit={edit} />
+        <Posts posts={posts} pick={postsPick} at={postsAt} renderPostMenu={renderPostMenu} notice={postNotice} edit={edit} />
         <FollowerHistory points={followerHistory} edit={edit} connectedAt={user.connected_at ?? null} />
         <Brands brands={pastBrands} first={first} edit={edit} />
         <Checked

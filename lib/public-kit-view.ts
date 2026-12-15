@@ -53,7 +53,8 @@ export function publicKitLayoutProps(input: {
     layout: {
       user: toClientUser(kit.user),
       posts: kit.posts,
-      now,
+      postsPick: kit.postsPick,
+      postsAt: kit.postsAt,
       engagementRate: kit.engagementRate,
       typicalReach: kit.typicalReach,
       typicalSaves: kit.typicalSaves,
