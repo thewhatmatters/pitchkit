@@ -5,7 +5,6 @@ import { Monitor, Smartphone } from "lucide-react";
 import { Avatar, Button, Notice, SegmentedControl, Skeleton } from "@/components/wmds";
 import {
   KIT_PREVIEW_CAPTION,
-  KIT_PREVIEW_CAPTION_DESKTOP,
   KIT_PREVIEW_EYEBROW,
   KIT_PREVIEW_FAILED,
   KIT_PREVIEW_LOADING,
@@ -32,7 +31,9 @@ import {
   KIT_PREVIEW_WIDE_QUERY,
   isKitPreviewSize,
   kitPreviewDesktopFrameHeight,
+  kitPreviewDesktopFits,
   kitPreviewDesktopScale,
+  KIT_PREVIEW_ADDRESS_BAR_PX,
   type KitPreviewSize,
 } from "@/lib/kit-preview-size";
 import { PITCHKIT_WMDS_THEME, type PitchKitTheme } from "@/lib/kit-profile";
@@ -87,12 +88,19 @@ function reducedMotion(): boolean {
  */
 export function KitFullPreview(props: KitFullPreviewProps) {
   const { version, target, theme, reading, offline, editing, size } = props;
-  const desktop = size === "desktop";
   const frame = useRef<HTMLIFrameElement>(null);
-  const screen = useRef<HTMLDivElement>(null);
-  /** Desktop size: the screen's measured box, so the 1280px kit scales to fit it exactly. */
-  const [screenBox, setScreenBox] = useState<{ width: number; height: number } | null>(null);
-  const scale = desktop && screenBox ? kitPreviewDesktopScale(screenBox.width) : 1;
+  const canvas = useRef<HTMLDivElement>(null);
+  /** 1024 and up: the canvas's measured box (the same in both states). Unmeasured (server) → null. */
+  const [canvasBox, setCanvasBox] = useState<{ width: number; height: number } | null>(null);
+  // Desktop only while the canvas is wide enough for a scale of 0.5 (always, from 1024 up).
+  const fits = canvasBox == null || kitPreviewDesktopFits(canvasBox.width);
+  const wanted: KitPreviewSize = size === "desktop" && fits ? "desktop" : "phone";
+  // What the canvas draws. A switch fades the contents out (100ms), swaps, fades in (150ms); the
+  // canvas box and everything outside it never move. Reduced motion: an instant swap.
+  const [shown, setShown] = useState<KitPreviewSize>(wanted);
+  const [fading, setFading] = useState(false);
+  const desktop = shown === "desktop";
+  const scale = desktop && canvasBox ? kitPreviewDesktopScale(canvasBox.width) : 1;
   const [state, setState] = useState<FrameState>("loading");
   const [attempt, setAttempt] = useState(0);
   const [expanded, setExpanded] = useState(editing);
@@ -120,40 +128,51 @@ export function KitFullPreview(props: KitFullPreviewProps) {
     if (editing) setExpanded(true);
   }, [editing]);
 
-  // Desktop size: measure the screen before paint and on every resize (scale = width ÷ 1280).
+  // Measure the canvas before paint and on every resize (Desktop scale = canvas width ÷ 1280).
   useLayoutEffect(() => {
-    const el = screen.current;
-    if (!desktop || !el) {
-      setScreenBox(null);
-      return;
-    }
+    const el = canvas.current;
+    if (!el) return;
     const measure = () => {
+      if (!window.matchMedia(KIT_PREVIEW_WIDE_QUERY).matches) return setCanvasBox(null);
       const rect = el.getBoundingClientRect();
-      setScreenBox((prev) => (prev && prev.width === rect.width && prev.height === rect.height ? prev : { width: rect.width, height: rect.height }));
+      setCanvasBox((prev) => (prev && prev.width === rect.width && prev.height === rect.height ? prev : { width: rect.width, height: rect.height }));
     };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [desktop]);
+  }, []);
 
-  // A switch starts the kit at its top (no morph, no reload: the same iframe relays out).
-  const shownSize = useRef(size);
   useEffect(() => {
-    if (shownSize.current === size) return;
-    shownSize.current = size;
+    if (wanted === shown) return;
+    if (reducedMotion()) {
+      setShown(wanted);
+      return;
+    }
+    setFading(true);
+    const timer = window.setTimeout(() => {
+      setShown(wanted);
+      setFading(false);
+    }, 100);
+    return () => window.clearTimeout(timer);
+  }, [wanted, shown]);
+
+  // A switch starts the kit at its top (no reload: the same iframe relays out).
+  const shownBefore = useRef(shown);
+  useEffect(() => {
+    if (shownBefore.current === shown) return;
+    shownBefore.current = shown;
     const scroller = frame.current?.contentDocument?.querySelector<HTMLElement>(KIT_PREVIEW_SCROLLER_SELECTOR);
     scroller?.scrollTo({ top: 0 });
-  }, [size]);
+  }, [shown]);
 
   const query = new URLSearchParams();
   if (props.sample) query.set("sample", "kit");
   query.set("v", `${version}.${attempt}`);
   const src = `${KIT_PREVIEW_PATH}?${query.toString()}`;
 
-  // The frame is one tab stop: keyboard focus inside it (the kit's scroller) rings the screen, here in
-  // this page, because the ring inside the frame would be clipped by the corners and the fades. It
-  // goes around the bezel (the phone) or the window (desktop), 2px out.
+  // The frame is one tab stop: keyboard focus inside it (the kit's scroller) rings the canvas box, here
+  // in this page, because a ring inside the frame would be clipped by the corners and the fades.
   const [ringed, setRinged] = useState(false);
   useEffect(() => {
     const doc = frame.current?.contentDocument;
@@ -232,10 +251,10 @@ export function KitFullPreview(props: KitFullPreviewProps) {
     else if (scrollTo) afterDialogsClose(() => scrollPreview(iframe, scrollTo));
   }
 
-  // 1024 and up, not during first sync (there is no kit to resize). Under 1024 it is hidden by CSS, so
-  // the server render (always Phone) and the first paint at 1440 have the same height.
-  const sizeSwitch = reading ? null : (
-    <div className="max-lg:hidden">
+  // Right end of the header row, 1024 and up; not during first sync (no kit to resize) or when the
+  // canvas is under a 0.5 scale. The row keeps its 28px either way.
+  const sizeSwitch = reading || !fits ? null : (
+    <div className="shrink-0">
       <SegmentedControl
         aria-label={KIT_PREVIEW_SIZE_LABEL}
         size="sm"
@@ -254,10 +273,11 @@ export function KitFullPreview(props: KitFullPreviewProps) {
     </div>
   );
 
-  const overlay =
-    state === "loading" && !reading ? (
-      <PreviewSkeleton label={KIT_PREVIEW_LOADING} />
-    ) : state === "failed" && !reading ? (
+  // Loading: the skeleton inside the phone screen or under the address bar. Failed: centred in the
+  // whole canvas on the page colour (no phone, no address bar).
+  const loading = state === "loading" && !reading ? <PreviewSkeleton label={KIT_PREVIEW_LOADING} /> : null;
+  const failed =
+    state === "failed" && !reading ? (
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-4 bg-body p-6 text-center">
         <p className="type-body text-fg">{KIT_PREVIEW_FAILED}</p>
         <Button role="outline" size="lg" onClick={() => setAttempt((n) => n + 1)}>
@@ -289,7 +309,9 @@ export function KitFullPreview(props: KitFullPreviewProps) {
           ...(desktop
             ? {
                 "--kit-desktop-scale": String(scale),
-                "--kit-desktop-h": screenBox ? `${kitPreviewDesktopFrameHeight(screenBox.height, scale)}px` : "100%",
+                "--kit-desktop-h": canvasBox
+                  ? `${kitPreviewDesktopFrameHeight(canvasBox.height - KIT_PREVIEW_ADDRESS_BAR_PX, scale)}px`
+                  : "100%",
               }
             : null),
           ...(height != null ? { "--kit-preview-h": `${height}px` } : null),
@@ -302,44 +324,62 @@ export function KitFullPreview(props: KitFullPreviewProps) {
   const clipped = !expanded;
 
   return (
-    <section aria-label={KIT_PREVIEW_TITLE} data-kit-preview-size={size} className={`flex min-w-0 flex-col gap-3 ${desktop ? "" : "lg:sticky lg:top-22"}`}>
-      {sizeSwitch}
+    <section aria-label={KIT_PREVIEW_TITLE} data-kit-preview-size={shown} className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-22">
+      {/* 1024 and up: one 28px row, the same in every state: help line left (one string, truncates),
+          switch right. Nothing in it reflows on a switch. */}
+      <div className="flex h-7 min-w-0 items-center justify-between gap-4 max-lg:hidden">
+        <p className="min-w-0 truncate type-caption text-muted">{reading || offline ? null : KIT_PREVIEW_CAPTION}</p>
+        {sizeSwitch}
+      </div>
       <p className="type-label text-fg lg:hidden">{KIT_PREVIEW_EYEBROW}</p>
-      {/* First sync and offline have their own line; the "whole kit, live" help line is for the live kit only. */}
-      {reading || offline ? null : (
-        <p className="type-caption text-muted max-lg:hidden">{desktop ? KIT_PREVIEW_CAPTION_DESKTOP : KIT_PREVIEW_CAPTION}</p>
-      )}
       {reading ? <Notice tone="info" title={KIT_PREVIEW_READING_NOTE} /> : null}
       <div className={offline ? "opacity-60" : undefined}>
-        {/* Phone (desktop widths): a decorative bezel; the screen is 414px wide and scrolls inside.
-            Desktop: a plain window with a 36px address bar (decoration) over a screen that shows the
-            kit at 1280px, scaled to the column. The element tree is the same in both, so the iframe
-            stays loaded across a switch. */}
+        {/* The canvas: one fixed box in both states (no class here depends on the preview size). Under
+            1024 it is the hairline frame that shows the first 560px. */}
         <div
-          className={[desktop ? "lg:overflow-hidden lg:rounded-2xl lg:bg-body lg:shadow-hairline" : "lg:w-[438px] lg:rounded-[44px] lg:bg-fg lg:p-3", ring].join(" ")}
+          ref={canvas}
+          data-kit-canvas=""
+          className={[
+            "relative overflow-hidden rounded-2xl bg-body shadow-hairline",
+            "lg:h-[clamp(520px,calc(100dvh-160px),780px)]",
+            clipped ? "max-lg:max-h-[560px]" : "",
+            ring,
+          ].join(" ")}
         >
-          {desktop ? (
-            <div aria-hidden className="flex h-9 items-center justify-center border-b border-border px-4 select-none max-lg:hidden">
-              <span className="min-w-0 truncate type-label text-muted">{props.address}</span>
-            </div>
-          ) : null}
+          {/* What the canvas draws (1024 and up). Phone: the phone frame centred on a muted ground,
+              24px from the top and bottom. Desktop: a 36px address bar over the kit laid out at 1280px
+              and scaled to the canvas. The element tree is the same in both, so the iframe stays
+              loaded across a switch. All lg-only: a Desktop server render on a narrow window draws
+              the phone view. */}
           <div
-            ref={screen}
-            className={
-              [
-                "relative overflow-hidden bg-body",
-                "max-lg:rounded-2xl max-lg:shadow-hairline",
-                desktop ? "lg:h-[calc(clamp(520px,calc(100dvh-160px),780px)-36px)]" : "lg:h-[clamp(520px,calc(100dvh-160px),780px)] lg:rounded-[32px]",
-                clipped ? "max-lg:max-h-[560px]" : "",
-              ].join(" ")
-            }
+            className={[
+              "lg:absolute lg:inset-0 motion-safe:transition-opacity motion-safe:ease-out",
+              fading ? "opacity-0 motion-safe:duration-100" : "opacity-100 motion-safe:duration-150",
+              desktop ? "lg:bg-body" : "lg:bg-muted-surface",
+            ].join(" ")}
           >
-            <div className={`max-lg:[&>iframe]:h-[var(--kit-preview-h,560px)] ${desktop ? "lg:absolute lg:inset-0" : "lg:h-full"}`}>{inside}</div>
-            {overlay}
-            {clipped ? (
-              <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-body to-transparent lg:hidden" />
+            {desktop ? (
+              <div aria-hidden className="flex h-9 items-center justify-center border-b border-border bg-body px-4 select-none max-lg:hidden">
+                <span className="min-w-0 truncate type-label text-muted">{props.address}</span>
+              </div>
             ) : null}
+            <div
+              className={
+                desktop
+                  ? "lg:absolute lg:inset-x-0 lg:top-9 lg:bottom-0"
+                  : "lg:absolute lg:top-6 lg:bottom-6 lg:left-1/2 lg:w-[438px] lg:-translate-x-1/2 lg:rounded-[44px] lg:bg-fg lg:p-3"
+              }
+            >
+              <div className={`relative overflow-hidden bg-body lg:h-full ${desktop ? "" : "lg:rounded-[32px]"}`}>
+                <div className="max-lg:[&>iframe]:h-[var(--kit-preview-h,560px)] lg:absolute lg:inset-0">{inside}</div>
+                {loading}
+              </div>
+            </div>
           </div>
+          {failed}
+          {clipped ? (
+            <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-body to-transparent lg:hidden" />
+          ) : null}
         </div>
       </div>
       {offline && props.savedOn ? <p className="type-caption text-muted">{kitPreviewOfflineLine(props.savedOn)}</p> : null}

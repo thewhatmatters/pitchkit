@@ -55,12 +55,17 @@ export function DoNextList({ title, rows, onAction }: { title: string; rows: DoN
       <h2 className="type-eyebrow pb-3 text-muted">{title}</h2>
       <ul className="flex flex-col border-t border-border">
         {rows.map((row) => (
-          <li key={row.id} className="flex items-center justify-between gap-4 border-b border-border py-4 last:border-b-0">
+          // 1024 and up the Do next card sits in the Kit page's 300-320px side column: each row stacks
+          // (title and text, then the button under it, left aligned).
+          <li
+            key={row.id}
+            className="flex items-center justify-between gap-4 border-b border-border py-4 last:border-b-0 lg:flex-col lg:items-start lg:gap-3"
+          >
             <div className="flex min-w-0 flex-col gap-0.5">
               <h3 className="type-label text-fg">{row.title}</h3>
               <p className="type-supporting text-muted">{row.body}</p>
             </div>
-            {/* The label stays on one line; the row's text wraps instead (narrow columns: Desktop preview, 1024). */}
+            {/* The label stays on one line. */}
             <Button role="outline" size="lg" endIcon={<ArrowRight />} className="shrink-0 whitespace-nowrap max-sm:hidden" onClick={() => onAction(row.id)}>
               {row.action}
             </Button>

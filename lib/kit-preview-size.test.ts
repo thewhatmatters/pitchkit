@@ -10,6 +10,9 @@ import {
   KIT_PREVIEW_WIDE_QUERY,
   effectiveKitPreviewSize,
   isKitPreviewSize,
+  KIT_PREVIEW_ADDRESS_BAR_PX,
+  KIT_PREVIEW_MIN_DESKTOP_SCALE,
+  kitPreviewDesktopFits,
   kitPreviewDesktopFrameHeight,
   kitPreviewDesktopScale,
   kitPreviewFadeInFrame,
@@ -52,40 +55,70 @@ describe("Kit page Phone / Desktop switch (range-lock-preview-switch spec §3)",
     assert.equal(effectiveKitPreviewSize("phone", false), "phone");
     assert.equal(effectiveKitPreviewSize("phone", true), "phone");
     assert.equal(effectiveKitPreviewSize("desktop", true), "desktop");
-    // The Desktop markup is lg-only, so a Desktop server render on a narrow window draws the phone view.
+    // What the canvas draws is lg-only, so a Desktop server render on a narrow window draws the phone view.
     const parent = read("components/kit/kit-full-preview.tsx");
-    assert.match(parent, /"lg:overflow-hidden lg:rounded-2xl lg:bg-body lg:shadow-hairline"/);
     assert.match(parent, /select-none max-lg:hidden/);
     assert.match(parent, /lg:absolute lg:top-0 lg:left-0 lg:w-\[1280px\]/);
+    assert.match(parent, /"lg:absolute lg:inset-x-0 lg:top-9 lg:bottom-0"/);
   });
 
-  it("scale = column ÷ 1280, never above 1; the frame is screen height ÷ scale; the fade is 32px on screen", () => {
+  it("scale = canvas ÷ 1280 (0.57 at 1440 and 1280, 0.50 at 1024), at least 0.5, never above 1", () => {
     assert.equal(KIT_PREVIEW_DESKTOP_WIDTH, 1280);
-    assert.equal(kitPreviewDesktopScale(1140).toFixed(2), "0.89");
-    assert.equal(kitPreviewDesktopScale(960), 0.75);
-    assert.equal(kitPreviewDesktopScale(1280), 1);
+    assert.equal(kitPreviewDesktopScale(732).toFixed(2), "0.57");
+    assert.equal(kitPreviewDesktopScale(644).toFixed(2), "0.50");
     assert.equal(kitPreviewDesktopScale(1600), 1);
     assert.equal(kitPreviewDesktopScale(0), 1);
     assert.equal(kitPreviewDesktopScale(Number.NaN), 1);
-    assert.equal(kitPreviewDesktopFrameHeight(600, 0.75), 800);
+    assert.equal(KIT_PREVIEW_MIN_DESKTOP_SCALE, 0.5);
+    assert.equal(kitPreviewDesktopFits(644), true);
+    assert.equal(kitPreviewDesktopFits(640), true);
+    assert.equal(kitPreviewDesktopFits(639), false);
+    assert.equal(kitPreviewDesktopFits(Number.NaN), false);
+    assert.equal(KIT_PREVIEW_ADDRESS_BAR_PX, 36);
+    assert.equal(kitPreviewDesktopFrameHeight(740 - 36, 0.5), 1408);
     assert.equal(kitPreviewDesktopFrameHeight(600, 1), 600);
     assert.equal(kitPreviewFadeInFrame(1), 32);
     assert.equal(kitPreviewFadeInFrame(0.5), 64);
-    assert.equal(kitPreviewDesktopFrameHeight(600, 0.75) * 0.75, 600);
   });
 
-  it("the switch: WMDS SegmentedControl sm, Phone / Desktop with icons, hidden under 1024 and in first sync", () => {
+  it("one fixed layout: no class on the grid, the side column or the canvas depends on the preview size (spec §1, §9.1)", () => {
+    const page = read("components/kit/kit-page.tsx");
+    // The grid and the side column are plain strings.
+    assert.match(
+      page,
+      /<div className="grid min-w-0 gap-8 max-lg:gap-6 lg:grid-cols-\[minmax\(0,1fr\)_300px\] xl:grid-cols-\[minmax\(0,1fr\)_320px\] xl:gap-10">/,
+    );
+    assert.match(page, /<div className="order-1 flex min-w-0 flex-col gap-8 max-lg:contents lg:order-2">/);
+    assert.doesNotMatch(page, /className=\{[^}]*(desktopPreview|previewSize)/);
+    const parent = read("components/kit/kit-full-preview.tsx");
+    // The section and the header row: plain strings, sticky in both states.
+    assert.match(parent, /data-kit-preview-size=\{shown\} className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-22">/);
+    assert.match(parent, /<div className="flex h-7 min-w-0 items-center justify-between gap-4 max-lg:hidden">/);
+    // The canvas box: its class list names no size.
+    const canvas = parent.slice(parent.indexOf("ref={canvas}"), parent.indexOf("].join(\" \")}", parent.indexOf("ref={canvas}")));
+    assert.ok(canvas.includes("relative overflow-hidden rounded-2xl bg-body shadow-hairline"));
+    assert.ok(canvas.includes("lg:h-[clamp(520px,calc(100dvh-160px),780px)]"));
+    assert.doesNotMatch(canvas, /desktop|shown|size|scale/);
+  });
+
+  it("the switch: WMDS SegmentedControl sm, Phone / Desktop with icons, right end of the header row; hidden in first sync and under a 0.5 scale", () => {
     const parent = read("components/kit/kit-full-preview.tsx");
     assert.match(parent, /<SegmentedControl\s+aria-label=\{KIT_PREVIEW_SIZE_LABEL\}\s+size="sm"/);
     assert.match(parent, /value="phone" start=\{<Smartphone aria-hidden \/>\}/);
     assert.match(parent, /value="desktop" start=\{<Monitor aria-hidden \/>\}/);
-    assert.match(parent, /const sizeSwitch = reading \? null : \(\s*<div className="max-lg:hidden">/);
-    // Order: switch, help line, frame.
-    const order = ["{sizeSwitch}", "KIT_PREVIEW_CAPTION_DESKTOP : KIT_PREVIEW_CAPTION", "ref={screen}"].map((s) => parent.indexOf(s));
-    assert.ok(order.every((i, n) => i > 0 && (n === 0 || i > order[n - 1])), String(order));
+    assert.match(parent, /const sizeSwitch = reading \|\| !fits \? null : \(/);
+    assert.match(parent, /<p className="min-w-0 truncate type-caption text-muted">\{reading \|\| offline \? null : KIT_PREVIEW_CAPTION\}<\/p>\s*\{sizeSwitch\}/);
     const copy = read("lib/copy.ts");
     assert.match(copy, /KIT_PREVIEW_SIZE_LABEL = "Preview size"/);
-    assert.match(copy, /KIT_PREVIEW_CAPTION_DESKTOP = "The whole kit, live, at desktop size\. Scroll it like a brand would\."/);
+    assert.match(copy, /KIT_PREVIEW_CAPTION = "Your kit, live\. Scroll it like a brand would\."/);
+    assert.doesNotMatch(copy, /KIT_PREVIEW_CAPTION_DESKTOP/);
+  });
+
+  it("a switch fades the canvas contents out (100ms) and in (150ms), opacity only; reduced motion swaps at once", () => {
+    const parent = read("components/kit/kit-full-preview.tsx");
+    assert.match(parent, /fading \? "opacity-0 motion-safe:duration-100" : "opacity-100 motion-safe:duration-150"/);
+    assert.match(parent, /"lg:absolute lg:inset-0 motion-safe:transition-opacity motion-safe:ease-out"/);
+    assert.match(parent, /if \(reducedMotion\(\)\) \{\s*setShown\(wanted\);/);
   });
 
   it("the server render, first paint and hydration agree: the server's cookie read seeds the choice and the 1024 snapshot", () => {
@@ -95,17 +128,17 @@ describe("Kit page Phone / Desktop switch (range-lock-preview-switch spec §3)",
     assert.match(hook, /setChoice\(readKitPreviewSizeCookie\(readCookie\(\)\)\)/);
     const page = read("components/kit/kit-page.tsx");
     assert.match(page, /const desktopPreview = !reading && previewSize\.size === "desktop";/);
+    // First sync stays Phone; the canvas then only draws Desktop when it fits a 0.5 scale.
+    assert.match(read("components/kit/kit-full-preview.tsx"), /const wanted: KitPreviewSize = size === "desktop" && fits \? "desktop" : "phone";/);
   });
 
-  it("desktop: a plain window with a decorative 36px address bar, the kit at 1280 scaled, not sticky", () => {
+  it("Phone: the phone frame centred on a muted ground; Desktop: a decorative 36px address bar over the kit at 1280 scaled", () => {
     const parent = read("components/kit/kit-full-preview.tsx");
-    assert.match(parent, /<div aria-hidden className="flex h-9 items-center justify-center border-b border-border px-4 select-none max-lg:hidden">/);
+    assert.match(parent, /desktop \? "lg:bg-body" : "lg:bg-muted-surface"/);
+    assert.match(parent, /lg:absolute lg:top-6 lg:bottom-6 lg:left-1\/2 lg:w-\[438px\] lg:-translate-x-1\/2 lg:rounded-\[44px\] lg:bg-fg lg:p-3/);
+    assert.match(parent, /<div aria-hidden className="flex h-9 items-center justify-center border-b border-border bg-body px-4 select-none max-lg:hidden">/);
     assert.match(parent, /lg:origin-top-left lg:\[transform:scale\(var\(--kit-desktop-scale\)\)\]/);
-    assert.match(parent, /data-kit-preview-size=\{size\}/);
     assert.match(parent, /"--kit-desktop-scale": String\(scale\)/);
-    assert.match(parent, /\$\{desktop \? "" : "lg:sticky lg:top-22"\}/);
-    const page = read("components/kit/kit-page.tsx");
-    assert.match(page, /lg:grid lg:grid-cols-2 lg:items-start lg:gap-10/);
     assert.equal(KIT_PREVIEW_WIDE_ANCHORS.rates, "rates");
   });
 });
@@ -133,6 +166,7 @@ describe("Kit page phone frame: no scroll bar, 32px WMDS scroll fades (spec §2)
     assert.match(inside, /html\.toggleAttribute\(KIT_PREVIEW_SCROLL_ATTR, scrolls\)/);
     assert.match(inside, /kitPreviewFadeInFrame\(scale\)/);
     // WebKit keeps the keyframes' var() from when the animation started: a size change restarts it.
+    assert.match(inside, /if \(scroller && scrolls && webkitOnly\) \{/);
     assert.match(inside, /scroller\.style\.animation = "none";\s*void scroller\.offsetHeight;\s*scroller\.style\.removeProperty\("animation"\);/);
     assert.match(inside, /scroller\.focus\(\{ preventScroll: true \}\)/);
     assert.match(inside, /!el\.matches\(KIT_PREVIEW_SCROLLER_SELECTOR\)/);

@@ -254,12 +254,10 @@ export function KitPage({
           ) : null}
         </div>
       )}
-      {/* Desktop, Phone size: the phone (438px) and the owner cards, 40px apart (32px at 1024).
-          Desktop size: the preview takes the whole column; the owner cards sit below it in two equal
-          columns, 40px apart. Phones: the link card (or the Edit card), then the kit, then Do next. */}
-      <div
-        className={`grid min-w-0 gap-8 max-lg:gap-6 ${desktopPreview ? "lg:gap-10" : "lg:grid-cols-[438px_minmax(0,1fr)] xl:gap-10"}`}
-      >
+      {/* 1024 and up: the preview canvas and a 300px side column (320px and 40px apart from 1280),
+          the same grid in both preview states (kit-preview-fixed-canvas spec §1). Phones: the link
+          card (or the Edit card), then the kit, then Do next. */}
+      <div className="grid min-w-0 gap-8 max-lg:gap-6 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-10">
         <div className="order-2 min-w-0 lg:order-1">
           <KitFullPreview
             {...kitPreview}
@@ -273,9 +271,7 @@ export function KitPage({
             address={kit.kitHost}
           />
         </div>
-        <div
-          className={`order-1 min-w-0 max-lg:contents lg:order-2 ${desktopPreview ? "lg:grid lg:grid-cols-2 lg:items-start lg:gap-10" : "flex flex-col gap-8"}`}
-        >
+        <div className="order-1 flex min-w-0 flex-col gap-8 max-lg:contents lg:order-2">
           <div className="order-1 flex min-w-0 flex-col gap-4">
             {editing ? editExtra : null}
             {editing ? editCard : linkCard}

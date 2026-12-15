@@ -38,6 +38,9 @@ export function KitPreviewFrameScript() {
     const parentWindow = window.parent !== window ? window.parent : null;
     const wide = parentWindow?.matchMedia(KIT_PREVIEW_WIDE_QUERY);
     const html = document.documentElement;
+    // Safari and every iOS browser (WebKit) but not Chromium, which updates the size live and would
+    // lose the fade for a moment on each restart while the window is resized.
+    const webkitOnly = /AppleWebKit/.test(navigator.userAgent) && !/Chrome|Chromium|Edg|OPR/.test(navigator.userAgent);
     const sync = () => {
       const scrolls = wide?.matches === true;
       html.toggleAttribute(KIT_PREVIEW_SCROLL_ATTR, scrolls);
@@ -48,8 +51,8 @@ export function KitPreviewFrameScript() {
         html.style.setProperty(KIT_PREVIEW_FADE_VAR, fade);
         // WebKit resolves the var() inside WMDS scroll-fade-y's @keyframes once, when the scroll
         // animation starts, and keeps it when the size changes later (Phone → Desktop, a resize):
-        // restart the utility's own animation so it picks up the new size. Chromium needs no restart.
-        if (scroller && scrolls) {
+        // restart the utility's own animation so it picks up the new size (WebKit only).
+        if (scroller && scrolls && webkitOnly) {
           scroller.style.animation = "none";
           void scroller.offsetHeight;
           scroller.style.removeProperty("animation");

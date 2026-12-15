@@ -53,7 +53,17 @@ export function effectiveKitPreviewSize(choice: KitPreviewSize, wide: boolean): 
   return wide && choice === "desktop" ? "desktop" : "phone";
 }
 
-/** Column width ÷ 1280, never above 1 (0.89 in the 1140px column at 1440). 0 or less → 1 (unmeasured). */
+/** The Desktop state's address bar (px), above the scaled kit. */
+export const KIT_PREVIEW_ADDRESS_BAR_PX = 36;
+/** The smallest Desktop scale shown (a 640px canvas); under it the canvas shows the Phone state. */
+export const KIT_PREVIEW_MIN_DESKTOP_SCALE = 0.5;
+
+/** Canvas width ÷ 1280 is at least 0.5. */
+export function kitPreviewDesktopFits(canvasWidth: number): boolean {
+  return Number.isFinite(canvasWidth) && canvasWidth / KIT_PREVIEW_DESKTOP_WIDTH >= KIT_PREVIEW_MIN_DESKTOP_SCALE;
+}
+
+/** Canvas width ÷ 1280, never above 1 (0.57 in the 732px canvas at 1440). 0 or less → 1 (unmeasured). */
 export function kitPreviewDesktopScale(columnWidth: number): number {
   if (!Number.isFinite(columnWidth) || columnWidth <= 0) return 1;
   return Math.min(1, columnWidth / KIT_PREVIEW_DESKTOP_WIDTH);
