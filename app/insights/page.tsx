@@ -16,6 +16,7 @@ import { loadOwnerPitches } from "@/lib/pitch-page";
 import { markOwnerBrowser } from "@/lib/pitch-owner-mark";
 import { EMPTY_OWNER_HISTORY, ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
 import { sampleDailyRows, sampleOwnerHistory } from "@/lib/seed-history";
+import { PREVIEW_LOW_FOLLOWERS, lowPreviewDaily, lowPreviewPosts } from "@/lib/preview-low-insights";
 import { settingsCancelledNote, settingsRefusalCopy } from "@/lib/copy";
 import { sanitizeIgHandle } from "@/lib/handle";
 import { shellViewFromQuery } from "@/lib/shell-tabs";
@@ -105,15 +106,18 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   const full = previewOnly && session.handle === DEMO_HANDLE && stateParam === "full";
   const fullPosts = full ? fullPreviewPosts(ownerKit.posts, now) : null;
   const fullRecent = fullPosts ? fullPosts.filter((p) => now.getTime() - Date.parse(p.posted_at) <= 30 * 86_400_000) : null;
-  const sampleHistory = previewOnly && (historyParam === "sample" || full);
+  // `?state=low` (preview builds, seed demo): an account like Randy's (lib/preview-low-insights.ts).
+  const low = previewOnly && session.handle === DEMO_HANDLE && stateParam === "low";
+  const lowPosts = low ? lowPreviewPosts(ownerKit.posts, now) : null;
+  const sampleHistory = previewOnly && !low && (historyParam === "sample" || full);
   // `?history=empty` (preview builds only): no stored days, for the week table's empty state (QA HI-2).
   const emptyHistory = previewOnly && historyParam === "empty";
   const history = sampleHistory ? sampleOwnerHistory(now) : emptyHistory ? EMPTY_OWNER_HISTORY : loaded.history;
   const insightsHistory = buildInsightsHistory({
-    daily: full ? dailyPoints(fullPreviewDaily(now)) : sampleHistory ? dailyPoints(sampleDailyRows(now)) : emptyHistory ? [] : loaded.daily,
-    media: emptyHistory ? [] : (fullPosts ?? ownerKit.posts),
-    reachSeries: ownerKit.reach_series,
-    // Today = the UTC calendar day, the rule account_daily rows are keyed by (lib/snapshots.ts).
+    daily: low ? dailyPoints(lowPreviewDaily(now)) : full ? dailyPoints(fullPreviewDaily(now)) : sampleHistory ? dailyPoints(sampleDailyRows(now)) : emptyHistory ? [] : loaded.daily,
+    media: emptyHistory ? [] : (lowPosts ?? fullPosts ?? ownerKit.posts),
+    reachSeries: low ? null : ownerKit.reach_series,
+    // Today = Instagram's current day (the Pacific date), the rule every series is keyed by.
     today: snapshotToday(now),
   });
   // Default tab: Insights; Kit during the first sync (no numbers yet) and when the kit is offline.
@@ -163,7 +167,9 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   const midnight = previewOnly && (stateParam === "midnight" || stateParam === "midnight-early");
   const midnightAt = stateParam === "midnight-early" ? PREVIEW_MIDNIGHT_EARLY : PREVIEW_MIDNIGHT;
   const midnightPostDay = new Date(now.getTime() - 2 * 86_400_000).toISOString().slice(0, 10);
-  const shownPosts = fullPosts
+  const shownPosts = lowPosts
+    ? lowPosts
+    : fullPosts
     ? fullPosts
     : midnight
     ? ownerKit.posts.map((post, i) => ({
@@ -173,7 +179,9 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       }))
     : ownerKit.posts;
   const previewUser =
-    midnight
+    low
+      ? { ...ownerKit.user, followers: PREVIEW_LOW_FOLLOWERS }
+      : midnight
       ? { ...ownerKit.user, connected_at: midnightAt }
       : previewOnly && stateParam === "first"
       ? { ...ownerKit.user, connected_at: now.toISOString() }
@@ -186,19 +194,19 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       defaultMenuOpen={menuOpenOnLoad}
       user={toClientUser(previewUser)}
       ownerPosts={shownPosts}
-      engagementRate={fullRecent ? engagementRate(fullRecent) : ownerKit.engagementRate}
-      typicalReach={fullRecent ? typicalFromPosts(fullRecent).typicalReach : ownerKit.typicalReach}
-      typicalSaves={fullRecent ? typicalFromPosts(fullRecent).typicalSaves : ownerKit.typicalSaves}
-      reachSeries={ownerKit.reach_series}
+      engagementRate={lowPosts ? engagementRate(lowPosts) : fullRecent ? engagementRate(fullRecent) : ownerKit.engagementRate}
+      typicalReach={lowPosts ? typicalFromPosts(lowPosts).typicalReach : fullRecent ? typicalFromPosts(fullRecent).typicalReach : ownerKit.typicalReach}
+      typicalSaves={lowPosts ? typicalFromPosts(lowPosts).typicalSaves : fullRecent ? typicalFromPosts(fullRecent).typicalSaves : ownerKit.typicalSaves}
+      reachSeries={low ? null : ownerKit.reach_series}
       hasInsights={ownerKit.hasInsights}
-      audience={full ? PREVIEW_FULL_AUDIENCE : sample ? SAMPLE_AUDIENCE : ownerKit.audience}
+      audience={low ? null : full ? PREVIEW_FULL_AUDIENCE : sample ? SAMPLE_AUDIENCE : ownerKit.audience}
       intro={ownerKit.intro}
       pastBrands={sample ? SAMPLE_PAST_BRANDS : ownerKit.past_brands}
       theme={ownerKit.theme}
       details={shownDetails}
       signInEmail={signInEmail}
       nonFollowerReachPercent={
-        full ? PREVIEW_FULL_NON_FOLLOWER_PERCENT : sample ? (SAMPLE_EXTRAS.nonFollowerReachPercent ?? null) : ownerKit.nonFollowerReachPercent
+        low ? null : full ? PREVIEW_FULL_NON_FOLLOWER_PERCENT : sample ? (SAMPLE_EXTRAS.nonFollowerReachPercent ?? null) : ownerKit.nonFollowerReachPercent
       }
       rateCard={ownerKit.rate_card}
       sampleRates={sample ? (SAMPLE_EXTRAS.rates ?? null) : null}

@@ -14,19 +14,23 @@ import {
   WEEKS_COL_WEEK,
   WEEKS_EMPTY,
   WEEKS_REACHED,
+  WEEKS_REACH_NOTE,
   WEEKS_TITLE,
   WEEKS_TODAY,
   weeksRowMeta,
 } from "@/lib/copy";
 import { formatEngagementRate } from "@/lib/engagement";
 import { compactCount } from "@/lib/kit-layout";
-import { signed } from "@/lib/shell-today";
 import type { TodayState, WeekRow } from "@/lib/week-rows";
 
 const dash = "—";
 const reach = (row: WeekRow) => (row.reach != null ? compactCount(row.reach) : dash);
-const followers = (row: WeekRow) => (row.newFollowers != null ? signed(row.newFollowers) : dash);
+// New followers in the week: a count of follows (Instagram has no unfollows), never a signed change.
+const followers = (row: WeekRow) => (row.newFollowers != null ? compactCount(row.newFollowers) : dash);
 const rate = (row: WeekRow) => (row.engagementRate != null ? formatEngagementRate(row.engagementRate) : dash);
+// Phones: no dashes in the line under the week; a part with no value is left out.
+const followersOrNull = (row: WeekRow) => (row.newFollowers != null ? compactCount(row.newFollowers) : null);
+const rateOrNull = (row: WeekRow) => (row.engagementRate != null ? formatEngagementRate(row.engagementRate) : null);
 
 /**
  * The week table: a section that mounts under Insights (History option 2). Table from md; a stacked
@@ -37,18 +41,24 @@ export function WeekTable({
   weeks,
   lockNote,
   today,
+  showFollowers = true,
 }: {
   weeks: WeekRow[];
   lockNote: "free" | "open";
+  /** False under 100 followers: Instagram sends no follower numbers, so the column is left out (not dashes). */
+  showFollowers?: boolean;
   /** While today's numbers are still coming in, a Today row leads the table saying so (weeks end before today). */
   today?: TodayState | null;
 }) {
   const pending = today?.reachPending ? today : null;
   return (
     <div className="col-span-full flex min-w-0 flex-col gap-3">
-      <h2 id="weeks-title" className="type-heading-5 text-fg">
-        {WEEKS_TITLE}
-      </h2>
+      <div className="flex flex-col gap-1">
+        <h2 id="weeks-title" className="type-heading-5 text-fg">
+          {WEEKS_TITLE}
+        </h2>
+        <p className="type-supporting text-muted">{WEEKS_REACH_NOTE}</p>
+      </div>
       {weeks.length === 0 ? (
         <p className="type-supporting text-muted">{WEEKS_EMPTY}</p>
       ) : (
@@ -60,7 +70,7 @@ export function WeekTable({
                   <TableHead>{WEEKS_COL_WEEK}</TableHead>
                   <TableHead>{WEEKS_COL_REACH}</TableHead>
                   <TableHead>{WEEKS_COL_POSTS}</TableHead>
-                  <TableHead>{WEEKS_COL_FOLLOWERS}</TableHead>
+                  {showFollowers ? <TableHead>{WEEKS_COL_FOLLOWERS}</TableHead> : null}
                   <TableHead>{WEEKS_COL_ENGAGEMENT}</TableHead>
                 </TableRow>
               </TableHeader>
@@ -74,7 +84,7 @@ export function WeekTable({
                       </Badge>
                     </TableCell>
                     <TableCell>{pending.posts}</TableCell>
-                    <TableCell>{dash}</TableCell>
+                    {showFollowers ? <TableCell>{dash}</TableCell> : null}
                     <TableCell>{dash}</TableCell>
                   </TableRow>
                 ) : null}
@@ -83,7 +93,7 @@ export function WeekTable({
                     <TableCell>{row.label}</TableCell>
                     <TableCell>{reach(row)}</TableCell>
                     <TableCell>{row.posts}</TableCell>
-                    <TableCell>{followers(row)}</TableCell>
+                    {showFollowers ? <TableCell>{followers(row)}</TableCell> : null}
                     <TableCell>{rate(row)}</TableCell>
                   </TableRow>
                 ))}
@@ -95,7 +105,7 @@ export function WeekTable({
               <li data-today-pending="" className="flex items-center justify-between gap-4 border-b border-border py-4">
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <span className="type-label text-fg">{WEEKS_TODAY}</span>
-                  <span className="type-caption text-muted">{weeksRowMeta(pending.posts, dash, dash)}</span>
+                  <span className="type-caption text-muted">{weeksRowMeta(pending.posts, null, null)}</span>
                 </div>
                 <Badge status="active" dot size="sm" className="shrink-0">
                   {TODAY_PENDING_LABEL}
@@ -107,7 +117,7 @@ export function WeekTable({
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <span className="type-label text-fg">{row.label}</span>
                   <span className="type-caption text-muted">
-                    {weeksRowMeta(row.posts, followers(row), rate(row))}
+                    {weeksRowMeta(row.posts, followersOrNull(row), rateOrNull(row))}
                   </span>
                 </div>
                 <div className="flex shrink-0 flex-col items-end">

@@ -132,7 +132,7 @@ describe("History view polish (seen in the browser)", () => {
     assert.ok(sample.months.length >= 2 && sample.months.every((m) => m.partial || m.daysWithData === m.daysInMonth));
     const page = readFileSync(join(process.cwd(), "app/insights/page.tsx"), "utf8");
     assert.match(page, /const previewOnly = !hasLiveAuthSecrets/);
-    assert.match(page, /previewOnly && \(historyParam === "sample" \|\| full\)/);
+    assert.match(page, /previewOnly && !low && \(historyParam === "sample" \|\| full\)/);
     assert.match(page, /previewOnly && \(token === "expiring" \|\| token === "dead"\)/);
   });
 

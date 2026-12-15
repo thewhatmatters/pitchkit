@@ -97,9 +97,10 @@ describe("Instagram Login Graph client", () => {
         },
       ],
     });
+    // end_time is the end of the measured day: the value describes the UTC day before it.
     assert.deepEqual(series, [
-      { day: "2026-09-01", reach: 0 },
-      { day: "2026-09-02", reach: 12 },
+      { day: "2026-08-31", reach: 0 },
+      { day: "2026-09-01", reach: 12 },
     ]);
   });
 
@@ -117,9 +118,9 @@ describe("Instagram Login Graph client", () => {
       ],
     });
     assert.deepEqual(series, [
-      { day: "2026-09-01", reach: 12 },
-      { day: "2026-09-02", reach: null },
-      { day: "2026-09-03", reach: 18 },
+      { day: "2026-08-31", reach: 12 },
+      { day: "2026-09-01", reach: null },
+      { day: "2026-09-02", reach: 18 },
     ]);
   });
 });

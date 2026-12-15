@@ -81,10 +81,11 @@ describe("week rows", () => {
     assert.deepEqual([rows[0]!.from, rows[0]!.to], ["2026-12-07", "2026-12-13"]);
     assert.equal(rows[0]!.reach, 700);
     assert.equal(rows[0]!.posts, 1);
-    assert.equal(rows[0]!.newFollowers, 7);
+    // New followers = the sum of the days' new followers (Instagram follower_count), never end − start.
+    assert.equal(rows[0]!.newFollowers, 1014 + 1015 + 1016 + 1017 + 1018 + 1019 + 1020);
     assert.equal(rows[0]!.engagementRate, 10 / 500);
     assert.equal(rows[2]!.reach, null, "the week with the missing day");
-    assert.equal(rows[2]!.newFollowers, null, "no day before the first stored day");
+    assert.equal(rows[2]!.newFollowers, 1000 + 1001 + 1002 + 1003 + 1004 + 1005 + 1006);
     assert.equal(weeksForRange(rows, "7d").length, 1);
   });
   it("range summary compares only complete windows; falls back to the Graph series", () => {
@@ -117,7 +118,7 @@ describe("Today", () => {
     );
     assert.equal(
       todaySentence({ variant: "returning", firstName: "Noor", posts: [], typicalReach: 1000, reach30: null, reach7: 26100, now }),
-      "Your posts reached 26,100 people in the last 7 days.",
+      "Your daily reach added up to 26,100 over the last 7 days.",
     );
   });
   it("Do next: no notifications or waiting-on-you rows; intro and rates only when missing", () => {
@@ -186,12 +187,16 @@ describe("today is pending, not missing (Randy, 2026-12-14)", () => {
   const media: Media[] = [];
   const pastOnly = (n: number) => days("2026-12-13", n);
 
-  it("today is the UTC calendar day of now (the snapshot rule), across the day boundary", async () => {
+  it("today is Instagram's day (the Pacific date: Graph days end at midnight Pacific), across the day boundary", async () => {
     const { snapshotToday } = await import("./week-rows");
-    assert.equal(snapshotToday(new Date("2026-12-14T23:59:59.999Z")), "2026-12-14");
-    assert.equal(snapshotToday(new Date("2026-12-15T00:00:00.000Z")), "2026-12-15");
-    // Los Angeles evening is already the next UTC day: today follows UTC, like account_daily.
-    assert.equal(snapshotToday(new Date("2026-12-14T17:00:00-08:00")), "2026-12-15");
+    // Winter: Instagram's day ends at 08:00 UTC.
+    assert.equal(snapshotToday(new Date("2026-12-15T07:59:59.999Z")), "2026-12-14");
+    assert.equal(snapshotToday(new Date("2026-12-15T08:00:00.000Z")), "2026-12-15");
+    // A Los Angeles evening is already the next UTC day, but Instagram is still counting the same day.
+    assert.equal(snapshotToday(new Date("2026-12-14T17:00:00-08:00")), "2026-12-14");
+    // Summer: the boundary is 07:00 UTC.
+    assert.equal(snapshotToday(new Date("2026-07-15T06:59:00Z")), "2026-07-14");
+    assert.equal(snapshotToday(new Date("2026-07-15T07:00:00Z")), "2026-07-15");
   });
 
   it("first sync: no stored days → today pending, no totals, no missing days, no week rows", async () => {
@@ -219,7 +224,7 @@ describe("today is pending, not missing (Randy, 2026-12-14)", () => {
       assert.equal(s.reach, 100 * RANGE_DAYS[r], r);
       assert.equal(s.missingDays, 0, r);
       assert.equal(s.reachChangePercent, 0, r);
-      assert.notEqual(s.followersChange, null, r);
+      assert.notEqual(s.newFollowers, null, r);
       const chart = chartSeriesForRange({ range: r, reachDaily: h.reachDaily, graphSeries: null, today: TODAY });
       assert.equal(chart.series.length, RANGE_DAYS[r], r);
       assert.equal(chart.series.at(-1)?.day, "2026-12-13", r);
@@ -272,9 +277,9 @@ describe("today is pending, not missing (Randy, 2026-12-14)", () => {
   it("the day boundary: yesterday's late row is a past day; the new today starts pending", async () => {
     const { buildInsightsHistory, snapshotToday } = await import("./week-rows");
     const daily = [...days("2026-12-14", 10)];
-    const before = buildInsightsHistory({ daily, media, reachSeries: null, today: snapshotToday(new Date("2026-12-14T23:59:00Z")) });
+    const before = buildInsightsHistory({ daily, media, reachSeries: null, today: snapshotToday(new Date("2026-12-15T07:59:00Z")) });
     assert.equal(before.today.reachPending, false);
-    const after = buildInsightsHistory({ daily, media, reachSeries: null, today: snapshotToday(new Date("2026-12-15T00:01:00Z")) });
+    const after = buildInsightsHistory({ daily, media, reachSeries: null, today: snapshotToday(new Date("2026-12-15T08:01:00Z")) });
     assert.equal(after.today.day, "2026-12-15");
     assert.equal(after.today.reachPending, true);
     assert.equal(after.summaries["7d"].reach, 700);
@@ -299,5 +304,104 @@ describe("range picker is size sm at every width (Product Designer, 2026-12-14)"
     assert.doesNotMatch(src, /size=\{phone \? "lg"/);
     assert.match(src, /RANGE_PRO_SUFFIX/);
     assert.match(src, /<Lock aria-hidden \/>/);
+  });
+});
+
+describe("New followers is Instagram's follower_count: new follows per day, summed, never a net change", () => {
+  it("a window's new followers is the sum of its days; a missing day leaves it empty", async () => {
+    const { rangeSummary, windowNewFollowers } = await import("./week-rows");
+    const daily = days("2026-12-13", 14, (i) => ({ followers: i === 2 ? null : 5 }));
+    const map = new Map(daily.map((p) => [p.day, p]));
+    assert.equal(windowNewFollowers(map, "2026-12-07", "2026-12-13"), 35);
+    assert.equal(windowNewFollowers(map, "2026-11-30", "2026-12-06"), null, "Dec 2 has no value");
+    // A day with 0 new followers is a value, not a gap.
+    const zero = new Map(days("2026-12-13", 7, () => ({ followers: 0 })).map((p) => [p.day, p]));
+    assert.equal(windowNewFollowers(zero, "2026-12-07", "2026-12-13"), 0);
+    assert.equal(rangeSummary({ daily, media: [], today: "2026-12-13", days: 7 }).newFollowers, 35);
+  });
+  it("the words say new followers, never growth or a signed change", async () => {
+    const copy = await import("./copy");
+    assert.equal(copy.METRIC_FOLLOWERS, "New followers");
+    assert.equal(copy.CHART_SERIES_NEW_FOLLOWERS, "New followers");
+    assert.equal(copy.statNewFollowers("345"), "345 new in this period");
+    // Phones leave out a part with no value (Product Designer): no "— new followers".
+    assert.equal(copy.weeksRowMeta(1, "100", "19.5%"), "1 post · 100 new followers · 19.5%");
+    assert.equal(copy.weeksRowMeta(0, null, null), "0 posts");
+    assert.equal(copy.weeksRowMeta(2, null, "4.1%"), "2 posts · 4.1%");
+    assert.equal(copy.weeksRowMeta(3, "84", null), "3 posts · 84 new followers");
+    const table = read("components/shell/week-table.tsx");
+    assert.match(table, /weeksRowMeta\(pending\.posts, null, null\)/);
+    assert.match(table, /weeksRowMeta\(row\.posts, followersOrNull\(row\), rateOrNull\(row\)\)/);
+    // The Today row keeps its "Gathering data" badge (#113); the desktop table keeps its dashes.
+    assert.match(table, /data-today-pending=""[\s\S]*?TODAY_PENDING_LABEL[\s\S]*?data-today-pending=""[\s\S]*?TODAY_PENDING_LABEL/);
+    assert.match(table, /<TableCell>\{dash\}<\/TableCell>/);
+    for (const title of Object.values(copy.METRIC_FOLLOWERS_TITLES)) assert.match(title, /^New followers, last /);
+    assert.doesNotMatch(copy.NEW_FOLLOWERS_CHART_SUBTITLE, /grow|net|gain/i);
+    const view = read("components/shell/insights-view.tsx");
+    assert.match(view, /statNewFollowers\(formatCount\(s\.newFollowers\)\)/);
+    assert.match(view, /subtitle: NEW_FOLLOWERS_CHART_SUBTITLE, seriesLabel: CHART_SERIES_NEW_FOLLOWERS/);
+    assert.doesNotMatch(read("components/shell/week-table.tsx"), /signed\(row\.newFollowers\)/);
+  });
+  it("the chart card takes its subtitle and series name from props (no hardcoded Reach words)", () => {
+    const chart = read("components/reach-chart.tsx");
+    assert.doesNotMatch(chart, /"Daily reach"|"Typical reach"|Typical performance with/);
+    assert.match(chart, /\{ key: "reach", label: seriesLabel \}/);
+  });
+});
+
+describe("the running Instagram day is never a \"No data\" gap (Randy, #116, 2026-12-14)", () => {
+  // Randy, evening of Dec 14 in the US = 03:00 UTC on Dec 15. Instagram still counts Dec 14.
+  const NOW = new Date("2026-12-15T03:00:00Z");
+  const media: Media[] = [];
+  const week = (to: string, last: number | null) =>
+    days(to, 100, (i) => (i === 99 ? { reach: last, followers: null } : { reach: 1 + (i % 3), followers: null }));
+
+  it("new-key series: Dec 14 (still counting, null) is pending, not a gap; the line ends Dec 13", async () => {
+    const { buildInsightsHistory, chartSeriesForRange, snapshotToday } = await import("./week-rows");
+    const today = snapshotToday(NOW);
+    assert.equal(today, "2026-12-14");
+    const daily = week("2026-12-14", null);
+    const h = buildInsightsHistory({ daily, media, reachSeries: null, today });
+    assert.equal(h.today.reachPending, true);
+    for (const range of ["7d", "30d", "90d"] as const) {
+      const { series } = chartSeriesForRange({ range, reachDaily: h.reachDaily, graphSeries: null, today });
+      assert.equal(series.at(-1)?.day, "2026-12-13", range);
+      assert.ok(!series.some((p) => p.day === "2026-12-14"), `${range}: no slot for the running day`);
+    }
+  });
+
+  it("Graph series, new key and legacy (shifted on read): the running day is dropped, never hatched", async () => {
+    const { chartSeriesForRange, snapshotToday } = await import("./week-rows");
+    const { parseReachTimeSeries } = await import("./graph");
+    const { readStoredReachSeries } = await import("./reach-series");
+    const today = snapshotToday(NOW);
+    // Instagram's answer at 03:00 UTC Dec 15: days ending Dec 6..Dec 14, the last (Dec 14) still running.
+    const values = Array.from({ length: 9 }, (_, i) => ({
+      value: i === 8 ? null : 1 + (i % 2),
+      end_time: `2026-12-${String(7 + i).padStart(2, "0")}T08:00:00+0000`,
+    }));
+    const fresh = parseReachTimeSeries({ data: [{ name: "reach", values }] });
+    assert.equal(fresh.at(-1)?.day, "2026-12-14");
+    // The same answer stored before the marker existed: keyed by end_time's own date, shifted back on read.
+    const legacyStored = values.map((v) => ({ day: v.end_time.slice(0, 10), reach: v.value }));
+    const legacy = readStoredReachSeries(legacyStored, undefined);
+    assert.deepEqual(legacy, fresh);
+    for (const graph of [fresh, legacy]) {
+      const { series } = chartSeriesForRange({ range: "7d", reachDaily: [], graphSeries: graph, today });
+      assert.equal(series.at(-1)?.day, "2026-12-13");
+      assert.ok(series.every((p) => p.reach != null), "no gap anywhere in this week");
+    }
+  });
+
+  it("a real gap inside the range, and a missing yesterday, are still gaps", async () => {
+    const { buildInsightsHistory, chartSeriesForRange, snapshotToday } = await import("./week-rows");
+    const today = snapshotToday(NOW);
+    const daily = days("2026-12-14", 10, (i) => ({ reach: i === 5 || i === 8 ? null : 2, followers: null })).map((p, i) =>
+      i === 9 ? { ...p, reach: null } : p,
+    );
+    const h = buildInsightsHistory({ daily, media, reachSeries: null, today });
+    const { series } = chartSeriesForRange({ range: "7d", reachDaily: h.reachDaily, graphSeries: null, today });
+    assert.deepEqual(series.filter((p) => p.reach == null).map((p) => p.day), ["2026-12-10", "2026-12-13"]);
+    assert.ok(!series.some((p) => p.day === "2026-12-14"));
   });
 });

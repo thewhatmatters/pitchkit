@@ -32,7 +32,13 @@ import type { Media } from "./schema";
 export type TodayVariant = "reading" | "first" | "returning";
 export type DoNextAction = "intro" | "copy" | "rates" | "look";
 export type DoNextRow = { id: DoNextAction; title: string; body: string; action: string };
-export type TodayNumber = { label: string; value: string | null; context: string | null };
+export type TodayNumber = {
+  label: string;
+  value: string | null;
+  context: string | null;
+  /** An info button after the context line (same pattern as Engagement rate). */
+  info?: "engagement" | "dailyReach";
+};
 
 const DAY_MS = 86_400_000;
 /** "First run" for the first week after connecting. */

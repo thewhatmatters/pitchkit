@@ -462,11 +462,12 @@ describe("critical page contracts", () => {
     assert.match(chrome, /name="refresh"/);
     assert.match(chrome, /InsightsLoading/);
     assert.match(chrome, /setRefreshing\(true\)/);
-    assert.match(chart, /typicalReach/);
-    assert.match(chart, /key: "typical"/);
-    assert.match(chart, /Chart\.Legend/);
+    // Daily account reach only: a post's median lifetime reach is a different unit (its own tile).
+    assert.doesNotMatch(chart, /typicalReach|key: "typical"/);
+    // One series: no legend, the title names it (Product Designer, 2026-12-14).
+    assert.doesNotMatch(chart, /<Chart\.Legend/);
     assert.match(chart, /animate="none"/);
-    assert.match(read("components/owner-chrome.tsx"), /typicalReach=\{typicalReach\}/);
+    assert.doesNotMatch(read("components/owner-chrome.tsx"), /<ReachChart[^>]*typicalReach/);
     assert.match(read("components/wmds.ts"), /chartMaxTicksForWidth/);
     assert.match(read("package.json"), /wmds#a1f458af6075c6e81ecda4954abd946209e82534/);
     assert.doesNotMatch(
@@ -562,11 +563,10 @@ describe("critical page contracts", () => {
     );
     assert.doesNotMatch(read("lib/copy.ts"), /Not enough reach history yet|invent a chart from a/);
     assert.match(chart, /\{ label: REACH_NO_DATA_LABEL \}/);
-    assert.match(chart, /ranges: reachGapRanges\(data\)/);
     assert.match(chart, /as ComponentProps<typeof Chart\.Cartesian>/);
     assert.match(chart, /function ReachCartesianChart/);
-    // Typical reach is drawn whenever the legend lists it (lost in #41 when seriesKeys became ["reach"]).
-    assert.match(chart, /seriesKeys=\{showTypical \? \["typical", "reach"\] : \["reach"\]\}/);
+    // No Typical reach line on the daily chart (randy-insights-investigation): it draws daily reach only.
+    assert.match(chart, /seriesKeys=\{\["reach"\]\}/);
     assert.match(read("lib/copy.ts"), /REACH_NO_DATA_LABEL = "No data"/);
     assert.match(read("lib/reach-series.ts"), /fillReachCalendarGaps/);
     assert.doesNotMatch(chart, /backgroundPatternDiagonalLines|hatchPattern/);

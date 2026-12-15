@@ -5,12 +5,14 @@
  * fill a gap: a total needs every day of its window, else it is null and the UI
  * shows a dash.
  *
- * Today (the current UTC calendar day, the same rule account_daily rows are keyed
- * by: `snapshotToday`) is pending until a stored value for it exists. A pending
+ * Today (Instagram's current day: the Pacific date, because a Graph value covers the day that ends
+ * at `end_time`, midnight Pacific, and every series is keyed by that day: `snapshotToday`) is
+ * pending until a stored value for it exists. A pending
  * today is not a missing day: it is left out of every window, total, delta and
  * chart series, and the UI says "Gathering data" for it instead of a gap.
  */
 
+import { guardedPercent } from "./percent";
 import { utcDayOfMonth, utcMonthDay } from "./date-format";
 import { engagementRate } from "./engagement";
 import { addDay } from "./owner-history";
@@ -38,7 +40,8 @@ export type RangeSummary = {
   previousReach: number | null;
   /** Whole percent change vs the window before; null unless both windows are complete. */
   reachChangePercent: number | null;
-  followersChange: number | null;
+  /** Sum of daily new followers (Instagram `follower_count`) over the window; null unless every day has one. */
+  newFollowers: number | null;
   posts: number;
   /**
    * Days with no reach inside a window that is otherwise long enough (stored days reach back to its
@@ -52,14 +55,14 @@ export type InsightsHistory = {
   summaries: Record<InsightsRange, RangeSummary>;
   /** Daily reach for the reach chart (oldest first). */
   reachDaily: ReachPoint[];
-  /** Daily follower counts in the chart's point shape (`reach` holds followers), for the metric picker. */
+  /** Daily NEW followers in the chart's point shape (`reach` holds the day's new followers), for the metric picker. */
   followersDaily?: ReachPoint[];
-  /** Today (UTC) and whether its numbers are still coming in, per chart metric. */
+  /** Today (Instagram's day, `snapshotToday`) and whether its numbers are still coming in, per chart metric. */
   today: TodayState;
 };
 
 export type TodayState = {
-  /** `YYYY-MM-DD`, UTC (`snapshotToday`). */
+  /** `YYYY-MM-DD`, Instagram's day (`snapshotToday`). */
   day: string;
   /** No stored reach for today yet: the chart and week table say "Gathering data", never a gap. */
   reachPending: boolean;
@@ -68,9 +71,29 @@ export type TodayState = {
   posts: number;
 };
 
-/** "Today" by the snapshot rule: account_daily rows are keyed by UTC calendar day, so today is the UTC date of `now`. */
+/** Instagram's account day ends at midnight Pacific (Graph `end_time` 07:00/08:00Z). */
+export const INSTAGRAM_DAY_TIME_ZONE = "America/Los_Angeles";
+
+/**
+ * "Today": the day Instagram is still counting, by the same rule every series is keyed by
+ * (`utcDayFromGraphEndTime`: the day that ends at `end_time`, midnight Pacific). That is the Pacific
+ * date of `now`, not its UTC date: from 00:00 to 07:00/08:00 UTC the UTC date is already tomorrow
+ * while Instagram's day is still running, and that running day must read "Gathering data", never a
+ * "No data" gap (regression on #116, 2026-12-14).
+ */
 export function snapshotToday(now: Date): string {
-  return now.toISOString().slice(0, 10);
+  try {
+    // en-CA formats as YYYY-MM-DD.
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: INSTAGRAM_DAY_TIME_ZONE,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+  } catch {
+    // No time zone data: Pacific standard time (the later of the two offsets), never a day early.
+    return new Date(now.getTime() - 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  }
 }
 
 /**
@@ -117,11 +140,19 @@ export function windowReach(map: Map<string, DailyPoint>, from: string, to: stri
   return total;
 }
 
-/** Followers at the end of `to` minus followers at the end of the day before `from`. */
-export function windowFollowersChange(map: Map<string, DailyPoint>, from: string, to: string): number | null {
-  const start = map.get(addDay(from, -1))?.followers;
-  const end = map.get(to)?.followers;
-  return start != null && end != null ? end - start : null;
+/**
+ * New followers over [from, to]: the sum of the stored daily values, null unless every day has one.
+ * `account_daily.followers` holds Instagram's `follower_count` insight, which is the number of NEW
+ * followers each day (follows only, no unfollows), not a running total: never subtract two days of it.
+ */
+export function windowNewFollowers(map: Map<string, DailyPoint>, from: string, to: string): number | null {
+  let total = 0;
+  for (let day = from; day <= to; day = addDay(day, 1)) {
+    const value = map.get(day)?.followers;
+    if (value == null) return null;
+    total += value;
+  }
+  return total;
 }
 
 function postsIn<T extends WeekMedia>(media: readonly T[], from: string, to: string): T[] {
@@ -154,7 +185,7 @@ export function buildWeekRows(input: {
       label: weekLabel(from, to),
       reach: windowReach(map, from, to),
       posts: posts.length,
-      newFollowers: windowFollowersChange(map, from, to),
+      newFollowers: windowNewFollowers(map, from, to),
       engagementRate: engagementRate(posts),
     });
   }
@@ -182,16 +213,14 @@ export function rangeSummary(input: {
   const reachFor = (a: string, b: string) => windowReach(map, a, b) ?? windowReach(series, a, b);
   const reach = reachFor(from, to);
   const previousReach = reachFor(prevFrom, prevTo);
-  const reachChangePercent =
-    reach != null && previousReach != null && previousReach > 0
-      ? Math.round(((reach - previousReach) / previousReach) * 100)
-      : null;
+  // No percent on a small base (lib/percent.ts): the tile shows the absolute change instead.
+  const reachChangePercent = guardedPercent(reach, previousReach);
   return {
     days: input.days,
     reach,
     previousReach,
     reachChangePercent,
-    followersChange: windowFollowersChange(map, from, to),
+    newFollowers: windowNewFollowers(map, from, to),
     posts: postsIn(input.media, from, to).length,
     missingDays: reach != null ? 0 : (missingInWindow(input.daily, from, to) ?? missingInWindow(input.reachSeries ?? [], from, to)),
   };
@@ -224,7 +253,7 @@ export function buildInsightsHistory(input: {
   daily: readonly DailyPoint[];
   media: readonly WeekMedia[];
   reachSeries?: readonly ReachPoint[] | null;
-  /** UTC today (`snapshotToday`); windows end on `windowEnd(...)`. */
+  /** Instagram's today (`snapshotToday`); windows end on `windowEnd(...)`. */
   today: string;
 }): InsightsHistory {
   const today = input.today;
@@ -264,7 +293,7 @@ export function chartSeriesForRange(input: {
   range: InsightsRange;
   reachDaily: readonly ReachPoint[];
   graphSeries: readonly ReachPoint[] | null | undefined;
-  /** UTC today: a pending today (no value yet) is dropped from both sources, never drawn as a gap. */
+  /** Instagram's today (`snapshotToday`): a pending today (no value yet) is dropped from both sources, never drawn as a gap. */
   today?: string;
 }): { series: ReachPoint[]; covers: InsightsRange } {
   const days = RANGE_DAYS[input.range];

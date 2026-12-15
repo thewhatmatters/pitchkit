@@ -1,3 +1,4 @@
+import { snapshotToday } from "./week-rows";
 import type { KitAudience } from "./kit";
 import { SAMPLE_AUDIENCE } from "./kit-sample";
 import type { Media } from "./schema";
@@ -33,8 +34,9 @@ export const PREVIEW_FULL_AUDIENCE: KitAudience = {
 
 export const PREVIEW_FULL_NON_FOLLOWER_PERCENT = 71;
 
+/** Instagram's day (snapshotToday), so "today" in the demo matches the chart's today at every hour. */
 function dayStart(now: Date): number {
-  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  return Date.parse(`${snapshotToday(now)}T00:00:00.000Z`);
 }
 
 /** 100 complete days; reach about a third higher in the last 30, with the best day 6 days ago. */
@@ -50,7 +52,8 @@ export function fullPreviewDaily(now: Date, userId = "demo"): AccountDaily[] {
       day: new Date(t).toISOString().slice(0, 10),
       source: "poll",
       fetched_at: new Date(t + DAY_MS).toISOString(),
-      followers: 24_100 + i * 14 + (i % 7) * 3,
+      // New followers that day (Instagram follower_count is daily new follows, not the total).
+      followers: 9 + ((i * 7) % 13),
       reach,
       views: null,
       accounts_engaged: null,

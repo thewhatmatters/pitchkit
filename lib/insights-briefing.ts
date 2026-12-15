@@ -1,3 +1,4 @@
+import { guardedPercent } from "./percent";
 import { engagementRate, typicalFromPosts } from "./engagement";
 import type { Media } from "./schema";
 import { kindWord } from "./shell-today";
@@ -65,9 +66,9 @@ export function jumpDriver(
   return caption ? { kind: kindWord(top), caption } : null;
 }
 
+/** Same floor as reach (lib/percent.ts): no percent when the earlier value is under PERCENT_MIN_BASE. */
 export function percentChange(now: number | null, before: number | null): number | null {
-  if (now == null || before == null || before <= 0) return null;
-  return Math.round(((now - before) / before) * 100);
+  return guardedPercent(now, before);
 }
 
 export function signedPercent(n: number): string {

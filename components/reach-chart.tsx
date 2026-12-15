@@ -1,6 +1,8 @@
 "use client";
 
-import type { ComponentProps, CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { chartDateTickBudget, chartTickDates } from "@/lib/chart-date";
+import { compactCount } from "@/lib/kit-layout";
 import {
   PATTERN_CARD_WELL_CLASS,
   PATTERN_EMPTY_BODY_CLASS,
@@ -21,15 +23,15 @@ import {
 import {
   REACH_INSUFFICIENT_BODY,
   REACH_INSUFFICIENT_TITLE,
+  REACH_CHART_SUBTITLE,
+  CHART_SERIES_DAILY_REACH,
   REACH_NO_DATA_LABEL,
   TODAY_PENDING_CAPTION,
   TODAY_PENDING_LABEL,
   chartTodayPendingLabel,
 } from "@/lib/copy";
 import {
-  hasTypicalReachReference,
   reachChartSurface,
-  reachGapRanges,
   reachSeriesToChartPoints,
   shouldShowReachChart,
   type ReachPoint,
@@ -37,17 +39,19 @@ import {
 
 type ReachChartProps = {
   series?: ReachPoint[] | null;
-  typicalReach?: number | null;
   hasInsights?: boolean;
   retrieving?: boolean;
   /** Card title: the period the series covers (Shell C passes the range's, e.g. "Reach, last 90 days"). */
   title?: string;
   /**
-   * Today (UTC) has no stored value yet. The series already leaves today out (never a gap, never a
+   * Today (Instagram's day, `snapshotToday`) has no stored value yet. The series already leaves today out (never a gap, never a
    * zero); this adds the "Gathering data" line under the plot and to the chart's accessible name.
    * WMDS Chart.Cartesian has no pending-point mark yet, so the caption is the fallback.
    */
   todayPending?: boolean;
+  /** Card subtitle and the plotted series' name (the New followers metric passes its own). */
+  subtitle?: string;
+  seriesLabel?: string;
 };
 
 /**
@@ -61,11 +65,12 @@ type ReachChartProps = {
  */
 export function ReachChart({
   series,
-  typicalReach = null,
   hasInsights = false,
   retrieving = false,
   title = "Reach over 30 days",
   todayPending = false,
+  subtitle = REACH_CHART_SUBTITLE,
+  seriesLabel = CHART_SERIES_DAILY_REACH,
 }: ReachChartProps) {
   const surface = reachChartSurface(series, hasInsights);
 
@@ -75,7 +80,7 @@ export function ReachChart({
 
   if (retrieving) {
     return (
-      <ReachChartCard slot="retrieving" title={title} label={`Retrieving ${title.toLowerCase()}`}>
+      <ReachChartCard slot="retrieving" title={title} subtitle={subtitle} label={`Retrieving ${title.toLowerCase()}`}>
         <div className={PATTERN_CARD_WELL_CLASS}>
           <Chart.Loading
             label={`Retrieving ${title.toLowerCase()}`}
@@ -88,7 +93,7 @@ export function ReachChart({
 
   if (surface === "empty") {
     return (
-      <ReachChartCard slot="empty" title={title}>
+      <ReachChartCard slot="empty" title={title} subtitle={subtitle}>
         <div
           className={PATTERN_REACH_EMPTY_WELL_CLASS}
           style={{ minHeight: PATTERN_REACH_CHART_MIN_HEIGHT } satisfies CSSProperties}
@@ -107,17 +112,27 @@ export function ReachChart({
     return null;
   }
 
-  return <ReachChartBand series={series} typicalReach={typicalReach} title={title} todayPending={todayPending} />;
+  return (
+    <ReachChartBand
+      series={series}
+      title={title}
+      todayPending={todayPending}
+      subtitle={subtitle}
+      seriesLabel={seriesLabel}
+    />
+  );
 }
 
 function ReachChartCard({
   slot,
   title,
+  subtitle,
   label,
   children,
 }: {
   slot: "retrieving" | "empty" | "reach";
   title: string;
+  subtitle: string;
   label?: string;
   children: ReactNode;
 }) {
@@ -136,7 +151,7 @@ function ReachChartCard({
           <>
             <h2 className={cardTitleClasses}>{title}</h2>
             <p className={cardSubtitleClasses}>
-              Typical performance with unusual spikes left visible.
+              {subtitle}
             </p>
           </>
         }
@@ -156,54 +171,73 @@ function ReachChartCard({
  */
 function ReachCartesianChart(
   props: ComponentProps<typeof Chart.Cartesian> & {
-    noData: { label: string; ranges?: { start: Date; end: Date }[] };
+    noData: { label: string };
   },
 ) {
   return <Chart.Cartesian {...(props as ComponentProps<typeof Chart.Cartesian>)} />;
 }
 
+/** Reach and follower counts are whole numbers: no label on a fractional tick. */
+export function integerTickLabel(value: number): string {
+  if (!Number.isInteger(value)) return "";
+  return Math.abs(value) >= 10_000 ? compactCount(value) : value.toLocaleString("en-US");
+}
+
 function ReachChartBand({
   series,
-  typicalReach,
   title,
   todayPending,
+  subtitle,
+  seriesLabel,
 }: {
   series?: ReachPoint[] | null;
-  typicalReach?: number | null;
   title: string;
   todayPending: boolean;
+  subtitle: string;
+  seriesLabel: string;
 }) {
-  const showTypical = hasTypicalReachReference(typicalReach);
-  const data = reachSeriesToChartPoints(series, typicalReach);
-  const config = chartSeriesConfigFromKeys(
-    showTypical
-      ? [
-          { key: "typical", label: "Typical reach" },
-          { key: "reach", label: "Daily reach" },
-        ]
-      : [{ key: "reach", label: "Daily reach" }],
-  );
+  // Daily account reach only. Typical reach (the median lifetime reach of a post) is a different unit
+  // from a day's account reach, so it is its own tile, never a line here; the legend lists what is drawn.
+  const data = reachSeriesToChartPoints(series);
+  const config = chartSeriesConfigFromKeys([{ key: "reach", label: seriesLabel }]);
+  // Date ticks fit the well's width (WMDS's own can crowd: "Dec 7Dec 8" at 390px) and keep the last day.
+  const well = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = well.current;
+    if (!el) return;
+    const measure = () => setWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const maxTicks = chartDateTickBudget(width);
+  const xTickValues = maxTicks > 0 ? chartTickDates(data.map((p) => p.date), maxTicks) : undefined;
 
   if (data.length === 0) {
     return null;
   }
 
   return (
-    <ReachChartCard slot="reach" title={title}>
-      <div className={PATTERN_CARD_WELL_CLASS}>
+    <ReachChartCard slot="reach" title={title} subtitle={subtitle}>
+      <div ref={well} className={PATTERN_CARD_WELL_CLASS}>
         <ReachCartesianChart
           data={data}
           config={config}
-          // Typical reach is drawn as its reference line (Product Designer: it stays while this is a
-          // line chart); the "No data" bands still come from daily reach alone.
-          seriesKeys={showTypical ? ["typical", "reach"] : ["reach"]}
+          seriesKeys={["reach"]}
+          // Small daily counts (0 to 2): WMDS picks fractional ticks and rounds their labels, so "1" and
+          // "2" would repeat. Label whole numbers only; the in-between gridlines stay unlabelled.
+          yTickFormat={integerTickLabel}
           periodKind="month"
+          xTickValues={xTickValues}
           minHeight={PATTERN_REACH_CHART_MIN_HEIGHT}
           animate="none"
-          noData={showTypical ? { label: REACH_NO_DATA_LABEL, ranges: reachGapRanges(data) } : { label: REACH_NO_DATA_LABEL }}
+          // Past days with no reach are hatched; only daily reach is drawn, so WMDS finds the gaps itself.
+          noData={{ label: REACH_NO_DATA_LABEL }}
           aria-label={todayPending ? chartTodayPendingLabel(title) : title}
         />
-        <Chart.Legend config={config} />
+        {/* One series: no legend, the title names it (Product Designer, 2026-12-14). */}
         {todayPending ? (
           // Today is pending, not missing: no hatch, no zero; the line ends on the latest stored day.
           <p data-today-pending="" className="flex flex-wrap items-center gap-2 type-caption text-muted">
