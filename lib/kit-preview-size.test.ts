@@ -91,9 +91,10 @@ describe("Kit page Phone / Desktop switch (range-lock-preview-switch spec §3)",
     assert.match(page, /<div className="order-1 flex min-w-0 flex-col gap-8 max-lg:contents lg:order-2">/);
     assert.doesNotMatch(page, /className=\{[^}]*(desktopPreview|previewSize)/);
     const parent = read("components/kit/kit-full-preview.tsx");
-    // The section and the header row: plain strings, not sticky (the canvas is the tallest cell).
-    assert.match(parent, /data-kit-preview-size=\{shown\} className="flex min-w-0 flex-col gap-3">/);
-    assert.doesNotMatch(parent, /lg:sticky/);
+    // The section and the header row: plain strings. The section sticks under the top bar in both
+    // states, so when Do next makes the side column the taller cell the switch stays at 88px.
+    assert.match(parent, /data-kit-preview-size=\{shown\} className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-22 lg:self-start">/);
+    assert.equal(parent.match(/lg:sticky/g)?.length, 1);
     assert.match(parent, /<div className="flex h-7 min-w-0 items-center justify-between gap-4 max-lg:hidden">/);
     // The canvas box: its class list names no size.
     const canvas = parent.slice(parent.indexOf("ref={canvas}"), parent.indexOf("].join(\" \")}", parent.indexOf("ref={canvas}")));

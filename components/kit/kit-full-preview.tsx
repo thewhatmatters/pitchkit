@@ -324,7 +324,7 @@ export function KitFullPreview(props: KitFullPreviewProps) {
   const clipped = !expanded;
 
   return (
-    <section aria-label={KIT_PREVIEW_TITLE} data-kit-preview-size={shown} className="flex min-w-0 flex-col gap-3">
+    <section aria-label={KIT_PREVIEW_TITLE} data-kit-preview-size={shown} className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-22 lg:self-start">
       {/* 1024 and up: one 28px row, the same in both states: help line left (one string, truncates),
           switch right. Nothing in it reflows on a switch. First sync has no row (nothing toggles). */}
       {reading ? null : (
