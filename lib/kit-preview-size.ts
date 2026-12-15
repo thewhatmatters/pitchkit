@@ -1,6 +1,6 @@
 /**
  * Kit page preview size (range-lock-preview-switch spec §3): Phone (default) or Desktop. Remembered on
- * this device only (localStorage), never on the account. Under 1024 the preview is always the phone
+ * this device only (a cookie, below), never on the account. Under 1024 the preview is always the phone
  * view; a remembered "desktop" is ignored there, not cleared.
  */
 
@@ -8,7 +8,6 @@ export const KIT_PREVIEW_SIZES = ["phone", "desktop"] as const;
 export type KitPreviewSize = (typeof KIT_PREVIEW_SIZES)[number];
 
 export const KIT_PREVIEW_SIZE_DEFAULT: KitPreviewSize = "phone";
-export const KIT_PREVIEW_SIZE_KEY = "pitchkit:kit-preview-size";
 
 /** The desktop frame renders the kit at this layout width, then scales it down to the column. */
 export const KIT_PREVIEW_DESKTOP_WIDTH = 1280;
@@ -21,26 +20,32 @@ export function isKitPreviewSize(value: unknown): value is KitPreviewSize {
   return typeof value === "string" && (KIT_PREVIEW_SIZES as readonly string[]).includes(value);
 }
 
-type ReadStorage = Pick<Storage, "getItem">;
-type WriteStorage = Pick<Storage, "setItem">;
+/**
+ * The choice lives in a first-party cookie (not the account): the server reads it, so a reload with
+ * Desktop remembered paints Desktop from the first frame (no Phone flash, no inline script). Not
+ * httpOnly: the switch writes it. Not sent anywhere but this origin.
+ */
+export const KIT_PREVIEW_SIZE_COOKIE = "pitchkit_preview_size";
+const ONE_YEAR_S = 60 * 60 * 24 * 365;
 
-/** The remembered choice; anything unreadable (no storage, private mode, junk) is Phone. */
-export function readKitPreviewSize(storage: ReadStorage | null | undefined): KitPreviewSize {
-  try {
-    const value = storage?.getItem(KIT_PREVIEW_SIZE_KEY);
-    return isKitPreviewSize(value) ? value : KIT_PREVIEW_SIZE_DEFAULT;
-  } catch {
-    return KIT_PREVIEW_SIZE_DEFAULT;
-  }
+/** A cookie value (server: `cookies().get(...)?.value`); anything else is Phone. */
+export function parseKitPreviewSize(value: string | null | undefined): KitPreviewSize {
+  return isKitPreviewSize(value) ? value : KIT_PREVIEW_SIZE_DEFAULT;
 }
 
-/** Remembers the choice; a full or blocked storage is ignored (the switch still works this visit). */
-export function writeKitPreviewSize(storage: WriteStorage | null | undefined, size: KitPreviewSize): void {
-  try {
-    storage?.setItem(KIT_PREVIEW_SIZE_KEY, size);
-  } catch {
-    // Storage refused: nothing to remember.
+/** From a `document.cookie` string; unreadable → Phone. */
+export function readKitPreviewSizeCookie(cookie: string | null | undefined): KitPreviewSize {
+  if (!cookie) return KIT_PREVIEW_SIZE_DEFAULT;
+  for (const part of cookie.split(";")) {
+    const [name, ...rest] = part.trim().split("=");
+    if (name === KIT_PREVIEW_SIZE_COOKIE) return parseKitPreviewSize(rest.join("="));
   }
+  return KIT_PREVIEW_SIZE_DEFAULT;
+}
+
+/** The `document.cookie` assignment that remembers the choice on this device for a year. */
+export function kitPreviewSizeCookie(size: KitPreviewSize): string {
+  return `${KIT_PREVIEW_SIZE_COOKIE}=${size}; Path=/; Max-Age=${ONE_YEAR_S}; SameSite=Lax`;
 }
 
 /** What actually shows: Desktop only when chosen and the window is 1024 or wider. */

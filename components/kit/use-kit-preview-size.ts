@@ -2,11 +2,10 @@
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import {
-  KIT_PREVIEW_SIZE_DEFAULT,
   KIT_PREVIEW_WIDE_QUERY,
   effectiveKitPreviewSize,
-  readKitPreviewSize,
-  writeKitPreviewSize,
+  kitPreviewSizeCookie,
+  readKitPreviewSizeCookie,
   type KitPreviewSize,
 } from "@/lib/kit-preview-size";
 
@@ -16,33 +15,44 @@ function subscribeWide(onChange: () => void) {
   return () => list.removeEventListener("change", onChange);
 }
 
-function storage(): Storage | null {
+function readCookie(): string | null {
   try {
-    return window.localStorage;
+    return document.cookie;
   } catch {
     return null;
   }
 }
 
 /**
- * The Kit page's Phone / Desktop choice. The server and the first client render are always Phone (no
- * hydration mismatch); the remembered choice is read after mount. `size` is what shows: Phone under
- * 1024 whatever was chosen (the choice is kept, not cleared).
+ * The Kit page's Phone / Desktop choice. `initial` is the server's read of the cookie, so the server
+ * render, the first paint and hydration all agree (Desktop remembered paints Desktop at once). Until
+ * hydration the window counts as wide when Desktop was chosen; the Desktop markup is lg-only, so a
+ * narrow window still draws the phone view, and after hydration `size` is Phone under 1024 (the
+ * choice is kept, not cleared).
  */
-export function useKitPreviewSize(): {
+export function useKitPreviewSize(initial: KitPreviewSize): {
   choice: KitPreviewSize;
   size: KitPreviewSize;
   wide: boolean;
   choose: (next: KitPreviewSize) => void;
 } {
-  const [choice, setChoice] = useState<KitPreviewSize>(KIT_PREVIEW_SIZE_DEFAULT);
-  const wide = useSyncExternalStore(subscribeWide, () => window.matchMedia(KIT_PREVIEW_WIDE_QUERY).matches, () => false);
+  const [choice, setChoice] = useState<KitPreviewSize>(initial);
+  const wide = useSyncExternalStore(
+    subscribeWide,
+    () => window.matchMedia(KIT_PREVIEW_WIDE_QUERY).matches,
+    () => initial === "desktop",
+  );
+  // The Kit tab can mount again later in the visit (tab switches): follow the cookie, not the load.
   useEffect(() => {
-    setChoice(readKitPreviewSize(storage()));
+    setChoice(readKitPreviewSizeCookie(readCookie()));
   }, []);
   const choose = useCallback((next: KitPreviewSize) => {
     setChoice(next);
-    writeKitPreviewSize(storage(), next);
+    try {
+      document.cookie = kitPreviewSizeCookie(next);
+    } catch {
+      // Cookies refused: the switch still works for this visit.
+    }
   }, []);
   return { choice, size: effectiveKitPreviewSize(choice, wide), wide, choose };
 }

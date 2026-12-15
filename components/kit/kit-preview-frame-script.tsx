@@ -43,7 +43,18 @@ export function KitPreviewFrameScript() {
       html.toggleAttribute(KIT_PREVIEW_SCROLL_ATTR, scrolls);
       const drawn = window.frameElement?.getBoundingClientRect().width ?? 0;
       const scale = drawn > 0 && window.innerWidth > 0 ? drawn / window.innerWidth : 1;
-      html.style.setProperty(KIT_PREVIEW_FADE_VAR, `${kitPreviewFadeInFrame(scale)}px`);
+      const fade = `${kitPreviewFadeInFrame(scale)}px`;
+      if (html.style.getPropertyValue(KIT_PREVIEW_FADE_VAR) !== fade) {
+        html.style.setProperty(KIT_PREVIEW_FADE_VAR, fade);
+        // WebKit resolves the var() inside WMDS scroll-fade-y's @keyframes once, when the scroll
+        // animation starts, and keeps it when the size changes later (Phone → Desktop, a resize):
+        // restart the utility's own animation so it picks up the new size. Chromium needs no restart.
+        if (scroller && scrolls) {
+          scroller.style.animation = "none";
+          void scroller.offsetHeight;
+          scroller.style.removeProperty("animation");
+        }
+      }
       // Keyboard: the scroller takes focus when the frame does, so arrows, Page Up / Down, Space,
       // Home and End scroll it (there is nothing else to focus inside).
       if (scroller) {

@@ -5,59 +5,45 @@ import { describe, it } from "node:test";
 import { KIT_PREVIEW_HEADERS, KIT_PREVIEW_SCROLL_ATTR, KIT_PREVIEW_WIDE_ANCHORS } from "./kit-preview-frame";
 import {
   KIT_PREVIEW_DESKTOP_WIDTH,
+  KIT_PREVIEW_SIZE_COOKIE,
   KIT_PREVIEW_SIZE_DEFAULT,
-  KIT_PREVIEW_SIZE_KEY,
   KIT_PREVIEW_WIDE_QUERY,
   effectiveKitPreviewSize,
   isKitPreviewSize,
   kitPreviewDesktopFrameHeight,
   kitPreviewDesktopScale,
   kitPreviewFadeInFrame,
-  readKitPreviewSize,
-  writeKitPreviewSize,
+  kitPreviewSizeCookie,
+  parseKitPreviewSize,
+  readKitPreviewSizeCookie,
 } from "./kit-preview-size";
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 
-function memoryStorage(initial: Record<string, string> = {}) {
-  const data = new Map(Object.entries(initial));
-  return {
-    data,
-    getItem: (key: string) => data.get(key) ?? null,
-    setItem: (key: string, value: string) => void data.set(key, value),
-  };
-}
-
-const refusing = {
-  getItem: () => {
-    throw new Error("SecurityError");
-  },
-  setItem: () => {
-    throw new Error("QuotaExceededError");
-  },
-};
-
 describe("Kit page Phone / Desktop switch (range-lock-preview-switch spec §3)", () => {
-  it("defaults to Phone: nothing stored, junk stored, no storage, or storage that throws", () => {
+  it("defaults to Phone: no cookie, junk, another cookie only, or an unreadable cookie string", () => {
     assert.equal(KIT_PREVIEW_SIZE_DEFAULT, "phone");
-    assert.equal(readKitPreviewSize(memoryStorage()), "phone");
-    assert.equal(readKitPreviewSize(memoryStorage({ [KIT_PREVIEW_SIZE_KEY]: "tablet" })), "phone");
-    assert.equal(readKitPreviewSize(null), "phone");
-    assert.equal(readKitPreviewSize(undefined), "phone");
-    assert.equal(readKitPreviewSize(refusing), "phone");
+    assert.equal(parseKitPreviewSize(undefined), "phone");
+    assert.equal(parseKitPreviewSize("tablet"), "phone");
+    assert.equal(parseKitPreviewSize("Desktop"), "phone");
+    assert.equal(readKitPreviewSizeCookie(null), "phone");
+    assert.equal(readKitPreviewSizeCookie(""), "phone");
+    assert.equal(readKitPreviewSizeCookie("pitchkit_session=abc"), "phone");
+    assert.equal(readKitPreviewSizeCookie(`${KIT_PREVIEW_SIZE_COOKIE}=huge`), "phone");
     assert.equal(isKitPreviewSize("desktop"), true);
-    assert.equal(isKitPreviewSize("Desktop"), false);
   });
 
-  it("remembers the choice on the device, and a refused write is harmless", () => {
-    const storage = memoryStorage();
-    writeKitPreviewSize(storage, "desktop");
-    assert.equal(storage.data.get(KIT_PREVIEW_SIZE_KEY), "desktop");
-    assert.equal(readKitPreviewSize(storage), "desktop");
-    writeKitPreviewSize(storage, "phone");
-    assert.equal(readKitPreviewSize(storage), "phone");
-    assert.doesNotThrow(() => writeKitPreviewSize(refusing, "desktop"));
-    assert.doesNotThrow(() => writeKitPreviewSize(null, "desktop"));
+  it("remembers the choice on the device in a first-party cookie the server reads", () => {
+    assert.equal(KIT_PREVIEW_SIZE_COOKIE, "pitchkit_preview_size");
+    assert.equal(kitPreviewSizeCookie("desktop"), "pitchkit_preview_size=desktop; Path=/; Max-Age=31536000; SameSite=Lax");
+    assert.equal(readKitPreviewSizeCookie(`a=1; ${KIT_PREVIEW_SIZE_COOKIE}=desktop; b=2`), "desktop");
+    assert.equal(readKitPreviewSizeCookie(`${KIT_PREVIEW_SIZE_COOKIE}=phone`), "phone");
+    assert.match(read("app/insights/page.tsx"), /previewSize=\{parseKitPreviewSize\(cookieStore\.get\(KIT_PREVIEW_SIZE_COOKIE\)\?\.value\)\}/);
+    const hook = read("components/kit/use-kit-preview-size.ts");
+    // Writing and reading are guarded: a refused cookie never throws, and reads fall back to Phone.
+    assert.match(hook, /try \{\s*document\.cookie = kitPreviewSizeCookie\(next\);\s*\} catch/);
+    assert.match(hook, /try \{\s*return document\.cookie;\s*\} catch \{\s*return null;/);
+    assert.doesNotMatch(hook, /localStorage/);
   });
 
   it("under 1024 the preview is always the phone view; a remembered Desktop is ignored, not cleared", () => {
@@ -66,9 +52,11 @@ describe("Kit page Phone / Desktop switch (range-lock-preview-switch spec §3)",
     assert.equal(effectiveKitPreviewSize("phone", false), "phone");
     assert.equal(effectiveKitPreviewSize("phone", true), "phone");
     assert.equal(effectiveKitPreviewSize("desktop", true), "desktop");
-    const storage = memoryStorage({ [KIT_PREVIEW_SIZE_KEY]: "desktop" });
-    assert.equal(effectiveKitPreviewSize(readKitPreviewSize(storage), false), "phone");
-    assert.equal(storage.data.get(KIT_PREVIEW_SIZE_KEY), "desktop");
+    // The Desktop markup is lg-only, so a Desktop server render on a narrow window draws the phone view.
+    const parent = read("components/kit/kit-full-preview.tsx");
+    assert.match(parent, /"lg:overflow-hidden lg:rounded-2xl lg:bg-body lg:shadow-hairline"/);
+    assert.match(parent, /select-none max-lg:hidden/);
+    assert.match(parent, /lg:absolute lg:top-0 lg:left-0 lg:w-\[1280px\]/);
   });
 
   it("scale = column ÷ 1280, never above 1; the frame is screen height ÷ scale; the fade is 32px on screen", () => {
@@ -100,21 +88,20 @@ describe("Kit page Phone / Desktop switch (range-lock-preview-switch spec §3)",
     assert.match(copy, /KIT_PREVIEW_CAPTION_DESKTOP = "The whole kit, live, at desktop size\. Scroll it like a brand would\."/);
   });
 
-  it("the server and first client render are Phone; the stored choice is read after mount", () => {
+  it("the server render, first paint and hydration agree: the server's cookie read seeds the choice and the 1024 snapshot", () => {
     const hook = read("components/kit/use-kit-preview-size.ts");
-    assert.match(hook, /useState<KitPreviewSize>\(KIT_PREVIEW_SIZE_DEFAULT\)/);
-    assert.match(hook, /useEffect\(\(\) => \{\s*setChoice\(readKitPreviewSize\(storage\(\)\)\);\s*\}, \[\]\)/);
-    assert.match(hook, /\(\) => false\);/); // server snapshot of the 1024 query
+    assert.match(hook, /useState<KitPreviewSize>\(initial\)/);
+    assert.match(hook, /\(\) => initial === "desktop",/); // server snapshot of the 1024 query
+    assert.match(hook, /setChoice\(readKitPreviewSizeCookie\(readCookie\(\)\)\)/);
     const page = read("components/kit/kit-page.tsx");
     assert.match(page, /const desktopPreview = !reading && previewSize\.size === "desktop";/);
   });
 
   it("desktop: a plain window with a decorative 36px address bar, the kit at 1280 scaled, not sticky", () => {
     const parent = read("components/kit/kit-full-preview.tsx");
-    assert.match(parent, /<div aria-hidden className="flex h-9 items-center justify-center border-b border-border px-4 select-none">/);
-    assert.match(parent, /overflow-hidden rounded-2xl bg-body shadow-hairline/);
-    assert.match(parent, /width: KIT_PREVIEW_DESKTOP_WIDTH,/);
-    assert.match(parent, /transform: `scale\(\$\{scale\}\)`/);
+    assert.match(parent, /<div aria-hidden className="flex h-9 items-center justify-center border-b border-border px-4 select-none max-lg:hidden">/);
+    assert.match(parent, /lg:origin-top-left lg:scale-\(--kit-desktop-scale\)/);
+    assert.match(parent, /"--kit-desktop-scale": String\(scale\)/);
     assert.match(parent, /\$\{desktop \? "" : "lg:sticky lg:top-22"\}/);
     const page = read("components/kit/kit-page.tsx");
     assert.match(page, /lg:grid lg:grid-cols-2 lg:items-start lg:gap-10/);
@@ -144,6 +131,8 @@ describe("Kit page phone frame: no scroll bar, 32px WMDS scroll fades (spec §2)
     assert.match(inside, /parentWindow\?\.matchMedia\(KIT_PREVIEW_WIDE_QUERY\)/);
     assert.match(inside, /html\.toggleAttribute\(KIT_PREVIEW_SCROLL_ATTR, scrolls\)/);
     assert.match(inside, /kitPreviewFadeInFrame\(scale\)/);
+    // WebKit keeps the keyframes' var() from when the animation started: a size change restarts it.
+    assert.match(inside, /scroller\.style\.animation = "none";\s*void scroller\.offsetHeight;\s*scroller\.style\.removeProperty\("animation"\);/);
     assert.match(inside, /scroller\.focus\(\{ preventScroll: true \}\)/);
     assert.match(inside, /!el\.matches\(KIT_PREVIEW_SCROLLER_SELECTOR\)/);
     // The Kit page never writes into the frame's DOM before it hydrates (no hydration mismatch there).

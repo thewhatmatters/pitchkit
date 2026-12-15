@@ -29,7 +29,6 @@ import {
   type KitPreviewTarget,
 } from "@/lib/kit-preview-frame";
 import {
-  KIT_PREVIEW_DESKTOP_WIDTH,
   KIT_PREVIEW_WIDE_QUERY,
   isKitPreviewSize,
   kitPreviewDesktopFrameHeight,
@@ -278,19 +277,23 @@ export function KitFullPreview(props: KitFullPreviewProps) {
       onLoad={onLoad}
       // Our own page, still boxed in: no top navigation, popups or form posts from inside.
       sandbox="allow-same-origin allow-scripts"
-      className={desktop ? "absolute top-0 left-0 block border-0 bg-body" : "block w-full border-0 bg-body lg:h-full"}
-      style={
+      className={
         desktop
-          ? {
-              // The kit lays out at 1280px and is scaled down to the screen; its height is the screen's ÷ scale.
-              width: KIT_PREVIEW_DESKTOP_WIDTH,
-              height: screenBox ? kitPreviewDesktopFrameHeight(screenBox.height, scale) : "100%",
-              transform: `scale(${scale})`,
-              transformOrigin: "0 0",
-            }
-          : height != null
-            ? ({ "--kit-preview-h": `${height}px` } as React.CSSProperties)
-            : undefined
+          ? // The kit lays out at 1280px and is scaled down to the screen; its height is the screen's ÷ scale.
+            // All lg-only: a Desktop server render (cookie) on a narrow window draws as the phone view.
+            "block w-full border-0 bg-body lg:absolute lg:top-0 lg:left-0 lg:w-[1280px] lg:h-[var(--kit-desktop-h)] lg:origin-top-left lg:scale-(--kit-desktop-scale)"
+          : "block w-full border-0 bg-body lg:h-full"
+      }
+      style={
+        {
+          ...(desktop
+            ? {
+                "--kit-desktop-scale": String(scale),
+                "--kit-desktop-h": screenBox ? `${kitPreviewDesktopFrameHeight(screenBox.height, scale)}px` : "100%",
+              }
+            : null),
+          ...(height != null ? { "--kit-preview-h": `${height}px` } : null),
+        } as React.CSSProperties
       }
       data-kit-frame=""
     />
@@ -313,27 +316,25 @@ export function KitFullPreview(props: KitFullPreviewProps) {
             kit at 1280px, scaled to the column. The element tree is the same in both, so the iframe
             stays loaded across a switch. */}
         <div
-          className={[desktop ? "overflow-hidden rounded-2xl bg-body shadow-hairline" : "lg:w-[438px] lg:rounded-[44px] lg:bg-fg lg:p-3", ring].join(" ")}
+          className={[desktop ? "lg:overflow-hidden lg:rounded-2xl lg:bg-body lg:shadow-hairline" : "lg:w-[438px] lg:rounded-[44px] lg:bg-fg lg:p-3", ring].join(" ")}
         >
           {desktop ? (
-            <div aria-hidden className="flex h-9 items-center justify-center border-b border-border px-4 select-none">
+            <div aria-hidden className="flex h-9 items-center justify-center border-b border-border px-4 select-none max-lg:hidden">
               <span className="min-w-0 truncate type-label text-muted">{props.address}</span>
             </div>
           ) : null}
           <div
             ref={screen}
             className={
-              desktop
-                ? "relative h-[calc(clamp(520px,calc(100dvh-160px),780px)-36px)] overflow-hidden bg-body"
-                : [
-                    "relative overflow-hidden bg-body",
-                    "max-lg:rounded-2xl max-lg:shadow-hairline",
-                    "lg:h-[clamp(520px,calc(100dvh-160px),780px)] lg:rounded-[32px]",
-                    clipped ? "max-lg:max-h-[560px]" : "",
-                  ].join(" ")
+              [
+                "relative overflow-hidden bg-body",
+                "max-lg:rounded-2xl max-lg:shadow-hairline",
+                desktop ? "lg:h-[calc(clamp(520px,calc(100dvh-160px),780px)-36px)]" : "lg:h-[clamp(520px,calc(100dvh-160px),780px)] lg:rounded-[32px]",
+                clipped ? "max-lg:max-h-[560px]" : "",
+              ].join(" ")
             }
           >
-            <div className={desktop ? "absolute inset-0" : "lg:h-full max-lg:[&>iframe]:h-[var(--kit-preview-h,560px)]"}>{inside}</div>
+            <div className={`max-lg:[&>iframe]:h-[var(--kit-preview-h,560px)] ${desktop ? "lg:absolute lg:inset-0" : "lg:h-full"}`}>{inside}</div>
             {overlay}
             {clipped ? (
               <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-body to-transparent lg:hidden" />

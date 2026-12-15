@@ -60,6 +60,7 @@ import type { ClientUser, Media } from "@/lib/schema";
 import { isShellTab, shellTabLabel, shellTabs, type ShellView } from "@/lib/shell-tabs";
 import { doNextRows, railSentence, todaySentence, todayVariant, type DoNextAction } from "@/lib/shell-today";
 import type { InsightsHistory } from "@/lib/week-rows";
+import type { KitPreviewSize } from "@/lib/kit-preview-size";
 
 type OwnerWorkspaceProps = {
   user: ClientUser;
@@ -109,6 +110,8 @@ type OwnerWorkspaceProps = {
   offline?: boolean;
   /** Preview/demo deep link (`?menu=open`); the kit menu sheet is gone, kept for old links. */
   defaultMenuOpen?: boolean;
+  /** Kit page Phone / Desktop, from its cookie (`KIT_PREVIEW_SIZE_COOKIE`). */
+  previewSize?: KitPreviewSize;
 };
 
 /** "N min ago" / "N h ago" (zone-free), else the calendar day in the owner's zone after hydration. */
@@ -345,6 +348,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
           />
         }
         kitPreview={kitPreview}
+        initialPreviewSize={props.previewSize}
       />
     );
   } else if (view === "account") {

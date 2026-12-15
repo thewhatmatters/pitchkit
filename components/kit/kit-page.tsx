@@ -4,6 +4,7 @@ import { ChevronRight, Copy } from "lucide-react";
 import type { ReactNode } from "react";
 import { KitFullPreview, type KitFullPreviewProps } from "@/components/kit/kit-full-preview";
 import { useKitPreviewSize } from "@/components/kit/use-kit-preview-size";
+import type { KitPreviewSize } from "@/lib/kit-preview-size";
 import { copyKitUrl } from "@/components/shell/share-kit";
 import { KitStatusBadge } from "@/components/shell/kit-status";
 import { OfflineNotice } from "@/components/shell/offline-notice";
@@ -105,6 +106,7 @@ export function KitPage({
   onDeleteData,
   editExtra,
   kitPreview,
+  initialPreviewSize = "phone",
 }: {
   kit: ShellKit;
   sentence: string;
@@ -123,9 +125,11 @@ export function KitPage({
   /** Edit mode, above the Edit card: the contact Notice (kept from main's edit mode). */
   editExtra?: ReactNode;
   /** The whole public kit in its frame (always on the page; Preview is gone). */
+  /** The remembered Phone / Desktop choice, read from its cookie by the server. */
+  initialPreviewSize?: KitPreviewSize;
   kitPreview: Omit<KitFullPreviewProps, "theme" | "reading" | "offline" | "editing" | "size" | "choice" | "onSizeChange" | "address">;
 }) {
-  const previewSize = useKitPreviewSize();
+  const previewSize = useKitPreviewSize(initialPreviewSize);
   // First sync: no switch and always the phone view (there is no kit to resize).
   const desktopPreview = !reading && previewSize.size === "desktop";
   const metaStart = editing
