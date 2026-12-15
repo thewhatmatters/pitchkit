@@ -15,3 +15,8 @@ Scripts in `verify/` need `playwright` (and `@axe-core/playwright` for `top-bar/
 | `overlays.mjs` 390 | "Share kit closes on an outside click" fails (the fixed click lands on the phone sheet) | same failure (pre-existing; script is written for desktop) |
 | `shots.mjs` | output identical to main, both engines (100 lines each) | |
 | `saving.mjs` (Edit profile Save held 3 s) | "Saving…", aria-busy + aria-disabled, status line "Saving…", glyph turns (still under reduce) | identical markup and announcements; screenshots differ only in spinner angle |
+
+## Repin to WMDS main 7515025 (#166 merged), 2026-12-14
+
+`7515025` is on WMDS `main` (its head at repin time) and has the same tree as `e397bdc` (`git diff e397bdc 7515025` is empty); the lockfile integrity is unchanged. Rerun on the clean `npm ci`:
+npm test 620/620; tsc clean; `reduced-motion.mjs` 6/6 PASS in Chromium and WebKit (no hydration error, `/kit-preview` once, shimmer still under reduce and moving otherwise); `more-flash.mjs` 0/90 per engine; `resize.mjs` 41 checks 0 bad per engine; `discard.mjs` 218 PASS; `overlays.mjs` 1440 12/12 per engine, 390 same pre-existing Share kit outside-click FAIL as main; worker gzip 2,420.55 KiB.
