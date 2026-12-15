@@ -324,13 +324,15 @@ export function KitFullPreview(props: KitFullPreviewProps) {
   const clipped = !expanded;
 
   return (
-    <section aria-label={KIT_PREVIEW_TITLE} data-kit-preview-size={shown} className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-22">
-      {/* 1024 and up: one 28px row, the same in every state: help line left (one string, truncates),
-          switch right. Nothing in it reflows on a switch. */}
-      <div className="flex h-7 min-w-0 items-center justify-between gap-4 max-lg:hidden">
-        <p className="min-w-0 truncate type-caption text-muted">{reading || offline ? null : KIT_PREVIEW_CAPTION}</p>
-        {sizeSwitch}
-      </div>
+    <section aria-label={KIT_PREVIEW_TITLE} data-kit-preview-size={shown} className="flex min-w-0 flex-col gap-3">
+      {/* 1024 and up: one 28px row, the same in both states: help line left (one string, truncates),
+          switch right. Nothing in it reflows on a switch. First sync has no row (nothing toggles). */}
+      {reading ? null : (
+        <div className="flex h-7 min-w-0 items-center justify-between gap-4 max-lg:hidden">
+          <p className="min-w-0 truncate type-caption text-muted">{offline ? null : KIT_PREVIEW_CAPTION}</p>
+          {sizeSwitch}
+        </div>
+      )}
       <p className="type-label text-fg lg:hidden">{KIT_PREVIEW_EYEBROW}</p>
       {reading ? <Notice tone="info" title={KIT_PREVIEW_READING_NOTE} /> : null}
       <div className={offline ? "opacity-60" : undefined}>
@@ -341,7 +343,7 @@ export function KitFullPreview(props: KitFullPreviewProps) {
           data-kit-canvas=""
           className={[
             "relative overflow-hidden rounded-2xl bg-body shadow-hairline",
-            "lg:h-[clamp(520px,calc(100dvh-160px),780px)]",
+            "lg:h-[clamp(520px,calc(100dvh-300px),780px)]",
             clipped ? "max-lg:max-h-[560px]" : "",
             ring,
           ].join(" ")}

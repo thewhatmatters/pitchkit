@@ -75,7 +75,7 @@ describe("Kit page Phone / Desktop switch (range-lock-preview-switch spec §3)",
     assert.equal(kitPreviewDesktopFits(639), false);
     assert.equal(kitPreviewDesktopFits(Number.NaN), false);
     assert.equal(KIT_PREVIEW_ADDRESS_BAR_PX, 36);
-    assert.equal(kitPreviewDesktopFrameHeight(740 - 36, 0.5), 1408);
+    assert.equal(kitPreviewDesktopFrameHeight(600 - 36, 0.5), 1128);
     assert.equal(kitPreviewDesktopFrameHeight(600, 1), 600);
     assert.equal(kitPreviewFadeInFrame(1), 32);
     assert.equal(kitPreviewFadeInFrame(0.5), 64);
@@ -91,13 +91,14 @@ describe("Kit page Phone / Desktop switch (range-lock-preview-switch spec §3)",
     assert.match(page, /<div className="order-1 flex min-w-0 flex-col gap-8 max-lg:contents lg:order-2">/);
     assert.doesNotMatch(page, /className=\{[^}]*(desktopPreview|previewSize)/);
     const parent = read("components/kit/kit-full-preview.tsx");
-    // The section and the header row: plain strings, sticky in both states.
-    assert.match(parent, /data-kit-preview-size=\{shown\} className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-22">/);
+    // The section and the header row: plain strings, not sticky (the canvas is the tallest cell).
+    assert.match(parent, /data-kit-preview-size=\{shown\} className="flex min-w-0 flex-col gap-3">/);
+    assert.doesNotMatch(parent, /lg:sticky/);
     assert.match(parent, /<div className="flex h-7 min-w-0 items-center justify-between gap-4 max-lg:hidden">/);
     // The canvas box: its class list names no size.
     const canvas = parent.slice(parent.indexOf("ref={canvas}"), parent.indexOf("].join(\" \")}", parent.indexOf("ref={canvas}")));
     assert.ok(canvas.includes("relative overflow-hidden rounded-2xl bg-body shadow-hairline"));
-    assert.ok(canvas.includes("lg:h-[clamp(520px,calc(100dvh-160px),780px)]"));
+    assert.ok(canvas.includes("lg:h-[clamp(520px,calc(100dvh-300px),780px)]"));
     assert.doesNotMatch(canvas, /desktop|shown|size|scale/);
   });
 
@@ -107,7 +108,7 @@ describe("Kit page Phone / Desktop switch (range-lock-preview-switch spec §3)",
     assert.match(parent, /value="phone" start=\{<Smartphone aria-hidden \/>\}/);
     assert.match(parent, /value="desktop" start=\{<Monitor aria-hidden \/>\}/);
     assert.match(parent, /const sizeSwitch = reading \|\| !fits \? null : \(/);
-    assert.match(parent, /<p className="min-w-0 truncate type-caption text-muted">\{reading \|\| offline \? null : KIT_PREVIEW_CAPTION\}<\/p>\s*\{sizeSwitch\}/);
+    assert.match(parent, /\{reading \? null : \(\s*<div className="flex h-7 min-w-0 items-center justify-between gap-4 max-lg:hidden">\s*<p className="min-w-0 truncate type-caption text-muted">\{offline \? null : KIT_PREVIEW_CAPTION\}<\/p>\s*\{sizeSwitch\}/);
     const copy = read("lib/copy.ts");
     assert.match(copy, /KIT_PREVIEW_SIZE_LABEL = "Preview size"/);
     assert.match(copy, /KIT_PREVIEW_CAPTION = "Your kit, live\. Scroll it like a brand would\."/);
