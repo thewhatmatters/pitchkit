@@ -33,6 +33,17 @@ export function readKitPreviewMessage(event: { origin: string; data: unknown }, 
   return isPitchKitTheme(theme) ? theme : null;
 }
 
+/**
+ * Desktop frames (phone or desktop size, 1024 and up) scroll the kit inside `/kit-preview`: the Kit page
+ * sets this attribute on the frame page's `<html>`, and the `[data-kit-scroller]` wrapper becomes the
+ * full-height scroller (no scroll bar, WMDS `scroll-fade-y`). Without it (phones) the page is as tall as
+ * the kit and the Kit page grows the frame to fit.
+ */
+export const KIT_PREVIEW_SCROLL_ATTR = "data-kit-scroll";
+export const KIT_PREVIEW_SCROLLER_SELECTOR = "[data-kit-scroller]";
+/** Set on the frame page's `<html>` with the fade height in its own pixels (32px on screen at any scale). */
+export const KIT_PREVIEW_FADE_VAR = "--kit-preview-fade";
+
 /** What the preview scrolls to after a dialog saves (phone layout ids in KitProfileLayout). */
 export type KitPreviewTarget = "profile" | "rates" | "brands" | "posts" | "contact";
 export const KIT_PREVIEW_ANCHORS: Record<KitPreviewTarget, string | null> = {
@@ -42,6 +53,8 @@ export const KIT_PREVIEW_ANCHORS: Record<KitPreviewTarget, string | null> = {
   posts: "posts",
   contact: "contact",
 };
+/** The desktop-size kit (1280px) lays some parts out elsewhere: used when the phone id isn't rendered. */
+export const KIT_PREVIEW_WIDE_ANCHORS: Partial<Record<KitPreviewTarget, string>> = { rates: "rates" };
 
 /** Interactive elements made inert in the preview: links and controls do nothing, and leave the tab order. */
 export const KIT_PREVIEW_INERT_SELECTOR = "a[href], button, input, select, textarea, summary, [tabindex], [role='button'], [role='link']";

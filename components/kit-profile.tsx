@@ -950,7 +950,10 @@ export function KitProfileLayout({
       </div>
 
       {showBar ? (
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-surface pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] lg:hidden">
+        <div
+          data-kit-phone-bar=""
+          className="fixed inset-x-0 bottom-0 z-10 border-t border-border bg-surface pb-[calc(env(safe-area-inset-bottom,0px)+0.75rem)] lg:hidden"
+        >
           <div className="mx-auto flex max-w-xl items-center justify-between gap-4 px-4 pt-3">
             {rates ? (
               <TextLink href="#rates-phone">

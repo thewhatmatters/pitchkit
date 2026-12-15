@@ -1,10 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { Avatar, Button, Notice, Skeleton } from "@/components/wmds";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Monitor, Smartphone } from "lucide-react";
+import { Avatar, Button, Notice, SegmentedControl, Skeleton } from "@/components/wmds";
 import {
   KIT_PREVIEW_CAPTION,
-  KIT_PREVIEW_DEVICE,
+  KIT_PREVIEW_CAPTION_DESKTOP,
   KIT_PREVIEW_EYEBROW,
   KIT_PREVIEW_FAILED,
   KIT_PREVIEW_LOADING,
@@ -12,17 +13,35 @@ import {
   KIT_PREVIEW_RETRY,
   KIT_PREVIEW_SHOW_ALL,
   KIT_PREVIEW_SHOW_LESS,
+  KIT_PREVIEW_SIZE_DESKTOP,
+  KIT_PREVIEW_SIZE_LABEL,
+  KIT_PREVIEW_SIZE_PHONE,
   KIT_PREVIEW_TITLE,
   kitPreviewOfflineLine,
 } from "@/lib/copy";
-import { KIT_PREVIEW_ANCHORS, KIT_PREVIEW_PATH, kitPreviewMessage, type KitPreviewTarget } from "@/lib/kit-preview-frame";
+import {
+  KIT_PREVIEW_ANCHORS,
+  KIT_PREVIEW_PATH,
+  KIT_PREVIEW_SCROLLER_SELECTOR,
+  KIT_PREVIEW_SCROLL_ATTR,
+  KIT_PREVIEW_WIDE_ANCHORS,
+  kitPreviewMessage,
+  type KitPreviewTarget,
+} from "@/lib/kit-preview-frame";
+import {
+  KIT_PREVIEW_DESKTOP_WIDTH,
+  KIT_PREVIEW_WIDE_QUERY,
+  isKitPreviewSize,
+  kitPreviewDesktopFrameHeight,
+  kitPreviewDesktopScale,
+  type KitPreviewSize,
+} from "@/lib/kit-preview-size";
 import { PITCHKIT_WMDS_THEME, type PitchKitTheme } from "@/lib/kit-profile";
 
 /** The preview gives up waiting after this long and offers Try again. */
 const LOAD_TIMEOUT_MS = 20_000;
 /** Phones: the kit shows this much before "Show the whole kit". */
 const PHONE_CLIP_PX = 560;
-const DESKTOP = "(min-width: 1024px)";
 
 export type KitFullPreviewProps = {
   /** Bumps after each dialog save: the preview reloads, then scrolls to `target`. */
@@ -44,6 +63,13 @@ export type KitFullPreviewProps = {
    */
   holdScroll?: boolean;
   identity: { name: string; handle: string; avatarUrl: string | undefined; intro: string | null };
+  /** What shows: Phone, or Desktop (1024 and up only, never during first sync). */
+  size: KitPreviewSize;
+  /** The remembered choice the switch shows (may be Desktop while `size` is Phone under 1024). */
+  choice: KitPreviewSize;
+  onSizeChange: (size: KitPreviewSize) => void;
+  /** `pitchkit.app/k/<handle>` in the desktop window's address bar (decoration). */
+  address: string;
 };
 
 type FrameState = "loading" | "ready" | "failed";
@@ -61,8 +87,13 @@ function reducedMotion(): boolean {
  * in-page instead (there is nothing to frame yet).
  */
 export function KitFullPreview(props: KitFullPreviewProps) {
-  const { version, target, theme, reading, offline, editing } = props;
+  const { version, target, theme, reading, offline, editing, size } = props;
+  const desktop = size === "desktop";
   const frame = useRef<HTMLIFrameElement>(null);
+  const screen = useRef<HTMLDivElement>(null);
+  /** Desktop size: the screen's measured box, so the 1280px kit scales to fit it exactly. */
+  const [screenBox, setScreenBox] = useState<{ width: number; height: number } | null>(null);
+  const scale = desktop && screenBox ? kitPreviewDesktopScale(screenBox.width) : 1;
   const [state, setState] = useState<FrameState>("loading");
   const [attempt, setAttempt] = useState(0);
   const [expanded, setExpanded] = useState(editing);
@@ -90,10 +121,60 @@ export function KitFullPreview(props: KitFullPreviewProps) {
     if (editing) setExpanded(true);
   }, [editing]);
 
+  // Desktop size: measure the screen before paint and on every resize (scale = width ÷ 1280).
+  useLayoutEffect(() => {
+    const el = screen.current;
+    if (!desktop || !el) {
+      setScreenBox(null);
+      return;
+    }
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      setScreenBox((prev) => (prev && prev.width === rect.width && prev.height === rect.height ? prev : { width: rect.width, height: rect.height }));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [desktop]);
+
+  // A switch starts the kit at its top (no morph, no reload: the same iframe relays out).
+  const shownSize = useRef(size);
+  useEffect(() => {
+    if (shownSize.current === size) return;
+    shownSize.current = size;
+    const scroller = frame.current?.contentDocument?.querySelector<HTMLElement>(KIT_PREVIEW_SCROLLER_SELECTOR);
+    scroller?.scrollTo({ top: 0 });
+  }, [size]);
+
   const query = new URLSearchParams();
   if (props.sample) query.set("sample", "kit");
   query.set("v", `${version}.${attempt}`);
   const src = `${KIT_PREVIEW_PATH}?${query.toString()}`;
+
+  // The frame is one tab stop: keyboard focus inside it (the kit's scroller) rings the screen, here in
+  // this page, because the ring inside the frame would be clipped by the corners and the fades. It
+  // goes around the bezel (the phone) or the window (desktop), 2px out.
+  const [ringed, setRinged] = useState(false);
+  useEffect(() => {
+    const doc = frame.current?.contentDocument;
+    if (state !== "ready" || !doc) return;
+    const update = () => {
+      const active = doc.activeElement;
+      setRinged(doc.hasFocus() && active != null && active !== doc.body && active.matches(":focus-visible"));
+    };
+    doc.addEventListener("focusin", update);
+    doc.addEventListener("focusout", update);
+    const win = doc.defaultView;
+    win?.addEventListener("blur", update);
+    return () => {
+      doc.removeEventListener("focusin", update);
+      doc.removeEventListener("focusout", update);
+      win?.removeEventListener("blur", update);
+      setRinged(false);
+    };
+  }, [state, src]);
+  const ring = ringed ? "outline-2 outline-offset-2 outline-focus-ring" : "";
 
   // A new src (save or Try again) starts loading again; no answer in time → the failed state.
   useEffect(() => {
@@ -152,10 +233,25 @@ export function KitFullPreview(props: KitFullPreviewProps) {
     else if (scrollTo) afterDialogsClose(() => scrollPreview(iframe, scrollTo));
   }
 
-  const desktopLine = (
-    <div aria-hidden className="flex items-center justify-between gap-3 max-lg:hidden">
-      <span className="type-eyebrow text-muted">{KIT_PREVIEW_EYEBROW}</span>
-      <span className="type-eyebrow text-muted">{KIT_PREVIEW_DEVICE}</span>
+  // 1024 and up, not during first sync (there is no kit to resize). Under 1024 it is hidden by CSS, so
+  // the server render (always Phone) and the first paint at 1440 have the same height.
+  const sizeSwitch = reading ? null : (
+    <div className="max-lg:hidden">
+      <SegmentedControl
+        aria-label={KIT_PREVIEW_SIZE_LABEL}
+        size="sm"
+        value={props.choice}
+        onValueChange={(value) => {
+          if (isKitPreviewSize(value)) props.onSizeChange(value);
+        }}
+      >
+        <SegmentedControl.Item value="phone" start={<Smartphone aria-hidden />}>
+          {KIT_PREVIEW_SIZE_PHONE}
+        </SegmentedControl.Item>
+        <SegmentedControl.Item value="desktop" start={<Monitor aria-hidden />}>
+          {KIT_PREVIEW_SIZE_DESKTOP}
+        </SegmentedControl.Item>
+      </SegmentedControl>
     </div>
   );
 
@@ -182,8 +278,20 @@ export function KitFullPreview(props: KitFullPreviewProps) {
       onLoad={onLoad}
       // Our own page, still boxed in: no top navigation, popups or form posts from inside.
       sandbox="allow-same-origin allow-scripts"
-      className="block w-full border-0 bg-body lg:h-full"
-      style={height != null ? ({ "--kit-preview-h": `${height}px` } as React.CSSProperties) : undefined}
+      className={desktop ? "absolute top-0 left-0 block border-0 bg-body" : "block w-full border-0 bg-body lg:h-full"}
+      style={
+        desktop
+          ? {
+              // The kit lays out at 1280px and is scaled down to the screen; its height is the screen's ÷ scale.
+              width: KIT_PREVIEW_DESKTOP_WIDTH,
+              height: screenBox ? kitPreviewDesktopFrameHeight(screenBox.height, scale) : "100%",
+              transform: `scale(${scale})`,
+              transformOrigin: "0 0",
+            }
+          : height != null
+            ? ({ "--kit-preview-h": `${height}px` } as React.CSSProperties)
+            : undefined
+      }
       data-kit-frame=""
     />
   );
@@ -191,22 +299,41 @@ export function KitFullPreview(props: KitFullPreviewProps) {
   const clipped = !expanded;
 
   return (
-    <section aria-label={KIT_PREVIEW_TITLE} className="flex min-w-0 flex-col gap-3 lg:sticky lg:top-22">
-      {desktopLine}
+    <section aria-label={KIT_PREVIEW_TITLE} className={`flex min-w-0 flex-col gap-3 ${desktop ? "" : "lg:sticky lg:top-22"}`}>
+      {sizeSwitch}
       <p className="type-label text-fg lg:hidden">{KIT_PREVIEW_EYEBROW}</p>
+      {/* First sync and offline have their own line; the "whole kit, live" help line is for the live kit only. */}
+      {reading || offline ? null : (
+        <p className="type-caption text-muted max-lg:hidden">{desktop ? KIT_PREVIEW_CAPTION_DESKTOP : KIT_PREVIEW_CAPTION}</p>
+      )}
       {reading ? <Notice tone="info" title={KIT_PREVIEW_READING_NOTE} /> : null}
       <div className={offline ? "opacity-60" : undefined}>
-        {/* Desktop: the bezel is decorative; the screen is 414px wide and scrolls inside. */}
-        <div className="lg:w-[438px] lg:rounded-[44px] lg:bg-fg lg:p-3">
+        {/* Phone (desktop widths): a decorative bezel; the screen is 414px wide and scrolls inside.
+            Desktop: a plain window with a 36px address bar (decoration) over a screen that shows the
+            kit at 1280px, scaled to the column. The element tree is the same in both, so the iframe
+            stays loaded across a switch. */}
+        <div
+          className={[desktop ? "overflow-hidden rounded-2xl bg-body shadow-hairline" : "lg:w-[438px] lg:rounded-[44px] lg:bg-fg lg:p-3", ring].join(" ")}
+        >
+          {desktop ? (
+            <div aria-hidden className="flex h-9 items-center justify-center border-b border-border px-4 select-none">
+              <span className="min-w-0 truncate type-label text-muted">{props.address}</span>
+            </div>
+          ) : null}
           <div
-            className={[
-              "relative overflow-hidden bg-body",
-              "max-lg:rounded-2xl max-lg:shadow-hairline",
-              "lg:h-[clamp(520px,calc(100dvh-160px),780px)] lg:rounded-[32px]",
-              clipped ? "max-lg:max-h-[560px]" : "",
-            ].join(" ")}
+            ref={screen}
+            className={
+              desktop
+                ? "relative h-[calc(clamp(520px,calc(100dvh-160px),780px)-36px)] overflow-hidden bg-body"
+                : [
+                    "relative overflow-hidden bg-body",
+                    "max-lg:rounded-2xl max-lg:shadow-hairline",
+                    "lg:h-[clamp(520px,calc(100dvh-160px),780px)] lg:rounded-[32px]",
+                    clipped ? "max-lg:max-h-[560px]" : "",
+                  ].join(" ")
+            }
           >
-            <div className="lg:h-full max-lg:[&>iframe]:h-[var(--kit-preview-h,560px)]">{inside}</div>
+            <div className={desktop ? "absolute inset-0" : "lg:h-full max-lg:[&>iframe]:h-[var(--kit-preview-h,560px)]"}>{inside}</div>
             {overlay}
             {clipped ? (
               <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-body to-transparent lg:hidden" />
@@ -215,8 +342,6 @@ export function KitFullPreview(props: KitFullPreviewProps) {
         </div>
       </div>
       {offline && props.savedOn ? <p className="type-caption text-muted">{kitPreviewOfflineLine(props.savedOn)}</p> : null}
-      {/* First sync and offline have their own line; the "whole kit, live" caption is for the live kit only. */}
-      {reading || offline ? null : <p className="type-caption text-muted max-lg:hidden">{KIT_PREVIEW_CAPTION}</p>}
       <div className="lg:hidden">
         <Button role="outline" size="lg" className="w-full" aria-expanded={expanded} onClick={() => setExpanded((v) => !v)}>
           {expanded ? KIT_PREVIEW_SHOW_LESS : KIT_PREVIEW_SHOW_ALL}
@@ -246,17 +371,31 @@ function afterDialogsClose(run: () => void): () => void {
 }
 
 /** After a save: the changed part comes into view (inside the frame on desktop, the page on phones). */
-function scrollPreview(iframe: HTMLIFrameElement, target: KitPreviewTarget) {
+function scrollPreview(iframe: HTMLIFrameElement, target: KitPreviewTarget, tries = 0) {
   const win = iframe.contentWindow;
   const doc = iframe.contentDocument;
   if (!win || !doc) return;
+  // 1024 and up the frame page turns its scroller on once it has hydrated, which can be a few frames
+  // after its load event: wait for it (about 2s at most) so the kit, not this page, scrolls.
+  if (window.matchMedia(KIT_PREVIEW_WIDE_QUERY).matches && !doc.documentElement.hasAttribute(KIT_PREVIEW_SCROLL_ATTR)) {
+    if (tries < 120) window.requestAnimationFrame(() => scrollPreview(iframe, target, tries + 1));
+    return;
+  }
   const behavior: ScrollBehavior = reducedMotion() ? "auto" : "smooth";
-  const anchor = KIT_PREVIEW_ANCHORS[target];
-  const el = anchor ? doc.getElementById(anchor) : null;
-  const offset = el ? el.getBoundingClientRect().top + win.scrollY : 0;
-  if (window.matchMedia(DESKTOP).matches) {
-    win.scrollTo({ top: Math.max(0, offset - 16), behavior });
+  // The first anchor that is rendered: the phone id, else the desktop-size layout's (Rates).
+  const el =
+    [KIT_PREVIEW_ANCHORS[target], KIT_PREVIEW_WIDE_ANCHORS[target]]
+      .map((id) => (id ? doc.getElementById(id) : null))
+      .find((node) => node != null && node.getClientRects().length > 0) ?? null;
+  const scroller = doc.documentElement.hasAttribute(KIT_PREVIEW_SCROLL_ATTR)
+    ? doc.querySelector<HTMLElement>(KIT_PREVIEW_SCROLLER_SELECTOR)
+    : null;
+  if (scroller) {
+    // 1024 and up: the kit scrolls inside its own wrapper in the frame page (either size).
+    const top = el ? el.getBoundingClientRect().top - scroller.getBoundingClientRect().top + scroller.scrollTop : 0;
+    scroller.scrollTo({ top: Math.max(0, top - 16), behavior });
   } else {
+    const offset = el ? el.getBoundingClientRect().top + win.scrollY : 0;
     // Phones: the frame has no inner scroll, so the page moves (below the sticky top bar).
     const top = iframe.getBoundingClientRect().top + window.scrollY + offset - 96;
     window.scrollTo({ top: Math.max(0, top), behavior });
