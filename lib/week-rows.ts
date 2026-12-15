@@ -5,8 +5,9 @@
  * fill a gap: a total needs every day of its window, else it is null and the UI
  * shows a dash.
  *
- * Today (the current UTC calendar day, the same rule account_daily rows are keyed
- * by: `snapshotToday`) is pending until a stored value for it exists. A pending
+ * Today (Instagram's current day: the Pacific date, because a Graph value covers the day that ends
+ * at `end_time`, midnight Pacific, and every series is keyed by that day: `snapshotToday`) is
+ * pending until a stored value for it exists. A pending
  * today is not a missing day: it is left out of every window, total, delta and
  * chart series, and the UI says "Gathering data" for it instead of a gap.
  */
@@ -56,12 +57,12 @@ export type InsightsHistory = {
   reachDaily: ReachPoint[];
   /** Daily NEW followers in the chart's point shape (`reach` holds the day's new followers), for the metric picker. */
   followersDaily?: ReachPoint[];
-  /** Today (UTC) and whether its numbers are still coming in, per chart metric. */
+  /** Today (Instagram's day, `snapshotToday`) and whether its numbers are still coming in, per chart metric. */
   today: TodayState;
 };
 
 export type TodayState = {
-  /** `YYYY-MM-DD`, UTC (`snapshotToday`). */
+  /** `YYYY-MM-DD`, Instagram's day (`snapshotToday`). */
   day: string;
   /** No stored reach for today yet: the chart and week table say "Gathering data", never a gap. */
   reachPending: boolean;
@@ -70,9 +71,29 @@ export type TodayState = {
   posts: number;
 };
 
-/** "Today" by the snapshot rule: account_daily rows are keyed by UTC calendar day, so today is the UTC date of `now`. */
+/** Instagram's account day ends at midnight Pacific (Graph `end_time` 07:00/08:00Z). */
+export const INSTAGRAM_DAY_TIME_ZONE = "America/Los_Angeles";
+
+/**
+ * "Today": the day Instagram is still counting, by the same rule every series is keyed by
+ * (`utcDayFromGraphEndTime`: the day that ends at `end_time`, midnight Pacific). That is the Pacific
+ * date of `now`, not its UTC date: from 00:00 to 07:00/08:00 UTC the UTC date is already tomorrow
+ * while Instagram's day is still running, and that running day must read "Gathering data", never a
+ * "No data" gap (regression on #116, 2026-12-14).
+ */
 export function snapshotToday(now: Date): string {
-  return now.toISOString().slice(0, 10);
+  try {
+    // en-CA formats as YYYY-MM-DD.
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: INSTAGRAM_DAY_TIME_ZONE,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(now);
+  } catch {
+    // No time zone data: Pacific standard time (the later of the two offsets), never a day early.
+    return new Date(now.getTime() - 8 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  }
 }
 
 /**
@@ -232,7 +253,7 @@ export function buildInsightsHistory(input: {
   daily: readonly DailyPoint[];
   media: readonly WeekMedia[];
   reachSeries?: readonly ReachPoint[] | null;
-  /** UTC today (`snapshotToday`); windows end on `windowEnd(...)`. */
+  /** Instagram's today (`snapshotToday`); windows end on `windowEnd(...)`. */
   today: string;
 }): InsightsHistory {
   const today = input.today;

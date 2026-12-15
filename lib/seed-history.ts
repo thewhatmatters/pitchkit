@@ -6,6 +6,7 @@
  * creator: live History reads account_daily / account_monthly only.
  */
 
+import { snapshotToday } from "./week-rows";
 import { buildOwnerHistory, type OwnerHistory } from "./owner-history";
 import { closeMonth, monthsToClose, type AccountDaily } from "./snapshots";
 
@@ -13,7 +14,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The fixture's daily rows (also feeds the Insights week table under `?history=sample`). */
 export function sampleDailyRows(now: Date, userId = "demo"): AccountDaily[] {
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  // Instagram's day (snapshotToday), so the demo's running day reads "Gathering data" at every hour.
+  const today = Date.parse(`${snapshotToday(now)}T00:00:00.000Z`);
   const start = today - 100 * DAY_MS;
   const daily: AccountDaily[] = [];
   for (let i = 0; i < 100; i++) {

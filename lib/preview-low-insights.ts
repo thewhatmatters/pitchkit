@@ -1,3 +1,4 @@
+import { snapshotToday } from "./week-rows";
 import type { Media } from "./schema";
 import type { AccountDaily } from "./snapshots";
 
@@ -15,7 +16,8 @@ const LAST_30 = [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0, 1, 
 const PREVIOUS_30 = [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0];
 
 export function lowPreviewDaily(now: Date, userId = "demo"): AccountDaily[] {
-  const today = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate());
+  // Instagram's day (snapshotToday), so the demo's running day reads "Gathering data" at every hour.
+  const today = Date.parse(`${snapshotToday(now)}T00:00:00.000Z`);
   const values = [...PREVIOUS_30, ...LAST_30];
   return values.map((reach, i) => {
     const t = today - (values.length - i) * DAY_MS;

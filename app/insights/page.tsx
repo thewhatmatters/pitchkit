@@ -117,7 +117,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
     daily: low ? dailyPoints(lowPreviewDaily(now)) : full ? dailyPoints(fullPreviewDaily(now)) : sampleHistory ? dailyPoints(sampleDailyRows(now)) : emptyHistory ? [] : loaded.daily,
     media: emptyHistory ? [] : (lowPosts ?? fullPosts ?? ownerKit.posts),
     reachSeries: low ? null : ownerKit.reach_series,
-    // Today = the UTC calendar day, the rule account_daily rows are keyed by (lib/snapshots.ts).
+    // Today = Instagram's current day (the Pacific date), the rule every series is keyed by.
     today: snapshotToday(now),
   });
   // Default tab: Insights; Kit during the first sync (no numbers yet) and when the kit is offline.
