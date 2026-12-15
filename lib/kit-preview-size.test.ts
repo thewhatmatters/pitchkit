@@ -100,7 +100,8 @@ describe("Kit page Phone / Desktop switch (range-lock-preview-switch spec §3)",
   it("desktop: a plain window with a decorative 36px address bar, the kit at 1280 scaled, not sticky", () => {
     const parent = read("components/kit/kit-full-preview.tsx");
     assert.match(parent, /<div aria-hidden className="flex h-9 items-center justify-center border-b border-border px-4 select-none max-lg:hidden">/);
-    assert.match(parent, /lg:origin-top-left lg:scale-\(--kit-desktop-scale\)/);
+    assert.match(parent, /lg:origin-top-left lg:\[transform:scale\(var\(--kit-desktop-scale\)\)\]/);
+    assert.match(parent, /data-kit-preview-size=\{size\}/);
     assert.match(parent, /"--kit-desktop-scale": String\(scale\)/);
     assert.match(parent, /\$\{desktop \? "" : "lg:sticky lg:top-22"\}/);
     const page = read("components/kit/kit-page.tsx");

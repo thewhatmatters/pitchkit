@@ -281,7 +281,7 @@ export function KitFullPreview(props: KitFullPreviewProps) {
         desktop
           ? // The kit lays out at 1280px and is scaled down to the screen; its height is the screen's ÷ scale.
             // All lg-only: a Desktop server render (cookie) on a narrow window draws as the phone view.
-            "block w-full border-0 bg-body lg:absolute lg:top-0 lg:left-0 lg:w-[1280px] lg:h-[var(--kit-desktop-h)] lg:origin-top-left lg:scale-(--kit-desktop-scale)"
+            "block w-full border-0 bg-body lg:absolute lg:top-0 lg:left-0 lg:w-[1280px] lg:h-[var(--kit-desktop-h)] lg:origin-top-left lg:[transform:scale(var(--kit-desktop-scale))]"
           : "block w-full border-0 bg-body lg:h-full"
       }
       style={
@@ -302,7 +302,7 @@ export function KitFullPreview(props: KitFullPreviewProps) {
   const clipped = !expanded;
 
   return (
-    <section aria-label={KIT_PREVIEW_TITLE} className={`flex min-w-0 flex-col gap-3 ${desktop ? "" : "lg:sticky lg:top-22"}`}>
+    <section aria-label={KIT_PREVIEW_TITLE} data-kit-preview-size={size} className={`flex min-w-0 flex-col gap-3 ${desktop ? "" : "lg:sticky lg:top-22"}`}>
       {sizeSwitch}
       <p className="type-label text-fg lg:hidden">{KIT_PREVIEW_EYEBROW}</p>
       {/* First sync and offline have their own line; the "whole kit, live" help line is for the live kit only. */}
