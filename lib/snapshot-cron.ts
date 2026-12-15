@@ -32,7 +32,9 @@ import {
   type HistoryCreator,
   type HistoryMedia,
   type HistoryStore,
+  type PollRetry,
 } from "./history-store";
+import { snapshotToday } from "./week-rows";
 import { hyperdriveFromEnv } from "./hyperdrive";
 import { applyInsights, mapGraphMedia } from "./poll";
 import { createPostgresExecutor } from "./postgres";
@@ -49,6 +51,7 @@ import {
   MEDIA_INSIGHTS_FRESH_DAYS,
   POLL_BATCH_SIZE,
   POLL_REFETCH_DAYS,
+  POLL_RETRY_HOURS,
   POLL_STALE_HOURS,
   pollWindow,
   tokenDecision,
@@ -92,6 +95,17 @@ export type CronResult = {
 
 export function pollCutoff(now: Date, staleHours = POLL_STALE_HOURS): string {
   return new Date(now.getTime() - staleHours * 60 * 60 * 1000).toISOString();
+}
+
+/**
+ * Yesterday's retry. A creator is polled about every 20h, so a poll just after midnight Pacific (when
+ * Instagram has not sent the day that just closed) left yesterday empty until the evening. While
+ * yesterday (Instagram's day, `snapshotToday`) has no reach and the day before has, the creator is due
+ * again once its last snapshot is `POLL_RETRY_HOURS` old. The cron schedule itself is unchanged.
+ */
+export function pollRetry(now: Date, retryHours = POLL_RETRY_HOURS): PollRetry {
+  const yesterday = addDays(snapshotToday(now), -1);
+  return { cutoff: pollCutoff(now, retryHours), day: yesterday, dayBefore: addDays(yesterday, -1) };
 }
 
 function addDays(day: string, n: number): string {
@@ -314,7 +328,7 @@ export async function snapshotCreator(
 
 export async function runSnapshotBatch(deps: CronDeps, now: Date): Promise<CronResult> {
   const budget = deps.budget ?? RUN_SUBREQUEST_BUDGET;
-  const batch = await deps.store.pollBatch(pollCutoff(now), deps.batchSize ?? POLL_BATCH_SIZE);
+  const batch = await deps.store.pollBatch(pollCutoff(now), deps.batchSize ?? POLL_BATCH_SIZE, pollRetry(now));
   const outcomes: Record<string, CreatorOutcome> = {};
   for (const creator of batch) {
     if (budget - deps.calls() < PER_CREATOR_RESERVE) {

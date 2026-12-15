@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
-import { chartDateTickBudget, chartTickDates } from "@/lib/chart-date";
+import { chartDateTickBudget, chartDayDate, chartTickDates } from "@/lib/chart-date";
+import { gapRanges } from "@/lib/insights-coverage";
 import { compactCount } from "@/lib/kit-layout";
 import {
   PATTERN_CARD_WELL_CLASS,
@@ -26,7 +27,6 @@ import {
   REACH_CHART_SUBTITLE,
   CHART_SERIES_DAILY_REACH,
   REACH_NO_DATA_LABEL,
-  TODAY_PENDING_CAPTION,
   TODAY_PENDING_LABEL,
   chartTodayPendingLabel,
 } from "@/lib/copy";
@@ -44,11 +44,17 @@ type ReachChartProps = {
   /** Card title: the period the series covers (Shell C passes the range's, e.g. "Reach, last 90 days"). */
   title?: string;
   /**
-   * Today (Instagram's day, `snapshotToday`) has no stored value yet. The series already leaves today out (never a gap, never a
-   * zero); this adds the "Gathering data" line under the plot and to the chart's accessible name.
-   * WMDS Chart.Cartesian has no pending-point mark yet, so the caption is the fallback.
+   * Days inside Instagram's reporting delay with no value yet (`INSTAGRAM_PENDING_DAYS`). Empty points
+   * for them are never hatched (WMDS `noData.ranges` lists the gap runs only), never zero: the line
+   * stops on the last day with numbers.
    */
-  todayPending?: boolean;
+  pendingDays?: readonly string[];
+  /** The Gathering data sentence beside the badge under the plot (null: nothing pending). */
+  pendingNote?: string | null;
+  /** The No data sentence beside its badge, when the series has real gaps (hatched). */
+  gapNote?: string | null;
+  /** The chart's accessible name from its title (", through Dec 13", ", 1 day missing"). */
+  coverageLabel?: (title: string) => string;
   /** Card subtitle and the plotted series' name (the New followers metric passes its own). */
   subtitle?: string;
   seriesLabel?: string;
@@ -68,7 +74,10 @@ export function ReachChart({
   hasInsights = false,
   retrieving = false,
   title = "Reach over 30 days",
-  todayPending = false,
+  pendingDays = [],
+  pendingNote = null,
+  gapNote = null,
+  coverageLabel,
   subtitle = REACH_CHART_SUBTITLE,
   seriesLabel = CHART_SERIES_DAILY_REACH,
 }: ReachChartProps) {
@@ -116,7 +125,10 @@ export function ReachChart({
     <ReachChartBand
       series={series}
       title={title}
-      todayPending={todayPending}
+      pendingDays={pendingDays}
+      pendingNote={pendingNote}
+      gapNote={gapNote}
+      coverageLabel={coverageLabel}
       subtitle={subtitle}
       seriesLabel={seriesLabel}
     />
@@ -171,7 +183,7 @@ function ReachChartCard({
  */
 function ReachCartesianChart(
   props: ComponentProps<typeof Chart.Cartesian> & {
-    noData: { label: string };
+    noData: { label: string; ranges?: { start: Date; end: Date }[] };
   },
 ) {
   return <Chart.Cartesian {...(props as ComponentProps<typeof Chart.Cartesian>)} />;
@@ -186,13 +198,19 @@ export function integerTickLabel(value: number): string {
 function ReachChartBand({
   series,
   title,
-  todayPending,
+  pendingDays,
+  pendingNote,
+  gapNote,
+  coverageLabel,
   subtitle,
   seriesLabel,
 }: {
   series?: ReachPoint[] | null;
   title: string;
-  todayPending: boolean;
+  pendingDays: readonly string[];
+  pendingNote: string | null;
+  gapNote: string | null;
+  coverageLabel?: (title: string) => string;
   subtitle: string;
   seriesLabel: string;
 }) {
@@ -212,6 +230,9 @@ function ReachChartBand({
     observer.observe(el);
     return () => observer.disconnect();
   }, []);
+  const pending = new Set(pendingDays.map((day) => chartDayDate(day).getTime()));
+  const ranges = gapRanges(data, pending);
+  const label = coverageLabel ? coverageLabel(title) : title;
   const maxTicks = chartDateTickBudget(width);
   const xTickValues = maxTicks > 0 ? chartTickDates(data.map((p) => p.date), maxTicks) : undefined;
 
@@ -233,18 +254,26 @@ function ReachChartBand({
           xTickValues={xTickValues}
           minHeight={PATTERN_REACH_CHART_MIN_HEIGHT}
           animate="none"
-          // Past days with no reach are hatched; only daily reach is drawn, so WMDS finds the gaps itself.
-          noData={{ label: REACH_NO_DATA_LABEL }}
-          aria-label={todayPending ? chartTodayPendingLabel(title) : title}
+          // Real gaps (past the reporting delay) are hatched; pending days are empty, never hatched.
+          noData={{ label: REACH_NO_DATA_LABEL, ranges }}
+          aria-label={pendingNote ? chartTodayPendingLabel(label, pendingNote) : label}
         />
         {/* One series: no legend, the title names it (Product Designer, 2026-12-14). */}
-        {todayPending ? (
-          // Today is pending, not missing: no hatch, no zero; the line ends on the latest stored day.
+        {pendingNote ? (
+          // Pending, not missing: no hatch, no zero; the line ends on the latest day with numbers.
           <p data-today-pending="" className="flex flex-wrap items-center gap-2 type-caption text-muted">
             <Badge status="active" dot size="sm">
               {TODAY_PENDING_LABEL}
             </Badge>
-            <span>{TODAY_PENDING_CAPTION}</span>
+            <span>{pendingNote}</span>
+          </p>
+        ) : null}
+        {gapNote ? (
+          <p data-chart-gaps="" className="flex flex-wrap items-center gap-2 type-caption text-muted">
+            <Badge variant="neutral" emphasis="muted" size="sm">
+              {REACH_NO_DATA_LABEL}
+            </Badge>
+            <span>{gapNote}</span>
           </p>
         ) : null}
       </div>

@@ -767,11 +767,47 @@ export const insightsRangeSentence = (reach: string, days: number, change: numbe
   return `Your daily reach added up to ${reach} over ${span}, ${Math.abs(change)}% ${change > 0 ? "more" : "less"} than ${beforeSpan(days)}.`;
 };
 export const INSIGHTS_RANGE_EMPTY_SENTENCE = "Pitchkit shows your reach here once Instagram has sent a full window of days.";
-/** A window long enough but with days Instagram sent no numbers for: no total (reach shows a dash). */
-export const insightsMissingDaysSentence = (missing: number, days: number) =>
+// ── Pending days and partial totals (Product Designer, 2026-12-15, insights-pending-days/spec.md) ──
+// A pending day is inside Instagram's reporting delay (INSTAGRAM_PENDING_DAYS); a gap is an older day
+// with no numbers. `start` / `end` are the first and last day a total covers; `n` counts gaps only.
+const dayWord = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+/** Headline (Insights and the Kit sentence) for a partial total: pending days move the end date, gaps are counted. */
+export const insightsPartialSentence = (reach: string, start: string, end: string, missing: number) =>
+  `Your daily reach added up to ${reach} from ${start} to ${end}${missing > 0 ? `, with ${dayWord(missing)} missing` : ""}.`;
+/** Gaps are more than half the range: no total (the tile shows a dash). */
+export const insightsMostMissingSentence = (days: number) =>
   days === 365
-    ? `Instagram sent no numbers for ${missing} ${missing === 1 ? "day" : "days"} of the last year, so there is no total for the year.`
-    : `Instagram sent no numbers for ${missing} of the last ${days} days, so there is no ${days}-day total.`;
+    ? "Instagram sent no numbers for most of the last year, so there is no total."
+    : `Instagram sent no numbers for most of the last ${days} days, so there is no total.`;
+/** The Daily reach tile's line under a partial figure. */
+export const statDailyReachPartial = (start: string, end: string, missing: number) =>
+  `added up, ${start} to ${end}${missing > 0 ? ` · ${dayWord(missing)} missing` : ""}`;
+/** Week by week, the muted note after a partial week's reach: "through Dec 13", "1 day missing", or both. */
+export const weekReachNote = (through: string | null, missing: number) =>
+  [through != null ? `through ${through}` : null, missing > 0 ? `${dayWord(missing)} missing` : null].filter(Boolean).join(", ");
+/** Phone week line, the caption under the reach: "daily reach through Dec 13", "daily reach, 1 day missing". */
+export const weekReachedCaption = (through: string | null, missing: number) =>
+  `daily reach${through != null ? ` through ${through}` : ""}${missing > 0 ? `, ${dayWord(missing)} missing` : ""}`;
+/** A week made only of gap days: the dash's accessible text. */
+export const WEEK_NO_DATA = "No data";
+/**
+ * The Gathering data sentence, by which days are pending (`yesterday` / `today` flags; more than two
+ * days names the last complete day).
+ */
+export const pendingDaysSentence = (input: { today: boolean; yesterday: boolean; count: number; lastComplete: string | null }) =>
+  input.count > 2 && input.lastComplete
+    ? `Numbers since ${input.lastComplete} are still coming in.`
+    : input.today && input.yesterday
+      ? "Numbers for yesterday and today are still coming in."
+      : input.yesterday
+        ? "Yesterday’s numbers are still coming in."
+        : "Today’s numbers are still coming in.";
+/** The chart's gap row (with the "No data" badge): one day by its date, several by count. */
+export const chartGapSentence = (gapDays: readonly string[], date: (day: string) => string) =>
+  gapDays.length === 1 ? `Instagram sent no numbers for ${date(gapDays[0]!)}.` : `Instagram sent no numbers for ${dayWord(gapDays.length)}.`;
+/** Chart accessible name: ", through Dec 13" when partial, ", 1 day missing" with a gap. */
+export const chartCoverageLabel = (title: string, through: string | null, missing: number) =>
+  `${title}${through != null ? `, through ${through}` : ""}${missing > 0 ? `, ${dayWord(missing)} missing` : ""}`;
 /**
  * Today's slot while its numbers are still coming in (chart caption badge, week table Today row, the
  * chart's accessible description). Randy's word for now; Product Designer prefers "Still counting":
@@ -779,8 +815,8 @@ export const insightsMissingDaysSentence = (missing: number, days: number) =>
  */
 export const TODAY_PENDING_LABEL = "Gathering data";
 export const TODAY_PENDING_CAPTION = "Today’s numbers are still coming in.";
-/** The chart's accessible name while today is pending: the title, then the pending words. */
-export const chartTodayPendingLabel = (title: string) => `${title}. ${TODAY_PENDING_LABEL}: ${TODAY_PENDING_CAPTION}`;
+/** The chart's accessible name while days are pending: the title, then the pending words. */
+export const chartTodayPendingLabel = (title: string, caption: string = TODAY_PENDING_CAPTION) => `${title}. ${TODAY_PENDING_LABEL}: ${caption}`;
 export const WEEKS_TODAY = "Today";
 /** Insights meta row (desktop): the same mono line the Kit page has. */
 export const INSIGHTS_META = "Insights";
@@ -796,9 +832,6 @@ export const WEEKS_COL_ENGAGEMENT = "Engagement rate";
 /** Phone week line: parts with no value are left out (no dashes): "0 posts", "1 post · 100 new followers · 19.5%". */
 export const weeksRowMeta = (posts: number, followers: string | null, rate: string | null) =>
   [`${posts} ${posts === 1 ? "post" : "posts"}`, followers != null ? `${followers} new followers` : null, rate].filter(Boolean).join(" · ");
-export const WEEKS_REACHED = "daily reach";
-// Free keeps saving after 1 month (Randy, 2026-12-13); the lock itself is display only for now.
-export const RANGE_LOCK_NOTE = "Pitchkit keeps saving your numbers. Weeks older than a month open with 90 days or Year, on Pro.";
 /** Reach chart title: the period its series really covers (the range, or the last 30 days when older days aren't stored). */
 export const RANGE_CHART_TITLES = {
   "7d": "Daily reach, last 7 days",
@@ -809,7 +842,6 @@ export const RANGE_CHART_TITLES = {
 export const PITCHES_SENTENCE = "One link per brand. You see when it is opened and what they looked at.";
 export const PITCHES_NOT_COUNTED = "Your own views are not counted.";
 export const PITCHES_PRO_OPEN_NOTE = "Pitch links are Pro. They are open to everyone for now.";
-export const RANGE_LOCK_OPEN_NOTE = "90 days and Year are Pro. They are open to everyone for now.";
 
 export const ACCOUNT_TITLE = "Account";
 export const ACCOUNT_BACK = "Back to Today";
@@ -994,4 +1026,3 @@ export const HIDE_POST_BODY = "Brands won’t see it. You can restore it here la
 export const HIDE_POST_KEEP = "Keep post";
 export const HIDE_POST_CONFIRM = "Hide from kit";
 export const TOP_COUNTRIES_TITLE = "Top countries";
-export const RANGE_PRO_SUFFIX = ", Pro";

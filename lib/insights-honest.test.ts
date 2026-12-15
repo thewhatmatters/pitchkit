@@ -20,6 +20,8 @@ const summary = (reach: number | null, previousReach: number | null): RangeSumma
   newFollowers: null,
   posts: 0,
   missingDays: 0,
+  partial: null,
+  mostMissing: false,
 });
 
 describe("percent floor (one constant, reach and typical reach)", () => {
@@ -76,7 +78,7 @@ describe("honest words (accounts, your content; never people, posts)", () => {
     assert.equal(copy.RANGE_CHART_TITLES.year, "Daily reach, last year");
     assert.equal(copy.REACH_CHART_SUBTITLE, "Accounts that saw any of your content each day.");
     assert.equal(copy.WEEKS_COL_REACH, "Daily reach");
-    assert.equal(copy.WEEKS_REACHED, "daily reach");
+    assert.equal(copy.weekReachedCaption(null, 0), "daily reach");
     assert.equal(copy.WEEKS_REACH_NOTE, "Reach is each day’s count, added up.");
     assert.equal(copy.STAT_OF_PEOPLE_REACHED, "of accounts reached");
     assert.equal(copy.WHO_SAW_TITLE, "Who saw your content");
@@ -111,7 +113,7 @@ describe("honest words (accounts, your content; never people, posts)", () => {
 describe("?state=low demo (an account like Randy's)", () => {
   const now = new Date("2026-12-14T12:00:00Z");
   it("97 followers, daily reach 9 over the last 30 days and 6 before, no follower days, two old posts at about 91", () => {
-    const daily = dailyPoints(lowPreviewDaily(now));
+    const daily = dailyPoints(lowPreviewDaily(now, "demo", "complete"));
     const h = buildInsightsHistory({ daily, media: [], reachSeries: null, today: "2026-12-14" });
     assert.equal(PREVIEW_LOW_FOLLOWERS, 97);
     assert.equal(h.summaries["30d"].reach, 9);
@@ -122,7 +124,7 @@ describe("?state=low demo (an account like Randy's)", () => {
     assert.equal(posts.length, 2);
     assert.ok(posts.every((p) => now.getTime() - Date.parse(p.posted_at) > 30 * 86_400_000));
     assert.equal(typicalFromPosts(posts).typicalReach, 91);
-    assert.match(read("app/insights/page.tsx"), /stateParam === "low"/);
+    assert.match(read("app/insights/page.tsx"), /lowPreviewVariant\(stateParam\)/);
   });
 });
 

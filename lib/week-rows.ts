@@ -31,6 +31,12 @@ export type WeekRow = {
   posts: number;
   newFollowers: number | null;
   engagementRate: number | null;
+  /** Last day the reach covers when the week ends in pending days (and has a value); else null. */
+  through: string | null;
+  /** Real gap days in the week (never pending days). */
+  missingDays: number;
+  /** No value yet and only pending days: the cell says "Gathering data". */
+  pendingOnly: boolean;
 };
 
 export type RangeSummary = {
@@ -44,10 +50,18 @@ export type RangeSummary = {
   newFollowers: number | null;
   posts: number;
   /**
-   * Days with no reach inside a window that is otherwise long enough (stored days reach back to its
-   * start). Null when there aren't enough days yet. 0 when the window is complete.
+   * Real gap days (past the reporting delay, no reach) inside a window that is otherwise long enough
+   * (stored days reach back to its start). Null when there aren't enough days yet. 0 when none.
+   * Pending days are never counted here.
    */
   missingDays: number | null;
+  /**
+   * What `reach` covers when it is a partial total (pending days and/or gaps), else null: the reach is
+   * then the sum of the days we have, and every place that shows it names these dates.
+   */
+  partial: { start: string; end: string; missingDays: number; gapDays: string[] } | null;
+  /** More than half the window is gap days: no total at all (`reach` null). */
+  mostMissing: boolean;
 };
 
 export type InsightsHistory = {
@@ -64,9 +78,12 @@ export type InsightsHistory = {
 export type TodayState = {
   /** `YYYY-MM-DD`, Instagram's day (`snapshotToday`). */
   day: string;
-  /** No stored reach for today yet: the chart and week table say "Gathering data", never a gap. */
+  /** No stored reach for today yet: the week table's Today row says "Gathering data", never a gap. */
   reachPending: boolean;
   followersPending: boolean;
+  /** Every pending day (inside `INSTAGRAM_PENDING_DAYS`, no value yet), oldest first, per chart metric. */
+  reachPendingDays: string[];
+  followersPendingDays: string[];
   /** Posts published today (UTC), for the week table's Today row. */
   posts: number;
 };
@@ -97,16 +114,78 @@ export function snapshotToday(now: Date): string {
 }
 
 /**
- * A day that can be drawn or counted: any past day (a missing value there is a real gap), or today
- * once its value is stored. Today without a value and future days are pending, never gaps.
+ * Instagram's reporting delay, in days ending at Graph `end_time` (midnight Pacific): today and the
+ * day that just closed. Meta documents account insights as up to 48 hours late, and a refresh run just
+ * after midnight Pacific gets no reach for the day that just closed (live on Randy's account,
+ * 2026-12-15 08:48Z: Dec 14 empty until the next poll). A day in this window with no numbers is
+ * pending ("Gathering data"): never hatched, never "No data", never counted as missing. A day older
+ * than the window with no numbers is a real gap. The one place the window is defined.
  */
-export function settledDay(day: string, value: number | null | undefined, today: string): boolean {
-  return day < today || (day === today && value != null);
+export const INSTAGRAM_PENDING_DAYS = 2;
+
+/** The oldest day still inside Instagram's reporting delay (`today` is `snapshotToday`). */
+export function firstPendingDay(today: string): string {
+  return addDay(today, -(INSTAGRAM_PENDING_DAYS - 1));
 }
 
-/** Drops today while pending (and any future day): the series ends on the latest settled day. */
+/** A day inside the reporting delay (today or the day that just closed), whatever its value. */
+export function inPendingWindow(day: string, today: string): boolean {
+  return day >= firstPendingDay(today) && day <= today;
+}
+
+/**
+ * A day that can be drawn or counted: a day with a value (never a future one), or a day past the
+ * reporting delay (a missing value there is a real gap). A pending day without a value is neither.
+ */
+export function settledDay(day: string, value: number | null | undefined, today: string): boolean {
+  if (day > today) return false;
+  return value != null || day < firstPendingDay(today);
+}
+
+/** Drops pending days without a value (and any future day): the series ends on the latest settled day. */
 export function withoutPendingToday<T extends { day: string; reach: number | null }>(points: readonly T[], today: string): T[] {
   return points.filter((p) => settledDay(p.day, p.reach, today));
+}
+
+/**
+ * What a window's total covers: the first and last day with a value, the pending days (inside the
+ * reporting delay, no value yet) and the real gaps (older days with no value).
+ */
+export type Coverage = {
+  /** Sum of the days with a value; null when no day has one. */
+  total: number | null;
+  start: string | null;
+  end: string | null;
+  pendingDays: string[];
+  gapDays: string[];
+};
+
+export function windowCoverage(
+  value: (day: string) => number | null | undefined,
+  from: string,
+  to: string,
+  today: string,
+): Coverage {
+  let total: number | null = null;
+  let start: string | null = null;
+  let end: string | null = null;
+  const pendingDays: string[] = [];
+  const gapDays: string[] = [];
+  for (let day = from; day <= to; day = addDay(day, 1)) {
+    const v = value(day);
+    if (v != null) {
+      total = (total ?? 0) + v;
+      start ??= day;
+      end = day;
+    } else if (inPendingWindow(day, today)) pendingDays.push(day);
+    else gapDays.push(day);
+  }
+  return { total, start, end, pendingDays, gapDays };
+}
+
+/** True when the coverage is every day of its window. */
+export function coverageComplete(c: Coverage): boolean {
+  return c.total != null && c.pendingDays.length === 0 && c.gapDays.length === 0;
 }
 
 type WeekMedia = Pick<Media, "posted_at" | "like_count" | "comments_count" | "reach" | "saves" | "shares">;
@@ -129,6 +208,24 @@ function byDay(points: readonly DailyPoint[]): Map<string, DailyPoint> {
   return new Map(points.map((p) => [p.day, p]));
 }
 
+/**
+ * Daily reach by day: the stored row's value, else the Graph series' value for that day (the
+ * Insights-load refresh brings yesterday in before the next cron poll stores it). Both are
+ * Instagram's `reach` with `period=day`, keyed by the same rule (`utcDayFromGraphEndTime`).
+ */
+function mergedReach(daily: readonly DailyPoint[], series: readonly ReachPoint[] | null | undefined): Map<string, number | null> {
+  const map = new Map<string, number | null>();
+  for (const p of series ?? []) if (p.reach != null || !map.has(p.day)) map.set(p.day, p.reach);
+  for (const p of daily) if (p.reach != null || !map.has(p.day)) map.set(p.day, p.reach);
+  return map;
+}
+
+function firstKey(map: Map<string, unknown>): string | null {
+  let first: string | null = null;
+  for (const day of map.keys()) if (first == null || day < first) first = day;
+  return first;
+}
+
 /** Sum of daily reach over [from, to]; null unless every day has a value. */
 export function windowReach(map: Map<string, DailyPoint>, from: string, to: string): number | null {
   let total = 0;
@@ -141,18 +238,14 @@ export function windowReach(map: Map<string, DailyPoint>, from: string, to: stri
 }
 
 /**
- * New followers over [from, to]: the sum of the stored daily values, null unless every day has one.
- * `account_daily.followers` holds Instagram's `follower_count` insight, which is the number of NEW
- * followers each day (follows only, no unfollows), not a running total: never subtract two days of it.
+ * New followers over [from, to]: the sum of the stored daily values; pending days (no value yet) are
+ * left out, a real gap makes it null. `account_daily.followers` holds Instagram's `follower_count`
+ * insight, which is the number of NEW followers each day (follows only, no unfollows), not a running
+ * total: never subtract two days of it.
  */
-export function windowNewFollowers(map: Map<string, DailyPoint>, from: string, to: string): number | null {
-  let total = 0;
-  for (let day = from; day <= to; day = addDay(day, 1)) {
-    const value = map.get(day)?.followers;
-    if (value == null) return null;
-    total += value;
-  }
-  return total;
+export function windowNewFollowers(map: Map<string, DailyPoint>, from: string, to: string, today?: string): number | null {
+  const c = windowCoverage((day) => map.get(day)?.followers, from, to, today ?? addDay(to, 1 + INSTAGRAM_PENDING_DAYS));
+  return c.gapDays.length > 0 ? null : c.total;
 }
 
 function postsIn<T extends WeekMedia>(media: readonly T[], from: string, to: string): T[] {
@@ -162,15 +255,24 @@ function postsIn<T extends WeekMedia>(media: readonly T[], from: string, to: str
   });
 }
 
-/** Rolling weeks ending `today`, newest first, `floor(days / 7)` of them (at least one). */
+/**
+ * Rolling weeks ending `end`, newest first, `floor(days / 7)` of them (at least one). A week's reach is
+ * the sum of the days we have: pending days move its end ("through Dec 13"), gaps are counted.
+ */
 export function buildWeekRows(input: {
   daily: readonly DailyPoint[];
   media: readonly WeekMedia[];
+  reachSeries?: readonly ReachPoint[] | null;
+  /** The day the newest week ends on (`windowEnd`). */
   today: string;
+  /** Instagram's today (`snapshotToday`), for the pending window. Defaults to `today`. */
+  instagramToday?: string;
   days: number;
 }): WeekRow[] {
   const map = byDay(input.daily);
-  const first = input.daily[0]?.day ?? null;
+  const reach = mergedReach(input.daily, input.reachSeries);
+  const igToday = input.instagramToday ?? input.today;
+  const first = firstKey(reach);
   const count = Math.max(1, Math.floor(input.days / 7));
   const rows: WeekRow[] = [];
   for (let i = 0; i < count; i++) {
@@ -179,50 +281,75 @@ export function buildWeekRows(input: {
     const posts = postsIn(input.media, from, to);
     // Stop at the first week that is wholly before any stored day and has no posts.
     if ((first == null || to < first) && posts.length === 0) break;
+    const c = windowCoverage((day) => reach.get(day), from, to, igToday);
     rows.push({
       from,
       to,
       label: weekLabel(from, to),
-      reach: windowReach(map, from, to),
+      reach: c.total,
       posts: posts.length,
-      newFollowers: windowNewFollowers(map, from, to),
+      newFollowers: windowNewFollowers(map, from, to, igToday),
       engagementRate: engagementRate(posts),
+      through: c.total != null && c.pendingDays.length > 0 ? c.end : null,
+      missingDays: c.gapDays.length,
+      pendingOnly: c.total == null && c.gapDays.length === 0 && c.pendingDays.length > 0,
     });
   }
   return rows;
 }
 
 /**
- * Numbers for one range ending `today`. Reach falls back to the Graph 30-day
- * series (Insights load) when account_daily has no complete window: a KV-only
- * kit still shows 7 and 30 days.
+ * Numbers for one range ending `today` (the window end). Reach per day is the stored row, else the
+ * Graph series (Insights load): a KV-only kit still shows 7 and 30 days. One missing day never wipes
+ * the total: the total is the days we have, with `partial` naming what it covers. Only when gaps are
+ * more than half the range is there no total (`mostMissing`). A partial total has no comparison.
  */
 export function rangeSummary(input: {
   daily: readonly DailyPoint[];
   media: readonly WeekMedia[];
   reachSeries?: readonly ReachPoint[] | null;
   today: string;
+  /** Instagram's today (`snapshotToday`), for the pending window. Defaults to `today`. */
+  instagramToday?: string;
   days: number;
 }): RangeSummary {
   const map = byDay(input.daily);
-  const series = byDay((input.reachSeries ?? []).map((p) => ({ day: p.day, reach: p.reach, followers: null })));
+  const reachMap = mergedReach(input.daily, input.reachSeries);
+  const igToday = input.instagramToday ?? input.today;
   const to = input.today;
   const from = addDay(to, -(input.days - 1));
   const prevTo = addDay(from, -1);
   const prevFrom = addDay(prevTo, -(input.days - 1));
-  const reachFor = (a: string, b: string) => windowReach(map, a, b) ?? windowReach(series, a, b);
-  const reach = reachFor(from, to);
-  const previousReach = reachFor(prevFrom, prevTo);
-  // No percent on a small base (lib/percent.ts): the tile shows the absolute change instead.
-  const reachChangePercent = guardedPercent(reach, previousReach);
+  const posts = postsIn(input.media, from, to).length;
+  const newFollowers = windowNewFollowers(map, from, to, igToday);
+  const first = firstKey(reachMap);
+  const empty = { days: input.days, previousReach: null, reachChangePercent: null, newFollowers, posts, partial: null };
+  // Not enough days yet: stored days don't reach back to the window's start.
+  if (first == null || first > from) return { ...empty, reach: null, missingDays: null, mostMissing: false };
+  const c = windowCoverage((day) => reachMap.get(day), from, to, igToday);
+  const missingDays = c.gapDays.length;
+  if (missingDays * 2 > input.days || c.total == null) {
+    return { ...empty, reach: null, missingDays, mostMissing: missingDays * 2 > input.days };
+  }
+  if (!coverageComplete(c)) {
+    return {
+      ...empty,
+      reach: c.total,
+      missingDays,
+      mostMissing: false,
+      partial: { start: c.start!, end: c.end!, missingDays, gapDays: c.gapDays },
+    };
+  }
+  const prev = windowCoverage((day) => reachMap.get(day), prevFrom, prevTo, igToday);
+  const previousReach = coverageComplete(prev) ? prev.total : null;
   return {
-    days: input.days,
-    reach,
+    ...empty,
+    reach: c.total,
     previousReach,
-    reachChangePercent,
-    newFollowers: windowNewFollowers(map, from, to),
-    posts: postsIn(input.media, from, to).length,
-    missingDays: reach != null ? 0 : (missingInWindow(input.daily, from, to) ?? missingInWindow(input.reachSeries ?? [], from, to)),
+    // No percent on a small base (lib/percent.ts): the tile shows the absolute change instead.
+    reachChangePercent: guardedPercent(c.total, previousReach),
+    missingDays: 0,
+    mostMissing: false,
   };
 }
 
@@ -237,14 +364,20 @@ export function missingInWindow(points: readonly { day: string; reach: number | 
 }
 
 /**
- * The day windows end on: the latest stored day (Meta's daily numbers arrive up to 48h late), else the
- * latest Graph series day, else yesterday. Today counts only once its reach is stored: a pending today
- * never ends a window, so it never makes a total or a delta incomplete.
+ * The day windows end on: today once its reach is stored, else yesterday. Pending days inside the
+ * window (yesterday before Instagram sends it) only move what the total covers ("through Dec 13");
+ * a day older than that with no numbers is a gap, never skipped by ending the window early.
  */
 export function windowEnd(daily: readonly DailyPoint[], reachSeries: readonly ReachPoint[] | null | undefined, today: string): string {
-  const last = (points: readonly { day: string; reach: number | null }[]) =>
-    points.filter((p) => settledDay(p.day, p.reach, today)).map((p) => p.day).sort().at(-1) ?? null;
-  return last(daily) ?? last(reachSeries ?? []) ?? addDay(today, -1);
+  const hasToday = mergedReach(daily, reachSeries).get(today) != null;
+  return hasToday ? today : addDay(today, -1);
+}
+
+/** Pending days (inside the reporting delay, no value), oldest first. Never after `today`. */
+function pendingDaysOf(value: (day: string) => number | null | undefined, today: string): string[] {
+  const out: string[] = [];
+  for (let day = firstPendingDay(today); day <= today; day = addDay(day, 1)) if (value(day) == null) out.push(day);
+  return out;
 }
 
 /** Everything the Insights tab needs for every range, computed once on the server. */
@@ -258,12 +391,16 @@ export function buildInsightsHistory(input: {
 }): InsightsHistory {
   const today = input.today;
   const end = windowEnd(input.daily, input.reachSeries, today);
-  const windowed = { ...input, today: end };
+  const windowed = { ...input, today: end, instagramToday: today };
   const summaries = Object.fromEntries(
     INSIGHTS_RANGES.map((range) => [range, rangeSummary({ ...windowed, days: RANGE_DAYS[range] })]),
   ) as Record<InsightsRange, RangeSummary>;
-  const stored = input.daily.find((p) => p.day === today);
-  const graphToday = (input.reachSeries ?? []).find((p) => p.day === today)?.reach;
+  const reach = mergedReach(input.daily, input.reachSeries);
+  const followers = byDay(input.daily);
+  // No stored days at all (first sync): nothing is pending yet beyond today.
+  const hasDays = reach.size > 0;
+  const reachPendingDays = hasDays ? pendingDaysOf((d) => reach.get(d), today) : [today];
+  const followersPendingDays = input.daily.length > 0 ? pendingDaysOf((d) => followers.get(d)?.followers, today) : [today];
   return {
     weeks: buildWeekRows({ ...windowed, days: RANGE_DAYS.year }),
     summaries,
@@ -271,8 +408,10 @@ export function buildInsightsHistory(input: {
     followersDaily: withoutPendingToday(input.daily.map((p) => ({ day: p.day, reach: p.followers })), today),
     today: {
       day: today,
-      reachPending: stored?.reach == null && graphToday == null,
-      followersPending: stored?.followers == null,
+      reachPending: reach.get(today) == null,
+      followersPending: followers.get(today)?.followers == null,
+      reachPendingDays,
+      followersPendingDays,
       posts: postsIn(input.media, today, today).length,
     },
   };
@@ -288,23 +427,44 @@ export function weeksForRange(weeks: readonly WeekRow[], range: InsightsRange): 
  * account_daily when the stored days reach back to the window's start; for 7 / 30 days, the Graph
  * 30-day series (or its last 7 days) when they don't; and for 90 days / Year without stored days that
  * old, the Graph 30 days with the chart saying so (`covers: "30d"`).
+ *
+ * With `today`: pending days without a value are never gaps. Yesterday while pending stays in the
+ * series as an empty point (the axis reaches the window's end, the line stops on the last day with
+ * numbers; `ReachChart` leaves it unhatched via `pendingDays`). Today while pending is left out: the
+ * window ends yesterday, and the caption under the chart says today is still coming in.
  */
 export function chartSeriesForRange(input: {
   range: InsightsRange;
   reachDaily: readonly ReachPoint[];
   graphSeries: readonly ReachPoint[] | null | undefined;
-  /** Instagram's today (`snapshotToday`): a pending today (no value yet) is dropped from both sources, never drawn as a gap. */
+  /** Instagram's today (`snapshotToday`). */
   today?: string;
 }): { series: ReachPoint[]; covers: InsightsRange } {
   const days = RANGE_DAYS[input.range];
-  const settle = (points: readonly ReachPoint[]) => (input.today ? withoutPendingToday(points, input.today) : [...points]);
+  const today = input.today;
+  const settle = (points: readonly ReachPoint[]) => (today ? withoutPendingToday(points, today) : [...points]);
+  // With `today` the window ends where the totals end (`windowEnd`); without it, on the last point.
+  const end = (points: readonly ReachPoint[]) =>
+    today ? windowEnd(points.map((p) => ({ day: p.day, reach: p.reach, followers: null })), null, today) : points.at(-1)?.day;
+  // Days between the last settled point and the window's end (pending days, or a gap when the
+  // numbers stopped earlier): explicit empty points, so the axis reaches the window's end.
+  const withPending = (points: ReachPoint[], last: string | undefined): ReachPoint[] => {
+    if (!today || !last || points.length === 0) return points;
+    const out = [...points];
+    for (let day = addDay(points.at(-1)!.day, 1); day <= last; day = addDay(day, 1)) out.push({ day, reach: null });
+    return out;
+  };
   const daily = settle(input.reachDaily);
-  const last = daily.at(-1)?.day;
-  if (last) {
-    const start = addDay(last, -(days - 1));
-    if (daily[0]!.day <= start) return { series: daily.filter((p) => p.day >= start), covers: input.range };
+  const dailyEnd = daily.length > 0 ? end(input.reachDaily) : undefined;
+  if (dailyEnd) {
+    const start = addDay(dailyEnd, -(days - 1));
+    if (daily[0]!.day <= start) {
+      return { series: withPending(daily.filter((p) => p.day >= start && p.day <= dailyEnd), dailyEnd), covers: input.range };
+    }
   }
   const graph = settle(input.graphSeries ?? []);
-  if (days <= 30) return { series: graph.slice(-days), covers: input.range };
-  return { series: graph, covers: "30d" };
+  const graphEnd = graph.length > 0 ? end(input.graphSeries ?? []) : undefined;
+  const full = withPending(graph, graphEnd);
+  if (days <= 30) return { series: full.slice(-days), covers: input.range };
+  return { series: full, covers: "30d" };
 }

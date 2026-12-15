@@ -3,9 +3,8 @@
 import { Lock } from "lucide-react";
 import { Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/wmds";
 import {
-  RANGE_LOCK_NOTE,
-  RANGE_LOCK_OPEN_NOTE,
   SHELL_PRO_TAG,
+  WEEK_NO_DATA,
   TODAY_PENDING_LABEL,
   WEEKS_COL_ENGAGEMENT,
   WEEKS_COL_FOLLOWERS,
@@ -13,12 +12,12 @@ import {
   WEEKS_COL_REACH,
   WEEKS_COL_WEEK,
   WEEKS_EMPTY,
-  WEEKS_REACHED,
   WEEKS_REACH_NOTE,
   WEEKS_TITLE,
   WEEKS_TODAY,
   weeksRowMeta,
 } from "@/lib/copy";
+import { weekReachCaption, weekReachCell } from "@/lib/insights-coverage";
 import { formatEngagementRate } from "@/lib/engagement";
 import { compactCount } from "@/lib/kit-layout";
 import type { TodayState, WeekRow } from "@/lib/week-rows";
@@ -32,19 +31,42 @@ const rate = (row: WeekRow) => (row.engagementRate != null ? formatEngagementRat
 const followersOrNull = (row: WeekRow) => (row.newFollowers != null ? compactCount(row.newFollowers) : null);
 const rateOrNull = (row: WeekRow) => (row.engagementRate != null ? formatEngagementRate(row.engagementRate) : null);
 
+/** The Daily reach cell: the sum of the days we have plus its note; Gathering data; or a dash read as "No data". */
+function ReachCell({ row }: { row: WeekRow }) {
+  const cell = weekReachCell(row);
+  if (cell.kind === "pending") {
+    return (
+      <Badge status="active" dot size="sm">
+        {TODAY_PENDING_LABEL}
+      </Badge>
+    );
+  }
+  if (cell.kind === "none") {
+    return (
+      <>
+        <span aria-hidden>{dash}</span>
+        <span className="sr-only">{WEEK_NO_DATA}</span>
+      </>
+    );
+  }
+  return (
+    <>
+      {cell.value}
+      {cell.note ? <span className="type-caption text-muted">{` · ${cell.note}`}</span> : null}
+    </>
+  );
+}
+
 /**
  * The week table: a section that mounts under Insights (History option 2). Table from md; a stacked
- * list on phones (the artboard). `lockNote`: "free" under 7/30 days (older weeks are saved and open with
- * 90 days / Year on Pro); "open" under a Pro range (display only: shown to everyone for now).
+ * list on phones (the artboard). Every range is open to everyone: no Pro line under it.
  */
 export function WeekTable({
   weeks,
-  lockNote,
   today,
   showFollowers = true,
 }: {
   weeks: WeekRow[];
-  lockNote: "free" | "open";
   /** False under 100 followers: Instagram sends no follower numbers, so the column is left out (not dashes). */
   showFollowers?: boolean;
   /** While today's numbers are still coming in, a Today row leads the table saying so (weeks end before today). */
@@ -91,7 +113,9 @@ export function WeekTable({
                 {weeks.map((row) => (
                   <TableRow key={row.from}>
                     <TableCell>{row.label}</TableCell>
-                    <TableCell>{reach(row)}</TableCell>
+                    <TableCell>
+                      <ReachCell row={row} />
+                    </TableCell>
                     <TableCell>{row.posts}</TableCell>
                     {showFollowers ? <TableCell>{followers(row)}</TableCell> : null}
                     <TableCell>{rate(row)}</TableCell>
@@ -120,16 +144,23 @@ export function WeekTable({
                     {weeksRowMeta(row.posts, followersOrNull(row), rateOrNull(row))}
                   </span>
                 </div>
-                <div className="flex shrink-0 flex-col items-end">
-                  <span className="type-heading-3 font-serif font-normal text-fg">{reach(row)}</span>
-                  <span className="type-caption text-muted">{WEEKS_REACHED}</span>
-                </div>
+                {row.pendingOnly ? (
+                  <Badge status="active" dot size="sm" className="shrink-0">
+                    {TODAY_PENDING_LABEL}
+                  </Badge>
+                ) : (
+                  <div className="flex shrink-0 flex-col items-end text-end">
+                    <span className="type-heading-3 font-serif font-normal text-fg">
+                      {row.reach != null ? reach(row) : <ReachCell row={row} />}
+                    </span>
+                    <span className="type-caption text-muted">{weekReachCaption(row)}</span>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
         </>
       )}
-      <ProNote>{lockNote === "free" ? RANGE_LOCK_NOTE : RANGE_LOCK_OPEN_NOTE}</ProNote>
     </div>
   );
 }

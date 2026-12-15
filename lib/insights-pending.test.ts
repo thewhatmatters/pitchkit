@@ -1,0 +1,380 @@
+// Every date state × every surface × every range, as Randy sees it (America/Chicago), at three times
+// of his day and on a DST change day. Strings: Product Designer, 2026-12-15 (insights-pending-days/spec.md).
+process.env.TZ = "America/Chicago";
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { describe, it } from "node:test";
+import { reachSeriesToChartPoints } from "./reach-series";
+import { chartDayDate } from "./chart-date";
+import { chartCoverage, gapRanges, rangeSentence, reachTileLine, weekReachCaption, weekReachCell } from "./insights-coverage";
+import { INSIGHTS_RANGES, RANGE_DAYS, type InsightsRange } from "./insights-range";
+import {
+  INSTAGRAM_PENDING_DAYS,
+  buildInsightsHistory,
+  chartSeriesForRange,
+  dailyPoints,
+  firstPendingDay,
+  snapshotToday,
+  weeksForRange,
+  type DailyPoint,
+} from "./week-rows";
+import { POLL_RETRY_HOURS } from "./snapshots";
+import { pollRetry } from "./snapshot-cron";
+import { createMemoryHistoryStore, SELECT_HISTORY_BATCH_SQL, type HistoryCreator } from "./history-store";
+import { PREVIEW_LOW_FOLLOWERS, RANDY_AT_PRESETS, lowPreviewDaily, lowPreviewPosts, lowPreviewVariant, previewNow } from "./preview-low-insights";
+import { seedOwnerMedia } from "./seed";
+
+const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
+const DAY = 86_400_000;
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** The test's own date words (not the app's formatter): `Dec 13`. */
+const md = (day: string) => `${MONTHS[Number(day.slice(5, 7)) - 1]} ${Number(day.slice(8, 10))}`;
+/** The spec's start date: the year only when it differs from today's. */
+const mdStart = (day: string, today: string) => (day.slice(0, 4) === today.slice(0, 4) ? md(day) : `${md(day)}, ${day.slice(0, 4)}`);
+const add = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10);
+const span = (from: string, to: string) => {
+  const out: string[] = [];
+  for (let d = from; d <= to; d = add(d, 1)) out.push(d);
+  return out;
+};
+const plural = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
+const thousands = (n: number) => n.toLocaleString("en-US");
+
+// ── The window ──────────────────────────────────────────────────────────
+
+describe("the pending window: one constant, days ending at Graph end_time (midnight Pacific)", () => {
+  it("is today and the day that just closed", () => {
+    assert.equal(INSTAGRAM_PENDING_DAYS, 2);
+    assert.equal(firstPendingDay("2026-12-15"), "2026-12-14");
+  });
+  const cases: [string, string, string][] = [
+    // Central time → Instagram's today (Pacific) → yesterday, which is pending.
+    ["just after the Pacific day closes (02:30 Central)", "2026-12-15T02:30:00-06:00", "2026-12-15"],
+    ["one minute before it closes (01:59 Central)", "2026-12-15T01:59:00-06:00", "2026-12-14"],
+    ["mid-morning Central", "2026-12-15T10:00:00-06:00", "2026-12-15"],
+    ["late evening Central (already the next UTC date)", "2026-12-15T22:30:00-06:00", "2026-12-15"],
+    ["DST fall-back day, morning (CST)", "2026-11-01T10:00:00-06:00", "2026-11-01"],
+    ["DST fall-back day, 01:30 CDT (before the change)", "2026-11-01T01:30:00-05:00", "2026-10-31"],
+    ["DST spring-forward day, 03:30 CDT", "2027-03-14T03:30:00-05:00", "2027-03-14"],
+  ];
+  for (const [name, at, today] of cases) {
+    it(`${name}: today ${today}, yesterday pending`, () => {
+      assert.equal(snapshotToday(new Date(at)), today);
+      assert.equal(firstPendingDay(today), add(today, -1));
+    });
+  }
+});
+
+// ── The fixture: every date state ───────────────────────────────────────
+
+/** Reach 100 a day for two years through `last`; `drop` days are stored with no reach (or not stored). */
+function daily(today: string, state: State): DailyPoint[] {
+  const s = STATES[state];
+  const last = s.todayValue ? today : add(today, -1);
+  const gaps = new Set(s.gaps(today));
+  const missing = new Set(s.pending(today));
+  return span(add(today, -800), last)
+    .filter((d) => !missing.has(d))
+    .map((d) => ({ day: d, reach: gaps.has(d) ? null : 100, followers: null }));
+}
+
+type State =
+  | "today in progress"
+  | "yesterday pending"
+  | "a full day"
+  | "real past gap"
+  | "gap plus pending"
+  | "gap at range start"
+  | "gap in the current week"
+  | "most of the week missing";
+
+/** Gap days and pending (not yet stored) days per state, relative to Instagram's today. */
+const STATES: Record<State, { todayValue?: boolean; gaps: (t: string) => string[]; pending: (t: string) => string[] }> = {
+  "today in progress": { gaps: () => [], pending: () => [] },
+  "yesterday pending": { gaps: () => [], pending: (t) => [add(t, -1)] },
+  "a full day": { todayValue: true, gaps: () => [], pending: () => [] },
+  "real past gap": { gaps: (t) => [add(t, -20)], pending: () => [] },
+  "gap plus pending": { gaps: (t) => [add(t, -20)], pending: (t) => [add(t, -1)] },
+  // The first day of the 7-day window (which ends yesterday).
+  "gap at range start": { gaps: (t) => [add(t, -7)], pending: () => [] },
+  "gap in the current week": { gaps: (t) => [add(t, -3)], pending: (t) => [add(t, -1)] },
+  "most of the week missing": { gaps: (t) => [add(t, -2), add(t, -3), add(t, -4), add(t, -5)], pending: (t) => [add(t, -1)] },
+};
+
+/** What every surface should say, worked out from the state with the test's own arithmetic. */
+function expected(state: State, range: InsightsRange, today: string) {
+  const s = STATES[state];
+  const days = RANGE_DAYS[range];
+  const end = s.todayValue ? today : add(today, -1);
+  const from = add(end, -(days - 1));
+  const gapSet = new Set(s.gaps(today));
+  const pendSet = new Set([...s.pending(today), ...(s.todayValue ? [] : [today])]);
+  const inWindow = span(from, end);
+  const gaps = inWindow.filter((d) => gapSet.has(d));
+  const pending = inWindow.filter((d) => pendSet.has(d));
+  const have = inWindow.filter((d) => !gapSet.has(d) && !pendSet.has(d));
+  const total = have.length * 100;
+  const mostMissing = gaps.length * 2 > days;
+  const partial = gaps.length > 0 || pending.length > 0;
+  const start = have[0]!;
+  const last = have.at(-1)!;
+  const span365 = days === 365 ? "the last year" : `the last ${days} days`;
+  const headline = mostMissing
+    ? days === 365
+      ? "Instagram sent no numbers for most of the last year, so there is no total."
+      : `Instagram sent no numbers for most of the last ${days} days, so there is no total.`
+    : partial
+      ? `Your daily reach added up to ${thousands(total)} from ${mdStart(start, today)} to ${md(last)}${gaps.length ? `, with ${plural(gaps.length)} missing` : ""}.`
+      : `Your daily reach added up to ${thousands(total)} over ${span365}.`;
+  const tile = mostMissing
+    ? null
+    : partial
+      ? `added up, ${mdStart(start, today)} to ${md(last)}${gaps.length ? ` · ${plural(gaps.length)} missing` : ""}`
+      : // Complete, and the window before is complete too (100 a day): "Same as …" / 0%.
+        "complete";
+  return { end, from, gaps, pending, total, headline, tile, last };
+}
+
+const TIMES: [string, string][] = [
+  ["early (02:30 Central)", RANDY_AT_PRESETS.early!],
+  ["mid-morning (10:00 Central)", RANDY_AT_PRESETS.mid!],
+  ["late evening (22:30 Central)", RANDY_AT_PRESETS.late!],
+  ["DST fall-back day", RANDY_AT_PRESETS.dst!],
+];
+
+describe("every date state × surface × range, in America/Chicago", () => {
+  for (const [time, at] of TIMES) {
+    const now = new Date(at);
+    const today = snapshotToday(now);
+    for (const state of Object.keys(STATES) as State[]) {
+      describe(`${time} · ${state}`, () => {
+        const h = buildInsightsHistory({ daily: daily(today, state), media: [], reachSeries: null, today });
+        for (const range of INSIGHTS_RANGES) {
+          it(range, () => {
+            const e = expected(state, range, today);
+            const summary = h.summaries[range];
+            // Headline.
+            assert.equal(rangeSentence(summary, RANGE_DAYS[range], today), e.headline, "headline");
+            // Daily reach tile (the only tile that changes with the date state).
+            const tile = reachTileLine(summary, range, today);
+            if (e.tile === "complete") {
+              assert.ok(tile != null && !tile.startsWith("added up,"), `tile: ${tile}`);
+              assert.equal(summary.partial, null);
+            } else assert.equal(tile, e.tile, "tile line");
+            // A partial total never compares.
+            if (summary.partial) {
+              assert.equal(summary.reachChangePercent, null);
+              assert.equal(summary.previousReach, null);
+              assert.doesNotMatch(e.headline, /more than|less than/);
+            }
+            // Chart: points, hatch spans, badge rows, accessible name.
+            const chart = chartSeriesForRange({ range, reachDaily: h.reachDaily, graphSeries: null, today });
+            assert.equal(chart.covers, range);
+            assert.equal(chart.series.length, RANGE_DAYS[range], "the axis spans the whole range");
+            assert.equal(chart.series.at(-1)!.day, e.end, "the axis ends where the totals end");
+            assert.ok(!chart.series.some((p) => p.day === today && p.reach == null), "today is never an empty point");
+            const nulls = chart.series.filter((p) => p.reach == null).map((p) => p.day);
+            assert.deepEqual(nulls, [...e.gaps, ...e.pending.filter((d) => d !== today)].sort(), "empty points");
+            const pendingDays = h.today.reachPendingDays;
+            const pending = new Set(pendingDays.map((d) => chartDayDate(d).getTime()));
+            const hatches = gapRanges(reachSeriesToChartPoints(chart.series), pending);
+            const runs = e.gaps.filter((d, i) => i === 0 || e.gaps[i - 1] !== add(d, -1)).length;
+            assert.equal(hatches.length, runs, "hatch spans: one per run of gap days, none for pending days");
+            const cov = chartCoverage(chart.series, pendingDays, today);
+            const yPending = STATES[state].pending(today).includes(add(today, -1));
+            assert.equal(
+              cov.pendingNote,
+              STATES[state].todayValue
+                ? null
+                : yPending
+                  ? "Numbers for yesterday and today are still coming in."
+                  : "Today’s numbers are still coming in.",
+              "Gathering data row",
+            );
+            assert.equal(
+              cov.gapNote,
+              e.gaps.length === 0
+                ? null
+                : e.gaps.length === 1
+                  ? `Instagram sent no numbers for ${md(e.gaps[0]!)}.`
+                  : `Instagram sent no numbers for ${plural(e.gaps.length)}.`,
+              "No data row",
+            );
+            const through = e.pending.some((d) => d !== today) ? `, through ${md(e.last)}` : "";
+            assert.equal(cov.label("T"), `T${through}${e.gaps.length ? `, ${plural(e.gaps.length)} missing` : ""}`, "chart name");
+            // Week by week: every row in the range.
+            const weeks = weeksForRange(h.weeks, range);
+            assert.equal(weeks.length, Math.max(1, Math.floor(RANGE_DAYS[range] / 7)));
+            for (const row of weeks) {
+              const rowDays = span(row.from, row.to);
+              const g = rowDays.filter((d) => STATES[state].gaps(today).includes(d));
+              const p = rowDays.filter((d) => STATES[state].pending(today).includes(d));
+              const sum = (7 - g.length - p.length) * 100;
+              const cell = weekReachCell(row);
+              const lastWithNumbers = rowDays.filter((d) => !g.includes(d) && !p.includes(d)).at(-1)!;
+              const through = p.length ? `through ${md(lastWithNumbers)}` : null;
+              const note = [through, g.length ? `${plural(g.length)} missing` : null].filter(Boolean).join(", ");
+              assert.deepEqual(cell, { kind: "value", value: String(sum), note }, `${row.label}`);
+              assert.equal(
+                weekReachCaption(row),
+                `daily reach${through ? ` ${through}` : ""}${g.length ? `, ${plural(g.length)} missing` : ""}`,
+              );
+            }
+            assert.equal(weeks[0]!.to, e.end, "the newest week ends where the totals end");
+          });
+        }
+      });
+    }
+  }
+});
+
+// ── Spec decisions ──────────────────────────────────────────────────────
+
+describe("spec decisions (Product Designer, 2026-12-15)", () => {
+  const today = "2026-12-15";
+  it("a partial total drops the comparison clause and the Up from line", () => {
+    const h = buildInsightsHistory({ daily: daily(today, "yesterday pending"), media: [], reachSeries: null, today });
+    const s = h.summaries["30d"];
+    assert.equal(rangeSentence(s, 30, today), "Your daily reach added up to 2,900 from Nov 15 to Dec 13.");
+    assert.equal(reachTileLine(s, "30d", today), "added up, Nov 15 to Dec 13");
+  });
+  it("gaps over half the range: no total, dash on the tile", () => {
+    const h = buildInsightsHistory({ daily: daily(today, "most of the week missing"), media: [], reachSeries: null, today });
+    assert.equal(h.summaries["7d"].reach, null);
+    assert.equal(h.summaries["7d"].mostMissing, true);
+    assert.equal(reachTileLine(h.summaries["7d"], "7d", today), null);
+    assert.equal(rangeSentence(h.summaries["7d"], 7, today), "Instagram sent no numbers for most of the last 7 days, so there is no total.");
+    // Half or fewer is still a total.
+    assert.equal(h.summaries["30d"].reach, 2500);
+  });
+  it("a week made only of gap days shows a dash read as No data; only pending days show Gathering data", () => {
+    assert.deepEqual(weekReachCell({ reach: null, through: null, missingDays: 7, pendingOnly: false }), { kind: "none" });
+    assert.deepEqual(weekReachCell({ reach: null, through: null, missingDays: 0, pendingOnly: true }), { kind: "pending" });
+    const table = read("components/shell/week-table.tsx");
+    assert.match(table, /<span className="sr-only">\{WEEK_NO_DATA\}<\/span>/);
+  });
+  it("one gap day never wipes the 30-day total (the live bug, 2026-12-15)", () => {
+    // Yesterday stored with no reach (a total_value row) used to end the window and blank everything.
+    const rows = daily(today, "today in progress").map((p) => (p.day === "2026-12-14" ? { ...p, reach: null } : p));
+    const h = buildInsightsHistory({ daily: rows, media: [], reachSeries: null, today });
+    assert.equal(rangeSentence(h.summaries["30d"], 30, today), "Your daily reach added up to 2,900 from Nov 15 to Dec 13.");
+    assert.deepEqual(h.today.reachPendingDays, ["2026-12-14", "2026-12-15"]);
+  });
+  it("the Graph series fills a pending yesterday before the cron stores it", () => {
+    const rows = daily(today, "yesterday pending");
+    const h = buildInsightsHistory({ daily: rows, media: [], reachSeries: [{ day: "2026-12-14", reach: 3 }], today });
+    assert.equal(h.summaries["7d"].partial, null);
+    assert.equal(h.summaries["7d"].reach, 603);
+  });
+  it("Gathering data sentence by pending days; start date carries the year only when it differs", async () => {
+    const { pendingDaysSentence, insightsPartialSentence } = await import("./copy");
+    const { coverageDay } = await import("./date-format");
+    assert.equal(pendingDaysSentence({ today: true, yesterday: false, count: 1, lastComplete: "Dec 14" }), "Today’s numbers are still coming in.");
+    assert.equal(pendingDaysSentence({ today: false, yesterday: true, count: 1, lastComplete: "Dec 13" }), "Yesterday’s numbers are still coming in.");
+    assert.equal(pendingDaysSentence({ today: true, yesterday: true, count: 2, lastComplete: "Dec 13" }), "Numbers for yesterday and today are still coming in.");
+    assert.equal(pendingDaysSentence({ today: true, yesterday: true, count: 3, lastComplete: "Dec 12" }), "Numbers since Dec 12 are still coming in.");
+    assert.equal(coverageDay("2025-12-15", "2026-12-15"), "Dec 15, 2025");
+    assert.equal(coverageDay("2026-01-02", "2026-12-15"), "Jan 2");
+    assert.equal(insightsPartialSentence("9", "Nov 15", "Dec 13", 3), "Your daily reach added up to 9 from Nov 15 to Dec 13, with 3 days missing.");
+  });
+  it("Year range across the year boundary names the start year", () => {
+    const h = buildInsightsHistory({ daily: daily(today, "yesterday pending"), media: [], reachSeries: null, today });
+    assert.equal(rangeSentence(h.summaries.year, 365, today), "Your daily reach added up to 36,400 from Dec 15, 2025 to Dec 13.");
+  });
+});
+
+// ── The Randy fixture ───────────────────────────────────────────────────
+
+describe("the Randy fixture (97 followers, 2 posts, yesterday not yet reported, today in progress)", () => {
+  it("is reachable as ?state=randy (and low), with ?at= presets", () => {
+    assert.equal(lowPreviewVariant("randy"), "pending");
+    assert.equal(lowPreviewVariant("randy-gap"), "gap");
+    assert.equal(lowPreviewVariant("randy-complete"), "complete");
+    assert.equal(previewNow("early")?.toISOString(), "2026-12-15T08:30:00.000Z");
+    assert.equal(previewNow("2026-12-15T10:00:00-06:00")?.toISOString(), "2026-12-15T16:00:00.000Z");
+    assert.equal(previewNow("nonsense"), null);
+    const page = read("app/insights/page.tsx");
+    assert.match(page, /previewOnly \? previewNow\(atParam\) : null/);
+  });
+  for (const [time, at] of TIMES.slice(0, 3)) {
+    it(`${time}: every surface`, () => {
+      const now = new Date(at);
+      const today = snapshotToday(now);
+      const h = buildInsightsHistory({ daily: dailyPoints(lowPreviewDaily(now)), media: [], reachSeries: null, today });
+      assert.equal(PREVIEW_LOW_FOLLOWERS, 97);
+      assert.equal(lowPreviewPosts(seedOwnerMedia, now).length, 2);
+      assert.ok(!(h.followersDaily ?? []).some((p) => p.reach != null), "no daily follower numbers (under 100), so no audience either");
+      // LAST_30 without yesterday's 1: 8 over Nov 15 … Dec 13.
+      assert.equal(rangeSentence(h.summaries["30d"], 30, today), `Your daily reach added up to 8 from ${md(add(today, -30))} to ${md(add(today, -2))}.`);
+      assert.equal(reachTileLine(h.summaries["30d"], "30d", today), `added up, ${md(add(today, -30))} to ${md(add(today, -2))}`);
+      const week = h.weeks[0]!;
+      assert.equal(week.to, add(today, -1));
+      assert.equal(weekReachCell(week).kind, "value");
+      assert.match((weekReachCell(week) as { note: string }).note, new RegExp(`^through ${md(add(today, -2))}$`));
+      const chart = chartSeriesForRange({ range: "30d", reachDaily: h.reachDaily, graphSeries: null, today });
+      const cov = chartCoverage(chart.series, h.today.reachPendingDays, today);
+      assert.equal(cov.pendingNote, "Numbers for yesterday and today are still coming in.");
+      assert.equal(cov.gapNote, null);
+      assert.equal(gapRanges(reachSeriesToChartPoints(chart.series), new Set(h.today.reachPendingDays.map((d) => chartDayDate(d).getTime()))).length, 0, "nothing hatched");
+    });
+  }
+  it("randy-gap: a real gap 12 days back is hatched and counted", () => {
+    const now = new Date(RANDY_AT_PRESETS.mid!);
+    const today = snapshotToday(now);
+    const h = buildInsightsHistory({ daily: dailyPoints(lowPreviewDaily(now, "demo", "gap")), media: [], reachSeries: null, today });
+    assert.match(rangeSentence(h.summaries["30d"], 30, today), /, with 1 day missing\.$/);
+    const chart = chartSeriesForRange({ range: "30d", reachDaily: h.reachDaily, graphSeries: null, today });
+    assert.equal(chartCoverage(chart.series, h.today.reachPendingDays, today).gapNote, `Instagram sent no numbers for ${md(add(today, -12))}.`);
+  });
+});
+
+// ── The refresh retries yesterday ───────────────────────────────────────
+
+describe("the cron retries yesterday while Instagram has not sent it (keys unchanged)", () => {
+  const creator = (id: string, last: string): HistoryCreator => ({
+    id,
+    ig_user_id: `ig-${id}`,
+    handle: id,
+    followers: 97,
+    token_status: "ok",
+    last_snapshot_at: last,
+    history_started_at: "2026-09-01T00:00:00.000Z",
+    disconnected_at: null,
+    token_encrypted: "x",
+    token_expires_at: null,
+    token_refreshed_at: null,
+  });
+  const row = (user_id: string, day: string, reach: number | null) => ({
+    user_id, day, reach, source: "poll" as const, fetched_at: "2026-12-15T08:48:00.000Z",
+    followers: null, views: null, accounts_engaged: null, total_interactions: null, likes: null, comments: null, saves: null, shares: null, profile_links_taps: null,
+  });
+  it("retries every POLL_RETRY_HOURS through the morning, then stops once yesterday lands", async () => {
+    assert.equal(POLL_RETRY_HOURS, 3);
+    // Randy: polled 00:48 Pacific, Dec 14 not sent yet.
+    const store = createMemoryHistoryStore([creator("randy", "2026-12-15T08:48:00.000Z")]);
+    await store.upsertDaily([row("randy", "2026-12-13", 1), row("randy", "2026-12-14", null)]);
+    const at = (iso: string) => store.pollBatch(new Date(Date.parse(iso) - 20 * 3600_000).toISOString(), 50, pollRetry(new Date(iso)));
+    assert.deepEqual((await at("2026-12-15T10:00:00Z")).map((c) => c.id), [], "too soon");
+    assert.deepEqual((await at("2026-12-15T12:00:00Z")).map((c) => c.id), ["randy"], "3h later: retried");
+    await store.upsertDaily([row("randy", "2026-12-14", 2)]);
+    assert.deepEqual((await at("2026-12-15T12:00:00Z")).map((c) => c.id), [], "yesterday stored: back to the 20h rhythm");
+  });
+  it("never retries an account whose reach never arrives (no reach the day before either)", async () => {
+    const store = createMemoryHistoryStore([creator("quiet", "2026-12-15T08:48:00.000Z")]);
+    const batch = await store.pollBatch("2026-12-14T16:00:00.000Z", 50, pollRetry(new Date("2026-12-15T16:00:00Z")));
+    assert.deepEqual(batch, []);
+  });
+  it("the SQL keeps the 20h rule and adds the retry; it reads account_daily, never writes or deletes", () => {
+    assert.match(SELECT_HISTORY_BATCH_SQL, /u\.last_snapshot_at < \$1::timestamptz/);
+    assert.match(SELECT_HISTORY_BATCH_SQL, /d\.day = \$4::date AND d\.reach IS NOT NULL/);
+    assert.match(SELECT_HISTORY_BATCH_SQL, /d\.day = \$5::date AND d\.reach IS NOT NULL/);
+    assert.doesNotMatch(SELECT_HISTORY_BATCH_SQL, /DELETE|UPDATE|INSERT/);
+    assert.deepEqual(pollRetry(new Date("2026-12-15T16:00:00Z")), {
+      cutoff: "2026-12-15T13:00:00.000Z",
+      day: "2026-12-14",
+      dayBefore: "2026-12-13",
+    });
+  });
+});

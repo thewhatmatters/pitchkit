@@ -7,6 +7,11 @@ import type { AccountDaily } from "./snapshots";
  * the honest small-number wording. 97 followers (under 100: no daily follower numbers, no audience),
  * two posts older than the range with lifetime reach about 91, daily reach 0 to 2 that adds up to 9
  * over the last 30 days and 6 over the 30 before. Display only; nothing is saved.
+ *
+ * The "Randy check" (2026-12-15): `?state=low` has no stored row for yesterday (Instagram's reporting
+ * delay: the morning after a day closes), so every total reads "from … to <the day before>".
+ * `?state=low-gap` adds a real gap 12 days back (hatched, counted as missing). `?state=low-complete`
+ * stores yesterday too (the complete case).
  */
 export const PREVIEW_LOW_FOLLOWERS = 97;
 const DAY_MS = 86_400_000;
@@ -15,11 +20,43 @@ const DAY_MS = 86_400_000;
 const LAST_30 = [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1];
 const PREVIOUS_30 = [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0];
 
-export function lowPreviewDaily(now: Date, userId = "demo"): AccountDaily[] {
+export type LowPreviewVariant = "pending" | "gap" | "complete";
+
+/** `?state=randy` is the Randy fixture (same data as `low`: yesterday not yet reported, today in progress). */
+export function lowPreviewVariant(state: string | undefined): LowPreviewVariant | null {
+  return state === "low" || state === "randy"
+    ? "pending"
+    : state === "low-gap" || state === "randy-gap"
+      ? "gap"
+      : state === "low-complete" || state === "randy-complete"
+        ? "complete"
+        : null;
+}
+
+/**
+ * The Randy fixture's pinned instants (`?at=`), as Randy sees them in America/Chicago: just after the
+ * Pacific day closes (02:30 Central), mid-morning, late evening (already the next UTC date), and the
+ * US fall-back day. An ISO timestamp works too. Preview builds only.
+ */
+export const RANDY_VIEWER_TIME_ZONE = "America/Chicago";
+export const RANDY_AT_PRESETS: Record<string, string> = {
+  early: "2026-12-15T02:30:00-06:00",
+  mid: "2026-12-15T10:00:00-06:00",
+  late: "2026-12-15T22:30:00-06:00",
+  dst: "2026-11-01T10:00:00-06:00",
+};
+
+export function previewNow(at: string | undefined): Date | null {
+  if (!at) return null;
+  const d = new Date(RANDY_AT_PRESETS[at] ?? at);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+export function lowPreviewDaily(now: Date, userId = "demo", variant: LowPreviewVariant = "pending"): AccountDaily[] {
   // Instagram's day (snapshotToday), so the demo's running day reads "Gathering data" at every hour.
   const today = Date.parse(`${snapshotToday(now)}T00:00:00.000Z`);
   const values = [...PREVIOUS_30, ...LAST_30];
-  return values.map((reach, i) => {
+  const rows = values.map((reach, i): AccountDaily => {
     const t = today - (values.length - i) * DAY_MS;
     return {
       user_id: userId,
@@ -38,12 +75,18 @@ export function lowPreviewDaily(now: Date, userId = "demo"): AccountDaily[] {
       profile_links_taps: null,
     };
   });
+  const yesterday = new Date(today - DAY_MS).toISOString().slice(0, 10);
+  const gapDay = new Date(today - 12 * DAY_MS).toISOString().slice(0, 10);
+  return rows
+    .filter((row) => variant === "complete" || row.day !== yesterday)
+    .map((row) => (variant === "gap" && row.day === gapDay ? { ...row, reach: null } : row));
 }
 
-/** Two of the seed posts, posted 45 and 70 days ago, lifetime reach 90 and 92. */
+/** Two of the seed posts, posted 45 and 70 days ago, lifetime reach 90 and 92, refreshed 5 hours ago. */
 export function lowPreviewPosts(posts: readonly Media[], now: Date): Media[] {
   return posts.slice(0, 2).map((post, i) => ({
     ...post,
+    fetched_at: new Date(now.getTime() - 5 * 60 * 60 * 1000).toISOString(),
     posted_at: new Date(now.getTime() - (i === 0 ? 45 : 70) * DAY_MS).toISOString(),
     reach: i === 0 ? 92 : 90,
     saves: 3,

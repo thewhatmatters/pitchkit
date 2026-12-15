@@ -31,7 +31,7 @@ import {
   toastThemeSavedDescription,
   type RefusalNoticeCopy,
 } from "@/lib/copy";
-import { zonedMonthDay } from "@/lib/date-format";
+import { coverageDay, utcMonthDay, zonedMonthDay } from "@/lib/date-format";
 import { useOwnerZone } from "@/components/use-owner-zone";
 import { creatorIdentityFromUser } from "@/lib/creator-identity";
 import type { InsightsRange } from "@/lib/insights-range";
@@ -318,6 +318,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
           typicalReach,
           reach30: insightsHistory.summaries["30d"].reach,
           reach7: insightsHistory.summaries["7d"].reach,
+          reach7Partial: reach7Partial(insightsHistory),
           now,
           timeZone: zone,
         })}
@@ -443,4 +444,10 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
       <PastBrandsDialog open={dialog === "brands"} onClose={() => setDialog(null)} brands={brands} onBrandsChange={saveBrands} />
     </OwnerFrame>
   );
+}
+
+/** The Kit sentence's dates when the 7-day reach is a partial total (same words as the Insights headline). */
+function reach7Partial(history: InsightsHistory): { start: string; end: string; missing: number } | null {
+  const p = history.summaries["7d"].partial;
+  return p ? { start: coverageDay(p.start, history.today.day), end: utcMonthDay(p.end), missing: p.missingDays } : null;
 }

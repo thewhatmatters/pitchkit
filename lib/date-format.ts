@@ -111,3 +111,11 @@ export function zonedWeekday(value: string | Date, timeZone: string | undefined)
   const p = zonedParts(value, timeZone);
   return p ? WEEKDAYS[p.weekday]! : "";
 }
+
+/**
+ * A coverage date (`Dec 13`), with the year only when it differs from `today`'s
+ * (`Dec 15, 2025`): the Insights partial totals name their own dates.
+ */
+export function coverageDay(day: string, today: string, withYear = true): string {
+  return withYear && day.slice(0, 4) !== today.slice(0, 4) ? utcMonthDayYear(day) : utcMonthDay(day);
+}

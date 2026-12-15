@@ -562,7 +562,7 @@ describe("critical page contracts", () => {
       /REACH_INSUFFICIENT_BODY =\s*"Connect more Instagram activity to plot the last 30 days\."/,
     );
     assert.doesNotMatch(read("lib/copy.ts"), /Not enough reach history yet|invent a chart from a/);
-    assert.match(chart, /\{ label: REACH_NO_DATA_LABEL \}/);
+    assert.match(chart, /\{ label: REACH_NO_DATA_LABEL, ranges \}/);
     assert.match(chart, /as ComponentProps<typeof Chart\.Cartesian>/);
     assert.match(chart, /function ReachCartesianChart/);
     // No Typical reach line on the daily chart (randy-insights-investigation): it draws daily reach only.

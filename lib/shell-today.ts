@@ -23,6 +23,7 @@ import {
   todayHotPostSentence,
   todayRatesBody,
   todayReachSentence,
+  insightsPartialSentence,
 } from "./copy";
 import { zonedWeekday } from "./date-format";
 import { formatCount, hasInsightsReach } from "./engagement";
@@ -89,6 +90,8 @@ export function todaySentence(input: {
   typicalReach: number | null;
   reach30: number | null;
   reach7: number | null;
+  /** The 7-day reach is a partial total: its dates (formatted) and gap count (the Insights headline's words). */
+  reach7Partial?: { start: string; end: string; missing: number } | null;
   now: Date;
   /** The owner's zone after hydration (undefined = UTC, the server render). */
   timeZone?: string;
@@ -101,6 +104,10 @@ export function todaySentence(input: {
   if (hot) {
     const weekday = zonedWeekday(hot.post.posted_at, input.timeZone);
     return todayHotPostSentence(weekday, kindWord(hot.post), timesWord(hot.ratio));
+  }
+  if (input.reach7 != null && input.reach7Partial) {
+    const p = input.reach7Partial;
+    return insightsPartialSentence(formatCount(input.reach7), p.start, p.end, p.missing);
   }
   if (input.reach7 != null) return todayReachSentence(formatCount(input.reach7), 7);
   return TODAY_QUIET_SENTENCE;

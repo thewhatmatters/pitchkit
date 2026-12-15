@@ -1,6 +1,5 @@
 "use client";
 
-import { Lock } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { InsightsLoading } from "@/components/insights-loading";
 import { ReachChart } from "@/components/reach-chart";
@@ -12,20 +11,14 @@ import { WeekTable } from "@/components/shell/week-table";
 import { SegmentedControl } from "@/components/wmds";
 import {
   INSIGHTS_META,
-  INSIGHTS_RANGE_EMPTY_SENTENCE,
   RANGE_CONTROL_LABEL,
   RANGE_CHART_TITLES,
   RANGE_LABELS,
-  RANGE_PRO_SUFFIX,
   RANGE_SHORT_LABELS,
   STAT_ENGAGEMENT,
   STAT_FOLLOWERS,
   STAT_OF_PEOPLE_REACHED,
-  STAT_DAILY_REACH_SUM,
   STAT_FOLLOWERS_UNDER_100,
-  reachDownFrom,
-  reachSameAs,
-  reachUpFrom,
   statDailyReachFor,
   statMedianOfLast,
   statOfAccountsReachedLast,
@@ -39,8 +32,6 @@ import {
   METRIC_REACH,
   briefingOneReel,
   changeVsPrevious,
-  insightsMissingDaysSentence,
-  insightsRangeSentence,
   shellRefreshed,
   statMedianOf,
 } from "@/lib/copy";
@@ -50,18 +41,18 @@ import {
   RANGE_DAYS,
   isInsightsRange,
   rangeOpen,
-  rangeShowsProLock,
   type InsightsRange,
 } from "@/lib/insights-range";
 import { excludeHiddenFromPublicKit, selectSixPosts, type KitAudience } from "@/lib/kit";
-import { rangeReachChange, rangeReachFigure, type ReachChange } from "@/lib/insights-reach";
+import { rangeReachFigure } from "@/lib/insights-reach";
 import { compactCount } from "@/lib/kit-layout";
 import type { ReachPoint } from "@/lib/reach-series";
 import type { ClientUser, Media } from "@/lib/schema";
 import type { TodayNumber } from "@/lib/shell-today";
 import { chartSeriesForRange, weeksForRange, type InsightsHistory } from "@/lib/week-rows";
+import { chartCoverage, rangeSentence, reachTileLine } from "@/lib/insights-coverage";
 
-/** 7 / 30 days free; 90 days and Year with a lock icon (display only). */
+/** 7 days, 30 days, 90 days and Year: all open to everyone (Randy, 2026-12-15: no lock, no Pro label until Pro exists). */
 export function RangeControl({
   value,
   onChange,
@@ -78,7 +69,6 @@ export function RangeControl({
    */
   phone?: boolean;
 }) {
-  const locked = rangeShowsProLock;
   // `sm` at every width (Product Designer, 2026-12-14): 28px, 12px type and icons, secondary to the
   // 44px nav pill. WMDS gives each item a 44px touch target on coarse pointers (`pointer-coarse` ::after).
   const control = (
@@ -92,27 +82,17 @@ export function RangeControl({
       }}
     >
       {INSIGHTS_RANGES.map((range) => (
-        <SegmentedControl.Item
-          key={range}
-          value={range}
-          start={rangeShowsProLock(range) ? <Lock aria-hidden /> : undefined}
-        >
-          {/* The lock is an icon only, so a locked radio is named "90 days, Pro" (as the tab is
-              "Pitches, Pro"): the visible label is hidden from the name and one hidden text carries it. */}
+        <SegmentedControl.Item key={range} value={range}>
           {phone ? (
             <>
-              <span aria-hidden={locked(range) || undefined} className="@max-[26rem]:sr-only">
-                {RANGE_LABELS[range]}
-              </span>
+              <span className="@max-[26rem]:sr-only">{RANGE_LABELS[range]}</span>
               <span aria-hidden className="@min-[26rem]:hidden">
                 {RANGE_SHORT_LABELS[range]}
               </span>
             </>
           ) : (
-            <span aria-hidden={locked(range) || undefined}>{RANGE_LABELS[range]}</span>
+            RANGE_LABELS[range]
           )}
-          {locked(range) ? <span className="sr-only">{`${RANGE_LABELS[range]}${RANGE_PRO_SUFFIX}`}</span> : null}
-
         </SegmentedControl.Item>
       ))}
     </SegmentedControl>
@@ -138,18 +118,6 @@ export function followersUnder100(followers: number, history: InsightsHistory): 
   return followers < 100 && !(history.followersDaily ?? []).some((p) => p.reach != null);
 }
 
-/** The reach tile's context: a percent (floor applied), else the absolute change, else how it adds up. */
-function reachTileContext(change: ReachChange, days: number): string {
-  if (change == null) return STAT_DAILY_REACH_SUM;
-  if (change.kind === "percent") return changeVsPrevious(signedPercent(change.percent));
-  const previous = compactCount(change.previous);
-  return change.direction === "up"
-    ? reachUpFrom(previous, days)
-    : change.direction === "down"
-      ? reachDownFrom(previous, days)
-      : reachSameAs(days);
-}
-
 function rangeNumbers(input: {
   range: InsightsRange;
   history: InsightsHistory;
@@ -160,6 +128,8 @@ function rangeNumbers(input: {
   kitTypicalPostCount: number;
   under100: boolean;
   window: ReturnType<typeof windowStats>;
+  /** Instagram's today, for coverage dates. */
+  today: string;
 }): TodayNumber[] {
   const s = input.history.summaries[input.range];
   const w = input.window;
@@ -174,7 +144,7 @@ function rangeNumbers(input: {
     {
       label: statDailyReachFor(RANGE_LABELS[input.range]),
       value: figure != null ? compactCount(figure.value) : null,
-      context: figure != null ? reachTileContext(rangeReachChange(s), RANGE_DAYS[input.range]) : null,
+      context: reachTileLine(s, input.range, input.today),
       info: figure?.kind === "sum" ? "dailyReach" : undefined,
     },
     {
@@ -264,12 +234,9 @@ export function InsightsView(props: {
     (p) => p.reach != null && p.reach > 0,
   ).length;
   const figure = rangeReachFigure(summary, range);
-  const sentence =
-    figure != null
-      ? insightsRangeSentence(formatCount(figure.value), days, summary.reachChangePercent)
-      : summary.missingDays != null && summary.missingDays > 0
-        ? insightsMissingDaysSentence(summary.missingDays, days)
-        : INSIGHTS_RANGE_EMPTY_SENTENCE;
+  const sentence = rangeSentence(summary, days, today.day);
+  const pendingDays = shownMetric === "reach" ? today.reachPendingDays : today.followersPendingDays;
+  const coverage = chartCoverage(chart.series, pendingDays, today.day);
   const mixes = resolveOwnerAudience(props.audience);
   const muted = props.offline ? "opacity-60" : "";
 
@@ -302,6 +269,7 @@ export function InsightsView(props: {
             kitTypicalPostCount,
             under100,
             window,
+            today: today.day,
           })}
         />
       </div>
@@ -325,7 +293,10 @@ export function InsightsView(props: {
           hasInsights={props.hasInsights}
           retrieving={props.retrieving}
           title={(shownMetric === "reach" ? RANGE_CHART_TITLES : METRIC_FOLLOWERS_TITLES)[chart.covers]}
-          todayPending={shownMetric === "reach" ? today.reachPending : today.followersPending}
+          pendingDays={pendingDays}
+          pendingNote={coverage.pendingNote}
+          gapNote={coverage.gapNote}
+          coverageLabel={coverage.label}
           {...(shownMetric === "followers"
             ? { subtitle: NEW_FOLLOWERS_CHART_SUBTITLE, seriesLabel: CHART_SERIES_NEW_FOLLOWERS }
             : {})}
@@ -340,7 +311,7 @@ export function InsightsView(props: {
       <div className={muted}>
         <PostsWork posts={inRange} typicalReach={typical} typicalSaves={props.typicalSaves} />
       </div>
-      {open ? <WeekTable weeks={weeksForRange(history.weeks, range)} lockNote={rangeShowsProLock(range) ? "open" : "free"} today={today} showFollowers={!under100} /> : null}
+      {open ? <WeekTable weeks={weeksForRange(history.weeks, range)} today={today} showFollowers={!under100} /> : null}
     </div>
   );
 }

@@ -50,10 +50,10 @@ describe("bar dialog: focus returns to the opener after every close", () => {
   });
 });
 
-describe("range control: locked ranges are named with Pro", () => {
-  it("90 days and Year are named \"90 days, Pro\" and \"Year, Pro\"", () => {
+describe("range control: every range is named by its own label (no Pro, Randy 2026-12-15)", () => {
+  it("90 days and Year are named \"90 days\" and \"Year\"", () => {
     const view = readFileSync(join(process.cwd(), "components/shell/insights-view.tsx"), "utf8");
-    assert.match(view, /locked\(range\) \? <span className="sr-only">\{`\$\{RANGE_LABELS\[range\]\}\$\{RANGE_PRO_SUFFIX\}`\}<\/span> : null/);
-    assert.match(readFileSync(join(process.cwd(), "lib/copy.ts"), "utf8"), /RANGE_PRO_SUFFIX = ", Pro"/);
+    assert.doesNotMatch(view, /RANGE_PRO_SUFFIX|sr-only">\{`\$\{RANGE_LABELS/);
+    assert.doesNotMatch(readFileSync(join(process.cwd(), "lib/copy.ts"), "utf8"), /RANGE_PRO_SUFFIX/);
   });
 });
