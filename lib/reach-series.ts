@@ -5,6 +5,8 @@
  * `0` is plotted. Never invent zeros.
  */
 
+import { chartDayDate } from "./chart-date";
+
 export type ReachPoint = {
   day: string;
   reach: number | null;
@@ -149,7 +151,8 @@ export function fillReachCalendarGaps(series: ReachPoint[] | null | undefined): 
  */
 export function reachSeriesToChartPoints(series: ReachPoint[] | null | undefined) {
   return fillReachCalendarGaps(series).map((point) => ({
-    date: new Date(`${point.day}T00:00:00.000Z`),
+    // Local midnight of the series day: WMDS formats ticks and tooltips in the browser's zone.
+    date: chartDayDate(point.day),
     reach: point.reach,
   }));
 }

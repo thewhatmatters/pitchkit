@@ -1,0 +1,10 @@
+chromium America/Chicago 1440 ticks ['Dec 7', 'Dec 8', 'Dec 9', 'Dec 10', 'Dec 11', 'Dec 12', 'Dec 13'] last tip: 966:Dec 13, 2026 Daily reach 3,063 | tips n 6
+chromium America/Chicago 390 ticks ['Dec 7', 'Dec 9', 'Dec 11', 'Dec 13'] last tip: None | tips n 0
+chromium UTC 1440 ticks ['Dec 7', 'Dec 8', 'Dec 9', 'Dec 10', 'Dec 11', 'Dec 12', 'Dec 13'] last tip: 966:Dec 13, 2026 Daily reach 3,063 | tips n 6
+chromium UTC 390 ticks ['Dec 7', 'Dec 9', 'Dec 11', 'Dec 13'] last tip: None | tips n 0
+webkit America/Chicago 1440 ticks ['Dec 7', 'Dec 8', 'Dec 9', 'Dec 10', 'Dec 11', 'Dec 12', 'Dec 13'] last tip: 966:Dec 13, 2026 Daily reach 3,063 | tips n 6
+webkit America/Chicago 390 ticks ['Dec 7', 'Dec 9', 'Dec 11', 'Dec 13'] last tip: None | tips n 0
+webkit UTC 1440 ticks ['Dec 7', 'Dec 8', 'Dec 9', 'Dec 10', 'Dec 11', 'Dec 12', 'Dec 13'] last tip: 966:Dec 13, 2026 Daily reach 3,063 | tips n 6
+webkit UTC 390 ticks ['Dec 7', 'Dec 9', 'Dec 11', 'Dec 13'] last tip: None | tips n 0
+chromium America/Chicago 390 (mouse) last tip: 294:Dec 13, 2026 Daily reach 3,063
+webkit America/Chicago 390 (mouse) last tip: 294:Dec 13, 2026 Daily reach 3,063

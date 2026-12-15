@@ -1,0 +1,8 @@
+chromium America/Chicago 1440 {"ticks":["Dec 7","Dec 8","Dec 9","Dec 10","Dec 11","Dec 12","Dec 13"],"tip":null,"sentence":"Your daily reach added up to 25,164 over the last 7 days."}
+chromium America/Chicago 390 {"ticks":["Dec 7","Dec 9","Dec 11","Dec 13"],"tip":null,"sentence":"Your daily reach added up to 25,164 over the last 7 days."}
+chromium UTC 1440 {"ticks":["Dec 7","Dec 8","Dec 9","Dec 10","Dec 11","Dec 12","Dec 13"],"tip":null,"sentence":"Your daily reach added up to 25,164 over the last 7 days."}
+chromium UTC 390 {"ticks":["Dec 7","Dec 9","Dec 11","Dec 13"],"tip":null,"sentence":"Your daily reach added up to 25,164 over the last 7 days."}
+webkit America/Chicago 1440 {"ticks":["Dec 7","Dec 8","Dec 9","Dec 10","Dec 11","Dec 12","Dec 13"],"tip":null,"sentence":"Your daily reach added up to 25,164 over the last 7 days."}
+webkit America/Chicago 390 {"ticks":["Dec 7","Dec 9","Dec 11","Dec 13"],"tip":null,"sentence":"Your daily reach added up to 25,164 over the last 7 days."}
+webkit UTC 1440 {"ticks":["Dec 7","Dec 8","Dec 9","Dec 10","Dec 11","Dec 12","Dec 13"],"tip":null,"sentence":"Your daily reach added up to 25,164 over the last 7 days."}
+webkit UTC 390 {"ticks":["Dec 7","Dec 9","Dec 11","Dec 13"],"tip":null,"sentence":"Your daily reach added up to 25,164 over the last 7 days."}

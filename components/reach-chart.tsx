@@ -1,6 +1,7 @@
 "use client";
 
-import type { ComponentProps, CSSProperties, ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
+import { chartDateTickBudget, chartTickDates } from "@/lib/chart-date";
 import { compactCount } from "@/lib/kit-layout";
 import {
   PATTERN_CARD_WELL_CLASS,
@@ -43,7 +44,7 @@ type ReachChartProps = {
   /** Card title: the period the series covers (Shell C passes the range's, e.g. "Reach, last 90 days"). */
   title?: string;
   /**
-   * Today (UTC) has no stored value yet. The series already leaves today out (never a gap, never a
+   * Today (Instagram's day, `snapshotToday`) has no stored value yet. The series already leaves today out (never a gap, never a
    * zero); this adds the "Gathering data" line under the plot and to the chart's accessible name.
    * WMDS Chart.Cartesian has no pending-point mark yet, so the caption is the fallback.
    */
@@ -199,6 +200,20 @@ function ReachChartBand({
   // from a day's account reach, so it is its own tile, never a line here; the legend lists what is drawn.
   const data = reachSeriesToChartPoints(series);
   const config = chartSeriesConfigFromKeys([{ key: "reach", label: seriesLabel }]);
+  // Date ticks fit the well's width (WMDS's own can crowd: "Dec 7Dec 8" at 390px) and keep the last day.
+  const well = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  useEffect(() => {
+    const el = well.current;
+    if (!el) return;
+    const measure = () => setWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const maxTicks = chartDateTickBudget(width);
+  const xTickValues = maxTicks > 0 ? chartTickDates(data.map((p) => p.date), maxTicks) : undefined;
 
   if (data.length === 0) {
     return null;
@@ -206,7 +221,7 @@ function ReachChartBand({
 
   return (
     <ReachChartCard slot="reach" title={title} subtitle={subtitle}>
-      <div className={PATTERN_CARD_WELL_CLASS}>
+      <div ref={well} className={PATTERN_CARD_WELL_CLASS}>
         <ReachCartesianChart
           data={data}
           config={config}
@@ -215,6 +230,7 @@ function ReachChartBand({
           // "2" would repeat. Label whole numbers only; the in-between gridlines stay unlabelled.
           yTickFormat={integerTickLabel}
           periodKind="month"
+          xTickValues={xTickValues}
           minHeight={PATTERN_REACH_CHART_MIN_HEIGHT}
           animate="none"
           // Past days with no reach are hatched; only daily reach is drawn, so WMDS finds the gaps itself.

@@ -24,6 +24,10 @@ function chartMaxTicksForWidth(
   return Math.max(1, Math.floor((containerWidth + tickSpec.gap) / (tickSpec.width + tickSpec.gap)));
 }
 
+/** A chart Date's calendar day in the running zone (what WMDS prints). */
+const localDay = (d: Date) =>
+  `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+
 describe("reach_series chart hide rules", () => {
   it("keys a Graph value by the day it describes: the UTC date 24h before end_time (as account_daily)", () => {
     assert.equal(utcDayFromGraphEndTime("2026-09-06T07:00:00+0000"), "2026-09-05");
@@ -86,11 +90,13 @@ describe("reach_series chart hide rules", () => {
     ]);
     const points = reachSeriesToChartPoints(series);
     assert.equal(points.length, 3);
-    assert.equal(points[0]!.date.toISOString(), "2026-09-01T00:00:00.000Z");
+    // Local midnight of the day (WMDS formats in the browser's zone).
+    assert.equal(localDay(points[0]!.date), "2026-09-01");
+    assert.equal(points[0]!.date.getHours(), 0);
     assert.equal(points[0]!.reach, 1200);
     assert.equal("typical" in points[0]!, false);
     assert.equal(points[1]!.reach, null);
-    assert.equal(points[2]!.date.toISOString(), "2026-09-03T00:00:00.000Z");
+    assert.equal(localDay(points[2]!.date), "2026-09-03");
   });
 
   it("plots Graph 0 and keeps explicit null as a gap", () => {
@@ -154,8 +160,8 @@ describe("Daily reach chart: no Typical reach line; gaps and a pending today (#1
     ];
     const { series } = chartSeriesForRange({ range: "7d", reachDaily: daily, graphSeries: null, today });
     const points = reachSeriesToChartPoints(series);
-    assert.equal(points.at(-1)?.date.toISOString().slice(0, 10), "2026-12-13");
-    assert.deepEqual(points.filter((p) => p.reach == null).map((p) => p.date.toISOString().slice(0, 10)), ["2026-12-11"]);
+    assert.equal(localDay(points.at(-1)!.date), "2026-12-13");
+    assert.deepEqual(points.filter((p) => p.reach == null).map((p) => localDay(p.date)), ["2026-12-11"]);
   });
   it("draws daily reach only, lists only it in the legend, and lets WMDS hatch the gaps from it", () => {
     const src = chart();

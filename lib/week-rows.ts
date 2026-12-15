@@ -293,7 +293,7 @@ export function chartSeriesForRange(input: {
   range: InsightsRange;
   reachDaily: readonly ReachPoint[];
   graphSeries: readonly ReachPoint[] | null | undefined;
-  /** UTC today: a pending today (no value yet) is dropped from both sources, never drawn as a gap. */
+  /** Instagram's today (`snapshotToday`): a pending today (no value yet) is dropped from both sources, never drawn as a gap. */
   today?: string;
 }): { series: ReachPoint[]; covers: InsightsRange } {
   const days = RANGE_DAYS[input.range];

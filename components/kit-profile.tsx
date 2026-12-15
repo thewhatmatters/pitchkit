@@ -1,6 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
+import { chartDateFromUtc } from "@/lib/chart-date";
 import { Pencil, Plus } from "lucide-react";
 import { BrandLockup } from "@/components/past-brands";
 import {
@@ -636,7 +637,8 @@ function FollowerHistory({
     >
       <div className={PATTERN_CARD_WELL_CLASS}>
         <Chart.Cartesian
-          data={points.map((p) => ({ date: p.date, followers: p.followers }))}
+          // Local midnight of each month's day: WMDS formats ticks and the tooltip in the browser's zone.
+          data={points.map((p) => ({ date: chartDateFromUtc(p.date), followers: p.followers }))}
           config={config}
           seriesKeys={["followers"]}
           periodKind="month"
@@ -644,8 +646,8 @@ function FollowerHistory({
           animate="none"
           yDomain="data"
           yTickFormat={(v) => compactCount(v)}
-          xTickValues={points.map((p) => p.date)}
-          xTickFormat={(d) => d.toLocaleDateString("en-US", { month: "short", timeZone: "UTC" })}
+          xTickValues={points.map((p) => chartDateFromUtc(p.date))}
+          xTickFormat={(d) => d.toLocaleDateString("en-US", { month: "short" })}
           aria-label={label}
         />
         <p className={PATTERN_SUPPORTING_CLASS}>
