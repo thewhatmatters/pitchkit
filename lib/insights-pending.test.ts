@@ -69,13 +69,13 @@ describe("the pending window: one constant, days ending at Graph end_time (midni
 
 // ── The fixture: every date state ───────────────────────────────────────
 
-/** Reach 100 a day for two years through `last`; `drop` days are stored with no reach (or not stored). */
-function daily(today: string, state: State): DailyPoint[] {
+/** Reach 100 a day for `history` days through `last`; gap days are stored with no reach, pending days not stored. */
+function daily(today: string, state: State, history = 800): DailyPoint[] {
   const s = STATES[state];
   const last = s.todayValue ? today : add(today, -1);
   const gaps = new Set(s.gaps(today));
   const missing = new Set(s.pending(today));
-  return span(add(today, -800), last)
+  return span(add(today, -history), last)
     .filter((d) => !missing.has(d))
     .map((d) => ({ day: d, reach: gaps.has(d) ? null : 100, followers: null }));
 }
@@ -104,11 +104,15 @@ const STATES: Record<State, { todayValue?: boolean; gaps: (t: string) => string[
 };
 
 /** What every surface should say, worked out from the state with the test's own arithmetic. */
-function expected(state: State, range: InsightsRange, today: string) {
+function expected(state: State, range: InsightsRange, today: string, history = 800) {
   const s = STATES[state];
   const days = RANGE_DAYS[range];
   const end = s.todayValue ? today : add(today, -1);
-  const from = add(end, -(days - 1));
+  // History shorter than the range: the total starts at the first stored day (earlier days are outside it).
+  const first = add(today, -history);
+  const rangeFrom = add(end, -(days - 1));
+  const short = first > rangeFrom;
+  const from = short ? first : rangeFrom;
   const gapSet = new Set(s.gaps(today));
   const pendSet = new Set([...s.pending(today), ...(s.todayValue ? [] : [today])]);
   const inWindow = span(from, end);
@@ -116,10 +120,10 @@ function expected(state: State, range: InsightsRange, today: string) {
   const pending = inWindow.filter((d) => pendSet.has(d));
   const have = inWindow.filter((d) => !gapSet.has(d) && !pendSet.has(d));
   const total = have.length * 100;
-  const mostMissing = gaps.length * 2 > days;
-  const partial = gaps.length > 0 || pending.length > 0;
-  const start = have[0]!;
-  const last = have.at(-1)!;
+  const mostMissing = gaps.length * 2 > inWindow.length;
+  const partial = short || gaps.length > 0 || pending.length > 0;
+  const start = have[0] ?? "";
+  const last = have.at(-1) ?? "";
   const span365 = days === 365 ? "the last year" : `the last ${days} days`;
   const headline = mostMissing
     ? days === 365
@@ -134,7 +138,7 @@ function expected(state: State, range: InsightsRange, today: string) {
       ? `added up, ${mdStart(start, today)} to ${md(last)}${gaps.length ? ` · ${plural(gaps.length)} missing` : ""}`
       : // Complete, and the window before is complete too (100 a day): "Same as …" / 0%.
         "complete";
-  return { end, from, gaps, pending, total, headline, tile, last };
+  return { end, from, first, gaps, pending, total, headline, tile, last, partial, mostMissing };
 }
 
 const TIMES: [string, string][] = [
@@ -144,22 +148,27 @@ const TIMES: [string, string][] = [
   ["DST fall-back day", RANDY_AT_PRESETS.dst!],
 ];
 
-describe("every date state × surface × range, in America/Chicago", () => {
+/** Two years of history, then histories shorter than Year and 90 days (45), than 30 days (20), than 7 days (5). */
+const HISTORIES = [800, 45, 20, 5];
+
+describe("every date state × surface × range × history length, in America/Chicago", () => {
   for (const [time, at] of TIMES) {
     const now = new Date(at);
     const today = snapshotToday(now);
+    for (const history of HISTORIES)
     for (const state of Object.keys(STATES) as State[]) {
-      describe(`${time} · ${state}`, () => {
-        const h = buildInsightsHistory({ daily: daily(today, state), media: [], reachSeries: null, today });
+      describe(`${time} · ${state} · ${history} days stored`, () => {
+        const h = buildInsightsHistory({ daily: daily(today, state, history), media: [], reachSeries: null, today });
         for (const range of INSIGHTS_RANGES) {
           it(range, () => {
-            const e = expected(state, range, today);
+            const e = expected(state, range, today, history);
             const summary = h.summaries[range];
             // Headline.
             assert.equal(rangeSentence(summary, RANGE_DAYS[range], today), e.headline, "headline");
             // Daily reach tile (the only tile that changes with the date state).
             const tile = reachTileLine(summary, range, today);
-            if (e.tile === "complete") {
+            if (e.mostMissing) assert.equal(tile, null, "tile shows a dash");
+            else if (e.tile === "complete") {
               assert.ok(tile != null && !tile.startsWith("added up,"), `tile: ${tile}`);
               assert.equal(summary.partial, null);
             } else assert.equal(tile, e.tile, "tile line");
@@ -172,7 +181,8 @@ describe("every date state × surface × range, in America/Chicago", () => {
             // Chart: points, hatch spans, badge rows, accessible name.
             const chart = chartSeriesForRange({ range, reachDaily: h.reachDaily, graphSeries: null, today });
             assert.equal(chart.covers, range);
-            assert.equal(chart.series.length, RANGE_DAYS[range], "the axis spans the whole range");
+            assert.equal(chart.series.length, span(e.from, e.end).length, "the axis spans the range, or the days stored");
+            assert.equal(chart.series[0]!.day, e.from, "a short history starts at its first stored day");
             assert.equal(chart.series.at(-1)!.day, e.end, "the axis ends where the totals end");
             assert.ok(!chart.series.some((p) => p.day === today && p.reach == null), "today is never an empty point");
             const nulls = chart.series.filter((p) => p.reach == null).map((p) => p.day);
@@ -202,18 +212,27 @@ describe("every date state × surface × range, in America/Chicago", () => {
                   : `Instagram sent no numbers for ${plural(e.gaps.length)}.`,
               "No data row",
             );
-            const through = e.pending.some((d) => d !== today) ? `, through ${md(e.last)}` : "";
+            const through = e.last && e.pending.some((d) => d !== today) ? `, through ${md(e.last)}` : "";
             assert.equal(cov.label("T"), `T${through}${e.gaps.length ? `, ${plural(e.gaps.length)} missing` : ""}`, "chart name");
             // Week by week: every row in the range.
             const weeks = weeksForRange(h.weeks, range);
-            assert.equal(weeks.length, Math.max(1, Math.floor(RANGE_DAYS[range] / 7)));
+            const weekCount = Math.max(1, Math.floor(RANGE_DAYS[range] / 7));
+            const reachable = Array.from({ length: weekCount }, (_, i) => add(e.end, -7 * i)).filter((to) => to >= e.first).length;
+            assert.equal(weeks.length, reachable, "weeks wholly before the first stored day are left out");
             for (const row of weeks) {
-              const rowDays = span(row.from, row.to);
+              const rowFrom = row.from < e.first ? e.first : row.from;
+              const rowDays = span(rowFrom, row.to);
+              assert.ok(row.label.startsWith(md(rowFrom)), `${row.label} starts at ${md(rowFrom)}`);
               const g = rowDays.filter((d) => STATES[state].gaps(today).includes(d));
               const p = rowDays.filter((d) => STATES[state].pending(today).includes(d));
-              const sum = (7 - g.length - p.length) * 100;
+              const sum = (rowDays.length - g.length - p.length) * 100;
               const cell = weekReachCell(row);
-              const lastWithNumbers = rowDays.filter((d) => !g.includes(d) && !p.includes(d)).at(-1)!;
+              const lastWithNumbers = rowDays.filter((d) => !g.includes(d) && !p.includes(d)).at(-1);
+              if (lastWithNumbers == null) {
+                // Only gap and pending days: a dash (gaps) or Gathering data (pending only).
+                assert.deepEqual(cell, g.length ? { kind: "none" } : { kind: "pending" }, row.label);
+                continue;
+              }
               const through = p.length ? `through ${md(lastWithNumbers)}` : null;
               const note = [through, g.length ? `${plural(g.length)} missing` : null].filter(Boolean).join(", ");
               assert.deepEqual(cell, { kind: "value", value: String(sum), note }, `${row.label}`);
@@ -320,6 +339,62 @@ describe("the Randy fixture (97 followers, 2 posts, yesterday not yet reported, 
       assert.equal(gapRanges(reachSeriesToChartPoints(chart.series), new Set(h.today.reachPendingDays.map((d) => chartDayDate(d).getTime()))).length, 0, "nothing hatched");
     });
   }
+  it("90 days and Year on a history shorter than the range: the days we have, titled by the range (PD fix, 2026-12-15)", async () => {
+    const { RANGE_CHART_TITLES, reachInsufficientBodyFor } = await import("./copy");
+    const now = new Date(RANDY_AT_PRESETS.early!);
+    const today = snapshotToday(now);
+    const daily = dailyPoints(lowPreviewDaily(now));
+    const first = daily[0]!.day;
+    const h = buildInsightsHistory({ daily, media: [], reachSeries: null, today });
+    for (const range of ["90d", "year"] as const) {
+      const s = h.summaries[range];
+      // PREVIOUS_30 (6) + LAST_30 without yesterday's 1 (8) = 14.
+      assert.equal(rangeSentence(s, RANGE_DAYS[range], today), `Your daily reach added up to 14 from ${md(first)} to ${md(add(today, -2))}.`);
+      assert.equal(reachTileLine(s, range, today), `added up, ${md(first)} to ${md(add(today, -2))}`);
+      assert.equal(s.reachChangePercent, null);
+      assert.equal(s.previousReach, null);
+      const chart = chartSeriesForRange({ range, reachDaily: h.reachDaily, graphSeries: null, today });
+      assert.equal(chart.covers, range);
+      assert.equal(RANGE_CHART_TITLES[chart.covers], range === "90d" ? "Daily reach, last 90 days" : "Daily reach, last year");
+      assert.equal(chart.series[0]!.day, first);
+      assert.equal(chart.series.at(-1)!.day, add(today, -1));
+    }
+    assert.equal(reachInsufficientBodyFor(90), "Connect more Instagram activity to plot the last 90 days.");
+    assert.equal(reachInsufficientBodyFor(365), "Connect more Instagram activity to plot the last year.");
+  });
+  it("a week wholly before the first stored day, kept for its post, keeps its own label and a dash", () => {
+    const today = "2026-12-15";
+    const rows = buildInsightsHistory({
+      daily: [{ day: "2026-12-10", reach: 3, followers: null }],
+      media: [{ posted_at: "2026-12-03T12:00:00Z", like_count: 1, comments_count: 0, reach: 10, saves: 0, shares: 0 }],
+      reachSeries: null,
+      today,
+    }).weeks;
+    const old = rows.find((r) => r.to === "2026-12-07")!;
+    assert.equal(old.label, "Dec 1 to 7");
+    assert.deepEqual(weekReachCell(old), { kind: "none" });
+    assert.equal(rows[0]!.label, "Dec 10 to 14");
+  });
+  it("no stored days at all: an empty state worded for the selected range", () => {
+    const h = buildInsightsHistory({ daily: [], media: [], reachSeries: null, today: "2026-12-15" });
+    assert.equal(rangeSentence(h.summaries["90d"], 90, "2026-12-15"), "Pitchkit shows your daily reach for the last 90 days here once Instagram sends its first days.");
+    assert.equal(rangeSentence(h.summaries.year, 365, "2026-12-15"), "Pitchkit shows your daily reach for the last year here once Instagram sends its first days.");
+    assert.equal(reachTileLine(h.summaries["90d"], "90d", "2026-12-15"), null);
+  });
+  it("randy-most: gaps over half of 7 and 30 days show the no-total headline; 90 days still totals", () => {
+    assert.equal(lowPreviewVariant("randy-most"), "most");
+    const now = new Date(RANDY_AT_PRESETS.mid!);
+    const today = snapshotToday(now);
+    const h = buildInsightsHistory({ daily: dailyPoints(lowPreviewDaily(now, "demo", "most")), media: [], reachSeries: null, today });
+    assert.equal(rangeSentence(h.summaries["30d"], 30, today), "Instagram sent no numbers for most of the last 30 days, so there is no total.");
+    assert.equal(rangeSentence(h.summaries["7d"], 7, today), "Instagram sent no numbers for most of the last 7 days, so there is no total.");
+    assert.match(rangeSentence(h.summaries["90d"], 90, today), /, with 20 days missing\.$/);
+  });
+  it("the No data and Gathering data rows use the same Badge (a status pill, sm)", () => {
+    const chart = read("components/reach-chart.tsx");
+    assert.match(chart, /<Badge status="active" dot size="sm">\s*\{TODAY_PENDING_LABEL\}/);
+    assert.match(chart, /<Badge status="idle" size="sm">\s*\{REACH_NO_DATA_LABEL\}/);
+  });
   it("randy-gap: a real gap 12 days back is hatched and counted", () => {
     const now = new Date(RANDY_AT_PRESETS.mid!);
     const today = snapshotToday(now);

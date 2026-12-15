@@ -475,6 +475,9 @@ export function toastContactAddedDescription(email: string): string {
 export const REACH_INSUFFICIENT_TITLE = "No reach data yet";
 export const REACH_INSUFFICIENT_BODY =
   "Connect more Instagram activity to plot the last 30 days.";
+/** The same empty well on Insights, naming the selected range ("the last 90 days", "the last year"). */
+export const reachInsufficientBodyFor = (days: number) =>
+  `Connect more Instagram activity to plot ${days === 365 ? "the last year" : `the last ${days} days`}.`;
 
 /** Chart.Cartesian hatch + insufficient empty-well Badge (`examples-pitchkit--insufficient-*-data`). */
 export const REACH_NO_DATA_LABEL = "No data";
@@ -767,6 +770,9 @@ export const insightsRangeSentence = (reach: string, days: number, change: numbe
   return `Your daily reach added up to ${reach} over ${span}, ${Math.abs(change)}% ${change > 0 ? "more" : "less"} than ${beforeSpan(days)}.`;
 };
 export const INSIGHTS_RANGE_EMPTY_SENTENCE = "Pitchkit shows your reach here once Instagram has sent a full window of days.";
+/** No stored days at all, worded for the selected range (placeholder until Product Designer words it). */
+export const insightsRangeEmptySentence = (days: number) =>
+  `Pitchkit shows your daily reach for ${days === 365 ? "the last year" : `the last ${days} days`} here once Instagram sends its first days.`;
 // ── Pending days and partial totals (Product Designer, 2026-12-15, insights-pending-days/spec.md) ──
 // A pending day is inside Instagram's reporting delay (INSTAGRAM_PENDING_DAYS); a gap is an older day
 // with no numbers. `start` / `end` are the first and last day a total covers; `n` counts gaps only.

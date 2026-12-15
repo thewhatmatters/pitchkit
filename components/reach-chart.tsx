@@ -53,6 +53,8 @@ type ReachChartProps = {
   pendingNote?: string | null;
   /** The No data sentence beside its badge, when the series has real gaps (hatched). */
   gapNote?: string | null;
+  /** The empty well's body (Insights names the selected range); default the 30-day words. */
+  emptyBody?: string;
   /** The chart's accessible name from its title (", through Dec 13", ", 1 day missing"). */
   coverageLabel?: (title: string) => string;
   /** Card subtitle and the plotted series' name (the New followers metric passes its own). */
@@ -78,6 +80,7 @@ export function ReachChart({
   pendingNote = null,
   gapNote = null,
   coverageLabel,
+  emptyBody = REACH_INSUFFICIENT_BODY,
   subtitle = REACH_CHART_SUBTITLE,
   seriesLabel = CHART_SERIES_DAILY_REACH,
 }: ReachChartProps) {
@@ -110,7 +113,7 @@ export function ReachChart({
           <div className={PATTERN_REACH_EMPTY_COPY_CLASS}>
             <Badge variant="neutral" emphasis="muted">{REACH_NO_DATA_LABEL}</Badge>
             <h3 className={PATTERN_EMPTY_TITLE_CLASS}>{REACH_INSUFFICIENT_TITLE}</h3>
-            <p className={PATTERN_EMPTY_BODY_CLASS}>{REACH_INSUFFICIENT_BODY}</p>
+            <p className={PATTERN_EMPTY_BODY_CLASS}>{emptyBody}</p>
           </div>
         </div>
       </ReachChartCard>
@@ -270,7 +273,8 @@ function ReachChartBand({
         ) : null}
         {gapNote ? (
           <p data-chart-gaps="" className="flex flex-wrap items-center gap-2 type-caption text-muted">
-            <Badge variant="neutral" emphasis="muted" size="sm">
+            {/* A status pill like Gathering data above it, so the two rows match when stacked. */}
+            <Badge status="idle" size="sm">
               {REACH_NO_DATA_LABEL}
             </Badge>
             <span>{gapNote}</span>

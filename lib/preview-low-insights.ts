@@ -11,7 +11,8 @@ import type { AccountDaily } from "./snapshots";
  * The "Randy check" (2026-12-15): `?state=low` has no stored row for yesterday (Instagram's reporting
  * delay: the morning after a day closes), so every total reads "from … to <the day before>".
  * `?state=low-gap` adds a real gap 12 days back (hatched, counted as missing). `?state=low-complete`
- * stores yesterday too (the complete case).
+ * stores yesterday too (the complete case). `?state=randy-most` has 20 gap days in the last 30 (the
+ * no-total headline at 7 and 30 days).
  */
 export const PREVIEW_LOW_FOLLOWERS = 97;
 const DAY_MS = 86_400_000;
@@ -20,7 +21,7 @@ const DAY_MS = 86_400_000;
 const LAST_30 = [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1];
 const PREVIOUS_30 = [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0];
 
-export type LowPreviewVariant = "pending" | "gap" | "complete";
+export type LowPreviewVariant = "pending" | "gap" | "complete" | "most";
 
 /** `?state=randy` is the Randy fixture (same data as `low`: yesterday not yet reported, today in progress). */
 export function lowPreviewVariant(state: string | undefined): LowPreviewVariant | null {
@@ -30,7 +31,9 @@ export function lowPreviewVariant(state: string | undefined): LowPreviewVariant 
       ? "gap"
       : state === "low-complete" || state === "randy-complete"
         ? "complete"
-        : null;
+        : state === "randy-most"
+          ? "most"
+          : null;
 }
 
 /**
@@ -77,9 +80,16 @@ export function lowPreviewDaily(now: Date, userId = "demo", variant: LowPreviewV
   });
   const yesterday = new Date(today - DAY_MS).toISOString().slice(0, 10);
   const gapDay = new Date(today - 12 * DAY_MS).toISOString().slice(0, 10);
+  // `most`: 20 gap days (3 to 22 days back), more than half of 7 and 30 days: the no-total headline.
+  const mostFrom = new Date(today - 22 * DAY_MS).toISOString().slice(0, 10);
+  const mostTo = new Date(today - 3 * DAY_MS).toISOString().slice(0, 10);
   return rows
     .filter((row) => variant === "complete" || row.day !== yesterday)
-    .map((row) => (variant === "gap" && row.day === gapDay ? { ...row, reach: null } : row));
+    .map((row) =>
+      (variant === "gap" && row.day === gapDay) || (variant === "most" && row.day >= mostFrom && row.day <= mostTo)
+        ? { ...row, reach: null }
+        : row,
+    );
 }
 
 /** Two of the seed posts, posted 45 and 70 days ago, lifetime reach 90 and 92, refreshed 5 hours ago. */

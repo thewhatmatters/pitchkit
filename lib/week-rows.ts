@@ -220,6 +220,11 @@ function mergedReach(daily: readonly DailyPoint[], series: readonly ReachPoint[]
   return map;
 }
 
+/** Days in [from, to], both included. */
+function dayCount(from: string, to: string): number {
+  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000) + 1;
+}
+
 function firstKey(map: Map<string, unknown>): string | null {
   let first: string | null = null;
   for (const day of map.keys()) if (first == null || day < first) first = day;
@@ -281,11 +286,14 @@ export function buildWeekRows(input: {
     const posts = postsIn(input.media, from, to);
     // Stop at the first week that is wholly before any stored day and has no posts.
     if ((first == null || to < first) && posts.length === 0) break;
-    const c = windowCoverage((day) => reach.get(day), from, to, igToday);
+    // Days before the first stored day are outside the week's total (not gaps); the label starts there.
+    // A week wholly before the first stored day (kept for its posts) keeps its own label and a dash.
+    const coveredFrom = first != null && first > from && first <= to ? first : from;
+    const c = windowCoverage((day) => reach.get(day), coveredFrom, to, igToday);
     rows.push({
       from,
       to,
-      label: weekLabel(from, to),
+      label: weekLabel(coveredFrom, to),
       reach: c.total,
       posts: posts.length,
       newFollowers: windowNewFollowers(map, from, to, igToday),
@@ -324,14 +332,19 @@ export function rangeSummary(input: {
   const newFollowers = windowNewFollowers(map, from, to, igToday);
   const first = firstKey(reachMap);
   const empty = { days: input.days, previousReach: null, reachChangePercent: null, newFollowers, posts, partial: null };
-  // Not enough days yet: stored days don't reach back to the window's start.
-  if (first == null || first > from) return { ...empty, reach: null, missingDays: null, mostMissing: false };
-  const c = windowCoverage((day) => reachMap.get(day), from, to, igToday);
+  // No stored days at all: an empty state (worded for the range).
+  if (first == null) return { ...empty, reach: null, missingDays: null, mostMissing: false };
+  // History shorter than the range: the total covers the days we have, from the first stored day.
+  // Days before it are outside the total: not gaps, never counted as missing.
+  const short = first > from;
+  const coveredFrom = short ? first : from;
+  const coveredDays = dayCount(coveredFrom, to);
+  const c = windowCoverage((day) => reachMap.get(day), coveredFrom, to, igToday);
   const missingDays = c.gapDays.length;
-  if (missingDays * 2 > input.days || c.total == null) {
-    return { ...empty, reach: null, missingDays, mostMissing: missingDays * 2 > input.days };
+  if (missingDays * 2 > coveredDays || c.total == null) {
+    return { ...empty, reach: null, missingDays, mostMissing: missingDays * 2 > coveredDays };
   }
-  if (!coverageComplete(c)) {
+  if (short || !coverageComplete(c)) {
     return {
       ...empty,
       reach: c.total,
@@ -454,17 +467,15 @@ export function chartSeriesForRange(input: {
     for (let day = addDay(points.at(-1)!.day, 1); day <= last; day = addDay(day, 1)) out.push({ day, reach: null });
     return out;
   };
-  const daily = settle(input.reachDaily);
-  const dailyEnd = daily.length > 0 ? end(input.reachDaily) : undefined;
-  if (dailyEnd) {
-    const start = addDay(dailyEnd, -(days - 1));
-    if (daily[0]!.day <= start) {
-      return { series: withPending(daily.filter((p) => p.day >= start && p.day <= dailyEnd), dailyEnd), covers: input.range };
-    }
-  }
-  const graph = settle(input.graphSeries ?? []);
-  const graphEnd = graph.length > 0 ? end(input.graphSeries ?? []) : undefined;
-  const full = withPending(graph, graphEnd);
-  if (days <= 30) return { series: full.slice(-days), covers: input.range };
-  return { series: full, covers: "30d" };
+  // Stored days and the Graph series, per day (the stored value wins), as the totals read them.
+  const byDayValue = new Map<string, number | null>();
+  for (const p of input.graphSeries ?? []) if (p.reach != null || !byDayValue.has(p.day)) byDayValue.set(p.day, p.reach);
+  for (const p of input.reachDaily) if (p.reach != null || !byDayValue.has(p.day)) byDayValue.set(p.day, p.reach);
+  const merged = [...byDayValue.entries()].map(([day, reach]) => ({ day, reach })).sort((a, b) => a.day.localeCompare(b.day));
+  const points = settle(merged);
+  if (points.length === 0) return { series: [], covers: input.range };
+  const last = end(merged) ?? points.at(-1)!.day;
+  const start = addDay(last, -(days - 1));
+  // A history shorter than the range plots what exists, from its first day; the title keeps the range.
+  return { series: withPending(points.filter((p) => p.day >= start && p.day <= last), last), covers: input.range };
 }

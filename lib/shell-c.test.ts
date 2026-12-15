@@ -146,15 +146,16 @@ describe("window end", () => {
   });
 });
 
-describe("reach chart follows the range only as far as stored days go", () => {
-  it("stored days cover the range → the range; otherwise the Graph 30 days, labelled as 30 days", async () => {
+describe("reach chart plots what exists for the selected range", () => {
+  it("stored days cover the range → the range; a shorter history plots what exists, still titled by the range", async () => {
     const { chartSeriesForRange } = await import("./week-rows");
     const daily = days("2026-12-12", 100).map((d) => ({ day: d.day, reach: d.reach }));
     const graph = days("2026-12-12", 30).map((d) => ({ day: d.day, reach: 5 }));
     assert.equal(chartSeriesForRange({ range: "90d", reachDaily: daily, graphSeries: graph }).series.length, 90);
     assert.equal(chartSeriesForRange({ range: "90d", reachDaily: daily, graphSeries: graph }).covers, "90d");
-    assert.deepEqual(chartSeriesForRange({ range: "year", reachDaily: daily, graphSeries: graph }).covers, "30d");
-    assert.equal(chartSeriesForRange({ range: "year", reachDaily: daily, graphSeries: graph }).series.length, 30);
+    assert.deepEqual(chartSeriesForRange({ range: "year", reachDaily: daily, graphSeries: graph }).covers, "year");
+    assert.equal(chartSeriesForRange({ range: "year", reachDaily: daily, graphSeries: graph }).series.length, 100);
+    assert.equal(chartSeriesForRange({ range: "year", reachDaily: [], graphSeries: graph }).series.length, 30);
     assert.equal(chartSeriesForRange({ range: "7d", reachDaily: [], graphSeries: graph }).series.length, 7);
     assert.equal(chartSeriesForRange({ range: "7d", reachDaily: [], graphSeries: graph }).covers, "7d");
   });
@@ -168,7 +169,12 @@ describe("missing days inside a window", () => {
     // One gap never wipes the total: the days we have, with the gap named.
     assert.equal(rangeSummary({ daily: gap, media: [], today: "2026-12-12", days: 90 }).reach, 8700);
     assert.equal(rangeSummary({ daily: gap, media: [], today: "2026-12-12", days: 30 }).missingDays, 0);
-    assert.equal(rangeSummary({ daily: gap, media: [], today: "2026-12-12", days: 365 }).missingDays, null, "not enough days yet");
+    // History shorter than the range: the days we have, from the first stored day (days before it are not gaps).
+    const year = rangeSummary({ daily: gap, media: [], today: "2026-12-12", days: 365 });
+    assert.equal(year.reach, 9700);
+    assert.equal(year.missingDays, 3);
+    assert.equal(year.partial?.start, gap[0]!.day);
+    assert.equal(rangeSummary({ daily: [], media: [], today: "2026-12-12", days: 365 }).missingDays, null, "no days at all");
     // The window's last day without reach is pending (inside the reporting delay), not missing.
     const one = days("2026-12-12", 10, (i) => (i === 9 ? { reach: null } : {}));
     assert.equal(rangeSummary({ daily: one, media: [], today: "2026-12-12", days: 7 }).missingDays, 0);

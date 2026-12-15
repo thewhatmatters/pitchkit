@@ -5,7 +5,7 @@
  */
 
 import {
-  INSIGHTS_RANGE_EMPTY_SENTENCE,
+  insightsRangeEmptySentence,
   STAT_DAILY_REACH_SUM,
   changeVsPrevious,
   chartCoverageLabel,
@@ -41,7 +41,7 @@ export function rangeSentence(summary: RangeSummary, days: number, today: string
   }
   if (summary.reach != null) return insightsRangeSentence(formatCount(summary.reach), days, summary.reachChangePercent);
   if (summary.mostMissing) return insightsMostMissingSentence(days);
-  return INSIGHTS_RANGE_EMPTY_SENTENCE;
+  return insightsRangeEmptySentence(days);
 }
 
 /**
