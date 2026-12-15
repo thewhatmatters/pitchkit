@@ -37,6 +37,8 @@ export type WeekRow = {
   missingDays: number;
   /** No value yet and only pending days: the cell says "Gathering data". */
   pendingOnly: boolean;
+  /** The whole week is before the first stored day (kept for its posts): no reach, and never a gap. */
+  beforeHistory: boolean;
 };
 
 export type RangeSummary = {
@@ -287,9 +289,13 @@ export function buildWeekRows(input: {
     // Stop at the first week that is wholly before any stored day and has no posts.
     if ((first == null || to < first) && posts.length === 0) break;
     // Days before the first stored day are outside the week's total (not gaps); the label starts there.
-    // A week wholly before the first stored day (kept for its posts) keeps its own label and a dash.
+    // A week wholly before the first stored day (kept for its posts) keeps its own label, has no
+    // reach and no gaps: days before the history are never missing.
+    const beforeHistory = first == null || first > to;
     const coveredFrom = first != null && first > from && first <= to ? first : from;
-    const c = windowCoverage((day) => reach.get(day), coveredFrom, to, igToday);
+    const c = beforeHistory
+      ? { total: null, start: null, end: null, pendingDays: [], gapDays: [] }
+      : windowCoverage((day) => reach.get(day), coveredFrom, to, igToday);
     rows.push({
       from,
       to,
@@ -301,6 +307,7 @@ export function buildWeekRows(input: {
       through: c.total != null && c.pendingDays.length > 0 ? c.end : null,
       missingDays: c.gapDays.length,
       pendingOnly: c.total == null && c.gapDays.length === 0 && c.pendingDays.length > 0,
+      beforeHistory,
     });
   }
   return rows;
@@ -350,7 +357,9 @@ export function rangeSummary(input: {
       reach: c.total,
       missingDays,
       mostMissing: false,
-      partial: { start: c.start!, end: c.end!, missingDays, gapDays: c.gapDays },
+      // The named span starts at the covered start even when that day is a gap, so every missing
+      // day lies inside the dates the sentence names.
+      partial: { start: coveredFrom, end: c.end!, missingDays, gapDays: c.gapDays },
     };
   }
   const prev = windowCoverage((day) => reachMap.get(day), prevFrom, prevTo, igToday);

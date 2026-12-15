@@ -559,7 +559,7 @@ describe("critical page contracts", () => {
     assert.match(read("lib/copy.ts"), /REACH_INSUFFICIENT_TITLE = "No reach data yet"/);
     assert.match(
       read("lib/copy.ts"),
-      /REACH_INSUFFICIENT_BODY =\s*"Connect more Instagram activity to plot the last 30 days\."/,
+      /REACH_INSUFFICIENT_BODY = "Instagram hasn’t sent any daily numbers yet\."/,
     );
     assert.doesNotMatch(read("lib/copy.ts"), /Not enough reach history yet|invent a chart from a/);
     assert.match(chart, /\{ label: REACH_NO_DATA_LABEL, ranges \}/);

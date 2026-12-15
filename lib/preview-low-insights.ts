@@ -12,7 +12,8 @@ import type { AccountDaily } from "./snapshots";
  * delay: the morning after a day closes), so every total reads "from … to <the day before>".
  * `?state=low-gap` adds a real gap 12 days back (hatched, counted as missing). `?state=low-complete`
  * stores yesterday too (the complete case). `?state=randy-most` has 20 gap days in the last 30 (the
- * no-total headline at 7 and 30 days).
+ * no-total headline at 7 and 30 days). `?state=randy-none` has no stored days at all; `?state=randy-5` and
+ * `?state=randy-20` store only the last 5 / 20 days (yesterday still pending).
  */
 export const PREVIEW_LOW_FOLLOWERS = 97;
 const DAY_MS = 86_400_000;
@@ -21,7 +22,7 @@ const DAY_MS = 86_400_000;
 const LAST_30 = [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1];
 const PREVIOUS_30 = [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0];
 
-export type LowPreviewVariant = "pending" | "gap" | "complete" | "most";
+export type LowPreviewVariant = "pending" | "gap" | "complete" | "most" | "none" | "h5" | "h20";
 
 /** `?state=randy` is the Randy fixture (same data as `low`: yesterday not yet reported, today in progress). */
 export function lowPreviewVariant(state: string | undefined): LowPreviewVariant | null {
@@ -33,7 +34,13 @@ export function lowPreviewVariant(state: string | undefined): LowPreviewVariant 
         ? "complete"
         : state === "randy-most"
           ? "most"
-          : null;
+          : state === "randy-none"
+            ? "none"
+            : state === "randy-5"
+              ? "h5"
+              : state === "randy-20"
+                ? "h20"
+                : null;
 }
 
 /**
@@ -83,7 +90,12 @@ export function lowPreviewDaily(now: Date, userId = "demo", variant: LowPreviewV
   // `most`: 20 gap days (3 to 22 days back), more than half of 7 and 30 days: the no-total headline.
   const mostFrom = new Date(today - 22 * DAY_MS).toISOString().slice(0, 10);
   const mostTo = new Date(today - 3 * DAY_MS).toISOString().slice(0, 10);
+  // `none`: no stored days at all. `h5` / `h20`: only the last 5 / 20 days are stored (history shorter than the range).
+  if (variant === "none") return [];
+  const historyFrom =
+    variant === "h5" || variant === "h20" ? new Date(today - (variant === "h5" ? 5 : 20) * DAY_MS).toISOString().slice(0, 10) : "";
   return rows
+    .filter((row) => row.day >= historyFrom)
     .filter((row) => variant === "complete" || row.day !== yesterday)
     .map((row) =>
       (variant === "gap" && row.day === gapDay) || (variant === "most" && row.day >= mostFrom && row.day <= mostTo)

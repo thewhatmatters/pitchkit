@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import { reachSeriesToChartPoints } from "./reach-series";
 import { chartDayDate } from "./chart-date";
-import { chartCoverage, gapRanges, rangeSentence, reachTileLine, weekReachCaption, weekReachCell } from "./insights-coverage";
+import { chartCoverage, chartHasStoredDays, gapRanges, rangeSentence, reachTileLine, weekReachCaption, weekReachCell } from "./insights-coverage";
 import { INSIGHTS_RANGES, RANGE_DAYS, type InsightsRange } from "./insights-range";
 import {
   INSTAGRAM_PENDING_DAYS,
@@ -122,7 +122,8 @@ function expected(state: State, range: InsightsRange, today: string, history = 8
   const total = have.length * 100;
   const mostMissing = gaps.length * 2 > inWindow.length;
   const partial = short || gaps.length > 0 || pending.length > 0;
-  const start = have[0] ?? "";
+  // The named span starts at the covered start (range start, or the first stored day), even on a gap.
+  const start = from;
   const last = have.at(-1) ?? "";
   const span365 = days === 365 ? "the last year" : `the last ${days} days`;
   const headline = mostMissing
@@ -231,6 +232,8 @@ describe("every date state × surface × range × history length, in America/Chi
               if (lastWithNumbers == null) {
                 // Only gap and pending days: a dash (gaps) or Gathering data (pending only).
                 assert.deepEqual(cell, g.length ? { kind: "none" } : { kind: "pending" }, row.label);
+                // Phone: no reach value, so the reach part is left out.
+                assert.equal(weekReachCaption(row), null, row.label);
                 continue;
               }
               const through = p.length ? `through ${md(lastWithNumbers)}` : null;
@@ -238,10 +241,12 @@ describe("every date state × surface × range × history length, in America/Chi
               assert.deepEqual(cell, { kind: "value", value: String(sum), note }, `${row.label}`);
               assert.equal(
                 weekReachCaption(row),
-                `daily reach${through ? ` ${through}` : ""}${g.length ? `, ${plural(g.length)} missing` : ""}`,
+                note ? `daily reach · ${note}` : "daily reach",
               );
             }
             assert.equal(weeks[0]!.to, e.end, "the newest week ends where the totals end");
+            // The chart (not the empty well) whenever the range has a stored day, 0 and gaps included.
+            assert.equal(chartHasStoredDays(chart.series, pendingDays), true, "chart, not the empty well");
           });
         }
       });
@@ -272,7 +277,7 @@ describe("spec decisions (Product Designer, 2026-12-15)", () => {
     assert.deepEqual(weekReachCell({ reach: null, through: null, missingDays: 7, pendingOnly: false }), { kind: "none" });
     assert.deepEqual(weekReachCell({ reach: null, through: null, missingDays: 0, pendingOnly: true }), { kind: "pending" });
     const table = read("components/shell/week-table.tsx");
-    assert.match(table, /<span className="sr-only">\{WEEK_NO_DATA\}<\/span>/);
+    assert.match(table, /<span className="sr-only">\{cell\.kind === "before" \? WEEK_BEFORE_HISTORY : WEEK_NO_DATA\}<\/span>/);
   });
   it("one gap day never wipes the 30-day total (the live bug, 2026-12-15)", () => {
     // Yesterday stored with no reach (a total_value row) used to end the window and blank everything.
@@ -340,7 +345,7 @@ describe("the Randy fixture (97 followers, 2 posts, yesterday not yet reported, 
     });
   }
   it("90 days and Year on a history shorter than the range: the days we have, titled by the range (PD fix, 2026-12-15)", async () => {
-    const { RANGE_CHART_TITLES, reachInsufficientBodyFor } = await import("./copy");
+    const { RANGE_CHART_TITLES } = await import("./copy");
     const now = new Date(RANDY_AT_PRESETS.early!);
     const today = snapshotToday(now);
     const daily = dailyPoints(lowPreviewDaily(now));
@@ -359,8 +364,6 @@ describe("the Randy fixture (97 followers, 2 posts, yesterday not yet reported, 
       assert.equal(chart.series[0]!.day, first);
       assert.equal(chart.series.at(-1)!.day, add(today, -1));
     }
-    assert.equal(reachInsufficientBodyFor(90), "Connect more Instagram activity to plot the last 90 days.");
-    assert.equal(reachInsufficientBodyFor(365), "Connect more Instagram activity to plot the last year.");
   });
   it("a week wholly before the first stored day, kept for its post, keeps its own label and a dash", () => {
     const today = "2026-12-15";
@@ -372,14 +375,70 @@ describe("the Randy fixture (97 followers, 2 posts, yesterday not yet reported, 
     }).weeks;
     const old = rows.find((r) => r.to === "2026-12-07")!;
     assert.equal(old.label, "Dec 1 to 7");
-    assert.deepEqual(weekReachCell(old), { kind: "none" });
+    assert.deepEqual(weekReachCell(old), { kind: "before" }, "never No data: days before the history are not missing");
+    assert.equal(old.missingDays, 0);
+    assert.equal(old.reach, null);
+    assert.equal(weekReachCaption(old), null, "phone: the reach part is left out");
+    assert.match(read("components/shell/week-table.tsx"), /cell\.kind === "before" \? WEEK_BEFORE_HISTORY : WEEK_NO_DATA/);
     assert.equal(rows[0]!.label, "Dec 10 to 14");
   });
-  it("no stored days at all: an empty state worded for the selected range", () => {
+  it("no stored days at all: the same headline in every range, the empty well's words (Product Designer)", async () => {
+    const copy = await import("./copy");
     const h = buildInsightsHistory({ daily: [], media: [], reachSeries: null, today: "2026-12-15" });
-    assert.equal(rangeSentence(h.summaries["90d"], 90, "2026-12-15"), "Pitchkit shows your daily reach for the last 90 days here once Instagram sends its first days.");
-    assert.equal(rangeSentence(h.summaries.year, 365, "2026-12-15"), "Pitchkit shows your daily reach for the last year here once Instagram sends its first days.");
-    assert.equal(reachTileLine(h.summaries["90d"], "90d", "2026-12-15"), null);
+    for (const range of INSIGHTS_RANGES) {
+      assert.equal(rangeSentence(h.summaries[range], RANGE_DAYS[range], "2026-12-15"), "Your daily reach will show here once Instagram sends its first day of numbers.");
+      assert.equal(reachTileLine(h.summaries[range], range, "2026-12-15"), null);
+      const chart = chartSeriesForRange({ range, reachDaily: h.reachDaily, graphSeries: null, today: "2026-12-15" });
+      assert.equal(chartHasStoredDays(chart.series, h.today.reachPendingDays), false, "the empty well");
+    }
+    assert.equal(copy.REACH_INSUFFICIENT_TITLE, "No reach data yet");
+    assert.equal(copy.REACH_INSUFFICIENT_BODY, "Instagram hasn’t sent any daily numbers yet.");
+    for (const file of ["lib/copy.ts", "components/reach-chart.tsx", "components/shell/insights-view.tsx"]) {
+      assert.doesNotMatch(read(file), /Connect more Instagram activity/, file);
+    }
+  });
+  it("a gap on the first day of the range lies inside the named dates (QA finding 2)", () => {
+    const today = "2026-12-16";
+    // Window Nov 16 to Dec 15; Nov 16 missing; Dec 15 pending.
+    const daily = span("2026-09-01", "2026-12-14").map((d) => ({ day: d, reach: d === "2026-11-16" ? null : 1, followers: null }));
+    const h = buildInsightsHistory({ daily, media: [], reachSeries: null, today });
+    const s = h.summaries["30d"];
+    assert.equal(rangeSentence(s, 30, today), "Your daily reach added up to 28 from Nov 16 to Dec 14, with 1 day missing.");
+    assert.equal(reachTileLine(s, "30d", today), "added up, Nov 16 to Dec 14 · 1 day missing");
+    // A short history whose first stored day is a gap: the span starts on that day.
+    const short = buildInsightsHistory({
+      daily: span("2026-11-24", "2026-12-14").map((d) => ({ day: d, reach: d === "2026-11-24" ? null : 1, followers: null })),
+      media: [],
+      reachSeries: null,
+      today,
+    });
+    assert.equal(rangeSentence(short.summaries["90d"], 90, today), "Your daily reach added up to 20 from Nov 24 to Dec 14, with 1 day missing.");
+  });
+  it("randy-most at 7 days: the chart with its hatch and badge rows, not the empty well (QA finding 3)", () => {
+    const now = new Date(RANDY_AT_PRESETS.mid!);
+    const today = snapshotToday(now);
+    const h = buildInsightsHistory({ daily: dailyPoints(lowPreviewDaily(now, "demo", "most")), media: [], reachSeries: null, today });
+    const chart = chartSeriesForRange({ range: "7d", reachDaily: h.reachDaily, graphSeries: null, today });
+    assert.equal(chartHasStoredDays(chart.series, h.today.reachPendingDays), true);
+    const cov = chartCoverage(chart.series, h.today.reachPendingDays, today);
+    assert.equal(cov.pendingNote, "Numbers for yesterday and today are still coming in.");
+    assert.equal(cov.gapNote, "Instagram sent no numbers for 5 days.");
+    assert.match(read("components/reach-chart.tsx"), /plotStoredDays && hasInsights && chartHasStoredDays\(series, pendingDays\)/);
+    assert.match(read("components/shell/insights-view.tsx"), /plotStoredDays\n/);
+  });
+  it("browser states for no stored days and 5- / 20-day histories (QA point 5)", () => {
+    const now = new Date(RANDY_AT_PRESETS.early!);
+    const today = snapshotToday(now);
+    assert.equal(lowPreviewVariant("randy-none"), "none");
+    assert.deepEqual(lowPreviewDaily(now, "demo", "none"), []);
+    for (const [state, n] of [["randy-5", 5], ["randy-20", 20]] as const) {
+      const variant = lowPreviewVariant(state)!;
+      const rows = lowPreviewDaily(now, "demo", variant);
+      assert.equal(rows[0]!.day, add(today, -n));
+      assert.ok(!rows.some((r) => r.day === add(today, -1)), "yesterday still pending");
+      const h = buildInsightsHistory({ daily: dailyPoints(rows), media: [], reachSeries: null, today });
+      assert.equal(h.summaries.year.partial?.start, add(today, -n));
+    }
   });
   it("randy-most: gaps over half of 7 and 30 days show the no-total headline; 90 days still totals", () => {
     assert.equal(lowPreviewVariant("randy-most"), "most");

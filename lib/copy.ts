@@ -473,11 +473,7 @@ export function toastContactAddedDescription(email: string): string {
 
 /** State — insufficient reach data (`examples-pitchkit--insufficient-reach-data`). */
 export const REACH_INSUFFICIENT_TITLE = "No reach data yet";
-export const REACH_INSUFFICIENT_BODY =
-  "Connect more Instagram activity to plot the last 30 days.";
-/** The same empty well on Insights, naming the selected range ("the last 90 days", "the last year"). */
-export const reachInsufficientBodyFor = (days: number) =>
-  `Connect more Instagram activity to plot ${days === 365 ? "the last year" : `the last ${days} days`}.`;
+export const REACH_INSUFFICIENT_BODY = "Instagram hasn’t sent any daily numbers yet.";
 
 /** Chart.Cartesian hatch + insufficient empty-well Badge (`examples-pitchkit--insufficient-*-data`). */
 export const REACH_NO_DATA_LABEL = "No data";
@@ -770,9 +766,8 @@ export const insightsRangeSentence = (reach: string, days: number, change: numbe
   return `Your daily reach added up to ${reach} over ${span}, ${Math.abs(change)}% ${change > 0 ? "more" : "less"} than ${beforeSpan(days)}.`;
 };
 export const INSIGHTS_RANGE_EMPTY_SENTENCE = "Pitchkit shows your reach here once Instagram has sent a full window of days.";
-/** No stored days at all, worded for the selected range (placeholder until Product Designer words it). */
-export const insightsRangeEmptySentence = (days: number) =>
-  `Pitchkit shows your daily reach for ${days === 365 ? "the last year" : `the last ${days} days`} here once Instagram sends its first days.`;
+/** No stored days at all: the same in every range (Product Designer, 2026-12-15). */
+export const INSIGHTS_NO_DAYS_SENTENCE = "Your daily reach will show here once Instagram sends its first day of numbers.";
 // ── Pending days and partial totals (Product Designer, 2026-12-15, insights-pending-days/spec.md) ──
 // A pending day is inside Instagram's reporting delay (INSTAGRAM_PENDING_DAYS); a gap is an older day
 // with no numbers. `start` / `end` are the first and last day a total covers; `n` counts gaps only.
@@ -791,11 +786,15 @@ export const statDailyReachPartial = (start: string, end: string, missing: numbe
 /** Week by week, the muted note after a partial week's reach: "through Dec 13", "1 day missing", or both. */
 export const weekReachNote = (through: string | null, missing: number) =>
   [through != null ? `through ${through}` : null, missing > 0 ? `${dayWord(missing)} missing` : null].filter(Boolean).join(", ");
-/** Phone week line, the caption under the reach: "daily reach through Dec 13", "daily reach, 1 day missing". */
-export const weekReachedCaption = (through: string | null, missing: number) =>
-  `daily reach${through != null ? ` through ${through}` : ""}${missing > 0 ? `, ${dayWord(missing)} missing` : ""}`;
+/** Phone week line, the caption under the reach: "daily reach · through Dec 13", "daily reach · 1 day missing" (the desktop separator). */
+export const weekReachedCaption = (through: string | null, missing: number) => {
+  const note = weekReachNote(through, missing);
+  return note ? `daily reach · ${note}` : "daily reach";
+};
 /** A week made only of gap days: the dash's accessible text. */
 export const WEEK_NO_DATA = "No data";
+/** A week wholly before the first stored day (kept for its posts): the dash's accessible text. Never "missing". */
+export const WEEK_BEFORE_HISTORY = "Before your history";
 /**
  * The Gathering data sentence, by which days are pending (`yesterday` / `today` flags; more than two
  * days names the last complete day).

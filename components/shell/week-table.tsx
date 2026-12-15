@@ -4,6 +4,7 @@ import { Lock } from "lucide-react";
 import { Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/wmds";
 import {
   SHELL_PRO_TAG,
+  WEEK_BEFORE_HISTORY,
   WEEK_NO_DATA,
   TODAY_PENDING_LABEL,
   WEEKS_COL_ENGAGEMENT,
@@ -41,11 +42,11 @@ function ReachCell({ row }: { row: WeekRow }) {
       </Badge>
     );
   }
-  if (cell.kind === "none") {
+  if (cell.kind === "none" || cell.kind === "before") {
     return (
       <>
         <span aria-hidden>{dash}</span>
-        <span className="sr-only">{WEEK_NO_DATA}</span>
+        <span className="sr-only">{cell.kind === "before" ? WEEK_BEFORE_HISTORY : WEEK_NO_DATA}</span>
       </>
     );
   }
@@ -148,14 +149,12 @@ export function WeekTable({
                   <Badge status="active" dot size="sm" className="shrink-0">
                     {TODAY_PENDING_LABEL}
                   </Badge>
-                ) : (
+                ) : row.reach != null ? (
                   <div className="flex shrink-0 flex-col items-end text-end">
-                    <span className="type-heading-3 font-serif font-normal text-fg">
-                      {row.reach != null ? reach(row) : <ReachCell row={row} />}
-                    </span>
+                    <span className="type-heading-3 font-serif font-normal text-fg">{reach(row)}</span>
                     <span className="type-caption text-muted">{weekReachCaption(row)}</span>
                   </div>
-                )}
+                ) : null /* No reach value (only gap days, or before the history): the reach part is left out. */}
               </li>
             ))}
           </ul>

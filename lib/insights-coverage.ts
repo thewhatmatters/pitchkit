@@ -5,7 +5,7 @@
  */
 
 import {
-  insightsRangeEmptySentence,
+  INSIGHTS_NO_DAYS_SENTENCE,
   STAT_DAILY_REACH_SUM,
   changeVsPrevious,
   chartCoverageLabel,
@@ -41,7 +41,7 @@ export function rangeSentence(summary: RangeSummary, days: number, today: string
   }
   if (summary.reach != null) return insightsRangeSentence(formatCount(summary.reach), days, summary.reachChangePercent);
   if (summary.mostMissing) return insightsMostMissingSentence(days);
-  return insightsRangeEmptySentence(days);
+  return INSIGHTS_NO_DAYS_SENTENCE;
 }
 
 /**
@@ -136,10 +136,14 @@ export function gapRanges(data: readonly { date: Date; reach: number | null }[],
 export type WeekReachCell =
   | { kind: "value"; value: string; note: string }
   | { kind: "pending" }
+  | { kind: "before" }
   | { kind: "none" };
 
-export function weekReachCell(row: Pick<WeekRow, "reach" | "through" | "missingDays" | "pendingOnly">): WeekReachCell {
+export function weekReachCell(
+  row: Pick<WeekRow, "reach" | "through" | "missingDays" | "pendingOnly"> & { beforeHistory?: boolean },
+): WeekReachCell {
   if (row.pendingOnly) return { kind: "pending" };
+  if (row.beforeHistory) return { kind: "before" };
   if (row.reach == null) return { kind: "none" };
   return {
     kind: "value",
@@ -148,9 +152,20 @@ export function weekReachCell(row: Pick<WeekRow, "reach" | "through" | "missingD
   };
 }
 
-/** The phone week line's caption under the reach ("daily reach through Dec 13"). */
-export function weekReachCaption(row: Pick<WeekRow, "reach" | "through" | "missingDays">): string {
-  return row.reach != null
-    ? weekReachedCaption(row.through != null ? utcMonthDay(row.through) : null, row.missingDays)
-    : weekReachedCaption(null, 0);
+/**
+ * The phone week line's caption under the reach ("daily reach · through Dec 13"); null when the week
+ * has no reach value (only gap days, or before the history): the reach part is left out.
+ */
+export function weekReachCaption(row: Pick<WeekRow, "reach" | "through" | "missingDays">): string | null {
+  return row.reach != null ? weekReachedCaption(row.through != null ? utcMonthDay(row.through) : null, row.missingDays) : null;
+}
+
+/**
+ * True when the chart's series has a stored day in the range (a value, 0 included, or a real gap):
+ * Insights then draws the chart with its hatch and badge rows. Only a range with no stored day at all
+ * (empty, or pending days only) shows the empty well.
+ */
+export function chartHasStoredDays(series: readonly { day: string; reach: number | null }[] | null | undefined, pendingDays: readonly string[] = []): boolean {
+  const pending = new Set(pendingDays);
+  return (series ?? []).some((p) => p.reach != null || !pending.has(p.day));
 }

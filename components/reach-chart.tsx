@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState, type ComponentProps, type CSSProperties, type ReactNode } from "react";
 import { chartDateTickBudget, chartDayDate, chartTickDates } from "@/lib/chart-date";
-import { gapRanges } from "@/lib/insights-coverage";
+import { chartHasStoredDays, gapRanges } from "@/lib/insights-coverage";
 import { compactCount } from "@/lib/kit-layout";
 import {
   PATTERN_CARD_WELL_CLASS,
@@ -53,8 +53,10 @@ type ReachChartProps = {
   pendingNote?: string | null;
   /** The No data sentence beside its badge, when the series has real gaps (hatched). */
   gapNote?: string | null;
-  /** The empty well's body (Insights names the selected range); default the 30-day words. */
+  /** The empty well's body. */
   emptyBody?: string;
+  /** Insights: draw the chart whenever the series has a stored day (0 and gaps included), not only a positive one. */
+  plotStoredDays?: boolean;
   /** The chart's accessible name from its title (", through Dec 13", ", 1 day missing"). */
   coverageLabel?: (title: string) => string;
   /** Card subtitle and the plotted series' name (the New followers metric passes its own). */
@@ -81,10 +83,14 @@ export function ReachChart({
   gapNote = null,
   coverageLabel,
   emptyBody = REACH_INSUFFICIENT_BODY,
+  plotStoredDays = false,
   subtitle = REACH_CHART_SUBTITLE,
   seriesLabel = CHART_SERIES_DAILY_REACH,
 }: ReachChartProps) {
-  const surface = reachChartSurface(series, hasInsights);
+  // Insights: the empty well only when the range has no stored day at all; otherwise the chart, with
+  // its hatch and badge rows, even when every stored value is 0 or a gap (`chartHasStoredDays`).
+  const plotted = plotStoredDays && hasInsights && chartHasStoredDays(series, pendingDays);
+  const surface = plotted ? "chart" : reachChartSurface(series, hasInsights);
 
   if (surface === "omit") {
     return null;
@@ -120,7 +126,7 @@ export function ReachChart({
     );
   }
 
-  if (!shouldShowReachChart(series)) {
+  if (!plotted && !shouldShowReachChart(series)) {
     return null;
   }
 

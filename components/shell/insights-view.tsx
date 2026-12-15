@@ -32,7 +32,6 @@ import {
   METRIC_REACH,
   briefingOneReel,
   changeVsPrevious,
-  reachInsufficientBodyFor,
   shellRefreshed,
   statMedianOf,
 } from "@/lib/copy";
@@ -298,7 +297,7 @@ export function InsightsView(props: {
           pendingNote={coverage.pendingNote}
           gapNote={coverage.gapNote}
           coverageLabel={coverage.label}
-          emptyBody={reachInsufficientBodyFor(RANGE_DAYS[chart.covers])}
+          plotStoredDays
           {...(shownMetric === "followers"
             ? { subtitle: NEW_FOLLOWERS_CHART_SUBTITLE, seriesLabel: CHART_SERIES_NEW_FOLLOWERS }
             : {})}
