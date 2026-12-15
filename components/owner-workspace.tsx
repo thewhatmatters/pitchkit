@@ -316,7 +316,8 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
           firstName: firstName(user.name, user.handle),
           posts,
           typicalReach,
-          reach30: insightsHistory.summaries["30d"].reach,
+          // "in the last 30 days" only for a whole 30-day total, never a partial one.
+          reach30: insightsHistory.summaries["30d"].partial ? null : insightsHistory.summaries["30d"].reach,
           reach7: insightsHistory.summaries["7d"].reach,
           reach7Partial: reach7Partial(insightsHistory),
           now,

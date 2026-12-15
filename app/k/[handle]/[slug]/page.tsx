@@ -116,6 +116,7 @@ export default async function PitchPage({ params, searchParams }: PitchPageProps
         <KitProfileLayout
           user={toClientUser(kit.user)}
           posts={kit.posts}
+          now={new Date()}
           engagementRate={kit.engagementRate}
           typicalReach={kit.typicalReach}
           typicalSaves={kit.typicalSaves}

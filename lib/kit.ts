@@ -1,4 +1,5 @@
 import type { RankedShare } from "./audience";
+import { inKitPostWindow } from "./kit-posts";
 import { engagementRate, typicalFromPosts } from "./engagement";
 import { nonFollowerReachPercent } from "./reach-follow-type";
 import { normalizeRateCard, type RateCard } from "./rate-card";
@@ -17,7 +18,6 @@ import type { Media, User } from "./schema";
 export type { ReachPoint } from "./reach-series";
 export { isUtcDay };
 
-const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 export type KitAudience = {
   country: RankedShare[];
@@ -119,12 +119,11 @@ export function excludeHiddenFromPublicKit(media: Media[]): Media[] {
  * Fill from older fetched posts only if we do not have six in-window.
  */
 export function selectSixPosts(media: Media[], now: Date = new Date()): Media[] {
-  const windowStart = now.getTime() - THIRTY_DAYS_MS;
   const inWindow: Media[] = [];
   const older: Media[] = [];
 
   for (const row of media) {
-    if (new Date(row.posted_at).getTime() >= windowStart) {
+    if (inKitPostWindow(row, now)) {
       inWindow.push(row);
     } else {
       older.push(row);

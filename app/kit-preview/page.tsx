@@ -16,7 +16,7 @@ import { resolvePreviewOwner, SESSION_COOKIE } from "@/lib/session";
  */
 export const metadata: Metadata = { title: "Preview of your kit", robots: { index: false, follow: false } };
 
-export default async function KitPreviewPage({ searchParams }: { searchParams: Promise<{ sample?: string; theme?: string }> }) {
+export default async function KitPreviewPage({ searchParams }: { searchParams: Promise<{ sample?: string; theme?: string; state?: string; at?: string }> }) {
   const cookieStore = await cookies();
   const owner = await resolvePreviewOwner(cookieStore.get(SESSION_COOKIE)?.value, "page");
   if (!owner) notFound();

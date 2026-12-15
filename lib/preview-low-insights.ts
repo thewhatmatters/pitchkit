@@ -104,12 +104,16 @@ export function lowPreviewDaily(now: Date, userId = "demo", variant: LowPreviewV
     );
 }
 
-/** Two of the seed posts, posted 45 and 70 days ago, lifetime reach 90 and 92, refreshed 5 hours ago. */
+/**
+ * Two of the seed posts, posted 45 and 363 days ago (on Dec 15, 2026: Oct 31, 2026 and Dec 17, 2025, so
+ * one is from the year before), lifetime reach 92 and 90, refreshed 5 hours ago. Both are older than the
+ * kit's 30-day window: Recent posts must not say "last 30 days", and the old one keeps its year.
+ */
 export function lowPreviewPosts(posts: readonly Media[], now: Date): Media[] {
   return posts.slice(0, 2).map((post, i) => ({
     ...post,
     fetched_at: new Date(now.getTime() - 5 * 60 * 60 * 1000).toISOString(),
-    posted_at: new Date(now.getTime() - (i === 0 ? 45 : 70) * DAY_MS).toISOString(),
+    posted_at: new Date(now.getTime() - (i === 0 ? 45 : 363) * DAY_MS).toISOString(),
     reach: i === 0 ? 92 : 90,
     saves: 3,
     shares: 1,

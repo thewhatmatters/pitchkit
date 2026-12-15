@@ -10,7 +10,7 @@ import { hiddenOverlayForHandle, loadPublicKit } from "@/lib/store";
 
 type KitPageProps = {
   params: Promise<{ handle: string }>;
-  searchParams: Promise<{ sample?: string; theme?: string }>;
+  searchParams: Promise<{ sample?: string; theme?: string; state?: string; at?: string }>;
 };
 
 export async function generateMetadata({ params }: KitPageProps): Promise<Metadata> {

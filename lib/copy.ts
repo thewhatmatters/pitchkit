@@ -917,6 +917,14 @@ export const FRAME_MENU_OPEN_KIT = "Open kit";
 export const FOOTER_DELETE_DATA = "Delete your data";
 export const FRAME_HOME = "Pitchkit, go to Insights";
 
+/**
+ * Kit Recent posts label (`kitPostsLabel`): the window only when every shown post is inside the last
+ * 30 days; "saved" only when the posts carry Instagram saves. Pending Product Designer's confirmation.
+ */
+export const KIT_POSTS_SAVED_30D = "Most saved, last 30 days";
+export const KIT_POSTS_SAVED = "Most saved posts";
+export const KIT_POSTS_LIKED_30D = "Most liked, last 30 days";
+export const KIT_POSTS_LIKED = "Most liked posts";
 export const KIT_META_KIT = "Kit";
 export const kitMetaLook = (look: string) => `Look: ${look}`;
 /** Kit page: the whole public kit in a phone frame (Product Designer, kit-full-preview spec §1). */

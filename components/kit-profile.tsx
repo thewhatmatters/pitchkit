@@ -33,6 +33,7 @@ import { MAKE_YOUR_OWN_KIT } from "@/lib/copy";
 import { creatorIdentityFromUser } from "@/lib/creator-identity";
 import { formatEngagementRate } from "@/lib/engagement";
 import type { KitAudience } from "@/lib/kit";
+import { kitPostsLabel } from "@/lib/kit-posts";
 import {
   AUDIENCE_SECTIONS,
   audienceBars,
@@ -47,7 +48,7 @@ import {
   type KitRates,
 } from "@/lib/kit-layout";
 import { shouldShowPastBrands, type PastBrand, type PitchKitTheme } from "@/lib/kit-profile";
-import { formatPostedAt } from "@/lib/posted-at";
+import { formatPostedAtShort } from "@/lib/posted-at";
 import { publicObjectUrl } from "@/lib/r2";
 import type { ClientUser, Media } from "@/lib/schema";
 
@@ -154,6 +155,8 @@ export function growthStartsOn(connectedAt: string | null | undefined, now: Date
 export type KitProfileLayoutProps = {
   user: ClientUser;
   posts: Media[];
+  /** When the posts were picked (`selectSixPosts`): Recent posts names the 30-day window only when it holds. */
+  now: Date;
   engagementRate: number | null;
   typicalReach: number | null;
   typicalSaves: number | null;
@@ -539,11 +542,14 @@ function postFormat(post: Media): string {
 
 function Posts({
   posts,
+  now,
   renderPostMenu,
   notice,
   edit,
 }: {
   posts: Media[];
+  /** The render's instant: the label's 30-day window and whether a date needs its year. */
+  now: Date;
   renderPostMenu?: (post: Media, index: number) => ReactNode;
   notice?: string | null;
   edit: KitEdit | null;
@@ -557,7 +563,7 @@ function Posts({
         </h2>
         <div className="flex items-center gap-2">
           {edit ? <FromInstagram /> : null}
-          <p className={cardSubtitleClasses}>Most saved, last 30 days</p>
+          <p className={cardSubtitleClasses}>{kitPostsLabel(posts, now)}</p>
         </div>
       </div>
       {notice ? (
@@ -572,7 +578,7 @@ function Posts({
               <Card.Header
                 start={
                   <p className={PATTERN_SECTION_EYEBROW_CLASS}>
-                    {postFormat(post)} · {formatPostedAt(post.posted_at).replace(/, \d{4}$/, "")}
+                    {postFormat(post)} · {formatPostedAtShort(post.posted_at, now)}
                   </p>
                 }
                 end={renderPostMenu ? renderPostMenu(post, index) : undefined}
@@ -812,6 +818,7 @@ function latestStamp(posts: Media[]): string | null {
 export function KitProfileLayout({
   user,
   posts,
+  now,
   engagementRate,
   typicalReach,
   typicalSaves,
@@ -907,7 +914,7 @@ export function KitProfileLayout({
           </div>
         ) : null}
         <Audience audience={audience} asOf={formatKitDate(latestStamp(posts))} edit={edit} />
-        <Posts posts={posts} renderPostMenu={renderPostMenu} notice={postNotice} edit={edit} />
+        <Posts posts={posts} now={now} renderPostMenu={renderPostMenu} notice={postNotice} edit={edit} />
         <FollowerHistory points={followerHistory} edit={edit} connectedAt={user.connected_at ?? null} />
         <Brands brands={pastBrands} first={first} edit={edit} />
         <Checked

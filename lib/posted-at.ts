@@ -16,3 +16,10 @@ export function formatPostedAt(iso: string): string {
     timeZone: "UTC",
   });
 }
+
+/** Kit post cards: "Oct 9" in `now`'s year, "Dec 17, 2025" otherwise (UTC, like `formatPostedAt`). */
+export function formatPostedAtShort(iso: string, now: Date): string {
+  const full = formatPostedAt(iso);
+  const date = new Date(iso);
+  return full && date.getUTCFullYear() === now.getUTCFullYear() ? full.replace(/, \d{4}$/, "") : full;
+}
