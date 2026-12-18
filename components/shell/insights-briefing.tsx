@@ -36,7 +36,7 @@ import {
 } from "@/lib/copy";
 import { formatCount } from "@/lib/engagement";
 import { compactCount } from "@/lib/kit-layout";
-import { cutCaption, largestAgeBand, postKindLabel, postTileDetail, timesTypical, topPosts, type BriefingPost, type PostSort, type TypicalBasis } from "@/lib/insights-briefing";
+import { TYPICAL_MIN_POSTS, cutCaption, largestAgeBand, postKindLabel, postTileDetail, timesTypical, topPosts, type BriefingPost, type PostSort, type TypicalBasis } from "@/lib/insights-briefing";
 import { publicObjectUrl } from "@/lib/r2";
 import type { ReachFollowType } from "@/lib/reach-follow-type";
 import { whoSawView } from "@/lib/spread-line";
@@ -85,10 +85,13 @@ export function BestDayLine({
   series,
   posts,
   typicalReach,
+  typicalPosts,
 }: {
   series: readonly ReachPoint[];
   posts: readonly BriefingPost[];
   typicalReach: number | null;
+  /** How many posts `typicalReach` is the median of: under TYPICAL_MIN_POSTS the caption has no multiple. */
+  typicalPosts: number;
 }) {
   const best = series.reduce<ReachPoint | null>((top, p) => (p.reach != null && (top == null || p.reach > top.reach!) ? p : top), null);
   if (!best || best.reach == null || best.reach <= 0) return null;
@@ -97,10 +100,10 @@ export function BestDayLine({
     .filter((p) => p.posted_at.slice(0, 10) === best.day && p.reach != null)
     .sort((a, b) => b.reach! - a.reach!)[0];
   const caption = post ? cutCaption(post.caption) : null;
-  const times = post ? timesTypical(post.reach, typicalReach) : null;
+  const times = post && typicalPosts >= TYPICAL_MIN_POSTS ? timesTypical(post.reach, typicalReach) : null;
   const line =
-    post && caption && times
-      ? bestDayCaption(day, caption, postKindLabel(post), formatCount(post.reach!), `${times}×`)
+    post && caption
+      ? bestDayCaption(day, caption, postKindLabel(post), formatCount(post.reach!), times)
       : bestDayPlain(day, formatCount(best.reach));
   return <p className="type-supporting text-muted [overflow-wrap:anywhere]">{line}</p>;
 }

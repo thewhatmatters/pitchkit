@@ -112,3 +112,10 @@ export function typicalFromPosts(
     ),
   };
 }
+
+/**
+ * "N× typical" (or "N times your typical reach") needs a typical that is the median of this many posts
+ * or more, wherever it appears: poster tiles, the Daily reach chart caption, the Kit page Today sentence
+ * (Product Designer, as-built rules 2026-12-18).
+ */
+export const TYPICAL_MIN_POSTS = 5;

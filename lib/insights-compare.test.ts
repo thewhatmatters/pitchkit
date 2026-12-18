@@ -133,9 +133,9 @@ describe("compare wiring", () => {
   });
   it("chart: WMDS reference series, legend for both lines, Not reported yet on pending days", () => {
     assert.match(chart, /chartReferenceSeriesEntry\(compare\.label, \{ dateKey: "previousDate" \}\)/);
-    // "Not reported yet" only when every empty day is pending: never on a real past gap (No data).
-    assert.match(chart, /const pendingOnlyNulls = !gapNote;/);
-    assert.match(chart, /\.\.\.\(pendingOnlyNulls \? \{ missingLabel: CHART_NOT_REPORTED_YET \} : \{\}\)/);
+    // WMDS 0.6.4 per-point missingLabel: "Not reported yet" on a pending day, "No data" on a real gap.
+    assert.match(chart, /const missingLabel = \(point: \{ date: Date \}\) => \(pending\.has\(point\.date\.getTime\(\)\) \? CHART_NOT_REPORTED_YET : REACH_NO_DATA_LABEL\);/);
+    assert.match(chart, /reach: \{ label: seriesLabel, color: chartSeriesColor\(0\), missingLabel \}/);
     assert.match(chart, /<Chart\.Legend config=\{config\} keys=\{seriesKeys\} \/>/);
     // No app-side drawing: no svg, path or dash array of our own.
     assert.doesNotMatch(chart, /<svg|<path|strokeDasharray/);
@@ -166,12 +166,11 @@ describe("Daily reach tile, like with like on two lines (look check 2026-12-18)"
     });
     assert.equal(reachTileParts(gap.summaries["30d"], "30d", today), null);
   });
-  it("the tile: comparison in the foreground colour, dates muted 4px under it, one spoken sentence (round 2)", () => {
+  it("the tile (WMDS 0.6.4 Stat.Tab): the comparison is context, the dates detail; the info button is the tile's action", () => {
     const row = read("components/shell/today-view.tsx");
-    assert.match(row, /<span aria-hidden data-stat-compare="" className="block text-fg">\{n\.context\}<\/span>/);
-    assert.match(row, /<span aria-hidden data-stat-dates="" className="mt-1 flex items-center gap-1 text-muted">/);
-    assert.match(row, /<span className="-my-2 inline-flex">\s*<DailyReachInfoTooltip \/>/, "the info button does not make the dates line taller");
-    assert.doesNotMatch(row, /detail=\{/, "no second Stat paragraph (its 8px gap plus the 36px button read as a paragraph break)");
-    assert.match(row, /<span className="sr-only">\{n\.spoken\}<\/span>/);
+    // A tab's name is label, value, trend, context; detail is its description (WMDS: a date range on its own line).
+    assert.match(row, /context: n\.context \?\? undefined,\s*detail: n\.detail \?\? undefined,\s*action: tileInfo\(n\),/);
+    assert.match(row, /if \(n\.info === "dailyReach"\) return <DailyReachInfoTooltip \/>;/);
+    assert.doesNotMatch(row, /end=\{/, "no button inside a tab (end sits inside it)");
   });
 });

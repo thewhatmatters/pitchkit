@@ -26,7 +26,7 @@ import {
   insightsPartialSentence,
 } from "./copy";
 import { zonedWeekday } from "./date-format";
-import { formatCount, hasInsightsReach } from "./engagement";
+import { TYPICAL_MIN_POSTS, formatCount, hasInsightsReach } from "./engagement";
 import { compactCount } from "./kit-layout";
 import type { Media } from "./schema";
 import { countLabel } from "./plural";
@@ -43,6 +43,8 @@ export type TodayNumber = {
   spoken?: string | null;
   /** An info button after the context line (same pattern as Engagement rate). */
   info?: "engagement" | "dailyReach";
+  /** A metric tab (WMDS Stat.Tab) that switches the chart: Daily reach and Followers only. */
+  tab?: "reach" | "followers";
 };
 
 const DAY_MS = 86_400_000;
@@ -92,6 +94,8 @@ export function todaySentence(input: {
   firstName: string;
   posts: readonly Pick<Media, "posted_at" | "reach" | "media_type" | "product_type">[];
   typicalReach: number | null;
+  /** How many posts `typicalReach` is the median of: under TYPICAL_MIN_POSTS there is no hot-post comparison. */
+  typicalPosts: number;
   reach30: number | null;
   reach7: number | null;
   /** The 7-day reach is a partial total: its dates (formatted) and gap count (the Insights headline's words). */
@@ -104,7 +108,9 @@ export function todaySentence(input: {
   if (input.variant === "first") {
     return todayFirstSentence(input.firstName, input.reach30 != null ? formatCount(input.reach30) : null);
   }
-  const hot = hotPost(input.posts, input.typicalReach, input.now);
+  // "N times your typical reach" needs a typical from 5 posts or more; under that the sentence has no
+  // comparison, so the hot-post sentence (which is only that comparison) is left out.
+  const hot = input.typicalPosts >= TYPICAL_MIN_POSTS ? hotPost(input.posts, input.typicalReach, input.now) : null;
   if (hot) {
     const weekday = zonedWeekday(hot.post.posted_at, input.timeZone);
     return todayHotPostSentence(weekday, kindWord(hot.post), timesWord(hot.ratio));

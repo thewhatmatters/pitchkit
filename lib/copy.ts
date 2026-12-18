@@ -774,7 +774,11 @@ export const STAT_POSTS_WEEK = "Posts this week";
 export const STAT_NEW_FOLLOWERS = "New followers";
 export const statMedianOf = (n: number) => `median of ${n} ${n === 1 ? "post" : "posts"}`;
 /** Typical reach falls back to posts older than the range. */
+/** The Insights numbers row (WMDS Stat.Group); with metric tabs it names their tablist. */
+export const INSIGHTS_NUMBERS_LABEL = "Insights numbers";
 export const statMedianOfLast = (n: number) => `median of your last ${n} ${n === 1 ? "post" : "posts"}`;
+/** The kit's typical when its posts aren't the newest, or the newest is over 90 days old: "median of 2 posts, newest Apr 2024". */
+export const statMedianOfNewest = (n: number, monthYear: string) => `median of ${n} ${n === 1 ? "post" : "posts"}, newest ${monthYear}`;
 export const STAT_OF_PEOPLE_REACHED = "of accounts reached";
 /** Engagement rate falling back to posts older than the range (as Typical reach does). */
 export const statOfAccountsReachedLast = (n: number) => `of accounts reached, last ${n} ${n === 1 ? "post" : "posts"}`;
@@ -820,6 +824,9 @@ export const insightsAlignedSentence = (
 export const statDailyReachAligned = (start: string, end: string, change: string, previousStart: string, previousEnd: string) =>
   `${start} to ${end} · ${change} vs ${previousStart} to ${previousEnd}`;
 const keepTogether = (date: string) => date.replace(/ /g, "\u00a0");
+/** Every "Nov 15" in a tile line joined by a no-break space, so a date never splits ("Dec / 13" at 320px). */
+export const keepDatesTogether = (text: string) =>
+  text.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) (\d{1,2})\b/g, (_, month: string, day: string) => `${month}\u00a0${day}`);
 /**
  * The same tile line on two lines (look check 2026-12-18: one line overflows the ~160px tile at 390):
  * the comparison first, the dates it covers muted under it; read as one sentence.
@@ -1124,8 +1131,6 @@ const endSentence = (text: string) => (/[.!?…]["'”’»)\]]*$/.test(text) ? 
 export const briefingOneReel = (kind: string, caption: string | null) =>
   caption ? `Most of the jump came from one ${kind}: ${endSentence(caption)}` : `Most of the jump came from one ${kind}.`;
 export const changeVsPrevious = (value: string) => `${value} vs previous`;
-export const METRIC_PICKER_LABEL = "Chart shows";
-export const METRIC_REACH = "Reach";
 /**
  * Instagram's `follower_count` insight is NEW followers per day (follows only; there is no unfollows
  * metric), not the follower total. Every word about it says "new followers", never growth or net change.
@@ -1161,8 +1166,13 @@ export const chartCompareLabel = (input: {
     .join(", ") + ".";
 export const NEW_FOLLOWERS_CHART_SUBTITLE = "People who started following you each day. Instagram doesn’t report unfollows.";
 export const CHART_SERIES_NEW_FOLLOWERS = "New followers";
-export const bestDayCaption = (day: string, caption: string, kind: string, reached: string, times: string) =>
-  `${day} · ${caption} · ${kind} · ${reached} reached, ${times} typical`;
+/** `times` null (typical from fewer than 5 posts): the caption ends at "… reached". "1" reads "about typical". */
+export const bestDayCaption = (day: string, caption: string, kind: string, reached: string, times: string | null) =>
+  times == null
+    ? `${day} · ${caption} · ${kind} · ${reached} reached`
+    : times === "1"
+      ? `${day} · ${caption} · ${kind} · ${reached} reached, about typical`
+      : `${day} · ${caption} · ${kind} · ${reached} reached, ${times}× typical`;
 export const WHO_SAW_TITLE = "Who saw your content";
 export const WHO_SAW_LINE = "don’t follow you yet. That’s the reach brands pay extra for.";
 export const whoSawNotFollowing = (n: string) => `Not following · ${n}`;

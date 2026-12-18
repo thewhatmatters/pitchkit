@@ -469,8 +469,8 @@ describe("critical page contracts", () => {
     assert.match(chart, /animate="none"/);
     assert.doesNotMatch(read("components/owner-chrome.tsx"), /<ReachChart[^>]*typicalReach/);
     assert.match(read("components/wmds.ts"), /chartMaxTicksForWidth/);
-    assert.match(read("package.json"), /"@thewhatmatters\/wmds": "0\.6\.3"/);
-    // The real package name, no npm alias (WMDS 0.6.3, 2026-12-18).
+    assert.match(read("package.json"), /"@thewhatmatters\/wmds": "0\.6\.4"/);
+    // The real package name, no npm alias (WMDS 0.6.4, 2026-12-18).
     assert.doesNotMatch(read("package.json"), /@whatmatters\/wmds|npm:@thewhatmatters/);
     assert.doesNotMatch(
       read("package.json"),

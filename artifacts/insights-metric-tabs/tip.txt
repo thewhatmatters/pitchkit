@@ -1,0 +1,8 @@
+chromium phone tap tooltip visible: true
+chromium state=randy-gap&at=early&range=30d tooltip rows on empty days: No data, Not reported yet
+chromium state=randy&at=early&range=30d tooltip rows on empty days: Not reported yet
+chromium state=full-pending&range=30d tooltip rows on empty days: Not reported yet
+webkit phone tap tooltip visible: false
+webkit state=randy-gap&at=early&range=30d tooltip rows on empty days: No data, Not reported yet
+webkit state=randy&at=early&range=30d tooltip rows on empty days: Not reported yet
+webkit state=full-pending&range=30d tooltip rows on empty days: Not reported yet

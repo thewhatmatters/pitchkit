@@ -3,68 +3,73 @@
 import { ArrowRight } from "lucide-react";
 import { DailyReachInfoTooltip, EngagementRateFormulaTooltip } from "@/components/engagement-rate-info";
 import { Button, IconButton, Stat } from "@/components/wmds";
-import {
-  STAT_ENGAGEMENT,
-} from "@/lib/copy";
+import { INSIGHTS_NUMBERS_LABEL, STAT_ENGAGEMENT } from "@/lib/copy";
 import type { DoNextAction, DoNextRow, TodayNumber } from "@/lib/shell-today";
 
-/** The four numbers, ruled, two-up on phones. `loading` = Skeleton numbers (first sync, tab loading). */
-export function NumbersRow({ numbers, loading = false }: { numbers: TodayNumber[]; loading?: boolean }) {
+export type NumbersTabs<T extends string> = { value: T; onChange: (value: T) => void; panelId: string };
+
+/** The info button a tile carries (WMDS Stat `action`: the tile's top-end corner, its own Tab stop). */
+function tileInfo(n: TodayNumber) {
+  if (n.value == null) return undefined;
+  if (n.info === "engagement" || n.label === STAT_ENGAGEMENT) return <EngagementRateFormulaTooltip />;
+  if (n.info === "dailyReach") return <DailyReachInfoTooltip />;
+  return undefined;
+}
+
+/**
+ * The four numbers, ruled, two-up on phones (WMDS Stat.Group). With `tabs`, the tiles flagged `tab`
+ * (Daily reach, Followers) are WMDS Stat.Tab: one tablist that switches the chart (`panelId`); the other
+ * tiles stay plain. Without `tabs` (under 100 followers, or the new-followers series doesn't cover the
+ * range) every tile is plain and there is no tablist. Like with like: the comparison is `context`, the
+ * dates `detail` (WMDS: a date range on its own line). `loading` = Skeleton numbers over the tiles.
+ */
+export function NumbersRow<T extends string>({
+  numbers,
+  loading = false,
+  tabs = null,
+}: {
+  numbers: TodayNumber[];
+  loading?: boolean;
+  tabs?: NumbersTabs<T> | null;
+}) {
+  const tiles = numbers.map((n) => {
+    const common = {
+      variant: "plain" as const,
+      size: "lg" as const,
+      label: n.label,
+      value: n.value ?? "—",
+      context: n.context ?? undefined,
+      detail: n.detail ?? undefined,
+      action: tileInfo(n),
+    };
+    return tabs && n.tab ? (
+      // 12px under the context so the tab's 2px bar (inside its bottom edge) clears the text on a plain tile.
+      <Stat.Tab key={n.label} {...common} className="pb-3" tabValue={n.tab} id={`insights-metric-tab-${n.tab}`} panelId={tabs.panelId} />
+    ) : (
+      <Stat key={n.label} {...common} />
+    );
+  });
   return (
-    <div data-numbers-row className={`grid grid-cols-2 gap-x-6 gap-y-6 border-y border-border py-6 max-[359px]:grid-cols-1 md:grid-cols-4`}>
-      {numbers.map((n) => (
-        // Refresh: the tile keeps its own size (invisible, so its old number is never shown or read) and
-        // WMDS's loading Stat sits over it, so nothing below moves when the numbers return (QA 2026-12-18:
-        // the chart jumped 40px / 55px with the shorter loading Stat in the flow).
-        <div key={n.label} data-stat-slot="" className="relative min-w-0" aria-busy={loading || undefined}>
-        <Stat
-          className={loading ? "invisible" : undefined}
-          variant="plain"
-          size="lg"
-          label={n.label}
-          value={n.value ?? "—"}
-          // The formula tooltip sits on the context line, not the label row, so all four labels and
-          // figures share one line (an icon button in the label row makes that row taller).
-          context={
-            n.detail && n.spoken ? (
-              // Like with like: two visible lines read as one sentence (the visible text is hidden from
-              // screen readers and `spoken` stands in for both). The comparison in the foreground colour,
-              // the dates muted 4px under it, one block (not a second Stat paragraph); the info button
-              // ends the dates line without making it taller (its 36px target overhangs by 8px each way).
-              <>
-                <span aria-hidden data-stat-compare="" className="block text-fg">{n.context}</span>
-                <span aria-hidden data-stat-dates="" className="mt-1 flex items-center gap-1 text-muted">
-                  <span className="whitespace-nowrap">{n.detail}</span>
-                  {n.info === "dailyReach" && n.value != null ? (
-                    <span className="-my-2 inline-flex">
-                      <DailyReachInfoTooltip />
-                    </span>
-                  ) : null}
-                </span>
-                <span className="sr-only">{n.spoken}</span>
-              </>
-            ) : (n.info === "engagement" || n.label === STAT_ENGAGEMENT) && n.value != null ? (
-              <span className="inline-flex items-center gap-1">
-                {n.context}
-                <EngagementRateFormulaTooltip />
-              </span>
-            ) : n.info === "dailyReach" && n.value != null ? (
-              <span className="inline-flex items-center gap-1">
-                {n.context}
-                <DailyReachInfoTooltip />
-              </span>
-            ) : (
-              (n.context ?? undefined)
-            )
-          }
-        />
-        {loading ? (
-          <div className="absolute inset-0 overflow-hidden">
-            <Stat variant="plain" size="lg" label={n.label} value="—" loading />
-          </div>
-        ) : null}
+    // Refresh: the row keeps its own size (invisible, so its old numbers are never shown or read) and
+    // WMDS's loading Stats sit over it, so nothing below moves when the numbers return.
+    <div data-numbers-row="" className="relative min-w-0 border-y border-border py-6" aria-busy={loading || undefined}>
+      <Stat.Group
+        aria-label={INSIGHTS_NUMBERS_LABEL}
+        columns={4}
+        className={loading ? "invisible" : undefined}
+        {...(tabs ? { value: tabs.value, onValueChange: (v: string) => tabs.onChange(v as T) } : {})}
+      >
+        {tiles}
+      </Stat.Group>
+      {loading ? (
+        <div className="absolute inset-0 overflow-hidden py-6">
+          <Stat.Group columns={4}>
+            {numbers.map((n) => (
+              <Stat key={n.label} variant="plain" size="lg" label={n.label} value="—" loading />
+            ))}
+          </Stat.Group>
         </div>
-      ))}
+      ) : null}
     </div>
   );
 }

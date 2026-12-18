@@ -1,5 +1,5 @@
 import { guardedPercent } from "./percent";
-import { engagementRate, median, typicalFromPosts } from "./engagement";
+import { TYPICAL_MIN_POSTS, engagementRate, median, typicalFromPosts } from "./engagement";
 import type { Media } from "./schema";
 import { kindWord } from "./shell-today";
 
@@ -129,8 +129,8 @@ export function sharesPerThousandReached(post: { shares: number | null; reach: n
   return (post.shares / post.reach) * 1000;
 }
 
-/** Poster row small-base floors (Product Designer, as-built rules 2026-12-18). */
-export const TYPICAL_MIN_POSTS = 5;
+/** Poster row small-base floors (Product Designer, as-built rules 2026-12-18); the typical floor is shared. */
+export { TYPICAL_MIN_POSTS };
 export const SHARES_RATE_MIN_REACH = 1000;
 
 /** A typical figure and how many posts it is the median of. */
@@ -164,4 +164,30 @@ export function largestAgeBand(age: readonly { label: string; percent: number }[
   if (!top) return null;
   const percent = Math.round(top.percent);
   return { band: top.label.replace("-", "–"), percent, half: percent >= 45 && percent <= 55 };
+}
+
+/** "median of your last N posts" needs the newest post among them to be this recent. */
+export const TYPICAL_RECENT_DAYS = 90;
+
+export type TypicalBasisLabel = { kind: "last"; posts: number } | { kind: "newest"; posts: number; newest: string };
+
+/**
+ * How the Typical reach tile names the posts behind the kit's typical (`basis`: the kit's posts with
+ * Insights reach). "your last N" only when they are the N newest posts (by date, among `all`, the posts
+ * the kit picks from) and the newest is from the last 90 days; otherwise "N posts, newest <month year>".
+ */
+export function typicalBasisLabel(
+  basis: readonly Pick<Media, "id" | "posted_at">[],
+  all: readonly Pick<Media, "id" | "posted_at">[],
+  now: Date,
+): TypicalBasisLabel | null {
+  if (basis.length === 0) return null;
+  const time = (p: Pick<Media, "posted_at">) => Date.parse(p.posted_at);
+  const newestN = new Set([...all].sort((a, b) => time(b) - time(a)).slice(0, basis.length).map((p) => p.id));
+  const newest = basis.reduce((a, b) => (time(b) > time(a) ? b : a));
+  const age = now.getTime() - time(newest);
+  const recent = Number.isFinite(age) && age < TYPICAL_RECENT_DAYS * DAY_MS;
+  return basis.every((p) => newestN.has(p.id)) && recent
+    ? { kind: "last", posts: basis.length }
+    : { kind: "newest", posts: basis.length, newest: newest.posted_at };
 }

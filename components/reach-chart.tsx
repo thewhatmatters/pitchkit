@@ -21,7 +21,7 @@ import {
   cardTitleClasses,
   chartReferenceSeriesEntry,
   chartSeriesColor,
-  chartSeriesConfigFromKeys,
+  type ChartSeriesConfig,
 } from "@/components/wmds";
 import {
   REACH_INSUFFICIENT_BODY,
@@ -126,7 +126,7 @@ export function ReachChart({
               height and Week by week doesn't move while Refresh retrieves (it was 36px shorter). */}
           {drawsChart ? (
             <div aria-hidden inert data-chart-rows-reserved="" className="invisible contents">
-              <ReachChartFooter {...reachChartConfig(compare, seriesLabel, gapNote)} compare={compare} pendingNote={pendingNote} gapNote={gapNote} />
+              <ReachChartFooter {...reachChartConfig(compare, seriesLabel, pendingDays)} compare={compare} pendingNote={pendingNote} gapNote={gapNote} />
             </div>
           ) : null}
         </div>
@@ -269,7 +269,7 @@ function ReachChartBand({
         };
       })
     : points;
-  const { config, seriesKeys } = reachChartConfig(compare, seriesLabel, gapNote);
+  const { config, seriesKeys } = reachChartConfig(compare, seriesLabel, pendingDays);
   // Date ticks fit the well's width (WMDS's own can crowd: "Dec 7Dec 8" at 390px) and keep the last day.
   const well = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -318,24 +318,19 @@ function ReachChartBand({
 }
 
 /**
- * Compare on: the current series (its `missingLabel` only when every null is pending) and the dashed
- * previous period. Off: the one series.
+ * The current series (and, Compare on, the dashed previous period). Its tooltip names an empty day by
+ * reason (WMDS 0.6.4 per-point `missingLabel`): "Not reported yet" on a pending day, "No data" on a real
+ * gap (the hatched days). Before 0.6.4 the label was per series, so a range with a gap dropped the row.
  */
-function reachChartConfig(compare: ReachChartCompare | null, seriesLabel: string, gapNote: string | null) {
-  // WMDS `missingLabel` is per series, not per point: it would call a real past gap (hatched, "No data")
-  // "Not reported yet" too. Only when the range has no real gap does a null mean pending; otherwise the
-  // row drops on empty days and the tooltip shows the previous value alone (reported to WMDS, 2026-12-18).
-  const pendingOnlyNulls = !gapNote;
-  const config = compare
+function reachChartConfig(compare: ReachChartCompare | null, seriesLabel: string, pendingDays: readonly string[]) {
+  const pending = new Set(pendingDays.map((day) => chartDayDate(day).getTime()));
+  const missingLabel = (point: { date: Date }) => (pending.has(point.date.getTime()) ? CHART_NOT_REPORTED_YET : REACH_NO_DATA_LABEL);
+  const config: ChartSeriesConfig = compare
     ? {
-        reach: {
-          label: seriesLabel,
-          color: chartSeriesColor(0),
-          ...(pendingOnlyNulls ? { missingLabel: CHART_NOT_REPORTED_YET } : {}),
-        },
+        reach: { label: seriesLabel, color: chartSeriesColor(0), missingLabel },
         previous: chartReferenceSeriesEntry(compare.label, { dateKey: "previousDate" }),
       }
-    : chartSeriesConfigFromKeys([{ key: "reach", label: seriesLabel }]);
+    : { reach: { label: seriesLabel, color: chartSeriesColor(0), missingLabel } };
   const seriesKeys = compare ? ["reach", "previous"] : ["reach"];
   return { config, seriesKeys };
 }

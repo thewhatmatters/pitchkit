@@ -168,9 +168,9 @@ describe("Daily reach chart: no Typical reach line; gaps and a pending today (#1
     // Compare off: one series, as before. Compare on: the previous period as WMDS's reference series.
     assert.match(src, /const seriesKeys = compare \? \["reach", "previous"\] : \["reach"\];/);
     assert.match(src, /seriesKeys=\{seriesKeys\}/);
-    assert.match(src, /chartSeriesConfigFromKeys\(\[\{ key: "reach", label: seriesLabel \}\]\)/);
+    assert.match(src, /: \{ reach: \{ label: seriesLabel, color: chartSeriesColor\(0\), missingLabel \} \};/);
     assert.match(src, /chartReferenceSeriesEntry\(compare\.label, \{ dateKey: "previousDate" \}\)/);
-    assert.match(src, /\{ missingLabel: CHART_NOT_REPORTED_YET \}/);
+    assert.match(src, /\? CHART_NOT_REPORTED_YET : REACH_NO_DATA_LABEL/);
     // Explicit spans: the gap runs only, so pending days are never hatched.
     assert.match(src, /noData=\{\{ label: REACH_NO_DATA_LABEL, ranges \}\}/);
     assert.doesNotMatch(src, /"typical"|typicalReach|CHART_SERIES_TYPICAL_REACH|reachGapRanges/);

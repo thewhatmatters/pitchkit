@@ -7,7 +7,7 @@ import { AgeGenderCard, BestDayLine, PostsWork, SpreadLine, TopCitiesCard, WhoSa
 import { freshReachFollowType, spreadLine } from "@/lib/spread-line";
 import type { ReachFollowType } from "@/lib/reach-follow-type";
 import { resolveOwnerAudience } from "@/lib/audience";
-import { percentChange, postsInWindow, signedPercent, signedPoints, windowStats } from "@/lib/insights-briefing";
+import { percentChange, postsInWindow, signedPercent, signedPoints, typicalBasisLabel, windowStats, type TypicalBasisLabel } from "@/lib/insights-briefing";
 import { insightsSentence } from "@/lib/insights-sentence";
 import { NumbersRow } from "@/components/shell/today-view";
 import { WeekTable } from "@/components/shell/week-table";
@@ -24,15 +24,14 @@ import {
   STAT_FOLLOWERS_UNDER_100,
   statDailyReachFor,
   statMedianOfLast,
+  statMedianOfNewest,
+  keepDatesTogether,
   statOfAccountsReachedLast,
   STAT_TYPICAL_REACH,
-  METRIC_FOLLOWERS,
   METRIC_FOLLOWERS_TITLES,
   NEW_FOLLOWERS_CHART_SUBTITLE,
   CHART_SERIES_NEW_FOLLOWERS,
   statNewFollowers,
-  METRIC_PICKER_LABEL,
-  METRIC_REACH,
   changeVsPrevious,
   shellRefreshed,
   statMedianOf,
@@ -40,7 +39,7 @@ import {
   compareSwitchLabel,
   previousPeriodLabel,
 } from "@/lib/copy";
-import { utcMonthDay, utcMonthDayYear } from "@/lib/date-format";
+import { utcMonthDay, utcMonthDayYear, utcMonthYear } from "@/lib/date-format";
 import { formatCount, formatEngagementRate } from "@/lib/engagement";
 import {
   INSIGHTS_RANGES,
@@ -55,7 +54,7 @@ import { compactCount } from "@/lib/kit-layout";
 import type { ReachPoint } from "@/lib/reach-series";
 import type { ClientUser, Media } from "@/lib/schema";
 import type { TodayNumber } from "@/lib/shell-today";
-import { chartSeriesForRange, previousPeriodSeries, weeksForRange, type InsightsHistory } from "@/lib/week-rows";
+import { chartSeriesForRange, previousPeriodSeries, seriesCoversRange, weeksForRange, type InsightsHistory } from "@/lib/week-rows";
 import { chartCoverage, reachTileLine, reachTileParts } from "@/lib/insights-coverage";
 
 /** 7 days, 30 days, 90 days and Year: all open to everyone (Randy, 2026-12-15: no lock, no Pro label until Pro exists). */
@@ -161,11 +160,16 @@ function rangeNumbers(input: {
   engagementRate: number | null;
   /** Posts behind the kit's typical (the fallback when the range has no post with reach). */
   kitTypicalPostCount: number;
+  /** How the Typical reach tile names the kit's posts behind the fallback typical. */
+  kitTypicalBasis: TypicalBasisLabel | null;
+  /** Daily reach and Followers are tabs (the new-followers series covers the range, 100+ followers). */
+  tabs: boolean;
   under100: boolean;
   window: ReturnType<typeof windowStats>;
   /** Instagram's today, for coverage dates. */
   today: string;
 }): TodayNumber[] {
+  // Order (Product Designer, Metric tabs 2026-12-18): Daily reach, Followers, Typical reach, Engagement rate.
   const s = input.history.summaries[input.range];
   const w = input.window;
   const figure = rangeReachFigure(s, input.range);
@@ -177,6 +181,7 @@ function rangeNumbers(input: {
   const rateChange = w.engagementRate != null ? signedPoints(w.engagementRate, w.previousEngagementRate) : null;
   return [
     {
+      tab: input.tabs ? "reach" : undefined,
       label: statDailyReachFor(RANGE_LABELS[input.range]),
       value: figure != null ? compactCount(figure.value) : null,
       // Like with like: two lines (the comparison, then the dates muted under it).
@@ -184,9 +189,20 @@ function rangeNumbers(input: {
         const parts = reachTileParts(s, input.range, input.today);
         return parts
           ? { context: parts.change, detail: parts.dates, spoken: parts.spoken }
-          : { context: reachTileLine(s, input.range, input.today) };
+          : { context: (() => { const line = reachTileLine(s, input.range, input.today); return line ? keepDatesTogether(line) : null; })() };
       })(),
       info: figure?.kind === "sum" ? "dailyReach" : undefined,
+    },
+    {
+      tab: input.tabs ? "followers" : undefined,
+      label: STAT_FOLLOWERS,
+      value: formatCount(input.followers),
+      // The sum of daily new followers in the range (follows only): never shown as a net change.
+      context: input.under100
+        ? STAT_FOLLOWERS_UNDER_100
+        : s.newFollowers != null
+          ? statNewFollowers(formatCount(s.newFollowers))
+          : null,
     },
     {
       label: STAT_TYPICAL_REACH,
@@ -196,19 +212,11 @@ function rangeNumbers(input: {
           ? changeVsPrevious(signedPercent(typicalChange))
           : w.typicalReach != null
             ? statMedianOf(w.postCount)
-            : input.kitTypicalPostCount > 0
-              ? statMedianOfLast(input.kitTypicalPostCount)
-              : null,
-    },
-    {
-      label: STAT_FOLLOWERS,
-      value: formatCount(input.followers),
-      // The sum of daily new followers in the range (follows only): never shown as a net change.
-      context: input.under100
-        ? STAT_FOLLOWERS_UNDER_100
-        : s.newFollowers != null
-          ? statNewFollowers(formatCount(s.newFollowers))
-          : null,
+            : input.kitTypicalBasis == null
+              ? null
+              : input.kitTypicalBasis.kind === "last"
+                ? statMedianOfLast(input.kitTypicalBasis.posts)
+                : statMedianOfNewest(input.kitTypicalBasis.posts, utcMonthYear(input.kitTypicalBasis.newest)),
     },
     {
       label: STAT_ENGAGEMENT,
@@ -226,6 +234,10 @@ function rangeNumbers(input: {
 }
 
 type ChartMetric = "reach" | "followers";
+
+/** The chart under the metric tabs is their one panel. */
+const METRIC_PANEL_ID = "insights-metric-panel";
+const metricTabId = (metric: ChartMetric) => `insights-metric-tab-${metric}`;
 
 export function InsightsView(props: {
   range: InsightsRange;
@@ -262,9 +274,15 @@ export function InsightsView(props: {
   const today = history.today;
   const reachChart = chartSeriesForRange({ range, reachDaily: history.reachDaily, graphSeries: props.reachSeries, today: today.day });
   const followersChart = chartSeriesForRange({ range, reachDaily: history.followersDaily ?? [], graphSeries: null, today: today.day });
-  // The picker offers only metrics with a daily series (Reach always; Followers when days are stored).
-  const hasFollowers = followersChart.series.some((p) => p.reach != null);
-  const shownMetric: ChartMetric = metric === "followers" && hasFollowers ? "followers" : "reach";
+  // Metric tabs (Daily reach, Followers): only where Instagram sends daily new followers (100 followers
+  // and up) and the stored series covers the range (Compare's rule). Otherwise every tile is plain, no
+  // tablist, and the reach chart shows alone.
+  const under100 = followersUnder100(props.user.followers, history);
+  const followerTabs =
+    !under100 &&
+    followersChart.series.some((p) => p.reach != null) &&
+    seriesCoversRange(followersChart.series, history.followersDaily ?? [], RANGE_DAYS[range]);
+  const shownMetric: ChartMetric = metric === "followers" && followerTabs ? "followers" : "reach";
   const chart = shownMetric === "reach" ? reachChart : followersChart;
   // The previous period, day 1 against day 1. Only when the history covers all of it (a new account, a
   // history shorter than the range or starting inside the previous period: no switch, never disabled). Reach only: on New followers the switch is hidden and keeps its state.
@@ -297,10 +315,12 @@ export function InsightsView(props: {
   const inRange = postsInWindow(props.posts, days, now);
   const window = windowStats(props.posts, days, now);
   const typical = window.typicalReach ?? props.typicalReach;
-  const under100 = followersUnder100(props.user.followers, history);
   // The kit's typical is the median of its six posts with reach (selectSixPosts): count those.
-  const kitSix = selectSixPosts(excludeHiddenFromPublicKit(props.posts), now);
-  const kitTypicalPostCount = kitSix.filter((p) => p.reach != null && p.reach > 0).length;
+  const kitShown = excludeHiddenFromPublicKit(props.posts);
+  const kitSix = selectSixPosts(kitShown, now);
+  const kitTypicalPosts = kitSix.filter((p) => p.reach != null && p.reach > 0);
+  const kitTypicalPostCount = kitTypicalPosts.length;
+  const kitTypicalBasis = typicalBasisLabel(kitTypicalPosts, kitShown, now);
   // Typical saves is the median of the same six posts' saves (typicalFromPosts): count those.
   const kitTypicalSavesPostCount = kitSix.filter((p) => p.saves != null && p.saves > 0).length;
   const figure = rangeReachFigure(summary, range);
@@ -359,6 +379,7 @@ export function InsightsView(props: {
       <div className={muted}>
         <NumbersRow
           loading={props.retrieving}
+          tabs={followerTabs ? { value: shownMetric, onChange: setMetric, panelId: METRIC_PANEL_ID } : null}
           numbers={rangeNumbers({
             range,
             history,
@@ -366,27 +387,21 @@ export function InsightsView(props: {
             typicalReach: props.typicalReach,
             engagementRate: props.engagementRate,
             kitTypicalPostCount,
+            kitTypicalBasis,
+            tabs: followerTabs,
             under100,
             window,
             today: today.day,
           })}
         />
       </div>
-      <div className={`flex min-w-0 flex-col gap-3 ${muted}`}>
-        {hasFollowers ? (
-        <SegmentedControl
-          aria-label={METRIC_PICKER_LABEL}
-          size="md"
-          value={shownMetric}
-          className="w-fit"
-          onValueChange={(v) => {
-            if (v === "reach" || v === "followers") setMetric(v);
-          }}
-        >
-          <SegmentedControl.Item value="reach">{METRIC_REACH}</SegmentedControl.Item>
-          <SegmentedControl.Item value="followers">{METRIC_FOLLOWERS}</SegmentedControl.Item>
-        </SegmentedControl>
-        ) : null}
+      {/* With tabs the chart is their panel (WMDS Stat.Tab `panelId`); without, a plain block. */}
+      <div
+        className={`flex min-w-0 flex-col gap-3 ${muted}`}
+        {...(followerTabs
+          ? { id: METRIC_PANEL_ID, role: "tabpanel", "aria-labelledby": metricTabId(shownMetric) }
+          : {})}
+      >
         <ReachChart
           series={chart.series}
           hasInsights={props.hasInsights}
@@ -402,7 +417,9 @@ export function InsightsView(props: {
             ? { subtitle: NEW_FOLLOWERS_CHART_SUBTITLE, seriesLabel: CHART_SERIES_NEW_FOLLOWERS }
             : {})}
         />
-        {shownMetric === "reach" ? <BestDayLine series={chart.series} posts={props.posts} typicalReach={props.typicalReach} /> : null}
+        {shownMetric === "reach" ? (
+          <BestDayLine series={chart.series} posts={props.posts} typicalReach={props.typicalReach} typicalPosts={kitTypicalPostCount} />
+        ) : null}
       </div>
       <div className={`flex min-w-0 flex-col gap-8 max-lg:gap-6 min-[1280px]:flex-row ${muted}`}>
         <WhoSawCard split={followType} />

@@ -113,11 +113,16 @@ describe("Today", () => {
     assert.equal(hotPost([reel], 1000, now)?.ratio, 2.4);
     assert.equal(hotPost([reel], 1300, now), null);
     assert.equal(
-      todaySentence({ variant: "returning", firstName: "Noor", posts: [reel], typicalReach: 1000, reach30: null, reach7: null, now }),
+      todaySentence({ variant: "returning", firstName: "Noor", posts: [reel], typicalReach: 1000, typicalPosts: 5, reach30: null, reach7: null, now }),
       "Tuesday’s Reel is already at twice your typical reach. It’s a good week to send your kit.",
     );
+    // Typical from fewer than 5 posts: no comparison, so no hot-post sentence (the next sentence instead).
     assert.equal(
-      todaySentence({ variant: "returning", firstName: "Noor", posts: [], typicalReach: 1000, reach30: null, reach7: 26100, now }),
+      todaySentence({ variant: "returning", firstName: "Noor", posts: [reel], typicalReach: 1000, typicalPosts: 4, reach30: null, reach7: 26100, now }),
+      "Your daily reach added up to 26,100 over the last 7 days.",
+    );
+    assert.equal(
+      todaySentence({ variant: "returning", firstName: "Noor", posts: [], typicalReach: 1000, typicalPosts: 6, reach30: null, reach7: 26100, now }),
       "Your daily reach added up to 26,100 over the last 7 days.",
     );
   });
@@ -356,7 +361,7 @@ describe("New followers is Instagram's follower_count: new follows per day, summ
   it("the chart card takes its subtitle and series name from props (no hardcoded Reach words)", () => {
     const chart = read("components/reach-chart.tsx");
     assert.doesNotMatch(chart, /"Daily reach"|"Typical reach"|Typical performance with/);
-    assert.match(chart, /\{ key: "reach", label: seriesLabel \}/);
+    assert.match(chart, /reach: \{ label: seriesLabel, color: chartSeriesColor\(0\), missingLabel \}/);
   });
 });
 

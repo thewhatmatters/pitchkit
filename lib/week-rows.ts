@@ -543,6 +543,21 @@ export function chartSeriesForRange(input: {
   return { series: withPending(points.filter((p) => p.day >= start && p.day <= last), last), covers: input.range };
 }
 
+/**
+ * The stored daily series covers the range (Compare's rule, Product Designer 2026-12-18): its first day
+ * with a value is on or before the window's first day. `series` is the chart's window
+ * (`chartSeriesForRange`); `daily` is every stored day. Gap days inside still draw as breaks.
+ */
+export function seriesCoversRange(series: readonly ReachPoint[], daily: readonly ReachPoint[], days: number): boolean {
+  if (series.length === 0) return false;
+  const windowStart = addDay(series.at(-1)!.day, -(days - 1));
+  const firstStored = daily
+    .filter((p) => p.reach != null)
+    .map((p) => p.day)
+    .sort()[0];
+  return firstStored != null && firstStored <= windowStart;
+}
+
 /** Stored days and the Graph series, per day (the stored value wins), as the totals read them. */
 function chartDayValues(
   reachDaily: readonly ReachPoint[],

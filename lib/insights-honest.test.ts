@@ -97,7 +97,7 @@ describe("honest words (accounts, your content; never people, posts)", () => {
     const view = read("components/shell/insights-view.tsx");
     assert.match(view, /statDailyReachFor\(RANGE_LABELS\[input\.range\]\)/);
     assert.match(view, /info: figure\?\.kind === "sum" \? "dailyReach" : undefined/);
-    assert.match(view, /statMedianOfLast\(input\.kitTypicalPostCount\)/);
+    assert.match(view, /input\.kitTypicalBasis\.kind === "last"\s*\? statMedianOfLast\(input\.kitTypicalBasis\.posts\)\s*: statMedianOfNewest\(input\.kitTypicalBasis\.posts, utcMonthYear\(input\.kitTypicalBasis\.newest\)\)/);
     assert.match(view, /input\.under100\s*\? STAT_FOLLOWERS_UNDER_100/);
     assert.match(view, /return followers < 100 && !\(history\.followersDaily \?\? \[\]\)\.some\(\(p\) => p\.reach != null\);/);
     assert.match(read("components/shell/insights-briefing.tsx"), /under100 \? AUDIENCE_UNDER_100_BODY : AUDIENCE_NOT_AVAILABLE_BODY/);

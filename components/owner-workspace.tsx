@@ -39,7 +39,7 @@ import { creatorIdentityFromUser } from "@/lib/creator-identity";
 import type { InsightsRange } from "@/lib/insights-range";
 import { inventoryLastUpdated } from "@/lib/inventory";
 import type { KitAudience } from "@/lib/kit";
-import { excludeHiddenFromPublicKit, kitPath, selectSixPosts } from "@/lib/kit";
+import { excludeHiddenFromPublicKit, kitPath, kitTypicalReachPosts, selectSixPosts } from "@/lib/kit";
 import { firstName, formatKitDate, type KitRates } from "@/lib/kit-layout";
 import type { KitPreviewTarget } from "@/lib/kit-preview-frame";
 import { saveKitProfile } from "@/lib/kit-profile-client";
@@ -335,6 +335,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
           firstName: firstName(user.name, user.handle),
           posts,
           typicalReach,
+          typicalPosts: kitTypicalReachPosts(posts, now).length,
           reach30: insightsHistory.summaries["30d"].reach,
           reach7: insightsHistory.summaries["7d"].reach,
           reach7Partial: reach7Partial(insightsHistory),

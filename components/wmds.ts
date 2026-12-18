@@ -67,4 +67,4 @@ export {
   filterComboboxOptions,
   toast,
 } from "@thewhatmatters/wmds";
-export type { ComboboxOption } from "@thewhatmatters/wmds";
+export type { ChartSeriesConfig, ComboboxOption } from "@thewhatmatters/wmds";

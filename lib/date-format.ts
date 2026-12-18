@@ -32,6 +32,12 @@ export function utcMonthDayYear(value: string | Date): string {
   return d ? `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}, ${d.getUTCFullYear()}` : "";
 }
 
+/** `Apr 2024` (UTC). */
+export function utcMonthYear(value: string | Date): string {
+  const d = utc(value);
+  return d ? `${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}` : "";
+}
+
 /** `Sep 2, 12:00 PM` (UTC, 12-hour clock). */
 export function utcMonthDayTime(value: string | Date): string {
   const d = utc(value);

@@ -144,6 +144,11 @@ export function selectSixPosts(media: Media[], now: Date = new Date()): Media[] 
   return picked;
 }
 
+/** The posts the kit's typical reach is the median of: its six (hidden left out) with Insights reach. */
+export function kitTypicalReachPosts(media: Media[], now: Date = new Date()): Media[] {
+  return selectSixPosts(excludeHiddenFromPublicKit(media), now).filter((p) => p.reach != null && p.reach > 0);
+}
+
 /** Insights missing → hide Engagement rate (or —); hide reach, saves, and the chart. */
 export function kitHasInsights(posts: Media[]): boolean {
   return posts.some(
