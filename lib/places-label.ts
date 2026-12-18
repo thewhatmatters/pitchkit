@@ -16,9 +16,24 @@ export type PlaceParts = {
   city_name: string | null;
 };
 
+const foldName = (value: string) =>
+  value
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/** "Monaco, Monaco" → "Monaco": a part that repeats the one before (case and accents ignored) shows once. */
+export function dropRepeatedParts(line: string): string {
+  const parts = line.split(",").map((part) => part.trim()).filter(Boolean);
+  return parts.filter((part, i) => i === 0 || foldName(part) !== foldName(parts[i - 1]!)).join(", ");
+}
+
 /**
  * The line a kit shows. City picked: "Austin, Texas" (US / CA / AU) or "Lyon, France"; no city:
- * "Texas, United States" when a state is picked, else the country; nothing: null.
+ * "Texas, United States" when a state is picked, else the country; nothing: null. City-states show
+ * their name once ("Singapore", not "Singapore, Singapore").
  */
 export function placeLabel(parts: PlaceParts): string | null {
   const city = parts.city_name?.trim() || null;
@@ -34,7 +49,7 @@ export function placeLabel(parts: PlaceParts): string | null {
   } else {
     label = country;
   }
-  return label ? label.slice(0, PLACE_LABEL_MAX) : null;
+  return label ? dropRepeatedParts(label).slice(0, PLACE_LABEL_MAX) : null;
 }
 
 /**
@@ -42,7 +57,9 @@ export function placeLabel(parts: PlaceParts): string | null {
  * from the lists (kept on purpose, so no kit loses its line when the picker ships).
  */
 export function kitLocationLine(details: { place?: { label: string } | null; city?: string | null }): string | null {
-  return details.place?.label?.trim() || details.city?.trim() || null;
+  // A label saved before the repeat rule ("Monaco, Monaco") shows once too; the stored row is unchanged.
+  const picked = details.place?.label?.trim();
+  return (picked ? dropRepeatedParts(picked) : null) || details.city?.trim() || null;
 }
 
 export type Admin1Kind = "state" | "province" | "region";
