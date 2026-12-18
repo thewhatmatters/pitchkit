@@ -28,6 +28,7 @@ import { zonedWeekday } from "./date-format";
 import { formatCount, hasInsightsReach } from "./engagement";
 import { compactCount } from "./kit-layout";
 import type { Media } from "./schema";
+import { countLabel } from "./plural";
 
 export type TodayVariant = "reading" | "first" | "returning";
 export type DoNextAction = "intro" | "copy" | "rates" | "look";
@@ -140,9 +141,9 @@ export function doNextRows(input: {
 /** Rail kit card sentence: "A typical post reaches 11.2K people, and 71% of them don’t follow yet." */
 export function railSentence(input: { typicalReach: number | null; nonFollowerReachPercent: number | null; followers: number }): string {
   if (input.typicalReach == null || input.typicalReach <= 0) {
-    return `${compactCount(input.followers)} followers on Instagram.`;
+    return `${countLabel(compactCount(input.followers), input.followers, "follower", "followers")} on Instagram.`;
   }
   const share = input.nonFollowerReachPercent;
   const tail = share != null && Number.isFinite(share) && share > 0 ? `, and ${Math.round(share)}% of them don’t follow yet` : "";
-  return `A typical post reaches ${compactCount(input.typicalReach)} people${tail}.`;
+  return `A typical post reaches ${countLabel(compactCount(input.typicalReach), input.typicalReach, "person", "people")}${tail}.`;
 }

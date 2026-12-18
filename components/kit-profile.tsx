@@ -2,6 +2,7 @@
 
 import type { ReactNode } from "react";
 import { chartDateFromUtc } from "@/lib/chart-date";
+import { plural } from "@/lib/plural";
 import { Pencil, Plus } from "lucide-react";
 import { BrandLockup } from "@/components/past-brands";
 import {
@@ -582,8 +583,8 @@ function Posts({
               </Card.Body>
               <Card.Footer>
                 <p className={PATTERN_SUPPORTING_CLASS}>
-                  <span className="tabular-nums text-fg">{compactCount(post.like_count)}</span> likes ·{" "}
-                  <span className="tabular-nums text-fg">{compactCount(post.comments_count)}</span> comments
+                  <span className="tabular-nums text-fg">{compactCount(post.like_count)}</span> {plural("like", "likes", post.like_count)} ·{" "}
+                  <span className="tabular-nums text-fg">{compactCount(post.comments_count)}</span> {plural("comment", "comments", post.comments_count)}
                 </p>
               </Card.Footer>
             </Card>

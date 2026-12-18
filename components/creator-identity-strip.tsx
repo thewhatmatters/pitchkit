@@ -11,6 +11,7 @@ import {
   PATTERN_SUPPORTING_CLASS,
 } from "@/components/pattern-tokens";
 import type { CreatorIdentity } from "@/lib/creator-identity";
+import { countLabel } from "@/lib/plural";
 
 const compactNumber = new Intl.NumberFormat("en", {
   notation: "compact",
@@ -39,7 +40,7 @@ export function CreatorIdentityStrip({
   const followerLabel =
     identity.followersCount == null
       ? null
-      : `${compactNumber.format(identity.followersCount)} followers`;
+      : countLabel(compactNumber.format(identity.followersCount), identity.followersCount, "follower", "followers");
   const meta = [handleLabel, followerLabel].filter(Boolean).join(" · ");
   const showTitleRow =
     identity.displayName != null ||
