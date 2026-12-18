@@ -80,8 +80,36 @@ Workers previews share production's database and KV: never run any of this from 
 
 Refresh later: repeat step 2 with a newer dump. Cities that left the dump are retired, never deleted.
 
+## Editor (Edit profile → Location)
+
+`components/kit/location-fields.tsx` in `EditProfileDialog` (`components/kit/kit-dialogs.tsx`), in place of the City input: a `fieldset` "Location", help line, then Country, State / Province / Region (hidden when the country has none), City, each the pinned WMDS `Combobox`. City uses the spec's per-query workaround: typed text → `GET /api/places/cities` (200 ms debounce, 2+ letters, inside the chosen country and state), rows → `options`, `filter` passes them through; the state shows on the right (`end`). Picking a city with State empty fills State. Changing Country clears State and City; changing State clears City. Leaving the field with text that was not picked puts back the last pick (Combobox behaviour). Escape clears.
+
+Save: with the dialog's Save, only when the location changed. The patch sends ids (`details.place`), the route resolves them against the place tables (`lib/places-resolve.ts`, read-only) and stores ids + names + kit line; picking or clearing also clears the old free-text `city`, so clearing all three hides the line. An unchanged location never touches the `place_*` columns. Before db/022: saves without a place still work, a save with a place fails (`UPDATE_KIT_PLACE_SQL` is its own statement), reads return no place (`to_jsonb(kp) ->> 'place_*'`).
+
+Kit line: `kitLocationLine` — the picked place's label, else the old free text ("You had “Austin, TX”. Pick it from the lists to keep it." shows in the editor until a pick).
+
+Screenshots (local database, demo session): `artifacts/location/`.
+
+### Waiting on WMDS (left out, not patched here)
+
+| Spec | Pinned Combobox today |
+|---|---|
+| Visible clear button (X, 44 on phones; "Clear country / state / city") | None; Escape clears |
+| Footer "Showing 5 of 41. Keep typing to narrow it down." from the server total | Footer only counts local options past `maxResults` |
+| No list under 2 letters | The list opens on typing; shows "Type 2 letters to search." instead |
+| No-match message on two lines | One `emptyText` string; both sentences on one line |
+| Polite count "5 cities, 41 in all" | Announces its own local count |
+| `aria-describedby` to "Choose a country first" on a disabled field | Combobox owns `aria-describedby`; the words are in the placeholder only |
+| Right-hand state in muted body text | `end` slot renders in the Dropdown's mono caption style |
+| At most 5 rows visible, then scroll (desktop) | Menu height is the Dropdown's own |
+
+### Also open
+
+- Phones: focusing a field asks the dialog body to scroll it to the top, but the body has too little content below Location to scroll that far, so the field stays where it is (seen at 390×844). Needs a layout call (extra bottom space on phones, or WMDS).
+- "Searching…" (over 300 ms) and "Couldn’t search cities. Try again." are wired; the failed state was seen locally, the slow state was not (the local database answers in under 300 ms).
+
 ## Not covered yet
 
-- The editor fields and the kit line reading `place_label` (waits on the WMDS Combobox release).
 - KV-only creators (no `kit_profile` row): their free text moves to SQL on first read and is not in the one-off mapping.
 - GeoNames credit shown to people ([ATTRIBUTION.md](./ATTRIBUTION.md)).
+- Previews share production: once db/021 + 022 are applied there, a location saved from a Workers preview writes `kit_profile.place_*` like any other profile save from a preview does today.

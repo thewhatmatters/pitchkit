@@ -79,7 +79,7 @@ describe("kit profile saves are patches", () => {
     intro: "Hi",
     past_brands: [{ id: "acme", name: "Acme" }],
     theme: "studio",
-    details: { contact_email: "noor@example.com", topics: ["Food"], city: "Austin, Texas", reply_note: "2 days" },
+    details: { contact_email: "noor@example.com", topics: ["Food"], city: "Austin, Texas", reply_note: "2 days", place: null },
   };
 
   it("missing fields keep stored values; details merge field by field", () => {

@@ -6,6 +6,9 @@
 
 import { patchOwnerKitProfile, readGraphSnapshot } from "./graph-store";
 import { KIT_PROFILE_STATUS, parseKitProfileBody, type KitProfileError } from "./kit-profile";
+import { defaultPlacesDeps } from "./places-route";
+import { resolvePlaceSelection } from "./places-resolve";
+import type { SqlExecutor } from "./postgres";
 import { RATES_STATUS, saveOwnerRates } from "./rates-route";
 import { isSameOriginPost } from "./request-guard";
 import { DEMO_HANDLE, seedOwnerMedia } from "./seed";
@@ -25,7 +28,10 @@ async function readJson(request: Request): Promise<{ ok: true; body: unknown } |
   }
 }
 
-export async function kitProfileRoute(request: Request): Promise<Response> {
+export async function kitProfileRoute(
+  request: Request,
+  placesSql: () => Promise<SqlExecutor | null> = defaultPlacesDeps.sql,
+): Promise<Response> {
   if (!isSameOriginPost(request)) return json({ error: "forbidden" }, 403);
   const session = await resolveSession(readRequestCookie(request, SESSION_COOKIE), "route");
   const fail = (error: KitProfileError) => json({ error }, KIT_PROFILE_STATUS[error]);
@@ -34,6 +40,18 @@ export async function kitProfileRoute(request: Request): Promise<Response> {
   if (!read.ok) return fail("invalid_body");
   const parsed = parseKitProfileBody(read.body);
   if (!parsed.ok) return fail(parsed.error);
+  if (parsed.place) {
+    // Location ids → names + kit line from the place tables (read-only); never trust client names.
+    const sql = await placesSql();
+    if (!sql) return fail("place_unavailable");
+    try {
+      const resolved = await resolvePlaceSelection(sql, parsed.place);
+      if (!resolved.ok) return fail(resolved.error);
+      parsed.profile.details = { ...parsed.profile.details, place: resolved.place };
+    } catch {
+      return fail("place_unavailable");
+    }
+  }
   // Missing fields keep their stored values (older clients send only some).
   const persisted = await patchOwnerKitProfile(session, parsed.profile, "route");
   if (!persisted) return fail("persist_failed");

@@ -52,6 +52,7 @@ const DETAILS = {
   topics: ["Austin food", "Cheap eats"],
   city: "Austin, Texas",
   reply_note: "Usually replies within 2 days",
+  place: null,
 };
 
 function profile(details = DETAILS): KitProfile {

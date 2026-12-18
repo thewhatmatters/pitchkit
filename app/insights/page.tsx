@@ -143,6 +143,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
         topics: [...(SAMPLE_EXTRAS.topics ?? [])],
         city: SAMPLE_EXTRAS.city ?? null,
         reply_note: SAMPLE_EXTRAS.replyNote ?? null,
+        place: null,
       }
     : ownerKit.details;
   // `?view=pitchkit&contact=offer` (or `offer-long`): preview/demo builds only, the sign-in-email

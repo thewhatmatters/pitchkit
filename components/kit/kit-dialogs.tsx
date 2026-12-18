@@ -2,6 +2,7 @@
 
 import { X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { LocationFields, locationFromPlace, locationSelection, sameLocation, type LocationValue } from "@/components/kit/location-fields";
 import { OwnerPastBrands } from "@/components/past-brands";
 import { RatesEditor } from "@/components/rates-editor";
 import { AlertDialog, Avatar, Button, Dialog, IconButton, Input, Notice, TextArea } from "@/components/wmds";
@@ -20,7 +21,6 @@ import {
   profileIdentityLine,
 } from "@/lib/copy";
 import {
-  PITCHKIT_CITY_MAX,
   PITCHKIT_CONTACT_EMAIL_MAX,
   PITCHKIT_INTRO_HARD_LIMIT,
   PITCHKIT_REPLY_NOTE_MAX,
@@ -31,7 +31,7 @@ import {
   pitchKitIntroStatus,
   topicsIssue,
   type KitDetails,
-  type KitProfilePatch,
+  type KitProfileSavePatch,
   type PastBrand,
 } from "@/lib/kit-profile";
 import type { RateCard } from "@/lib/rate-card";
@@ -191,13 +191,12 @@ export function BarDialog({
   );
 }
 
-type ProfileDraft = { intro: string; topics: string; city: string; contact_email: string; reply_note: string };
+type ProfileDraft = { intro: string; topics: string; contact_email: string; reply_note: string };
 
 function toDraft(intro: string | null, details: KitDetails): ProfileDraft {
   return {
     intro: intro ?? "",
     topics: details.topics.join(", "),
-    city: details.city ?? "",
     contact_email: details.contact_email ?? "",
     reply_note: details.reply_note ?? "",
   };
@@ -228,9 +227,10 @@ export function EditProfileDialog({
   intro: string | null;
   details: KitDetails;
   /** Saves the patch; resolves false when the server refused it. */
-  onSave: (patch: Pick<KitProfilePatch, "intro" | "details">) => Promise<boolean>;
+  onSave: (patch: Pick<KitProfileSavePatch, "intro" | "details">) => Promise<boolean>;
 }) {
   const [draft, setDraft] = useState<ProfileDraft>(() => toDraft(intro, details));
+  const [location, setLocation] = useState<LocationValue>(() => locationFromPlace(details.place));
   const [saving, setSaving] = useState(false);
   const [checked, setChecked] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -241,6 +241,7 @@ export function EditProfileDialog({
   useEffect(() => {
     if (!open) return;
     setDraft(toDraft(intro, details));
+    setLocation(locationFromPlace(details.place));
     setChecked(false);
     setFailed(false);
     return focusAfterOpen(() => (focusContact ? emailRef.current : introRef.current));
@@ -249,7 +250,8 @@ export function EditProfileDialog({
   }, [open]);
 
   const initial = toDraft(intro, details);
-  const dirty = (Object.keys(draft) as (keyof ProfileDraft)[]).some((key) => draft[key] !== initial[key]);
+  const locationChanged = !sameLocation(location, locationFromPlace(details.place));
+  const dirty = locationChanged || (Object.keys(draft) as (keyof ProfileDraft)[]).some((key) => draft[key] !== initial[key]);
   const topicError = topicsIssue(draft.topics);
   const emailError = contactEmailIssue(draft.contact_email);
   const introTooLong = draft.intro.length > PITCHKIT_INTRO_HARD_LIMIT;
@@ -263,15 +265,17 @@ export function EditProfileDialog({
     }
     setSaving(true);
     setFailed(false);
+    const { place: _storedPlace, ...kept } = normalizeKitDetails({
+      ...details,
+      topics: draft.topics.split(","),
+      contact_email: draft.contact_email.trim() || null,
+      reply_note: draft.reply_note,
+    });
     const ok = await onSave({
       intro: normalizeIntro(draft.intro),
-      details: normalizeKitDetails({
-        ...details,
-        city: draft.city,
-        topics: draft.topics.split(","),
-        contact_email: draft.contact_email.trim() || null,
-        reply_note: draft.reply_note,
-      }),
+      // Location only when it changed: ids (the server fills names and the kit line). Picking or
+      // clearing it also drops the old free-text city, so "clear all three" hides the line.
+      details: locationChanged ? { ...kept, city: null, place: locationSelection(location) } : kept,
     });
     setSaving(false);
     if (ok) onClose();
@@ -332,13 +336,7 @@ export function EditProfileDialog({
           message={checked ? (topicError ?? undefined) : undefined}
           onChange={set("topics")}
         />
-        <Input
-          label="City"
-          description="Where you’re based. Leave empty to hide it."
-          maxLength={PITCHKIT_CITY_MAX}
-          value={draft.city}
-          onChange={set("city")}
-        />
+        <LocationFields value={location} onChange={setLocation} oldText={details.place ? null : details.city} />
         <Input
           ref={emailRef}
           label="Contact email"

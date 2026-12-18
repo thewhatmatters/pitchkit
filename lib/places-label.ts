@@ -41,8 +41,8 @@ export function placeLabel(parts: PlaceParts): string | null {
  * The kit's location line: the picked place, else the old free-text city until the creator picks
  * from the lists (kept on purpose, so no kit loses its line when the picker ships).
  */
-export function kitLocationLine(details: { place_label?: string | null; city?: string | null }): string | null {
-  return details.place_label?.trim() || details.city?.trim() || null;
+export function kitLocationLine(details: { place?: { label: string } | null; city?: string | null }): string | null {
+  return details.place?.label?.trim() || details.city?.trim() || null;
 }
 
 export type Admin1Kind = "state" | "province" | "region";
