@@ -42,9 +42,10 @@ Creator → Workers (OpenNext)
             → R2                         = photos (public read)
          → /insights                     (owner, cookie; Pattern — creator Insights shell + Graph layout)
          → /k/[handle]                   (anyone; Postgres + R2; no Graph)
-         → /kit-preview                  (owner, cookie; the Kit page's phone frame: the owner's own
-                                          /k/ page through the same loader + component; noindex,
-                                          private no-store, frame-ancestors 'self'; 404 otherwise)
+         → /kit-preview                  (owner, cookie; the Kit page's phone / desktop frame: the owner's
+                                          own /k/ page through the same loader + component; noindex,
+                                          private no-store, frame-ancestors 'self'; 404 otherwise; 1024+
+                                          it scrolls in its own [data-kit-scroller] with WMDS scroll-fade-y)
 
 Brand  → /k/[handle] → same Worker → rows + public photos
 Link unfurl → /k/[handle]/og.png → same Worker → next/og share card (resvg wasm, ~0.8 MB gzip of the bundle)

@@ -891,8 +891,11 @@ export const kitMetaLook = (look: string) => `Look: ${look}`;
 /** Kit page: the whole public kit in a phone frame (Product Designer, kit-full-preview spec §1). */
 export const KIT_PREVIEW_TITLE = "Preview of your kit";
 export const KIT_PREVIEW_EYEBROW = "Your kit, as a brand sees it";
-export const KIT_PREVIEW_DEVICE = "Phone";
-export const KIT_PREVIEW_CAPTION = "The whole kit, live. Scroll it like a brand would: rates, posts, past brands and contact.";
+/** Kit page preview size switch (range-lock-preview-switch spec §3), 1024 and up. */
+export const KIT_PREVIEW_SIZE_LABEL = "Preview size";
+export const KIT_PREVIEW_SIZE_PHONE = "Phone";
+export const KIT_PREVIEW_SIZE_DESKTOP = "Desktop";
+export const KIT_PREVIEW_CAPTION = "Your kit, live. Scroll it like a brand would.";
 export const KIT_PREVIEW_SHOW_ALL = "Show the whole kit";
 export const KIT_PREVIEW_SHOW_LESS = "Show less";
 export const KIT_PREVIEW_FAILED = "The preview didn’t load.";

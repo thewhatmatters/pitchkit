@@ -3,6 +3,8 @@
 import { ChevronRight, Copy } from "lucide-react";
 import type { ReactNode } from "react";
 import { KitFullPreview, type KitFullPreviewProps } from "@/components/kit/kit-full-preview";
+import { useKitPreviewSize } from "@/components/kit/use-kit-preview-size";
+import type { KitPreviewSize } from "@/lib/kit-preview-size";
 import { copyKitUrl } from "@/components/shell/share-kit";
 import { KitStatusBadge } from "@/components/shell/kit-status";
 import { OfflineNotice } from "@/components/shell/offline-notice";
@@ -104,6 +106,7 @@ export function KitPage({
   onDeleteData,
   editExtra,
   kitPreview,
+  initialPreviewSize = "phone",
 }: {
   kit: ShellKit;
   sentence: string;
@@ -122,8 +125,13 @@ export function KitPage({
   /** Edit mode, above the Edit card: the contact Notice (kept from main's edit mode). */
   editExtra?: ReactNode;
   /** The whole public kit in its frame (always on the page; Preview is gone). */
-  kitPreview: Omit<KitFullPreviewProps, "theme" | "reading" | "offline" | "editing">;
+  /** The remembered Phone / Desktop choice, read from its cookie by the server. */
+  initialPreviewSize?: KitPreviewSize;
+  kitPreview: Omit<KitFullPreviewProps, "theme" | "reading" | "offline" | "editing" | "size" | "choice" | "onSizeChange" | "address">;
 }) {
+  const previewSize = useKitPreviewSize(initialPreviewSize);
+  // First sync: no switch and always the phone view (there is no kit to resize).
+  const desktopPreview = !reading && previewSize.size === "desktop";
   const metaStart = editing
     ? EDIT_RAIL_LABEL
     : [KIT_META_KIT, STATUS_WORD[kit.status], refreshed && !reading ? shellRefreshed(refreshed) : null].filter(Boolean).join(" · ");
@@ -246,11 +254,22 @@ export function KitPage({
           ) : null}
         </div>
       )}
-      {/* Desktop: the phone (438px) and the owner cards, 40px apart (32px at 1024). Phones: the
-          link card (or the Edit card), then the kit, then Do next. */}
-      <div className="grid min-w-0 gap-8 lg:grid-cols-[438px_minmax(0,1fr)] xl:gap-10 max-lg:gap-6">
+      {/* 1024 and up: the preview canvas and a 300px side column (320px and 40px apart from 1280),
+          the same grid in both preview states (kit-preview-fixed-canvas spec §1). Phones: the link
+          card (or the Edit card), then the kit, then Do next. */}
+      <div className="grid min-w-0 gap-8 max-lg:gap-6 lg:grid-cols-[minmax(0,1fr)_300px] xl:grid-cols-[minmax(0,1fr)_320px] xl:gap-10">
         <div className="order-2 min-w-0 lg:order-1">
-          <KitFullPreview {...kitPreview} theme={theme} reading={reading} offline={offline} editing={editing} />
+          <KitFullPreview
+            {...kitPreview}
+            theme={theme}
+            reading={reading}
+            offline={offline}
+            editing={editing}
+            size={desktopPreview ? "desktop" : "phone"}
+            choice={previewSize.choice}
+            onSizeChange={previewSize.choose}
+            address={kit.kitHost}
+          />
         </div>
         <div className="order-1 flex min-w-0 flex-col gap-8 max-lg:contents lg:order-2">
           <div className="order-1 flex min-w-0 flex-col gap-4">

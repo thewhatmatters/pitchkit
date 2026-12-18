@@ -7,6 +7,7 @@ import {
   fullPreviewPosts,
 } from "@/lib/preview-full-insights";
 import { redirect } from "next/navigation";
+import { KIT_PREVIEW_SIZE_COOKIE, parseKitPreviewSize } from "@/lib/kit-preview-size";
 import { OwnerWorkspace } from "@/components/owner-workspace";
 import { DEV_CONNECT_PREVIEW_EMAIL, hasLiveAuthSecrets, readSecrets } from "@/lib/env";
 import { HIDDEN_COOKIE, parseHiddenOverlay } from "@/lib/hidden-kit";
@@ -192,6 +193,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   return (
     <OwnerWorkspace
       defaultMenuOpen={menuOpenOnLoad}
+      previewSize={parseKitPreviewSize(cookieStore.get(KIT_PREVIEW_SIZE_COOKIE)?.value)}
       user={toClientUser(previewUser)}
       ownerPosts={shownPosts}
       engagementRate={lowPosts ? engagementRate(lowPosts) : fullRecent ? engagementRate(fullRecent) : ownerKit.engagementRate}
