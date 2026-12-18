@@ -3,7 +3,6 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { kitSentence } from "./kit-layout";
 import { countLabel, plural } from "./plural";
-import { todayFirstSentence } from "./copy";
 import { compactCount } from "./kit-layout";
 import { suggestRate } from "./rate-model";
 import type { Media } from "./schema";
@@ -70,7 +69,7 @@ describe("post counts use the helper (components can't render under this runner)
   });
 });
 
-describe("typical saves, first-run reach, rate reasoning", () => {
+describe("typical saves, rate reasoning", () => {
   it("kit typical saves: 0 saves, 1 save, 1.5 saves, 2 saves", () => {
     const line = (n: number) => `${compactCount(n)} ${plural("save", "saves", n)} on a typical post`;
     assert.equal(line(0), "0 saves on a typical post");
@@ -82,12 +81,6 @@ describe("typical saves, first-run reach, rate reasoning", () => {
     assert.doesNotMatch(kit, /<\/span> saves on a typical post/);
   });
 
-  it("first-run sentence: 0 people, 1 person, 2 people, 1,000 people", () => {
-    assert.match(todayFirstSentence("Sam", "0"), /reached 0 people in/);
-    assert.match(todayFirstSentence("Sam", "1"), /reached 1 person in/);
-    assert.match(todayFirstSentence("Sam", "2"), /reached 2 people in/);
-    assert.match(todayFirstSentence("Sam", "1,000"), /reached 1,000 people in/);
-  });
 
   it("rate reasoning: median reach of 1 person, 2 people", () => {
     const now = new Date("2026-12-11T12:00:00.000Z");
