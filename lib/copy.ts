@@ -884,6 +884,68 @@ export const ACCOUNT_KIT_ADDRESS = "Kit address";
 export const ACCOUNT_KIT_ADDRESS_BODY = "Follows your Instagram handle.";
 export const ACCOUNT_DEVICE = "Signed in on this device";
 
+/** Change email (Account → Email). Code step words follow the sign-in code step. */
+export const CHANGE_EMAIL_ACTION = "Change email";
+export const CHANGE_EMAIL_TITLE = "Change email";
+export const CHANGE_EMAIL_INTRO = "We’ll send a 6-digit code to the new address. Your kit and history stay the same.";
+export const CHANGE_EMAIL_CURRENT = "Current email";
+export const CHANGE_EMAIL_NEW_LABEL = "New email";
+export const CHANGE_EMAIL_SEND = "Send code";
+export const CHANGE_EMAIL_SENDING = "Sending…";
+export const CHANGE_EMAIL_CODE_LABEL = "Code";
+export const CHANGE_EMAIL_CODE_INPUT_LABEL = "Code, 6 digits";
+export const CHANGE_EMAIL_CONFIRM = "Change email";
+export const CHANGE_EMAIL_CONFIRMING = "Changing…";
+export const CHANGE_EMAIL_CODE_HINT = "The code works for 10 minutes. Check spam if it isn’t there.";
+export const CHANGE_EMAIL_DIFFERENT = "Use a different email";
+export const CHANGE_EMAIL_DONE = "Done";
+export const CHANGE_EMAIL_SUCCESS_TITLE = "Email changed";
+export const changeEmailSuccess = (email: string) => `You now sign in with ${email}.`;
+export const CHANGE_EMAIL_SUCCESS_BODY = "Your old address no longer signs in to this account. Other devices were signed out.";
+export const CHANGE_EMAIL_TAKEN = "That email already has a Pitchkit account.";
+export const CHANGE_EMAIL_SAME = "That’s already your sign-in email.";
+export const CHANGE_EMAIL_TRIES = "Too many tries. Send a new code.";
+export const CHANGE_EMAIL_QA = "This account can’t change its email.";
+export const CHANGE_EMAIL_SIGNED_OUT = "You’ve been signed out. Sign in again to change your email.";
+export const CHANGE_EMAIL_OFF = "Changing your email isn’t available right now.";
+export const CHANGE_EMAIL_NETWORK = "We couldn’t reach Pitchkit. Check your connection and try again.";
+/** Send limit on Change email: `time` is a clock time ("3:40 PM"), or null when unknown. */
+export const changeEmailLimit = (time: string | null) =>
+  `Too many codes sent. Try again ${time ? `after ${time}` : "in about an hour"}.`;
+export const CHANGE_EMAIL_VERIFY_FAIL = "We couldn’t change your email. Try again.";
+
+/** Copy for a Change email reply's `error` (null → network error). */
+export function emailChangeErrorCopy(error: string | null): string {
+  switch (error) {
+    case null:
+      return CHANGE_EMAIL_NETWORK;
+    case "email_invalid":
+      return EMAIL_INVALID_FAIL;
+    case "change_same":
+      return CHANGE_EMAIL_SAME;
+    case "change_taken":
+      return CHANGE_EMAIL_TAKEN;
+    case "change_qa":
+      return CHANGE_EMAIL_QA;
+    case "change_signed_out":
+      return CHANGE_EMAIL_SIGNED_OUT;
+    case "change_off":
+      return CHANGE_EMAIL_OFF;
+    case "email_rate":
+      return EMAIL_RATE_FAIL;
+    case "email_code":
+      return CODE_STEP_WRONG;
+    case "email_expired":
+      return CODE_STEP_EXPIRED;
+    case "change_tries":
+      return CHANGE_EMAIL_TRIES;
+    case "email_verify":
+      return CHANGE_EMAIL_VERIFY_FAIL;
+    default:
+      return EMAIL_SEND_FAIL;
+  }
+}
+
 export const EDIT_RAIL_LABEL = "Editing your kit";
 export const EDIT_LOOK = "Look";
 export const EDIT_SECTIONS = "On your kit";

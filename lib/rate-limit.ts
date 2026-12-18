@@ -14,6 +14,10 @@ export const SEND_PER_IP: RateRule = { name: "send-ip", limit: 20, windowSeconds
 export const VERIFY_PER_EMAIL: RateRule = { name: "verify-email", limit: 8, windowSeconds: 15 * 60 };
 export const VERIFY_PER_IP: RateRule = { name: "verify-ip", limit: 40, windowSeconds: 15 * 60 };
 
+/** Change email (Account): sends and code tries per account, on top of the per-address and per-IP rules above. */
+export const CHANGE_SEND_PER_ACCOUNT: RateRule = { name: "change-send-account", limit: 5, windowSeconds: 60 * 60 };
+export const CHANGE_VERIFY_PER_ACCOUNT: RateRule = { name: "change-verify-account", limit: 8, windowSeconds: 15 * 60 };
+
 async function sha256(value: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, "0")).join("");

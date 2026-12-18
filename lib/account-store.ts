@@ -42,6 +42,13 @@ export type AccountStore = {
    */
   adoptLegacyUser(freshAccountId: string, legacyUserId: string): Promise<boolean>;
   upsertConnection(row: ConnectionWrite): Promise<boolean>;
+  /** Any `users` row whose sign-in email is `email` (lower-cased match), or null. Throws on SQL errors. */
+  findByEmail(email: string): Promise<Account | null>;
+  /**
+   * Change email: the row's sign-in email, only on the row that belongs to `authUserId`. Null when
+   * nothing was written (no such row, the address is on another row, SQL down).
+   */
+  setEmail(accountId: string, authUserId: string, email: string): Promise<Account | null>;
 };
 
 let injected: AccountStore | null | undefined;
@@ -94,6 +101,12 @@ UPDATE users SET email = $1, auth_user_id = $2
 WHERE id = $3 AND auth_user_id IS NULL
 RETURNING id
 `.trim();
+export const SELECT_ACCOUNT_BY_EMAIL_SQL = `SELECT ${ACCOUNT_COLUMNS} FROM users WHERE lower(email) = $1 LIMIT 1`;
+export const SET_ACCOUNT_EMAIL_SQL = `
+UPDATE users SET email = $3
+WHERE id = $1 AND auth_user_id = $2
+RETURNING ${ACCOUNT_COLUMNS}
+`.trim();
 export const UPSERT_CONNECTION_SQL = `
 INSERT INTO connections (
   id, user_id, platform, platform_user_id, handle,
@@ -113,11 +126,24 @@ export function createSqlAccountStore(executor: SqlExecutor): AccountStore {
     const rows = await executor.query(text, values);
     return rows[0] ? mapAccount(rows[0]) : null;
   };
+  /**
+   * Supabase just proved `email` for this Auth user, so it is the account's sign-in email. They differ
+   * only when Change email swapped the Auth email but our `users.email` write failed: heal it here.
+   * A failed heal never blocks the sign-in.
+   */
+  const healEmail = async (account: Account, email: string): Promise<Account> => {
+    if (account.email?.toLowerCase() === email || !account.authUserId) return account;
+    try {
+      return (await one(SET_ACCOUNT_EMAIL_SQL, [account.id, account.authUserId, email])) ?? account;
+    } catch {
+      return account;
+    }
+  };
   return {
     async findOrCreateByAuth(identity) {
       try {
         const existing = await one(SELECT_ACCOUNT_BY_AUTH_SQL, [identity.authUserId]);
-        if (existing) return existing;
+        if (existing) return await healEmail(existing, identity.email);
         const linked = await one(LINK_ACCOUNT_BY_EMAIL_SQL, [identity.authUserId, identity.email]);
         if (linked) return linked;
         const created = await one(INSERT_ACCOUNT_SQL, [
@@ -157,6 +183,16 @@ export function createSqlAccountStore(executor: SqlExecutor): AccountStore {
         return false;
       }
     },
+    async findByEmail(email) {
+      return one(SELECT_ACCOUNT_BY_EMAIL_SQL, [email.toLowerCase()]);
+    },
+    async setEmail(accountId, authUserId, email) {
+      try {
+        return await one(SET_ACCOUNT_EMAIL_SQL, [accountId, authUserId, email.toLowerCase()]);
+      } catch {
+        return null;
+      }
+    },
     async upsertConnection(row) {
       try {
         await executor.query(UPSERT_CONNECTION_SQL, [
@@ -189,7 +225,14 @@ export function createMemoryAccountStore(): AccountStore & {
     connections,
     async findOrCreateByAuth(identity) {
       for (const row of accounts.values()) {
-        if (row.authUserId === identity.authUserId) return row;
+        if (row.authUserId === identity.authUserId) {
+          // Same heal as SQL: the verified email is the sign-in email (unless another row holds it).
+          if (row.email?.toLowerCase() !== identity.email) {
+            const clash = [...accounts.values()].some((o) => o !== row && o.email?.toLowerCase() === identity.email);
+            if (!clash) row.email = identity.email;
+          }
+          return row;
+        }
       }
       for (const row of accounts.values()) {
         if (row.email?.toLowerCase() === identity.email && row.authUserId == null) {
@@ -197,6 +240,8 @@ export function createMemoryAccountStore(): AccountStore & {
           return row;
         }
       }
+      // users.email is unique on lower(email): SQL's INSERT … ON CONFLICT DO NOTHING finds no row.
+      if ([...accounts.values()].some((o) => o.email?.toLowerCase() === identity.email)) return null;
       const row: Account = {
         id: crypto.randomUUID(),
         email: identity.email,
@@ -226,6 +271,21 @@ export function createMemoryAccountStore(): AccountStore & {
         disconnectedAt: legacy?.disconnectedAt ?? null,
       });
       return true;
+    },
+    async findByEmail(email) {
+      for (const row of accounts.values()) {
+        if (row.email?.toLowerCase() === email.toLowerCase()) return row;
+      }
+      return null;
+    },
+    async setEmail(accountId, authUserId, email) {
+      const row = accounts.get(accountId);
+      if (!row || row.authUserId !== authUserId) return null;
+      const lower = email.toLowerCase();
+      // users.email is unique on lower(email).
+      if ([...accounts.values()].some((o) => o !== row && o.email?.toLowerCase() === lower)) return null;
+      row.email = lower;
+      return row;
     },
     async upsertConnection(row) {
       connections.set(`${row.userId}:${row.platform}`, row);

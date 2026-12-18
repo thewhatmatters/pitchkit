@@ -90,6 +90,8 @@ type OwnerWorkspaceProps = {
   /** The account's sign-in email (email accounts only): Account row + the contact offer. */
   signInEmail?: string | null;
   accountEmail?: string | null;
+  /** Account → Email shows Change email. */
+  canChangeEmail?: boolean;
   /** Account plan, display only (the plan label and Account row). Nothing is gated on it; not loaded yet, so Free. */
   plan?: string | null;
   /** The server's render time (ISO); every relative time in the shell is measured from it. */
@@ -366,6 +368,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
       <AccountView
         kit={kit}
         email={props.accountEmail ?? null}
+        canChangeEmail={props.canChangeEmail ?? false}
         connectedAt={user.connected_at}
         plan={props.plan ?? null}
         refusal={props.refusal ?? null}

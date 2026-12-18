@@ -189,3 +189,186 @@ export async function deleteAuthUser(
     return false;
   }
 }
+
+/*
+ * Change email (Account). Supabase's own email-change OTP, driven by REST:
+ *
+ * 1. `mintUserAccessToken`: admin `generate_link` (magiclink; Supabase sends no email for admin links)
+ *    for the existing Auth user, then `verify` its token hash → a short-lived access token for that
+ *    user. The app keeps no Supabase session, so this is how it acts as the user.
+ * 2. `requestEmailChange`: `PUT /user {email}` with that token. Supabase stores the pending address on
+ *    the same Auth user (`email_change`) and mails a code to the new address ("Change Email Address"
+ *    template, `{{ .Token }}`). No Auth user is created for the new address. A second request
+ *    replaces the pending address and its code. An address another Auth user holds → `email_exists`.
+ * 3. `verifyEmailChange`: `verify {type: "email_change", email: new, token}` swaps the email on that
+ *    same Auth user (same id). With "Secure email change" on, Supabase also wants a code from the old
+ *    address and answers the first code without a user: that is `incomplete`, never success.
+ */
+
+export type SupabaseAdminConfig = SupabaseAuthConfig & { serviceRoleKey: string };
+
+function adminHeaders(config: SupabaseAdminConfig): HeadersInit {
+  return {
+    apikey: config.serviceRoleKey,
+    authorization: `Bearer ${config.serviceRoleKey}`,
+    "content-type": "application/json",
+  };
+}
+
+function logEmailChange(step: string, status: number, errorCode: string): void {
+  console.warn("pitchkit.email_change_failed", JSON.stringify({ step, status, error_code: errorCode }));
+}
+
+/** The Auth user's current email, or null (missing user, Supabase down). */
+export async function getAuthUserEmail(
+  config: SupabaseAdminConfig,
+  authUserId: string,
+  fetchImpl: FetchLike = fetch,
+): Promise<string | null> {
+  try {
+    const response = await fetchImpl(authUrl(config, `admin/users/${encodeURIComponent(authUserId)}`), {
+      method: "GET",
+      headers: adminHeaders(config),
+    });
+    if (!response.ok) {
+      logEmailChange("get_user", response.status, await supabaseErrorCode(response));
+      return null;
+    }
+    const body = (await response.json()) as { id?: unknown; email?: unknown };
+    return body?.id === authUserId ? normalizeEmail(body.email) : null;
+  } catch {
+    logEmailChange("get_user", 0, "fetch_error");
+    return null;
+  }
+}
+
+/** Access token for the Auth user behind `email` (no email is sent), or null. */
+export async function mintUserAccessToken(
+  config: SupabaseAdminConfig,
+  input: { authUserId: string; email: string },
+  fetchImpl: FetchLike = fetch,
+): Promise<string | null> {
+  try {
+    const link = await fetchImpl(authUrl(config, "admin/generate_link"), {
+      method: "POST",
+      headers: adminHeaders(config),
+      body: JSON.stringify({ type: "magiclink", email: input.email }),
+    });
+    if (!link.ok) {
+      logEmailChange("generate_link", link.status, await supabaseErrorCode(link));
+      return null;
+    }
+    const body = (await link.json()) as {
+      hashed_token?: unknown;
+      properties?: { hashed_token?: unknown };
+    };
+    const tokenHash =
+      typeof body?.hashed_token === "string" ? body.hashed_token : body?.properties?.hashed_token;
+    if (typeof tokenHash !== "string" || !TOKEN_HASH_RE.test(tokenHash)) {
+      logEmailChange("generate_link", link.status, "no_token_hash");
+      return null;
+    }
+    const verified = await fetchImpl(authUrl(config, "verify"), {
+      method: "POST",
+      headers: headers(config),
+      body: JSON.stringify({ type: "magiclink", token_hash: tokenHash }),
+    });
+    if (!verified.ok) {
+      logEmailChange("mint_verify", verified.status, await supabaseErrorCode(verified));
+      return null;
+    }
+    const session = (await verified.json()) as { access_token?: unknown; user?: { id?: unknown } };
+    // Never act on a token for anyone but the account's own Auth user.
+    if (typeof session?.access_token !== "string" || session.user?.id !== input.authUserId) {
+      logEmailChange("mint_verify", verified.status, "wrong_user");
+      return null;
+    }
+    return session.access_token;
+  } catch {
+    logEmailChange("mint", 0, "fetch_error");
+    return null;
+  }
+}
+
+export type EmailChangeRequestResult =
+  | { ok: true }
+  | { ok: false; error: "taken" | "rate_limited" | "invalid_email" | "send_failed" };
+
+const TAKEN_CODES = new Set(["email_exists", "email_address_exists", "user_already_exists"]);
+
+export async function requestEmailChange(
+  config: SupabaseAuthConfig,
+  input: { accessToken: string; newEmail: string },
+  fetchImpl: FetchLike = fetch,
+): Promise<EmailChangeRequestResult> {
+  const email = normalizeEmail(input.newEmail);
+  if (!email) return { ok: false, error: "invalid_email" };
+  try {
+    const response = await fetchImpl(authUrl(config, "user"), {
+      method: "PUT",
+      headers: { ...headers(config), authorization: `Bearer ${input.accessToken}` },
+      body: JSON.stringify({ email }),
+    });
+    if (response.ok) return { ok: true };
+    const code = await supabaseErrorCode(response);
+    logEmailChange("request", response.status, code);
+    if (TAKEN_CODES.has(code)) return { ok: false, error: "taken" };
+    if (response.status === 429 || code.startsWith("over_")) return { ok: false, error: "rate_limited" };
+    if (code === "email_address_invalid" || code === "validation_failed") return { ok: false, error: "invalid_email" };
+    return { ok: false, error: "send_failed" };
+  } catch {
+    logEmailChange("request", 0, "fetch_error");
+    return { ok: false, error: "send_failed" };
+  }
+}
+
+/** Best effort: end the server-minted Supabase session (we never keep it). */
+export async function signOutAccessToken(
+  config: SupabaseAuthConfig,
+  accessToken: string,
+  fetchImpl: FetchLike = fetch,
+): Promise<void> {
+  try {
+    await fetchImpl(authUrl(config, "logout?scope=local"), {
+      method: "POST",
+      headers: { ...headers(config), authorization: `Bearer ${accessToken}` },
+    });
+  } catch {
+    // The token expires on its own (Supabase JWT expiry).
+  }
+}
+
+export type EmailChangeVerifyResult =
+  | { ok: true }
+  | { ok: false; error: "invalid_code" | "verify_failed" | "incomplete" };
+
+export async function verifyEmailChange(
+  config: SupabaseAuthConfig,
+  input: { authUserId: string; newEmail: string; code: string },
+  fetchImpl: FetchLike = fetch,
+): Promise<EmailChangeVerifyResult> {
+  const email = normalizeEmail(input.newEmail);
+  const code = normalizeOtpCode(input.code);
+  if (!email || !code) return { ok: false, error: "invalid_code" };
+  try {
+    const response = await fetchImpl(authUrl(config, "verify"), {
+      method: "POST",
+      headers: headers(config),
+      body: JSON.stringify({ type: "email_change", email, token: code }),
+    });
+    if (!response.ok) {
+      logEmailChange("verify", response.status, await supabaseErrorCode(response));
+      return { ok: false, error: response.status >= 500 ? "verify_failed" : "invalid_code" };
+    }
+    const identity = identityFrom(await response.json());
+    if (!identity || identity.authUserId !== input.authUserId || identity.email !== email) {
+      // "Secure email change" on: Supabase accepted this half and waits for the old address's code.
+      logEmailChange("verify", response.status, "incomplete");
+      return { ok: false, error: "incomplete" };
+    }
+    return { ok: true };
+  } catch {
+    logEmailChange("verify", 0, "fetch_error");
+    return { ok: false, error: "verify_failed" };
+  }
+}

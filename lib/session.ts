@@ -268,6 +268,8 @@ async function resolveAccountRecord(userId: string, access: HiddenKitAccess) {
 export type AccountSession = {
   userId: string;
   email: string | null;
+  /** Supabase Auth user id (always set: legacy Instagram-only rows don't resolve here). */
+  authUserId?: string;
   /** Null until Instagram is connected. */
   handle: string | null;
   /** Set after Disconnect Instagram (history kept): the Connect screen shows its returning variant. */
@@ -291,7 +293,13 @@ export async function resolveAccountSession(
   if (!account || account.authUserId == null) {
     return null;
   }
-  return { userId: account.id, email: account.email, handle: account.handle, disconnectedAt: account.disconnectedAt };
+  return {
+    userId: account.id,
+    email: account.email,
+    authUserId: account.authUserId,
+    handle: account.handle,
+    disconnectedAt: account.disconnectedAt,
+  };
 }
 
 /** `/insights` without a valid Pitchkit session goes home. */

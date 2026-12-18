@@ -6,6 +6,7 @@ import { useOwnerZone } from "@/components/use-owner-zone";
 import { DeleteAccountControl } from "@/components/delete-account-control";
 import { DisconnectInstagramDialog } from "@/components/disconnect-instagram-dialog";
 import { RefusalNotice } from "@/components/refusal-notice";
+import { ChangeEmailDialog } from "@/components/shell/change-email-dialog";
 import { copyKitUrl } from "@/components/shell/share-kit";
 import type { ShellKit } from "@/components/shell/shell-kit";
 import { Button, Notice } from "@/components/wmds";
@@ -22,6 +23,7 @@ import {
   ACCOUNT_PLAN_FREE,
   ACCOUNT_PLAN_PRO,
   ACCOUNT_TITLE,
+  CHANGE_EMAIL_ACTION,
   DISCONNECT_INSTAGRAM_TRIGGER,
   RECONNECT_ACTION,
   SHELL_COPY_LINK,
@@ -46,7 +48,7 @@ function Row({ label, value, body, action }: { label: string; value?: ReactNode;
 /**
  * Account (rail → Account; phones: kit menu → Account). Same controls as the old Account settings
  * dialog: Reconnect, Disconnect Instagram… (its confirm), Sign out, Delete account (its confirm and
- * full erase). No Change email (not built); the plan is shown, never sold here.
+ * full erase), and Change email (its dialog; only when `canChangeEmail`). The plan is shown, never sold here.
  */
 export function AccountView({
   kit,
@@ -55,9 +57,12 @@ export function AccountView({
   plan,
   refusal,
   cancelledNote = null,
+  canChangeEmail = false,
 }: {
   kit: ShellKit;
   email: string | null;
+  /** Email account with Change email available (service key set, not the QA account). */
+  canChangeEmail?: boolean;
   connectedAt: string | null;
   plan: string | null;
   refusal: RefusalNoticeCopy | null;
@@ -65,6 +70,8 @@ export function AccountView({
   cancelledNote?: string | null;
 }) {
   const [disconnectOpen, setDisconnectOpen] = useState(false);
+  const [changeOpen, setChangeOpen] = useState(false);
+  const [shownEmail, setShownEmail] = useState(email);
   const [deleteRequest, setDeleteRequest] = useState(0);
   const refusalRef = useRef<HTMLDivElement>(null);
   const signOut = useRef<HTMLFormElement>(null);
@@ -96,7 +103,28 @@ export function AccountView({
         </Notice>
       ) : null}
       <div className="flex max-w-3xl flex-col border-t border-border">
-        {email ? <Row label={ACCOUNT_EMAIL} value={email} body={ACCOUNT_EMAIL_BODY} /> : null}
+        {shownEmail ? (
+          <Row
+            label={ACCOUNT_EMAIL}
+            value={shownEmail}
+            body={ACCOUNT_EMAIL_BODY}
+            action={
+              canChangeEmail ? (
+                <Button
+                  role="outline"
+                  size="lg"
+                  onClick={(event) => {
+                    // WebKit doesn't focus a clicked button; the dialog returns focus to whatever had it.
+                    event.currentTarget.focus();
+                    setChangeOpen(true);
+                  }}
+                >
+                  {CHANGE_EMAIL_ACTION}
+                </Button>
+              ) : undefined
+            }
+          />
+        ) : null}
         <Row
           label={ACCOUNT_INSTAGRAM}
           value={accountInstagramLine(kit.handle, connected)}
@@ -138,6 +166,14 @@ export function AccountView({
       <div className="max-w-3xl">
         <DeleteAccountControl confirmWord={`@${kit.handle}`} openRequest={deleteRequest} />
       </div>
+      {canChangeEmail && shownEmail ? (
+        <ChangeEmailDialog
+          open={changeOpen}
+          onClose={() => setChangeOpen(false)}
+          currentEmail={shownEmail}
+          onChanged={setShownEmail}
+        />
+      ) : null}
       <DisconnectInstagramDialog
         open={disconnectOpen}
         onOpenChange={setDisconnectOpen}

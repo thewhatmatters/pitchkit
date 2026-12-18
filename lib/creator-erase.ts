@@ -16,6 +16,7 @@
  * - Account Insights (reach_series), audience breakdowns, intro, past brands,
  *   theme when SQL owns the rows: `graph:payload:<userId>`.
  * - Hidden-post overlay: `hidden:<userId>` (`lib/hidden-kit-kv.ts`).
+ * - A pending Change email: `email-change:<userId>` (`lib/email-change.ts`, 10-minute TTL).
  * - Instagram app-scoped ID (Meta callbacks): SQL `users.ig_app_scoped_id`
  *   (db/023, goes with the row) and the KV aliases `graph:igapp:<appScopedId>` /
  *   `graph:igapp-of:<igUserId>`.
@@ -50,7 +51,7 @@ import {
   readGraphSnapshotByIgUserId,
 } from "./graph-store";
 import { hiddenKitKey, readHiddenKitBinding, type HiddenKitAccess, type HiddenKitNamespace } from "./hidden-kit-kv";
-import { deleteAllServerSessionsForUser } from "./session-store";
+import { deleteAllServerSessionsForUser, pendingEmailChangeKey } from "./session-store";
 import { resolveAccountStore } from "./account-store";
 import { readSecrets } from "./env";
 import { resolveSqlStore } from "./sql-store";
@@ -215,6 +216,8 @@ export async function eraseCreatorData(
         `${GRAPH_PARKED_PREFIX}${userId}`,
         hiddenKitKey(userId),
       );
+      // Not creator content (never counts as "found"): just removed.
+      await removeKey(ns, pendingEmailChangeKey(userId));
     }
     for (const handle of handles) keys.push(`${GRAPH_HANDLE_PREFIX}${handle}`);
     for (const ig of igUserIds) keys.push(`${GRAPH_IG_PREFIX}${ig}`);

@@ -13,6 +13,7 @@ import { DEV_CONNECT_PREVIEW_EMAIL, hasLiveAuthSecrets, readSecrets } from "@/li
 import { HIDDEN_COOKIE, parseHiddenOverlay } from "@/lib/hidden-kit";
 import { insightsGate, resolveAccountSession, resolveSession, SESSION_COOKIE, SIGN_IN_PATH } from "@/lib/session";
 import { loadOwnerHistory } from "@/lib/owner-history-load";
+import { canChangeEmail, changeEmailDevPreview } from "@/lib/email-change";
 import { loadOwnerPitches } from "@/lib/pitch-page";
 import { markOwnerBrowser } from "@/lib/pitch-owner-mark";
 import { EMPTY_OWNER_HISTORY, ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
@@ -55,6 +56,8 @@ type InsightsProps = {
     handle?: string;
     /** Preview builds only: pin "now" (ISO, or early / mid / late / dst; see RANDY_AT_PRESETS). */
     at?: string;
+    /** Local `next dev` with PITCHKIT_DEV_CONNECT_PREVIEW=1 and no Supabase: `preview` fakes Change email. */
+    change?: string;
   }>;
 };
 
@@ -73,6 +76,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
     error: errorParam,
     handle: refusedHandle,
     at: atParam,
+    change: changeParam,
   } = await searchParams;
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
@@ -158,7 +162,14 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   // Email accounts only (legacy Instagram-only sessions have no sign-in email). Read only when the kit
   // has no contact email, so an account that set one never has the offer looked up.
   // Email accounts only (legacy Instagram-only sessions have no sign-in email): the Account row.
-  const accountEmail = (await resolveAccountSession(cookieStore.get(SESSION_COOKIE)?.value, "page"))?.email ?? null;
+  const accountSession = await resolveAccountSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
+  const devChangeEmail = changeParam === "preview" && (await changeEmailDevPreview());
+  const accountEmail = devChangeEmail ? DEV_CONNECT_PREVIEW_EMAIL : (accountSession?.email ?? null);
+  const changeEmail =
+    devChangeEmail ||
+    (await canChangeEmail(
+      accountSession ? { email: accountSession.email, authUserId: accountSession.authUserId ?? null } : null,
+    ));
   const signInEmail = previewOffer ?? (shownDetails.contact_email == null ? accountEmail : null);
   const requestHeaders = await headers();
   const host = requestHeaders.get("x-forwarded-host") ?? requestHeaders.get("host") ?? "pitchkit.app";
@@ -227,6 +238,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       insightsHistory={insightsHistory}
       tokenBanner={banner}
       accountEmail={accountEmail}
+      canChangeEmail={changeEmail}
       origin={`${proto}://${host}`}
       nowIso={now.toISOString()}
       defaultView={shell.view}

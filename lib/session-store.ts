@@ -40,6 +40,11 @@ export function isSessionTokenShape(value: string | null | undefined): value is 
 
 export const SESSION_INDEX_PREFIX = "session-index:";
 
+/** Change email's pending change for an account (`lib/email-change.ts`); Delete account erases it. */
+export function pendingEmailChangeKey(accountId: string): string {
+  return `email-change:${accountId}`;
+}
+
 export function sessionIndexKey(userId: string): string {
   return `${SESSION_INDEX_PREFIX}${userId}`;
 }
@@ -194,6 +199,40 @@ export async function deleteAllServerSessionsForUser(
         await ns.put(key, "");
       }
     }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Change email: end every other session of `userId`, keep the one behind `keepToken`. The index then
+ * lists only the kept session. False when the binding is missing or a delete throws.
+ */
+export async function deleteOtherServerSessionsForUser(
+  userId: string,
+  keepToken: string,
+  access: HiddenKitAccess = "route",
+): Promise<boolean> {
+  const ns = await readHiddenKitBinding(access);
+  if (!ns || !isSessionTokenShape(keepToken)) {
+    return false;
+  }
+  const indexKey = sessionIndexKey(userId);
+  try {
+    const keep = await sessionKey(keepToken);
+    const keys = parseIndex(await ns.get(indexKey));
+    for (const key of keys) {
+      if (key === keep) continue;
+      if (ns.delete) {
+        await ns.delete(key);
+      } else {
+        await ns.put(key, "");
+      }
+    }
+    await ns.put(indexKey, JSON.stringify(keys.includes(keep) ? [keep] : []), {
+      expirationTtl: 60 * 60 * 24 * 30,
+    });
     return true;
   } catch {
     return false;
