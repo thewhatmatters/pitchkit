@@ -232,3 +232,36 @@ describe("like with like (COMPARE_REPORTED_DAYS, off in the shipped build)", () 
     assert.equal(s.reachChangePercent, null);
   });
 });
+
+describe("caption punctuation and cutting (QA, Wolverine 2026-12-18)", () => {
+  it("adds a full stop only when the caption doesn't end a sentence", async () => {
+    const { briefingOneReel } = await import("./copy");
+    assert.equal(briefingOneReel("Reel", "Tacos for everyone!"), "Most of the jump came from one Reel: Tacos for everyone!");
+    assert.equal(briefingOneReel("Reel", "Best soup."), "Most of the jump came from one Reel: Best soup.");
+    assert.equal(briefingOneReel("Reel", "Is it soup?"), "Most of the jump came from one Reel: Is it soup?");
+    assert.equal(briefingOneReel("Reel", "And then…"), "Most of the jump came from one Reel: And then…");
+    assert.equal(briefingOneReel("Reel", "And then..."), "Most of the jump came from one Reel: And then...");
+    assert.equal(briefingOneReel("Reel", "Soup"), "Most of the jump came from one Reel: Soup.");
+    assert.equal(briefingOneReel("post", null), "Most of the jump came from one post.");
+  });
+  const graphemes = (s: string) => Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(s), (x) => x.segment);
+  for (const [name, emoji] of [["an emoji", "🌮"], ["a flag", "🇲🇽"], ["a skin-tone emoji", "👍🏽"], ["a family emoji", "👨‍👩‍👧"]] as const) {
+    it(`never splits ${name} at the cut`, async () => {
+      const { cutCaption } = await import("./insights-briefing");
+      // The emoji sits on the 39th visible character, the last one kept.
+      const caption = `${"a".repeat(38)}${emoji}${"b".repeat(10)}`;
+      const out = cutCaption(caption)!;
+      assert.equal(out, `${"a".repeat(38)}${emoji}…`);
+      assert.equal(graphemes(out).length, 40);
+      // One past the cut: dropped whole, never half.
+      const after = cutCaption(`${"a".repeat(39)}${emoji}${"b".repeat(10)}`)!;
+      assert.equal(after, `${"a".repeat(39)}…`);
+      assert.ok(!/[\uD800-\uDBFF]…$/.test(after), "no lone surrogate before the ellipsis");
+    });
+  }
+  it("trims trailing space before the ellipsis and keeps short captions whole", async () => {
+    const { cutCaption } = await import("./insights-briefing");
+    assert.equal(cutCaption(`${"a".repeat(38)}  more words here`), `${"a".repeat(38)}…`);
+    assert.equal(cutCaption("Tacos 🌮 for 👍🏽"), "Tacos 🌮 for 👍🏽");
+  });
+});

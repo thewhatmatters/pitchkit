@@ -9,7 +9,7 @@ import { percentChange, postsInWindow, signedPercent, signedPoints, windowStats 
 import { insightsSentence } from "@/lib/insights-sentence";
 import { NumbersRow } from "@/components/shell/today-view";
 import { WeekTable } from "@/components/shell/week-table";
-import { SegmentedControl } from "@/components/wmds";
+import { SegmentedControl, Skeleton } from "@/components/wmds";
 import {
   INSIGHTS_META,
   RANGE_CONTROL_LABEL,
@@ -251,10 +251,27 @@ export function InsightsView(props: {
             <RangeControl value={range} onChange={props.onRangeChange} />
           </InsightsMeta>
         </div>
-      <p data-insights-sentence="" className="type-display-3 font-normal text-pretty text-fg [--font-display-weight:400] [overflow-wrap:anywhere]">
-        {sentence.lead}
-        {sentence.rest ? <span className="text-muted"> {sentence.rest}</span> : null}
-      </p>
+      {/* The sentence follows the tiles: while they show their loading state (Refresh), it does too, so
+          it never states a number the page isn't showing. The text keeps its place (invisible), so
+          nothing below moves when it returns. */}
+      <div className="relative min-w-0" aria-busy={props.retrieving || undefined}>
+        <p
+          data-insights-sentence=""
+          className={`type-display-3 font-normal text-pretty text-fg [--font-display-weight:400] [overflow-wrap:anywhere] ${props.retrieving ? "invisible" : ""}`}
+        >
+          {sentence.lead}
+          {sentence.rest ? <span className="text-muted"> {sentence.rest}</span> : null}
+        </p>
+        {props.retrieving ? (
+          // One bar per text line (line box ≈ 0.8em bar + 0.4em gap); the box clips to the sentence's own
+          // height, so the bar count follows the line count at every width.
+          <div data-insights-sentence-loading="" aria-hidden className="type-display-3 absolute inset-0 flex flex-col gap-[0.4em] overflow-hidden pt-[0.2em]">
+            {[100, 100, 100, 100, 100, 60].map((w, i) => (
+              <Skeleton key={i} width={`${w}%`} height="0.8em" radius="element" index={i} />
+            ))}
+          </div>
+        ) : null}
+      </div>
       </div>
       <div className={muted}>
         <NumbersRow

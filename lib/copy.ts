@@ -1021,8 +1021,10 @@ export const editPitchTitle = (brand: string) => `Edit the ${brand} pitch`;
 export const EDIT_PITCH_DESCRIPTION = "The link stays the same.";
 
 // Insights briefing (Product Designer's insights-briefing spec, 2026-12-14).
+/** A full stop only when the caption doesn't already end a sentence (. ! ? … or "..."). */
+const endSentence = (text: string) => (/[.!?…]$/.test(text) ? text : `${text}.`);
 export const briefingOneReel = (kind: string, caption: string | null) =>
-  caption ? `Most of the jump came from one ${kind}: ${caption}${caption.endsWith("…") ? "" : "."}` : `Most of the jump came from one ${kind}.`;
+  caption ? `Most of the jump came from one ${kind}: ${endSentence(caption)}` : `Most of the jump came from one ${kind}.`;
 export const changeVsPrevious = (value: string) => `${value} vs previous`;
 export const METRIC_PICKER_LABEL = "Chart shows";
 export const METRIC_REACH = "Reach";

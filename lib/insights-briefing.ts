@@ -35,7 +35,13 @@ export function postsInWindow<T extends Pick<Media, "posted_at">>(posts: readonl
 export function cutCaption(caption: string | null, max = 40): string | null {
   const text = (caption ?? "").replace(/\s+/g, " ").trim();
   if (!text) return null;
-  return text.length <= max ? text : `${text.slice(0, max - 1).trimEnd()}…`;
+  // Count and cut by grapheme (what a reader sees as one character), never inside an emoji, a flag
+  // or a skin-tone sequence; Array.from (code points) where Intl.Segmenter is missing.
+  const chars =
+    typeof Intl !== "undefined" && "Segmenter" in Intl
+      ? Array.from(new Intl.Segmenter(undefined, { granularity: "grapheme" }).segment(text), (s) => s.segment)
+      : Array.from(text);
+  return chars.length <= max ? text : `${chars.slice(0, max - 1).join("").trimEnd()}…`;
 }
 
 /** "Reel", "Carousel", "Post" (tiles and the best-day caption). */
