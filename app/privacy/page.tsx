@@ -114,7 +114,8 @@ export default function PrivacyPage() {
           <PageList
             items={[
               "Cloudflare: runs our servers, stores sign-ins and some kit data, and keeps technical logs of requests to pitchkit.app.",
-              "Supabase: hosts our database and our email sign-in, including the codes we email you.",
+              "Supabase: hosts our database and our email sign-in.",
+              "Resend: delivers the sign-in codes we email you.",
             ]}
           />
           <PageCopy>

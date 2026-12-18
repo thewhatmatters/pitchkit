@@ -253,7 +253,7 @@ export const EMAIL_ACCOUNT_DELETE_CONFIRM =
 
 /** disclosure_version = 2 — email sign-in, Instagram as a connection. */
 export const DISCLOSURE_V2 =
-  "We use your email to sign you in and to send you account and kit alerts. We only use your public posts and Instagram Insights to build your media kit and keep its history. We don’t read DMs, who you follow, or unfollowers. Deleting your account erases your kit and the copies we\u00a0stored.";
+  "We use your email to sign you in. We only use your public posts and Instagram Insights to build your media kit and keep its history. We don’t read DMs, who you follow, or unfollowers. Deleting your account erases your kit and the copies we\u00a0stored.";
 
 /** OAuth errors name "Continue with Instagram"; the Connect dialog's button says Connect. */
 const CONTINUE_RETRY = "Try Continue with Instagram again.";

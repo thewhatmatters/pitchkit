@@ -842,6 +842,7 @@ describe("legal pages (Meta App Review 5.1-5.3, 5.5, 5.10)", () => {
     assert.doesNotMatch(page, /\{DISCLOSURE\}/);
     assert.doesNotMatch(page, /never Insights/);
     assert.match(page, /Your full Insights dashboard is private to you/);
+    assert.match(page, /Resend: delivers the sign-in codes we email you/, "email processor named");
     for (const section of ["Who we are", "What we collect", "Why we use it", "Who sees it", "How long we keep it", "Deleting your data", "Security", "Changes"]) {
       assert.match(page, new RegExp(`title="${section}"`), section);
     }
