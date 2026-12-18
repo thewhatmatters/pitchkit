@@ -101,11 +101,12 @@ describe("city search SQL (PGlite, db/021)", () => {
   });
 
   it("the shown name beats an alternate; later words match", async () => {
-    // Warner Robins carries "York" as a whole alternate name, so it comes before New York City's later word.
+    // Warner Robins carries "York" as a whole alternate name; New York City has it at a later word. Same
+    // tier, so population decides: New York City first.
     assert.deepEqual(names(await search({ q: "york", country: "US" })), [
       "York|Pennsylvania",
-      "Warner Robins|-",
       "New York City|New York",
+      "Warner Robins|-",
     ]);
   });
 
