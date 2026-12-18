@@ -1,6 +1,6 @@
 /**
- * Archived pitch link → "This link has expired" (Randy, 2026-12-13; Product Designer's spec):
- * each state, the copy rules, 410 through the worker, and never counted as an open.
+ * Archived or past-its-date pitch link → "This link has expired" (Randy, 2026-12-13 and 2026-12-17;
+ * Product Designer's spec): each state, the copy rules, 410 through the worker, never counted as an open.
  */
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -10,7 +10,7 @@ import { pitchExpiredBody, pitchExpiredButton, PITCH_EXPIRED_NAME_MAX, PITCH_EXP
 import { EMPTY_AUDIENCE, writeGraphSnapshot, type GraphSnapshot } from "./graph-store";
 import { setHiddenKitNamespaceForTests, type HiddenKitNamespace } from "./hidden-kit-kv";
 import { recordBeacon } from "./pitch-beacon";
-import { loadPitchPage } from "./pitch-page";
+import { loadPitchPage, pitchPastValidUntil } from "./pitch-page";
 import { createMemoryPitchStore, setPitchStoreForTests, type MemoryPitchStore } from "./pitches";
 import { setResponseStatus, withResponseStatus } from "./response-status";
 import type { User } from "./schema";
@@ -69,7 +69,12 @@ function snapshotOf(user: User): GraphSnapshot {
 
 describe("expired pitch link copy", () => {
   it("names the creator; over 24 characters or a word over 11 the button says See their kit; names ending in s take ’s", () => {
-    assert.equal(pitchExpiredBody("Noor Haddad"), "Noor Haddad closed this pitch. Their kit is still live, with this week’s numbers.");
+    assert.equal(
+      pitchExpiredBody("Noor Haddad"),
+      "This pitch from Noor Haddad is no longer available. Their kit is still live, with this week’s numbers.",
+    );
+    // Body never says the creator closed it (untrue for a pitch past its date).
+    assert.doesNotMatch(pitchExpiredBody("Noor Haddad"), /closed/);
     assert.equal(pitchExpiredButton("Noor Haddad"), "See Noor Haddad’s kit");
     assert.equal(pitchExpiredButton("Chris"), "See Chris’s kit");
     const exactly = "Ab Cdefghij Klmnopq Rstu"; // 24 characters, no word over the word limit
@@ -84,7 +89,17 @@ describe("expired pitch link copy", () => {
     const long = "Alexandra Montgomery-Fitzgerald";
     assert.ok(long.length > PITCH_EXPIRED_NAME_MAX);
     assert.equal(pitchExpiredButton(long), "See their kit");
-    assert.match(pitchExpiredBody(long), /^Alexandra Montgomery-Fitzgerald closed this pitch\./);
+    const at24 = `${"A".repeat(10)} ${"B".repeat(10)} ab`;
+    assert.equal(Array.from(at24).length, 24);
+    assert.equal(pitchExpiredButton(at24), `See ${at24}’s kit`);
+    assert.equal(pitchExpiredButton(`${at24}c`), "See their kit"); // 25
+    assert.equal(pitchExpiredButton("Zoë Ångström-Øvergaard ü"), "See Zoë Ångström-Øvergaard ü’s kit", "counts characters, not bytes"); // 24
+    assert.match(pitchExpiredBody(long), /^This pitch from Alexandra Montgomery-Fitzgerald is no longer available\./);
+    // ’s rule: names ending in s (or S) still take ’s, never a bare apostrophe; curly, never straight.
+    assert.equal(pitchExpiredButton("James"), "See James’s kit");
+    assert.equal(pitchExpiredButton("ROSS"), "See ROSS’s kit");
+    assert.equal(pitchExpiredButton("@chris"), "See @chris’s kit"); // no display name → @handle
+    assert.doesNotMatch(pitchExpiredButton("James"), /s’ kit|'/);
   });
 });
 
@@ -127,6 +142,29 @@ describe("expired pitch link states", () => {
     assert.equal(await loadPitchPage("nobody.here", SLUG), null, "no kit → 404");
   });
 
+  it("past its valid-until day + kit live → expired; a later date (or none) → the pitch page", async () => {
+    const pitch = await store.insertPitch(seedUser.id, { brand_name: "Glossier", note: null, valid_until: "2026-12-12" }, SLUG, NOW);
+    const expired = await loadPitchPage(DEMO_HANDLE, SLUG, new Date(NOW));
+    assert.ok(expired);
+    assert.equal(expired.pitch, null);
+    assert.equal(expired.kit.user.handle, DEMO_HANDLE);
+
+    // The owner moves the date on: the pitch page again.
+    await store.updatePitch(seedUser.id, pitch!.id, { brand_name: "Glossier", note: null, valid_until: "2026-12-13" });
+    assert.equal((await loadPitchPage(DEMO_HANDLE, SLUG, new Date(NOW)))?.pitch?.id, pitch!.id, "valid all of its last day");
+    await store.updatePitch(seedUser.id, pitch!.id, { brand_name: "Glossier", note: null, valid_until: null });
+    assert.equal((await loadPitchPage(DEMO_HANDLE, SLUG, new Date(NOW)))?.pitch?.id, pitch!.id, "no date → never expires");
+  });
+
+  it("past its date + kit offline or deleted → the missing-kit 404", async () => {
+    const user = liveUser();
+    assert.equal(await writeGraphSnapshot(snapshotOf(user)), true);
+    await store.insertPitch(user.id, { brand_name: "Glossier", note: null, valid_until: "2026-12-01" }, SLUG, NOW);
+    assert.equal((await loadPitchPage(user.handle, SLUG, new Date(NOW)))?.pitch, null, "kit live → expired page");
+    assert.equal(await writeGraphSnapshot(snapshotOf(liveUser({ disconnected_at: NOW }))), true);
+    assert.equal(await loadPitchPage(user.handle, SLUG, new Date(NOW)), null, "kit offline → 404");
+  });
+
   it("slug never existed → 404, unchanged", async () => {
     assert.equal(await loadPitchPage(DEMO_HANDLE, SLUG), null);
   });
@@ -160,6 +198,26 @@ describe("expired pitch link states", () => {
     assert.match(expiredBranch, /<PitchLinkExpired /);
     assert.doesNotMatch(expiredBranch, /PitchBeacon/);
     assert.doesNotMatch(read("components/pitch-link-expired.tsx"), /PitchBeacon|use client|sendBeacon|fetch\(/);
+  });
+});
+
+describe("past its valid-until date (12:00 UTC the day after)", () => {
+  it("the pitch through 11:59:59.999 UTC the day after; expired from 12:00:00 UTC; no date never", () => {
+    assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-01-31T00:00:00.000Z")), false);
+    assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-01-31T23:59:59.999Z")), false);
+    assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-02-01T00:00:00.000Z")), false, "Jan 31 is not over everywhere yet");
+    assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-02-01T11:59:59.000Z")), false);
+    assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-02-01T11:59:59.999Z")), false);
+    assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-02-01T12:00:00.000Z")), true);
+    assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-02-03T00:00:00.000Z")), true);
+    // A brand in UTC−12 is still on Jan 31 until 12:00 UTC Feb 1: still the pitch.
+    assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-01-31T23:30:00-12:00")), false);
+    // Year end, month end, leap day.
+    assert.equal(pitchPastValidUntil("2026-12-31", new Date("2027-01-01T11:59:59.999Z")), false);
+    assert.equal(pitchPastValidUntil("2026-12-31", new Date("2027-01-01T12:00:00.000Z")), true);
+    assert.equal(pitchPastValidUntil("2028-02-28", new Date("2028-02-29T12:00:00.000Z")), true);
+    assert.equal(pitchPastValidUntil(null, new Date("2099-01-01T00:00:00.000Z")), false);
+    assert.equal(pitchPastValidUntil("not-a-day", new Date("2099-01-01T00:00:00.000Z")), false);
   });
 });
 

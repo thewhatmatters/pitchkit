@@ -19,7 +19,7 @@ describe("pitch page loader", () => {
 
   it("the kit plus the pitch when the slug belongs to this handle", async () => {
     const pitch = await store.insertPitch(seedUser.id, { brand_name: "Glossier", note: "Hi", valid_until: "2027-01-31" }, "glossier-7fk2qm9xt4hab", NOW);
-    const page = await loadPitchPage(DEMO_HANDLE, "glossier-7fk2qm9xt4hab");
+    const page = await loadPitchPage(DEMO_HANDLE, "glossier-7fk2qm9xt4hab", new Date(NOW));
     assert.equal(page?.kit.user.handle, DEMO_HANDLE);
     assert.equal(page?.pitch?.id, pitch!.id);
     assert.equal(pitchTitle(page!.kit, page!.pitch), `${page!.kit.user.name} (@demo) for Glossier`);

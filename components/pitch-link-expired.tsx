@@ -17,8 +17,8 @@ const TAP = "inline-flex min-h-11 items-center";
 const SITE_HOST = new URL(SITE_ORIGIN).host;
 
 /**
- * Archived pitch link (Product Designer's "Pitch Link Expired", Wonder PitchKit → 09 App shell
- * directions, 2026-12-13): the creator closed the pitch, so the brand gets a way to their public kit.
+ * Archived or past-its-date pitch link (Product Designer's "Pitch Link Expired", Wonder PitchKit → 09 App
+ * shell directions, 2026-12-13; past its date 2026-12-17): the brand gets a way to the creator's public kit.
  * Kit paper ground whatever the creator's theme. Never the brand's name, the offer or the price.
  * Static: nothing animates, no script of its own. The brand row is not a link, so the first Tab
  * stop after the skip link is the button.

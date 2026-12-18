@@ -106,6 +106,24 @@ export type PitchInputError =
   | "invalid_valid_until"
   | "invalid_quote";
 
+/** Valid-until day 00:00 UTC → the moment the link expires: 12:00 UTC the next day (36 hours). */
+const PITCH_EXPIRES_AFTER_DAY_START_MS = 36 * 60 * 60 * 1000;
+
+/**
+ * Past its date. `valid_until` is a calendar day (`YYYY-MM-DD`, no time). A pitch valid through a day
+ * must work for that whole day wherever the brand is, so the link expires at **12:00 UTC on the day
+ * after**, when that day has ended in every time zone (UTC−12 ends it at 12:00 UTC the next day).
+ * Product Designer, 2026-12-18 (was 00:00 UTC the day after). No date, or not a real day → never past it.
+ * One rule for the pitch page (`loadPitchPage`) and the view beacon (`recordBeacon`, opens and
+ * heartbeats alike): a link that shows "This link has expired" never records a view.
+ */
+export function pitchPastValidUntil(validUntil: string | null, now: Date): boolean {
+  if (!validUntil) return false;
+  const dayStart = Date.parse(`${validUntil}T00:00:00.000Z`);
+  if (Number.isNaN(dayStart)) return false;
+  return now.getTime() >= dayStart + PITCH_EXPIRES_AFTER_DAY_START_MS;
+}
+
 function isIsoDay(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const d = new Date(`${value}T00:00:00Z`);

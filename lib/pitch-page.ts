@@ -1,21 +1,24 @@
 /**
  * `/k/[handle]/[slug]` loader. A pitch page is the public kit plus
  * "Prepared for {brand}", note and valid-until. 404 unless the slug belongs to
- * this handle's creator. Archived → "This link has expired" (410, untracked; 2026-12-13).
+ * this handle's creator. Archived, or past its valid-until day → "This link has expired" (410,
+ * untracked; archived 2026-12-13, past its date 2026-12-17).
  * No SQL (no Hyperdrive) → 404: pitch links are off.
  */
 
 import type { PublicKit } from "./kit";
 import type { HiddenKitAccess } from "./hidden-kit-kv";
 import { summarizePitches, type PitchSummary } from "./pitch-views";
-import { isPitchSlug, resolvePitchStore, type Pitch } from "./pitches";
+import { isPitchSlug, pitchPastValidUntil, resolvePitchStore, type Pitch } from "./pitches";
+
+export { pitchPastValidUntil };
 import { ipDayHash, kvSaltSource, utcDay, type SaltSource } from "./pitch-salt";
 import { takeRateToken, type RateRule } from "./rate-limit";
 import { hiddenOverlayForHandle, loadPublicKit } from "./store";
 
 export type PitchPage = {
   kit: PublicKit;
-  /** Null when the pitch is archived: the "This link has expired" page (410, no beacon). */
+  /** Null when the pitch is archived or past its date: the "This link has expired" page (410, no beacon). */
   pitch: Pitch | null;
 };
 
@@ -55,8 +58,9 @@ export async function loadPitchPage(
   const overlay = await hiddenOverlayForHandle(handle);
   const kit = await loadPublicKit(handle, now, overlay);
   if (!kit || kit.user.id !== pitch.user_id) return null;
-  return { kit, pitch: pitch.archived_at ? null : pitch };
+  return { kit, pitch: pitch.archived_at || pitchPastValidUntil(pitch.valid_until, now) ? null : pitch };
 }
+
 
 /** `2027-01-31` → `Jan 31, 2027` (date only, no time zone shift). */
 export function formatValidUntil(day: string): string {

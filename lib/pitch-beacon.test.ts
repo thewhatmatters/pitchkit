@@ -190,6 +190,29 @@ describe("POST /api/v/[slug]", () => {
     assert.equal([...store.views.values()][0]!.dwell_ms, 3200 + 15000 + 5000);
   });
 
+  it("past its valid-until (12:00 UTC the day after): open untracked; a visit open across it stops adding dwell; before it, tracked", async () => {
+    const dated = (await store.insertPitch("u1", { brand_name: "Glossier", note: null, valid_until: "2026-12-08" }, "glossier-dated2qm9xt4h", T0.toISOString()))!;
+    const salts: Record<string, string> = { "2026-12-08": "salt-a", "2026-12-09": "salt-b" };
+    const d = { store, salt: async (day: string) => salts[day] ?? null, rate: allow };
+    // The last valid day and the morning after (UTC) are still tracked, up to 11:59:59.999 UTC.
+    assert.equal(await recordBeacon(beacon(open, { ip: "198.51.100.8" }), dated.slug, new Date("2026-12-08T20:00:00.000Z"), d), "counted");
+    const late = new Date("2026-12-09T11:50:00.000Z");
+    assert.equal(await recordBeacon(beacon(open), dated.slug, late, d), "counted");
+    assert.equal(await recordBeacon(beacon({ event: "heartbeat", visible_ms: 15000 }), dated.slug, new Date("2026-12-09T11:59:59.999Z"), d), "merged");
+    // From 12:00:00 UTC the day after: heartbeats and leave add nothing.
+    const boundary = new Date("2026-12-09T12:00:00.000Z");
+    assert.equal(await recordBeacon(beacon({ event: "heartbeat", visible_ms: 15000 }), dated.slug, boundary, d), "untracked");
+    assert.equal(await recordBeacon(beacon({ event: "leave", visible_ms: 5000 }), dated.slug, at(boundary, 60_000), d), "untracked");
+    const rows = [...store.views.values()].filter((v) => v.pitch_id === dated.id);
+    assert.equal(rows.length, 2);
+    assert.equal(rows.find((r) => r.started_at === late.toISOString())!.dwell_ms, 3200 + 15000, "no dwell after the boundary");
+    // A page loaded under 3 s before the boundary that sends its open after it: not counted, nothing stored.
+    assert.equal(await recordBeacon(beacon(open, { ip: "198.51.100.9" }), dated.slug, at(boundary, 2_000), d), "untracked");
+    // A direct open on a later day: untracked, nothing stored.
+    assert.equal(await recordBeacon(beacon(open, { ip: "198.51.100.10" }), dated.slug, new Date("2026-12-20T12:00:00.000Z"), d), "untracked");
+    assert.equal([...store.views.values()].filter((v) => v.pitch_id === dated.id).length, 2);
+  });
+
   it("heartbeat or leave with no live visit is dropped, never a new open", async () => {
     assert.equal(await recordBeacon(beacon({ event: "heartbeat", visible_ms: 15000 }), pitch.slug, T0, deps()), "no_visit");
     assert.equal(await recordBeacon(beacon({ event: "leave", visible_ms: 15000 }), pitch.slug, T0, deps()), "no_visit");
