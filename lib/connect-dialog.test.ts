@@ -376,6 +376,22 @@ describe("Connect Instagram dialog (restyle)", () => {
   });
 });
 
+describe("Connect dialog slides end cleanly (round 2, 2026-12-18)", () => {
+  it("phone art ends inside the slide; off-screen slides show their ground only, inert and aria-hidden", () => {
+    const carousel = readFileSync(join(process.cwd(), "components/connect-benefit-carousel.tsx"), "utf8");
+    // Phones: flow layout, the card on the slide's bottom padding, never a fixed height that cuts it.
+    assert.match(carousel, /const SLIDE_CLASS = "flex h-full flex-col gap-2\.5 overflow-hidden rounded-2xl py-4 \[contain:inline-size\]";/);
+    assert.doesNotMatch(carousel, /h-\[196px\]|h-\[180px\]|h-\[130px\]|top-\[88px\]/);
+    assert.match(carousel, /const PHONE_ROWS = 2;/);
+    // Peek: content hidden below half in view; no words sliced at the row's edge.
+    assert.match(carousel, /const SLIDE_SHOWN_RATIO = 0\.5;/);
+    assert.match(carousel, /inert: hidden \? true : undefined/);
+    assert.match(carousel, /"aria-hidden": hidden \? true : undefined/);
+    assert.match(carousel, /motion-safe:transition-opacity/);
+    assert.match(carousel, /typeof IntersectionObserver === "undefined"/, "no observer: every slide shows");
+  });
+});
+
 describe("Connect dialog sample art: no real-person photo (2026-12-13)", () => {
   it("the sample creator is a letter avatar and the photo file is gone", async () => {
     const copy = await import("./copy");
