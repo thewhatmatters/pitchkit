@@ -41,6 +41,7 @@ import {
   RESEND_SECONDS,
   RESENT_NOTE_MS,
   sendOutcome,
+  triesLockedUntil,
   verifyOutcome,
 } from "@/lib/sign-in-code";
 
@@ -187,9 +188,13 @@ export function EmailSignInFlow({ initialStep, initialEmail, failCopy, previewSt
         ? "error"
         : "idle",
   );
+  const [previewTriesAt] = useState(() => (p === "tries" ? new Date(Date.now() + 12 * 60 * 1000) : null));
   const [errorCopy, setErrorCopy] = useState<string | null>(
-    p === "tries" ? signInTriesCopy(formatResetTime(new Date(Date.now() + 12 * 60 * 1000))) : failCopy,
+    previewTriesAt ? signInTriesCopy(formatResetTime(previewTriesAt)) : failCopy,
   );
+  // Too many tries: no Resend until the time the message names (it would only be refused), and the
+  // message stays while the cells change, so it is the one thing the step says.
+  const [triesUntil, setTriesUntil] = useState<Date | null>(previewTriesAt);
   const [limit, setLimit] = useState<{ resetAt: Date | null } | null>(
     p === "limit" ? { resetAt: new Date(Date.now() + 40 * 60 * 1000) } : null,
   );
@@ -197,6 +202,22 @@ export function EmailSignInFlow({ initialStep, initialEmail, failCopy, previewSt
   const [resent, setResent] = useState(false);
   const [countdown, setCountdown] = useState(0);
   const [resendSeconds, setResendSeconds] = useState(p === "resend" ? 0 : RESEND_SECONDS);
+
+  useEffect(() => {
+    if (!triesUntil) return;
+    // Longest delay setTimeout honours; a longer lock re-arms when it fires.
+    const wait = Math.min(Math.max(0, triesUntil.getTime() - Date.now()), 2_147_483_647);
+    const timer = window.setTimeout(() => {
+      if (Date.now() >= triesUntil.getTime()) {
+        // The named time has come: Resend is offered at once (no new 60 s wait), the message goes.
+        setTriesUntil(null);
+        setStatus((current) => (current === "error" ? "idle" : current));
+        setResendSeconds(0);
+        setCountdown((n) => n + 1);
+      } else setTriesUntil(new Date(triesUntil));
+    }, wait);
+    return () => window.clearTimeout(timer);
+  }, [triesUntil]);
 
   const emailRef = useRef<HTMLInputElement>(null);
   const codeRef = useRef<HTMLInputElement>(null);
@@ -279,6 +300,7 @@ export function EmailSignInFlow({ initialStep, initialEmail, failCopy, previewSt
       // Too many tries is the verify limit, not the send limit ("Too many codes sent…").
       setStatus("error");
       setErrorCopy(signInTriesCopy(formatResetTime(outcome.resetAt)));
+      setTriesUntil(triesLockedUntil(outcome.resetAt));
     } else {
       setStatus("error");
       setErrorCopy(landingErrorCopy(outcome.error) ?? CODE_STEP_VERIFY_FAIL);
@@ -402,7 +424,7 @@ export function EmailSignInFlow({ initialStep, initialEmail, failCopy, previewSt
           value={code}
           onChange={(next) => {
             setCode(next);
-            if (status !== "idle" && status !== "verifying" && next.length > 0) setStatus("idle");
+            if (status !== "idle" && status !== "verifying" && next.length > 0 && !triesUntil) setStatus("idle");
           }}
           onComplete={(next) => void verify(next)}
           status={invalid ? "error" : undefined}
@@ -442,7 +464,7 @@ export function EmailSignInFlow({ initialStep, initialEmail, failCopy, previewSt
         <p role="status" className={resent ? "text-[13px] text-success" : "sr-only"}>
           {resent ? codeResent(email) : ""}
         </p>
-        {status === "expired" ? null : (
+        {status === "expired" || triesUntil ? null : (
           // Without JS the countdown can't run: "Use a different email" starts over instead.
           <div className="[@media(scripting:none)]:hidden">
             <ResendButton

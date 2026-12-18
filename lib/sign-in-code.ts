@@ -53,6 +53,17 @@ export function verifyOutcome(reply: EmailStepReply | null): VerifyOutcome {
   return { kind: "error", error: reply.error };
 }
 
+/** The verify limit's window (`VERIFY_PER_EMAIL` in lib/rate-limit.ts, kept equal by a test). */
+export const TRIES_WINDOW_MS = 15 * 60 * 1000;
+
+/**
+ * Too many tries: when the resend path comes back. The server's reset time, or, without one, the whole
+ * window from now ("Wait 15 minutes…"). Until then the code step offers no Resend: one message only.
+ */
+export function triesLockedUntil(resetAt: Date | null, now: Date = new Date()): Date {
+  return resetAt ?? new Date(now.getTime() + TRIES_WINDOW_MS);
+}
+
 /** "3:40 PM" in the visitor's own clock. */
 export function formatResetTime(at: Date | null, locale?: string): string | null {
   if (!at) return null;

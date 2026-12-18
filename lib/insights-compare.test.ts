@@ -167,9 +167,12 @@ describe("Daily reach tile, like with like on two lines (look check 2026-12-18)"
     });
     assert.equal(reachTileParts(gap.summaries["30d"], "30d", today), null);
   });
-  it("the tile renders WMDS Stat detail with the visible lines hidden from screen readers", () => {
+  it("the tile: comparison in the foreground colour, dates muted 4px under it, one spoken sentence (round 2)", () => {
     const row = read("components/shell/today-view.tsx");
-    assert.match(row, /<span aria-hidden>\{n\.detail\}<\/span>\s*\{n\.info === "dailyReach" && n\.value != null \? <DailyReachInfoTooltip \/> : null\}/);
+    assert.match(row, /<span aria-hidden data-stat-compare="" className="block text-fg">\{n\.context\}<\/span>/);
+    assert.match(row, /<span aria-hidden data-stat-dates="" className="mt-1 flex items-center gap-1 text-muted">/);
+    assert.match(row, /<span className="-my-2 inline-flex">\s*<DailyReachInfoTooltip \/>/, "the info button does not make the dates line taller");
+    assert.doesNotMatch(row, /detail=\{/, "no second Stat paragraph (its 8px gap plus the 36px button read as a paragraph break)");
     assert.match(row, /<span className="sr-only">\{n\.spoken\}<\/span>/);
   });
 });

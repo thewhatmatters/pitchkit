@@ -158,3 +158,23 @@ describe("sign-in code step markup (no-JS fallback + accessibility contract)", (
     assert.match(read("app/globals.css"), /@keyframes signin-card-in/);
   });
 });
+
+describe("Too many tries hides Resend until the named time (round 2, 2026-12-18)", () => {
+  it("locks until the server's reset time, or the whole verify window without one", async () => {
+    const { triesLockedUntil, TRIES_WINDOW_MS } = await import("./sign-in-code");
+    const { VERIFY_PER_EMAIL } = await import("./rate-limit");
+    assert.equal(TRIES_WINDOW_MS, VERIFY_PER_EMAIL.windowSeconds * 1000);
+    const now = new Date("2026-12-18T20:00:00Z");
+    const at = new Date("2026-12-18T20:12:00Z");
+    assert.equal(triesLockedUntil(at, now).getTime(), at.getTime());
+    assert.equal(triesLockedUntil(null, now).getTime(), now.getTime() + 15 * 60 * 1000);
+  });
+  it("the code step drops the ResendButton while locked and keeps the one message", async () => {
+    const { readFileSync } = await import("node:fs");
+    const source = readFileSync(new URL("../components/email-sign-in.tsx", import.meta.url), "utf8");
+    assert.match(source, /setTriesUntil\(triesLockedUntil\(outcome\.resetAt\)\)/);
+    assert.match(source, /\{status === "expired" \|\| triesUntil \? null : \(/);
+    assert.match(source, /next\.length > 0 && !triesUntil\) setStatus\("idle"\)/);
+    assert.match(source, /setResendSeconds\(0\);\s*setCountdown\(\(n\) => n \+ 1\);/, "at the named time Resend is offered at once");
+  });
+});

@@ -25,21 +25,22 @@ export function NumbersRow({ numbers, loading = false }: { numbers: TodayNumber[
           value={n.value ?? "—"}
           // The formula tooltip sits on the context line, not the label row, so all four labels and
           // figures share one line (an icon button in the label row makes that row taller).
-          // Two visible lines (context + muted detail) read as one sentence: the visible text is hidden
-          // from screen readers and `spoken` stands in for both.
-          // The info button ends the second line, so the comparison has the tile's full width (390).
-          detail={
-            n.detail ? (
-              <span className="inline-flex items-center gap-1">
-                <span aria-hidden>{n.detail}</span>
-                {n.info === "dailyReach" && n.value != null ? <DailyReachInfoTooltip /> : null}
-              </span>
-            ) : undefined
-          }
           context={
             n.detail && n.spoken ? (
+              // Like with like: two visible lines read as one sentence (the visible text is hidden from
+              // screen readers and `spoken` stands in for both). The comparison in the foreground colour,
+              // the dates muted 4px under it, one block (not a second Stat paragraph); the info button
+              // ends the dates line without making it taller (its 36px target overhangs by 8px each way).
               <>
-                <span aria-hidden>{n.context}</span>
+                <span aria-hidden data-stat-compare="" className="block text-fg">{n.context}</span>
+                <span aria-hidden data-stat-dates="" className="mt-1 flex items-center gap-1 text-muted">
+                  <span className="whitespace-nowrap">{n.detail}</span>
+                  {n.info === "dailyReach" && n.value != null ? (
+                    <span className="-my-2 inline-flex">
+                      <DailyReachInfoTooltip />
+                    </span>
+                  ) : null}
+                </span>
                 <span className="sr-only">{n.spoken}</span>
               </>
             ) : (n.info === "engagement" || n.label === STAT_ENGAGEMENT) && n.value != null ? (

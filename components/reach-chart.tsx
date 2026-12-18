@@ -114,6 +114,8 @@ export function ReachChart({
     return null;
   }
 
+  // The loaded card will draw the chart (with its rows under it), not the empty well.
+  const drawsChart = surface === "chart" && (plotted || shouldShowReachChart(series));
   if (retrieving) {
     return (
       <ReachChartCard slot="retrieving" title={title} subtitle={subtitle} label={`Retrieving ${title.toLowerCase()}`}>
@@ -122,6 +124,13 @@ export function ReachChart({
             label={`Retrieving ${title.toLowerCase()}`}
             minHeight={PATTERN_REACH_CHART_MIN_HEIGHT}
           />
+          {/* The rows under the plot keep their place (invisible, never read), so the card keeps its
+              height and Week by week doesn't move while Refresh retrieves (it was 36px shorter). */}
+          {drawsChart ? (
+            <div aria-hidden inert data-chart-rows-reserved="" className="invisible contents">
+              <ReachChartFooter {...reachChartConfig(compare, seriesLabel, gapNote)} compare={compare} pendingNote={pendingNote} gapNote={gapNote} />
+            </div>
+          ) : null}
         </div>
       </ReachChartCard>
     );
@@ -262,21 +271,7 @@ function ReachChartBand({
         };
       })
     : points;
-  // WMDS `missingLabel` is per series, not per point: it would call a real past gap (hatched, "No data")
-  // "Not reported yet" too. Only when the range has no real gap does a null mean pending; otherwise the
-  // row drops on empty days and the tooltip shows the previous value alone (reported to WMDS, 2026-12-18).
-  const pendingOnlyNulls = !gapNote;
-  const config = compare
-    ? {
-        reach: {
-          label: seriesLabel,
-          color: chartSeriesColor(0),
-          ...(pendingOnlyNulls ? { missingLabel: CHART_NOT_REPORTED_YET } : {}),
-        },
-        previous: chartReferenceSeriesEntry(compare.label, { dateKey: "previousDate" }),
-      }
-    : chartSeriesConfigFromKeys([{ key: "reach", label: seriesLabel }]);
-  const seriesKeys = compare ? ["reach", "previous"] : ["reach"];
+  const { config, seriesKeys } = reachChartConfig(compare, seriesLabel, gapNote);
   // Date ticks fit the well's width (WMDS's own can crowd: "Dec 7Dec 8" at 390px) and keep the last day.
   const well = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -318,32 +313,76 @@ function ReachChartBand({
           noData={{ label: REACH_NO_DATA_LABEL, ranges }}
           aria-label={compare ? compare.ariaLabel(base) : base}
         />
-        {/* One series: no legend, the title names it (Product Designer, 2026-12-14). Compare on: both. */}
-        {compare ? <Chart.Legend config={config} keys={seriesKeys} /> : null}
-        {compare?.note ? (
-          <p data-chart-previous-start="" className="type-caption text-muted">
-            {compare.note}
-          </p>
-        ) : null}
-        {pendingNote ? (
-          // Pending, not missing: no hatch, no zero; the line ends on the latest day with numbers.
-          <p data-today-pending="" className="flex flex-wrap items-center gap-2 type-caption text-muted">
-            <Badge status="active" dot size="sm">
-              {TODAY_PENDING_LABEL}
-            </Badge>
-            <span>{pendingNote}</span>
-          </p>
-        ) : null}
-        {gapNote ? (
-          <p data-chart-gaps="" className="flex flex-wrap items-center gap-2 type-caption text-muted">
-            {/* A status pill like Gathering data above it, so the two rows match when stacked. */}
-            <Badge status="idle" size="sm">
-              {REACH_NO_DATA_LABEL}
-            </Badge>
-            <span>{gapNote}</span>
-          </p>
-        ) : null}
+        <ReachChartFooter config={config} seriesKeys={seriesKeys} compare={compare} pendingNote={pendingNote} gapNote={gapNote} />
       </div>
     </ReachChartCard>
+  );
+}
+
+/**
+ * Compare on: the current series (its `missingLabel` only when every null is pending) and the dashed
+ * previous period. Off: the one series.
+ */
+function reachChartConfig(compare: ReachChartCompare | null, seriesLabel: string, gapNote: string | null) {
+  // WMDS `missingLabel` is per series, not per point: it would call a real past gap (hatched, "No data")
+  // "Not reported yet" too. Only when the range has no real gap does a null mean pending; otherwise the
+  // row drops on empty days and the tooltip shows the previous value alone (reported to WMDS, 2026-12-18).
+  const pendingOnlyNulls = !gapNote;
+  const config = compare
+    ? {
+        reach: {
+          label: seriesLabel,
+          color: chartSeriesColor(0),
+          ...(pendingOnlyNulls ? { missingLabel: CHART_NOT_REPORTED_YET } : {}),
+        },
+        previous: chartReferenceSeriesEntry(compare.label, { dateKey: "previousDate" }),
+      }
+    : chartSeriesConfigFromKeys([{ key: "reach", label: seriesLabel }]);
+  const seriesKeys = compare ? ["reach", "previous"] : ["reach"];
+  return { config, seriesKeys };
+}
+
+/** Rows under the plot: legend (compare on), the previous-period note, Gathering data, No data. */
+function ReachChartFooter({
+  config,
+  seriesKeys,
+  compare,
+  pendingNote,
+  gapNote,
+}: {
+  config: ReturnType<typeof reachChartConfig>["config"];
+  seriesKeys: string[];
+  compare: ReachChartCompare | null;
+  pendingNote: string | null;
+  gapNote: string | null;
+}) {
+  return (
+    <>
+      {/* One series: no legend, the title names it (Product Designer, 2026-12-14). Compare on: both. */}
+      {compare ? <Chart.Legend config={config} keys={seriesKeys} /> : null}
+      {compare?.note ? (
+        <p data-chart-previous-start="" className="type-caption text-muted">
+          {compare.note}
+        </p>
+      ) : null}
+      {pendingNote ? (
+        // Pending, not missing: no hatch, no zero; the line ends on the latest day with numbers.
+        <p data-today-pending="" className="flex flex-wrap items-center gap-2 type-caption text-muted">
+          <Badge status="active" dot size="sm">
+            {TODAY_PENDING_LABEL}
+          </Badge>
+          <span>{pendingNote}</span>
+        </p>
+      ) : null}
+      {gapNote ? (
+        <p data-chart-gaps="" className="flex flex-wrap items-center gap-2 type-caption text-muted">
+          {/* A status pill like Gathering data above it, so the two rows match when stacked. */}
+          <Badge status="idle" size="sm">
+            {REACH_NO_DATA_LABEL}
+          </Badge>
+          <span>{gapNote}</span>
+        </p>
+      ) : null}
+    </>
   );
 }

@@ -274,6 +274,13 @@ describe("fail-closed: Delete account AlertDialog initial focus lands on Cancel"
     assert.match(account, /event\.currentTarget\.focus\(\);\s*setChangeOpen\(true\);/);
   });
 
+  it("Disconnect Instagram… focuses itself on click (WebKit), so Keep connected returns focus to it (round 2)", () => {
+    const account = readFileSync(join(process.cwd(), "components/shell/account-view.tsx"), "utf8");
+    assert.match(account, /event\.currentTarget\.focus\(\);\s*setDisconnectOpen\(true\);/);
+    const settings = readFileSync(join(process.cwd(), "components/account-settings.tsx"), "utf8");
+    assert.match(settings, /event\.currentTarget\.focus\(\);\s*onDisconnect\(\);/);
+  });
+
   it("delete copy never says disconnect (Disconnect Instagram is its own, reversible action)", () => {
     const copy = readFileSync(join(process.cwd(), "lib/copy.ts"), "utf8");
     for (const line of copy.split("\n").filter((l) => /DELETE_ACCOUNT|DANGER_ZONE|DELETE_PAGE|EMAIL_ACCOUNT_DELETE/.test(l))) {

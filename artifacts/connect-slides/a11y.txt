@@ -1,0 +1,20 @@
+{"n":"chromium","width":1440,"rm":"no-preference","stops":"no hidden stops","counters":["2 of 3","3 of 3","2 of 3","1 of 3"],"nextDisabledAtEnd":"true","focusOnNext":true,"trans":"0.2s","shownAfterArrowLeft":"shh"}
+{"n":"chromium","width":1440,"rm":"reduce","stops":"no hidden stops","counters":["2 of 3","3 of 3","2 of 3","1 of 3"],"nextDisabledAtEnd":"true","focusOnNext":true,"trans":"0s","shownAfterArrowLeft":"shh"}
+{"n":"chromium","width":390,"rm":"no-preference","stops":"no hidden stops","counters":["2 of 3","3 of 3","2 of 3","1 of 3"],"nextDisabledAtEnd":"true","focusOnNext":true,"trans":"0.2s","shownAfterArrowLeft":"shh"}
+{"n":"chromium","width":390,"rm":"reduce","stops":"no hidden stops","counters":["2 of 3","3 of 3","2 of 3","1 of 3"],"nextDisabledAtEnd":"true","focusOnNext":true,"trans":"0s","shownAfterArrowLeft":"shh"}
+- region "What you get":
+  - group "1 of 3"
+  - group "2 of 3":
+    - heading "Rates beside your numbers" [level=3]
+    - paragraph: Set your prices once. Brands see them right next to your stats.
+  - group "3 of 3"
+{"n":"webkit","width":1440,"rm":"no-preference","stops":"no hidden stops","counters":["2 of 3","3 of 3","2 of 3","1 of 3"],"nextDisabledAtEnd":"true","focusOnNext":true,"trans":"0.2s","shownAfterArrowLeft":"shh"}
+{"n":"webkit","width":1440,"rm":"reduce","stops":"no hidden stops","counters":["2 of 3","3 of 3","2 of 3","1 of 3"],"nextDisabledAtEnd":"true","focusOnNext":true,"trans":"0s","shownAfterArrowLeft":"shh"}
+{"n":"webkit","width":390,"rm":"no-preference","stops":"no hidden stops","counters":["2 of 3","3 of 3","2 of 3","1 of 3"],"nextDisabledAtEnd":"true","focusOnNext":true,"trans":"0.2s","shownAfterArrowLeft":"shh"}
+{"n":"webkit","width":390,"rm":"reduce","stops":"no hidden stops","counters":["2 of 3","3 of 3","2 of 3","1 of 3"],"nextDisabledAtEnd":"true","focusOnNext":true,"trans":"0s","shownAfterArrowLeft":"shh"}
+- region "What you get":
+  - group "1 of 3"
+  - group "2 of 3":
+    - heading "Rates beside your numbers" [level=3]
+    - paragraph: Set your prices once. Brands see them right next to your stats.
+  - group "3 of 3"

@@ -353,7 +353,18 @@ export function AccountSettingsDialog({
                       {RECONNECT_ACTION}
                     </Button>
                   </form>
-                  <Button type="button" role="ghost" size="md" className="min-h-11" onClick={onDisconnect}>
+                  <Button
+                    type="button"
+                    role="ghost"
+                    size="md"
+                    className="min-h-11"
+                    data-disconnect-trigger=""
+                    onClick={(event) => {
+                      // WebKit doesn't focus a clicked button: focus it so Keep connected returns here.
+                      event.currentTarget.focus();
+                      onDisconnect();
+                    }}
+                  >
                     {DISCONNECT_INSTAGRAM_TRIGGER}
                   </Button>
                 </div>

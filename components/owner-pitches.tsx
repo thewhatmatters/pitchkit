@@ -44,6 +44,8 @@ import type { RateCard } from "@/lib/rate-card";
 
 const BRAND_MAX = 80;
 const NOTE_MAX = 500;
+/** Pitch row buttons: WMDS `sm` (36px) with a mouse, 44px tall on touch (QA PX-11); fine pointers unchanged. */
+const ROW_BUTTON_CLASS = "pointer-coarse:min-h-11";
 
 /** Server line is UTC; after mount, re-render the times in the owner's zone. */
 function useLocalLines(pitches: readonly PitchSummary[]): Map<string, string> {
@@ -376,12 +378,13 @@ export function OwnerPitches({
                       <Button
                         role="secondary"
                         size="sm"
+                        className={ROW_BUTTON_CLASS}
                         render={<a href={`${pitch.path}?preview=1`} target="_blank" rel="noopener" />}
                       >
                         Preview
                       </Button>
                       {pitch.archived_at ? (
-                        <Button role="secondary" size="sm" onClick={() => void setArchived(pitch, false)}>
+                        <Button role="secondary" size="sm" className={ROW_BUTTON_CLASS} onClick={() => void setArchived(pitch, false)}>
                           Restore
                         </Button>
                       ) : (
@@ -389,7 +392,7 @@ export function OwnerPitches({
                           {pitchRowActions(pitchListStatus(pitch, now)).order.map((action) => {
                             const roles = pitchRowActions(pitchListStatus(pitch, now));
                             return action === "copy" ? (
-                              <Button key="copy" role={roles.copy} size="sm" onClick={() => void copyLink(pitch.path)}>
+                              <Button key="copy" role={roles.copy} size="sm" className={ROW_BUTTON_CLASS} onClick={() => void copyLink(pitch.path)}>
                                 Copy link
                               </Button>
                             ) : (
@@ -397,6 +400,7 @@ export function OwnerPitches({
                                 key="edit"
                                 role={roles.edit}
                                 size="sm"
+                                className={ROW_BUTTON_CLASS}
                                 onClick={() =>
                                   open(
                                     { mode: "edit", id: pitch.id },
@@ -413,7 +417,7 @@ export function OwnerPitches({
                               </Button>
                             );
                           })}
-                          <Button role="ghost" size="sm" onClick={() => setArchiving(pitch)}>
+                          <Button role="ghost" size="sm" className={ROW_BUTTON_CLASS} onClick={() => setArchiving(pitch)}>
                             Archive
                           </Button>
                         </>

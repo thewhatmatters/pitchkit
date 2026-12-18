@@ -136,7 +136,17 @@ export function AccountView({
                   {RECONNECT_ACTION}
                 </Button>
               </form>
-              <Button role="ghost" size="lg" onClick={() => setDisconnectOpen(true)}>
+              <Button
+                role="ghost"
+                size="lg"
+                data-disconnect-trigger=""
+                onClick={(event) => {
+                  // WebKit doesn't focus a clicked button, so the AlertDialog had nothing to return focus
+                  // to on Keep connected (it fell to main). Same fix as Delete account and Change email.
+                  event.currentTarget.focus();
+                  setDisconnectOpen(true);
+                }}
+              >
                 {DISCONNECT_INSTAGRAM_TRIGGER}
               </Button>
             </>
