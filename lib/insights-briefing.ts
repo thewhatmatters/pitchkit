@@ -129,6 +129,35 @@ export function sharesPerThousandReached(post: { shares: number | null; reach: n
   return (post.shares / post.reach) * 1000;
 }
 
+/** Poster row small-base floors (Product Designer, as-built rules 2026-12-18). */
+export const TYPICAL_MIN_POSTS = 5;
+export const SHARES_RATE_MIN_REACH = 1000;
+
+/** A typical figure and how many posts it is the median of. */
+export type TypicalBasis = { value: number | null; posts: number };
+
+export type PostTileDetail = { kind: "times"; times: string } | { kind: "shares"; ratio: number };
+
+/**
+ * The small line under a poster tile's number, or null for the number alone. Shares: per 1,000 reached,
+ * only on a post that reached 1,000 accounts or more. Reach and saves: "N× typical", only when typical
+ * is the median of five posts or more.
+ */
+export function postTileDetail(
+  post: { reach: number | null; saves: number | null; shares: number | null },
+  sort: PostSort,
+  typical: TypicalBasis,
+): PostTileDetail | null {
+  if (sort === "shares") {
+    if (post.reach == null || post.reach < SHARES_RATE_MIN_REACH) return null;
+    const ratio = sharesPerThousandReached(post);
+    return ratio != null ? { kind: "shares", ratio } : null;
+  }
+  if (typical.posts < TYPICAL_MIN_POSTS) return null;
+  const times = timesTypical(post[sort], typical.value);
+  return times != null ? { kind: "times", times } : null;
+}
+
 /** Row 8's line: "Half your audience is 25–34." when the largest band is 45–55%, else its share. */
 export function largestAgeBand(age: readonly { label: string; percent: number }[]): { band: string; percent: number; half: boolean } | null {
   const top = [...age].sort((a, b) => b.percent - a.percent)[0];

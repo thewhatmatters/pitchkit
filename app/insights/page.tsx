@@ -124,7 +124,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   // `low` = yesterday still pending (the Randy check); `low-gap` adds a real gap; `low-complete` has every day.
   const lowVariant = lowPreviewVariant(stateParam);
   const low = previewOnly && session.handle === DEMO_HANDLE && lowVariant != null;
-  const lowPosts = low ? lowPreviewPosts(ownerKit.posts, now) : null;
+  const lowPosts = low ? lowPreviewPosts(ownerKit.posts, now, lowVariant === "small" ? "in-range" : "real") : null;
   const sampleHistory = previewOnly && !low && (historyParam === "sample" || full);
   // `?history=empty` (preview builds only): no stored days, for the week table's empty state (QA HI-2).
   const emptyHistory = previewOnly && historyParam === "empty";

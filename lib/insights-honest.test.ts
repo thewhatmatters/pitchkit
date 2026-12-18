@@ -112,7 +112,7 @@ describe("honest words (accounts, your content; never people, posts)", () => {
 
 describe("?state=low demo (an account like Randy's)", () => {
   const now = new Date("2026-12-14T12:00:00Z");
-  it("97 followers, daily reach 9 over the last 30 days and 6 before, no follower days, two old posts at about 91", () => {
+  it("97 followers, daily reach 9 over the last 30 days and 6 before, no follower days, six posts older than a year, two with reach about 91", () => {
     const daily = dailyPoints(lowPreviewDaily(now, "demo", "complete"));
     const h = buildInsightsHistory({ daily, media: [], reachSeries: null, today: "2026-12-14" });
     assert.equal(PREVIEW_LOW_FOLLOWERS, 97);
@@ -121,8 +121,9 @@ describe("?state=low demo (an account like Randy's)", () => {
     assert.equal(h.summaries["30d"].reachChangePercent, null);
     assert.ok(!(h.followersDaily ?? []).some((p) => p.reach != null));
     const posts = lowPreviewPosts(seedOwnerMedia, now);
-    assert.equal(posts.length, 2);
-    assert.ok(posts.every((p) => now.getTime() - Date.parse(p.posted_at) > 30 * 86_400_000));
+    assert.equal(posts.length, 6, "Randy's six real posts");
+    assert.ok(posts.every((p) => now.getTime() - Date.parse(p.posted_at) > 365 * 86_400_000), "all older than a year");
+    assert.equal(posts.filter((p) => p.reach != null).length, 2);
     assert.equal(typicalFromPosts(posts).typicalReach, 91);
     assert.match(read("app/insights/page.tsx"), /lowPreviewVariant\(stateParam\)/);
   });

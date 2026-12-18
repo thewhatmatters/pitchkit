@@ -1211,6 +1211,8 @@ export const POSTS_WORK_SHARES_LINE = "Ranked by shares. The small number is sha
 export const sharesPerThousand = (ratio: number) =>
   ratio === 0 ? "0 per 1,000 reached" : ratio < 1 ? "under 1 per 1,000 reached" : `${Math.round(ratio).toLocaleString("en-US")} per 1,000 reached`;
 /** A sort with no post that has its number (Instagram sent none for the posts in this range). */
+/** A poster tile's multiple: "2.8× typical"; one that rounds to 1 reads "about typical". */
+export const postTileTimes = (times: string) => (times === "1" ? "about typical" : `${times}× typical`);
 export const postsWorkNone = (sort: string) => `Instagram sent no ${sort} numbers for the posts in this range.`;
 /** Spoken after the tile's big number: "8.4K reached", "610 saves", "240 shares". */
 export const POSTS_WORK_UNIT = { reach: "reached", saves: "saves", shares: "shares" } as const;

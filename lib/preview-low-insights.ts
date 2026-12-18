@@ -6,7 +6,7 @@ import type { AccountDaily } from "./snapshots";
 /**
  * `?state=low` (preview builds, the seed demo only): an account like Randy's on 2026-12-14, to check
  * the honest small-number wording. 97 followers (under 100: no daily follower numbers, no audience),
- * two posts older than the range with lifetime reach about 91, daily reach 0 to 2 that adds up to 9
+ * six posts all older than a year (Randy's real dates; the two newest have lifetime reach about 91), daily reach 0 to 2 that adds up to 9
  * over the last 30 days and 6 over the 30 before. Display only; nothing is saved.
  *
  * The "Randy check" (2026-12-15): `?state=low` has no stored row for yesterday (Instagram's reporting
@@ -23,7 +23,8 @@ const DAY_MS = 86_400_000;
 const LAST_30 = [0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1];
 const PREVIOUS_30 = [0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0];
 
-export type LowPreviewVariant = "pending" | "gap" | "complete" | "most" | "none" | "h5" | "h20";
+/** `small` (`randy-small`): the `pending` days with two posts inside the range (see `lowPreviewPosts`). */
+export type LowPreviewVariant = "pending" | "gap" | "complete" | "most" | "none" | "h5" | "h20" | "small";
 
 /** `?state=randy` is the Randy fixture (same data as `low`: yesterday not yet reported, today in progress). */
 export function lowPreviewVariant(state: string | undefined): LowPreviewVariant | null {
@@ -41,7 +42,9 @@ export function lowPreviewVariant(state: string | undefined): LowPreviewVariant 
               ? "h5"
               : state === "randy-20"
                 ? "h20"
-                : null;
+                : state === "randy-small"
+                  ? "small"
+                  : null;
 }
 
 /**
@@ -113,19 +116,56 @@ export function lowPreviewDaily(now: Date, userId = "demo", variant: LowPreviewV
     );
 }
 
-/** Two of the seed posts, posted 45 and 70 days ago, lifetime reach 90 and 92, refreshed 5 hours ago. */
-export function lowPreviewPosts(posts: readonly Media[], now: Date): Media[] {
-  return posts.slice(0, 2).map((post, i) => ({
-    ...post,
-    fetched_at: new Date(now.getTime() - 5 * 60 * 60 * 1000).toISOString(),
-    posted_at: new Date(now.getTime() - (i === 0 ? 45 : 70) * DAY_MS).toISOString(),
-    reach: i === 0 ? 92 : 90,
-    saves: 3,
-    shares: 1,
-    like_count: 18 + i * 2,
-    comments_count: 2,
-    hidden_from_kit_at: null,
-  }));
+/**
+ * Randy's real post dates (read from his public kit 2026-12-18): nothing in the last year, newest
+ * April 2024. Only the two newest have Insights reach (older posts answer Insights 400, pre-Professional),
+ * so Typical reach is the median of 2 posts (92 and 90 → 91).
+ */
+export const RANDY_POST_DATES = [
+  "2024-04-28T16:00:00.000Z",
+  "2022-12-17T16:00:00.000Z",
+  "2019-07-27T16:00:00.000Z",
+  "2018-10-09T16:00:00.000Z",
+  "2018-10-08T16:00:00.000Z",
+  "2017-06-27T16:00:00.000Z",
+] as const;
+
+/**
+ * The Randy-like posts. `real` (every `randy*` state but `randy-small`): six seed posts at Randy's real
+ * dates, the two newest with lifetime reach 92 and 90, 3 saves and 1 share; the rest without Insights.
+ * `in-range` (`randy-small`): two posts 45 and 70 days old with the same numbers, so the poster row's
+ * small-base view (two tiles, numbers alone) stays covered. Refreshed 5 hours ago.
+ */
+export function lowPreviewPosts(posts: readonly Media[], now: Date, shape: "real" | "in-range" = "real"): Media[] {
+  const fetched_at = new Date(now.getTime() - 5 * 60 * 60 * 1000).toISOString();
+  if (shape === "in-range") {
+    return posts.slice(0, 2).map((post, i) => ({
+      ...post,
+      fetched_at,
+      posted_at: new Date(now.getTime() - (i === 0 ? 45 : 70) * DAY_MS).toISOString(),
+      reach: i === 0 ? 92 : 90,
+      saves: 3,
+      shares: 1,
+      like_count: 18 + i * 2,
+      comments_count: 2,
+      hidden_from_kit_at: null,
+    }));
+  }
+  return posts.slice(0, RANDY_POST_DATES.length).map((post, i) => {
+    const insights = i < 2;
+    return {
+      ...post,
+      fetched_at,
+      posted_at: RANDY_POST_DATES[i]!,
+      reach: insights ? (i === 0 ? 92 : 90) : null,
+      saves: insights ? 3 : null,
+      shares: insights ? 1 : null,
+      insights_fetched_at: insights ? fetched_at : null,
+      like_count: 18 + i * 2,
+      comments_count: 2,
+      hidden_from_kit_at: null,
+    };
+  });
 }
 
 /**

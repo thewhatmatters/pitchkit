@@ -299,9 +299,10 @@ export function InsightsView(props: {
   const typical = window.typicalReach ?? props.typicalReach;
   const under100 = followersUnder100(props.user.followers, history);
   // The kit's typical is the median of its six posts with reach (selectSixPosts): count those.
-  const kitTypicalPostCount = selectSixPosts(excludeHiddenFromPublicKit(props.posts), now).filter(
-    (p) => p.reach != null && p.reach > 0,
-  ).length;
+  const kitSix = selectSixPosts(excludeHiddenFromPublicKit(props.posts), now);
+  const kitTypicalPostCount = kitSix.filter((p) => p.reach != null && p.reach > 0).length;
+  // Typical saves is the median of the same six posts' saves (typicalFromPosts): count those.
+  const kitTypicalSavesPostCount = kitSix.filter((p) => p.saves != null && p.saves > 0).length;
   const figure = rangeReachFigure(summary, range);
   // One sentence: the range headline, then (muted) the post that clearly drove a rise it states.
   const sentence = insightsSentence({ summary, days, today: today.day, postsInRange: inRange });
@@ -409,7 +410,11 @@ export function InsightsView(props: {
         <AgeGenderCard age={mixes.age} gender={mixes.gender} under100={under100} />
       </div>
       <div className={muted}>
-        <PostsWork posts={inRange} typicalReach={typical} typicalSaves={props.typicalSaves} />
+        <PostsWork
+          posts={inRange}
+          typicalReach={{ value: typical, posts: window.typicalReach != null ? window.postCount : kitTypicalPostCount }}
+          typicalSaves={{ value: props.typicalSaves, posts: kitTypicalSavesPostCount }}
+        />
       </div>
       {open ? <WeekTable weeks={weeksForRange(history.weeks, range)} today={today} showFollowers={!under100} /> : null}
     </div>

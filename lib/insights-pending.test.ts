@@ -401,7 +401,8 @@ describe("the Randy fixture (97 followers, 2 posts, yesterday not yet reported, 
       const today = snapshotToday(now);
       const h = buildInsightsHistory({ daily: dailyPoints(lowPreviewDaily(now)), media: [], reachSeries: null, today });
       assert.equal(PREVIEW_LOW_FOLLOWERS, 97);
-      assert.equal(lowPreviewPosts(seedOwnerMedia, now).length, 2);
+      assert.equal(lowPreviewPosts(seedOwnerMedia, now).length, 6);
+      assert.equal(lowPreviewPosts(seedOwnerMedia, now, "in-range").length, 2);
       assert.ok(!(h.followersDaily ?? []).some((p) => p.reach != null), "no daily follower numbers (under 100), so no audience either");
       // LAST_30 without yesterday's 1: 8 over Nov 15 … Dec 13.
       assert.equal(rangeSentence(h.summaries["30d"], 30, today), `Your daily reach added up to 8 from ${md(add(today, -30))} to ${md(add(today, -2))}.`);

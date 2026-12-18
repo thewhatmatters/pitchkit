@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Badge, Button, Card, Chart, DescriptionList, Media, Meter, SegmentedControl, Sheet, cardTitleClasses } from "@/components/wmds";
 import {
   AGE_GENDER_TITLE,
@@ -29,13 +29,14 @@ import {
   menShare,
   postsWorkLine,
   timesTypical as timesTypicalWords,
+  postTileTimes,
   whoSawFollowers,
   whoSawNotFollowing,
   womenShare,
 } from "@/lib/copy";
 import { formatCount } from "@/lib/engagement";
 import { compactCount } from "@/lib/kit-layout";
-import { cutCaption, largestAgeBand, postKindLabel, sharesPerThousandReached, timesTypical, topPosts, type BriefingPost, type PostSort } from "@/lib/insights-briefing";
+import { cutCaption, largestAgeBand, postKindLabel, postTileDetail, timesTypical, topPosts, type BriefingPost, type PostSort, type TypicalBasis } from "@/lib/insights-briefing";
 import { publicObjectUrl } from "@/lib/r2";
 import type { ReachFollowType } from "@/lib/reach-follow-type";
 import { whoSawView } from "@/lib/spread-line";
@@ -234,14 +235,10 @@ function PostTypeIcon({ post }: { post: BriefingPost }) {
   );
 }
 
-/** The small line over the picture under the big number: "3.1× typical", or shares per 1,000 reached. */
-function tileDetail(post: BriefingPost, sort: PostSort, typical: number | null): string | null {
-  if (sort === "shares") {
-    const ratio = sharesPerThousandReached(post);
-    return ratio != null ? sharesPerThousand(ratio) : null;
-  }
-  const times = timesTypical(post[sort], typical);
-  return times ? timesTypicalWords(times) : null;
+/** The small line under a tile's number (null: the number alone; see `postTileDetail`). */
+function tileDetail(post: BriefingPost, sort: PostSort, typical: TypicalBasis): string | null {
+  const d = postTileDetail(post, sort, typical);
+  return d == null ? null : d.kind === "shares" ? sharesPerThousand(d.ratio) : postTileTimes(d.times);
 }
 
 /**
@@ -258,15 +255,22 @@ export function PostsWork({
   typicalSaves,
 }: {
   posts: readonly BriefingPost[];
-  typicalReach: number | null;
-  typicalSaves: number | null;
+  /** Typical reach / saves and how many posts each is the median of (no "× typical" under five). */
+  typicalReach: TypicalBasis;
+  typicalSaves: TypicalBasis;
 }) {
   const [sort, setSort] = useState<PostSort>("reach");
   const top = topPosts(posts, sort);
   if (posts.length === 0) return null;
-  const typical = sort === "reach" ? typicalReach : sort === "saves" ? typicalSaves : null;
+  const typical: TypicalBasis = sort === "reach" ? typicalReach : sort === "saves" ? typicalSaves : { value: null, posts: 0 };
   const word = POSTS_SORT[sort].toLowerCase();
-  const line = sort === "shares" ? POSTS_WORK_SHARES_LINE : postsWorkLine(word, typical != null ? compactCount(typical) : null);
+  const details = top.map((post) => tileDetail(post, sort, typical));
+  // The second sentence explains the small line; when no tile shows one, the line is just "Ranked by …".
+  const line = !details.some(Boolean)
+    ? postsWorkLine(word, null)
+    : sort === "shares"
+      ? POSTS_WORK_SHARES_LINE
+      : postsWorkLine(word, typical.value != null ? compactCount(typical.value) : null);
   return (
     <Card as="section" variant="outlined" shape="rounded" aria-labelledby="posts-work" className="min-w-0">
       <Card.Body>
@@ -297,42 +301,71 @@ export function PostsWork({
           </div>
           {top.length > 0 ? (
             <ol className="grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-3 xl:grid-cols-5">
-              {top.map((post, i) => {
-                const detail = tileDetail(post, sort, typical);
-                return (
-                  <li key={post.id} data-post-tile="" className="flex min-w-0 flex-col gap-2">
-                    <div className="relative min-w-0">
-                      <Media
-                        src={publicObjectUrl(post.r2_key) || undefined}
-                        alt=""
-                        ratio="4/5"
-                        radius="md"
-                        fallback={<PostTypeIcon post={post} />}
-                      />
-                      <Badge size="sm" className="absolute left-2 top-2">
-                        #{i + 1}
-                      </Badge>
-                      {/* The number sits on the picture's foot over a scrim (WMDS overlay colour), so it
-                          reads on any picture and on the tinted fallback. */}
-                      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 rounded-b-[var(--radius-surface-md)] bg-gradient-to-t from-overlay to-transparent px-3 pb-3 pt-10 text-on-accent">
-                        <p className="type-display-3 font-normal leading-none [font-family:var(--font-serif)] [--font-display-weight:400]">
-                          {compactCount(post[sort]!)}
-                          <span className="sr-only"> {POSTS_WORK_UNIT[sort]}</span>
-                        </p>
-                        {detail ? <p className="type-caption">{detail}</p> : null}
-                      </div>
-                    </div>
-                    {post.caption?.trim() ? (
-                      <p className="type-label line-clamp-2 text-fg [overflow-wrap:anywhere]">{post.caption}</p>
-                    ) : null}
-                    <p className="type-caption text-muted">{postKindLabel(post)}</p>
-                  </li>
-                );
-              })}
+              {top.map((post, i) => (
+                <PostTile key={post.id} post={post} rank={i + 1} sort={sort} detail={details[i] ?? null} />
+              ))}
             </ol>
           ) : null}
         </div>
       </Card.Body>
     </Card>
+  );
+}
+
+/**
+ * The scrim behind a tile's number: two layers of WMDS overlay (50% black on the light themes; one layer
+ * tops out at 3.95:1 under white text on a white picture). Measured on a pure white picture
+ * (artifacts/insights-posts-work/scrim.mjs): over 3:1 at the top of the number, over 4.5:1 at the detail line.
+ */
+const TILE_SCRIM =
+  "bg-[linear-gradient(to_top,var(--color-overlay),var(--color-overlay)_45%,transparent),linear-gradient(to_top,var(--color-overlay),transparent)]";
+
+/**
+ * One poster tile. On a picture the number and detail are white over a dark scrim (WMDS overlay colour);
+ * when the cover is missing or fails to load (WMDS Media shows the tinted frame with the type glyph),
+ * there is no scrim: the number in ink, the detail muted, same place.
+ */
+function PostTile({ post, rank, sort, detail }: { post: BriefingPost; rank: number; sort: PostSort; detail: string | null }) {
+  const src = publicObjectUrl(post.r2_key) || undefined;
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  const failed = src == null || failedSrc === src;
+  const frame = useRef<HTMLDivElement>(null);
+  // A server-rendered picture can fail before hydration, when onError is not yet attached: check on mount
+  // (no <img> left means Media already swapped in its fallback; a complete <img> with no width failed).
+  useEffect(() => {
+    if (src == null) return;
+    const img = frame.current?.querySelector("img");
+    if (!img || (img.complete && img.naturalWidth === 0)) setFailedSrc(src);
+  }, [src]);
+  return (
+    <li data-post-tile="" data-picture={failed ? "failed" : "shown"} className="flex min-w-0 flex-col gap-2">
+      <div ref={frame} className="relative min-w-0">
+        <Media
+          src={src}
+          alt=""
+          ratio="4/5"
+          radius="md"
+          fallback={<PostTypeIcon post={post} />}
+          onError={() => setFailedSrc(src ?? null)}
+        />
+        <Badge size="sm" className="absolute left-2 top-2">
+          #{rank}
+        </Badge>
+        <div
+          data-tile-foot=""
+          className={`absolute inset-x-0 bottom-0 flex flex-col gap-0.5 rounded-b-[var(--radius-surface-md)] px-3 pb-3 pt-10 ${
+            failed ? "text-fg" : `${TILE_SCRIM} text-on-accent`
+          }`}
+        >
+          <p className="type-display-3 font-normal leading-none [font-family:var(--font-serif)] [--font-display-weight:400]">
+            {compactCount(post[sort]!)}
+            <span className="sr-only"> {POSTS_WORK_UNIT[sort]}</span>
+          </p>
+          {detail ? <p className={`type-caption ${failed ? "text-muted" : ""}`}>{detail}</p> : null}
+        </div>
+      </div>
+      {post.caption?.trim() ? <p className="type-label line-clamp-2 text-fg [overflow-wrap:anywhere]">{post.caption}</p> : null}
+      <p className="type-caption text-muted">{postKindLabel(post)}</p>
+    </li>
   );
 }
