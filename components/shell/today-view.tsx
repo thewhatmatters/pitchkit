@@ -25,8 +25,24 @@ export function NumbersRow({ numbers, loading = false }: { numbers: TodayNumber[
           value={n.value ?? "—"}
           // The formula tooltip sits on the context line, not the label row, so all four labels and
           // figures share one line (an icon button in the label row makes that row taller).
+          // Two visible lines (context + muted detail) read as one sentence: the visible text is hidden
+          // from screen readers and `spoken` stands in for both.
+          // The info button ends the second line, so the comparison has the tile's full width (390).
+          detail={
+            n.detail ? (
+              <span className="inline-flex items-center gap-1">
+                <span aria-hidden>{n.detail}</span>
+                {n.info === "dailyReach" && n.value != null ? <DailyReachInfoTooltip /> : null}
+              </span>
+            ) : undefined
+          }
           context={
-            (n.info === "engagement" || n.label === STAT_ENGAGEMENT) && n.value != null ? (
+            n.detail && n.spoken ? (
+              <>
+                <span aria-hidden>{n.context}</span>
+                <span className="sr-only">{n.spoken}</span>
+              </>
+            ) : (n.info === "engagement" || n.label === STAT_ENGAGEMENT) && n.value != null ? (
               <span className="inline-flex items-center gap-1">
                 {n.context}
                 <EngagementRateFormulaTooltip />

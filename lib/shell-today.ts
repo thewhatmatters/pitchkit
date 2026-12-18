@@ -38,6 +38,9 @@ export type TodayNumber = {
   label: string;
   value: string | null;
   context: string | null;
+  /** A muted line under the context (WMDS Stat `detail`); with `spoken`, the two read as one sentence. */
+  detail?: string | null;
+  spoken?: string | null;
   /** An info button after the context line (same pattern as Engagement rate). */
   info?: "engagement" | "dailyReach";
 };

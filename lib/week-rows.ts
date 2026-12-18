@@ -570,7 +570,7 @@ export type PreviousPeriod = {
   to: string;
   /**
    * The previous period starts before the stored history: the first previous day with numbers, for
-   * the chart note ("Earlier days start Nov 3."). Null when the history covers the previous period.
+   * the chart note ("The previous 30 days only has numbers from Nov 3."). Null when the history covers the previous period.
    */
   startsOn: string | null;
   /** Real gap days inside the previous period (from the history's start on). */

@@ -39,8 +39,11 @@ function dayStart(now: Date): number {
   return Date.parse(`${snapshotToday(now)}T00:00:00.000Z`);
 }
 
-/** 100 complete days; reach about a third higher in the last 30, with the best day 6 days ago. */
-export function fullPreviewDaily(now: Date, userId = "demo"): AccountDaily[] {
+/**
+ * 100 complete days; reach about a third higher in the last 30, with the best day 6 days ago.
+ * `pending` drops yesterday and today (Instagram's reporting delay), as on a real account early in the day.
+ */
+export function fullPreviewDaily(now: Date, userId = "demo", options: { pending?: boolean } = {}): AccountDaily[] {
   const today = dayStart(now);
   const rows: AccountDaily[] = [];
   for (let i = 0; i < 100; i++) {
@@ -65,7 +68,8 @@ export function fullPreviewDaily(now: Date, userId = "demo"): AccountDaily[] {
       profile_links_taps: null,
     });
   }
-  return rows;
+  // `pending`: yesterday not yet sent and today in progress (the morning after a day).
+  return options.pending ? rows.filter((r) => r.day < new Date(today - DAY_MS).toISOString().slice(0, 10)) : rows;
 }
 
 const CURRENT = [

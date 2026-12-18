@@ -19,6 +19,7 @@ import {
   reachSameAs,
   reachUpFrom,
   statDailyReachAligned,
+  statDailyReachAlignedLines,
   statDailyReachPartial,
   weekReachedCaption,
   weekReachNote,
@@ -112,6 +113,15 @@ export function reachTileLine(summary: RangeSummary, range: InsightsRange, today
     return statDailyReachPartial(coverageDay(p.start, today), utcMonthDay(p.end), p.missingDays);
   }
   return reachChangeLine(rangeReachChange(summary), RANGE_DAYS[range]);
+}
+
+/** The like-with-like tile line on two lines (comparison, then the dates muted); null in every other state. */
+export function reachTileParts(summary: RangeSummary, range: InsightsRange, today: string): ReturnType<typeof statDailyReachAlignedLines> | null {
+  if (rangeReachFigure(summary, range) == null) return null;
+  const p = summary.partial;
+  const a = summary.alignedPrevious;
+  if (!p || !a || summary.reachChangePercent == null) return null;
+  return statDailyReachAlignedLines(coverageDay(p.start, today), utcMonthDay(p.end), signedPercent(summary.reachChangePercent), coverageDay(a.from, today), utcMonthDay(a.to));
 }
 
 /**

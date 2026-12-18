@@ -52,7 +52,9 @@ describe("previousPeriodSeries", () => {
     assert.equal(prev.startsOn, "2026-11-05");
     assert.equal(prev.points.filter((p) => p.previous != null).length, 10);
     assert.ok(prev.points.filter((p) => p.previousDay < "2026-11-05").every((p) => p.previous === null), "never 0 before the history");
-    assert.equal(previousStartsNote("Nov 5"), "Earlier days start Nov 5.");
+    assert.equal(previousStartsNote(RANGE_LABELS["30d"], "Nov 5"), "The previous 30 days only has numbers from Nov 5.");
+    assert.equal(previousStartsNote(RANGE_LABELS["90d"], "Aug 4"), "The previous 90 days only has numbers from Aug 4.");
+    assert.equal(previousStartsNote(RANGE_LABELS.year, "Aug 4, 2025"), "The previous year only has numbers from Aug 4, 2025.");
   });
 
   it("a real past gap in the previous period is not filled", () => {
@@ -138,5 +140,36 @@ describe("compare wiring", () => {
     assert.match(chart, /<Chart\.Legend config=\{config\} keys=\{seriesKeys\} \/>/);
     // No app-side drawing: no svg, path or dash array of our own.
     assert.doesNotMatch(chart, /<svg|<path|strokeDasharray/);
+  });
+});
+
+describe("Daily reach tile, like with like on two lines (look check 2026-12-18)", () => {
+  it("comparison first, the dates muted under it, read as one sentence; other states keep one line", async () => {
+    const { buildInsightsHistory } = await import("./week-rows");
+    const { reachTileLine, reachTileParts } = await import("./insights-coverage");
+    // A larger account the morning after a day: yesterday and today pending, previous days all stored.
+    const daily = stored(80, (d) => (d < add(today, -30) ? 2_500 : 3_500)).filter((p) => p.day < add(today, -1));
+    const h = buildInsightsHistory({ daily: daily.map((p) => ({ ...p, followers: null })), media: [], today });
+    const parts = reachTileParts(h.summaries["30d"], "30d", today);
+    assert.deepEqual(parts, {
+      change: "+40% vs Oct\u00a016 to Nov\u00a013",
+      dates: "Nov\u00a015 to Dec\u00a013",
+      spoken: "Nov 15 to Dec 13: +40% vs Oct 16 to Nov 13.",
+    });
+    assert.equal(reachTileLine(h.summaries["30d"], "30d", today), "Nov 15 to Dec 13 · +40% vs Oct 16 to Nov 13");
+    // A complete range or a partial total without the comparison: no second line.
+    const complete = buildInsightsHistory({ daily: stored(80).map((p) => ({ ...p, followers: null })), media: [], today });
+    assert.equal(reachTileParts(complete.summaries["30d"], "30d", today), null);
+    const gap = buildInsightsHistory({
+      daily: daily.filter((p) => p.day !== add(today, -5)).map((p) => ({ ...p, followers: null })),
+      media: [],
+      today,
+    });
+    assert.equal(reachTileParts(gap.summaries["30d"], "30d", today), null);
+  });
+  it("the tile renders WMDS Stat detail with the visible lines hidden from screen readers", () => {
+    const row = read("components/shell/today-view.tsx");
+    assert.match(row, /<span aria-hidden>\{n\.detail\}<\/span>\s*\{n\.info === "dailyReach" && n\.value != null \? <DailyReachInfoTooltip \/> : null\}/);
+    assert.match(row, /<span className="sr-only">\{n\.spoken\}<\/span>/);
   });
 });

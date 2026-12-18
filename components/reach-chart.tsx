@@ -46,7 +46,7 @@ export type ReachChartCompare = {
   points: readonly PreviousPeriodPoint[];
   /** Legend and tooltip name: "Previous 30 days". */
   label: string;
-  /** "Earlier days start Nov 3." when the previous period starts before the history; else null. */
+  /** "The previous 30 days only has numbers from Nov 3." when the previous period starts before the history; else null. */
   note: string | null;
   /** Adds the dashed line and its dates to the chart's accessible name. */
   ariaLabel: (base: string) => string;

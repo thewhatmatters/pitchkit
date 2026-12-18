@@ -113,7 +113,10 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   const menuOpenOnLoad = menu === "open" && previewOnly;
   const previewToken = previewOnly && (token === "expiring" || token === "dead") ? token : null;
   // `?state=full` (preview builds, seed demo): every briefing part filled (lib/preview-full-insights.ts).
-  const full = previewOnly && session.handle === DEMO_HANDLE && stateParam === "full";
+  // `?state=full-pending`: the same account the morning after a day (yesterday not sent, today in
+  // progress), so the Daily reach tile shows the like-with-like comparison (QA CP-14).
+  const fullPending = stateParam === "full-pending";
+  const full = previewOnly && session.handle === DEMO_HANDLE && (stateParam === "full" || fullPending);
   const fullPosts = full ? fullPreviewPosts(ownerKit.posts, now) : null;
   const fullRecent = fullPosts ? fullPosts.filter((p) => now.getTime() - Date.parse(p.posted_at) <= 30 * 86_400_000) : null;
   // `?state=low` (preview builds, seed demo): an account like Randy's (lib/preview-low-insights.ts).
@@ -126,7 +129,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   const emptyHistory = previewOnly && historyParam === "empty";
   const history = sampleHistory ? sampleOwnerHistory(now) : emptyHistory ? EMPTY_OWNER_HISTORY : loaded.history;
   const insightsHistory = buildInsightsHistory({
-    daily: low ? dailyPoints(lowPreviewDaily(now, "demo", lowVariant ?? "pending")) : full ? dailyPoints(fullPreviewDaily(now)) : sampleHistory ? dailyPoints(sampleDailyRows(now)) : emptyHistory ? [] : loaded.daily,
+    daily: low ? dailyPoints(lowPreviewDaily(now, "demo", lowVariant ?? "pending")) : full ? dailyPoints(fullPreviewDaily(now, "demo", { pending: fullPending })) : sampleHistory ? dailyPoints(sampleDailyRows(now)) : emptyHistory ? [] : loaded.daily,
     media: emptyHistory ? [] : (lowPosts ?? fullPosts ?? ownerKit.posts),
     reachSeries: low ? null : ownerKit.reach_series,
     // Today = Instagram's current day (the Pacific date), the rule every series is keyed by.

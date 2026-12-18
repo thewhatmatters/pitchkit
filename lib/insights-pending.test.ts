@@ -223,7 +223,7 @@ describe("every date state × surface × range × history length, in America/Chi
               assert.ok(prev, "previous period drawn");
               assert.equal(prev.points.length, chart.series.length, "one previous value per chart day");
               assert.equal(prev.from, e.previousLine.from);
-              assert.equal(prev.startsOn, e.previousLine.startsOn, "Earlier days start …");
+              assert.equal(prev.startsOn, e.previousLine.startsOn, "The previous … only has numbers from …");
               for (const p of prev.points) {
                 assert.equal(p.previousDay, add(p.day, -RANGE_DAYS[range]));
                 const stored = p.previousDay >= e.first && !STATES[state].gaps(today).includes(p.previousDay);

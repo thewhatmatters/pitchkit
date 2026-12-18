@@ -55,7 +55,7 @@ import type { ReachPoint } from "@/lib/reach-series";
 import type { ClientUser, Media } from "@/lib/schema";
 import type { TodayNumber } from "@/lib/shell-today";
 import { chartSeriesForRange, previousPeriodSeries, weeksForRange, type InsightsHistory } from "@/lib/week-rows";
-import { chartCoverage, reachTileLine } from "@/lib/insights-coverage";
+import { chartCoverage, reachTileLine, reachTileParts } from "@/lib/insights-coverage";
 
 /** 7 days, 30 days, 90 days and Year: all open to everyone (Randy, 2026-12-15: no lock, no Pro label until Pro exists). */
 export function RangeControl({
@@ -178,7 +178,13 @@ function rangeNumbers(input: {
     {
       label: statDailyReachFor(RANGE_LABELS[input.range]),
       value: figure != null ? compactCount(figure.value) : null,
-      context: reachTileLine(s, input.range, input.today),
+      // Like with like: two lines (the comparison, then the dates muted under it).
+      ...(() => {
+        const parts = reachTileParts(s, input.range, input.today);
+        return parts
+          ? { context: parts.change, detail: parts.dates, spoken: parts.spoken }
+          : { context: reachTileLine(s, input.range, input.today) };
+      })(),
       info: figure?.kind === "sum" ? "dailyReach" : undefined,
     },
     {
@@ -274,7 +280,7 @@ export function InsightsView(props: {
     return {
       points: previous.points,
       label,
-      note: previous.startsOn ? previousStartsNote(utcMonthDay(previous.startsOn)) : null,
+      note: previous.startsOn ? previousStartsNote(RANGE_LABELS[range], date(previous.startsOn)) : null,
       ariaLabel: (base) =>
         chartCompareLabel({
           label: base.replace(/\.$/, ""),

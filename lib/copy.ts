@@ -819,6 +819,17 @@ export const insightsAlignedSentence = (
     : `Your daily reach added up to ${reach} from ${start} to ${end}, ${Math.abs(change)}% ${change > 0 ? "more" : "less"} than ${previousStart} to ${previousEnd}.`;
 export const statDailyReachAligned = (start: string, end: string, change: string, previousStart: string, previousEnd: string) =>
   `${start} to ${end} · ${change} vs ${previousStart} to ${previousEnd}`;
+const keepTogether = (date: string) => date.replace(/ /g, "\u00a0");
+/**
+ * The same tile line on two lines (look check 2026-12-18: one line overflows the ~160px tile at 390):
+ * the comparison first, the dates it covers muted under it; read as one sentence.
+ */
+export const statDailyReachAlignedLines = (start: string, end: string, change: string, previousStart: string, previousEnd: string) => ({
+  // A date never splits across lines ("Nov / 16"): its words are joined by no-break spaces.
+  change: `${change} vs ${keepTogether(previousStart)} to ${keepTogether(previousEnd)}`,
+  dates: `${keepTogether(start)} to ${keepTogether(end)}`,
+  spoken: `${start} to ${end}: ${change} vs ${previousStart} to ${previousEnd}.`,
+});
 /** Gaps are more than half the range: no total (the tile shows a dash). */
 export const insightsMostMissingSentence = (days: number) =>
   days === 365
@@ -1134,8 +1145,9 @@ export const compareSwitchLabel = (rangeLabel: string) => `Compare to previous $
 export const previousPeriodLabel = (rangeLabel: string) => `Previous ${previousRangeWords(rangeLabel)}`;
 /** Tooltip value for a day of this period Instagram hasn't sent yet (WMDS `missingLabel`). */
 export const CHART_NOT_REPORTED_YET = "Not reported yet";
-/** Under the chart when the previous period starts before the stored history. */
-export const previousStartsNote = (date: string) => `Earlier days start ${date}.`;
+/** Under the chart when the previous period starts before the stored history (look check 2026-12-18). */
+export const previousStartsNote = (rangeLabel: string, date: string) =>
+  `The previous ${previousRangeWords(rangeLabel)} only has numbers from ${date}.`;
 /** The compare chart's accessible name: this period's coverage label, then the dashed line and its dates. */
 export const chartCompareLabel = (input: {
   label: string;
