@@ -56,11 +56,13 @@ function LiveNumbersArt({ desktop }: { desktop: boolean }) {
           </div>
           {desktop ? null : <UpdatedChip />}
         </div>
-        <div className="grid grid-cols-3 gap-2">
+        {/* Each label on one line at 1440 and 390 ("Typical reach" wrapped in the 77px desktop tile): a
+            tighter gap and side padding, never smaller type (10.5px is the art's smallest step). */}
+        <div className="grid grid-cols-3 gap-1.5">
           {art.stats.map((stat) => (
-            <div key={stat.label} className="flex flex-col gap-0.5 rounded-lg bg-muted-surface p-2">
+            <div key={stat.label} className="flex min-w-0 flex-col gap-0.5 rounded-lg bg-muted-surface px-1.5 py-2">
               <span className="text-[15px] font-semibold tabular-nums text-fg">{stat.value}</span>
-              <span className="text-[10.5px] text-muted">{stat.label}</span>
+              <span data-connect-stat-label="" className="whitespace-nowrap text-[10.5px] text-muted">{stat.label}</span>
             </div>
           ))}
         </div>

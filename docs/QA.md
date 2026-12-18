@@ -157,6 +157,7 @@ Edge cases:
 | CI-11 | **Sign out** in the dialog. | `/signin`. |
 | CI-12 | Without JavaScript. | The `<noscript>` card: Connect, Sign out, links. |
 | CI-14 | One sample creator. **signed out** on live: `/signin` at 1440×900; then **Dev** `/signin?preview=connect` (or **signed in**: QA login, live) at 1440×900 and 390×844, Chromium and WebKit. | Slide 1 of the carousel shows the same creator as the sign-in page's sample kit (SI-1): "NH" letter avatar, **Noor Haddad**, "@noor.eats · Austin, Texas" (the handle line shows at 1440 only), 18.4K Followers, 6.1% Engagement, 11.2K Typical reach, cities Austin 33% / Houston 12% / Dallas 9% (the landing's). Never "@noor.cooks" or "Food and travel". The stat labels fit their tiles without clipping. |
+| CI-15 | First slide's tiles. **Dev** `/signin?preview=connect` at 1440×900 and 390×844, Chromium and WebKit (in the Meta screencast). | "Followers", "Engagement" and "Typical reach" each sit on one line under their numbers (10.5px, the art's smallest step, unchanged); at 1440 "Typical reach" no longer wraps in its 77px tile (tighter gap and side padding). |
 | CI-13 | 390×844 and 1440×900, Chromium and Safari/WebKit. **Dev** (or **Signed in**: QA login, live) | Nothing over the dimmed page above the sheet (phone) or below the panel (desktop): no Privacy · Support · Delete your data pill. **Privacy policy** is 44px tall on the phone, never takes initial focus (Connect does), and opens `/privacy`. No sideways scroll. |
 
 ## IG. Connect, disconnect, reconnect, switch
