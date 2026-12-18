@@ -848,12 +848,16 @@ describe("legal pages (Meta App Review 5.1-5.3, 5.5, 5.10)", () => {
     }
   });
 
-  it("no page promises that removing the app on Instagram erases data (no deauthorize route)", () => {
+  it("removing the app on Instagram: pages say it stops access and takes the kit offline, never that it erases", () => {
+    // The deauthorize route disconnects (persistOwnerDisconnect); only Delete account or a deletion request erases.
+    assert.ok(existsSync(join(process.cwd(), "app/api/meta/deauthorize/route.ts")));
+    assert.match(read("lib/meta-deauthorize.ts"), /persistOwnerDisconnect\(/);
+    assert.doesNotMatch(read("lib/meta-deauthorize.ts"), /eraseCreatorData/);
     for (const f of ["app/privacy/page.tsx", "app/delete/page.tsx", "app/data-deletion/page.tsx"]) {
-      const text = read(f);
-      assert.doesNotMatch(text, /Removing Pitchkit on Instagram does the same|also deletes your data|remove\s+Pitchkit from your connected apps, and Meta tells us to delete/, f);
+      const text = read(f).replace(/\s+/g, " ");
+      assert.doesNotMatch(text, /Removing Pitchkit on Instagram does the same|also deletes your data|remove Pitchkit from your connected apps, and Meta tells us to delete/, f);
+      assert.match(text, /kit offline/, f);
     }
-    assert.ok(!existsSync(join(process.cwd(), "app/api/meta/deauthorize")), "if a deauthorize route lands, update this test and the copy together");
   });
 
   it("/terms exists and is linked from the sign-in, landing and expired-link footers", () => {

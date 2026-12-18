@@ -11,6 +11,10 @@
  * early exit. Secrets are never logged, echoed or hardcoded.
  * Neither set → 503 (callback switched off).
  *
+ * The creator is matched on the professional-account ID (`ig_user_id`) or the
+ * app-scoped ID (`ig_app_scoped_id`, db/023 + KV alias): Meta's doc says the
+ * payload carries an app-scoped ID.
+ *
  * Confirmation records: KV `deletion:<code>` → `{ status, requested_at }`.
  * No user id, handle or Instagram id is stored with the code.
  */
@@ -194,14 +198,14 @@ export async function readDeletionRecord(
   }
 }
 
-function json(status: number, body: unknown): Response {
+export function json(status: number, body: unknown): Response {
   return new Response(JSON.stringify(body), {
     status,
     headers: { "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 }
 
-async function readSignedRequestField(request: Request): Promise<string | null> {
+export async function readSignedRequestField(request: Request): Promise<string | null> {
   const type = request.headers.get("content-type") ?? "";
   try {
     if (type.includes("application/json")) {
@@ -228,7 +232,8 @@ export async function handleMetaDataDeletion(
   if (!payload) {
     return json(400, { error: "invalid_signed_request" });
   }
-  const erased = await eraseCreatorData({ igUserId: payload.user_id }, "route");
+  // Meta may name the user by the professional-account ID or the app-scoped ID: match either.
+  const erased = await eraseCreatorData({ igUserId: payload.user_id, igAppScopedId: payload.user_id }, "route");
   if (!erased.ok) {
     return json(500, { error: "delete_failed" });
   }

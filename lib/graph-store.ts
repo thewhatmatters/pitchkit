@@ -47,6 +47,16 @@ export const GRAPH_IG_PREFIX = "graph:ig:";
 export const GRAPH_PAYLOAD_PREFIX = "graph:payload:";
 /** Switch Instagram: `graph:parked:<accountId>` → JSON array of parked kit user ids (KV twin of `users.parked_by`). */
 export const GRAPH_PARKED_PREFIX = "graph:parked:";
+/**
+ * Instagram app-scoped ID aliases (Meta review 5.4). `graph:igapp:<appScopedId>` →
+ * the professional-account ID (`ig_user_id`); `graph:igapp-of:<igUserId>` → the
+ * app-scoped ID, so erase can find the alias from the ID it knows. The pair never
+ * changes for one Instagram account in this app, so a Switch Instagram needs no
+ * move. Written on every snapshot write that knows the ID (SQL or KV path);
+ * SQL `users.ig_app_scoped_id` (db/023) is the durable twin once applied.
+ */
+export const GRAPH_IG_APP_PREFIX = "graph:igapp:";
+export const GRAPH_IG_APP_OF_PREFIX = "graph:igapp-of:";
 
 export type AudienceMixes = {
   country: RankedShare[];
@@ -94,6 +104,52 @@ function handleKey(handle: string): string {
 
 function igKey(igUserId: string): string {
   return `${GRAPH_IG_PREFIX}${igUserId}`;
+}
+
+export function igAppKey(appScopedId: string): string {
+  return `${GRAPH_IG_APP_PREFIX}${appScopedId}`;
+}
+
+export function igAppOfKey(igUserId: string): string {
+  return `${GRAPH_IG_APP_OF_PREFIX}${igUserId}`;
+}
+
+/** Best effort; never throws. Same KV binding as the snapshot. */
+export async function writeIgAppScopedAlias(
+  igUserId: string,
+  appScopedId: string,
+  access: HiddenKitAccess = "route",
+): Promise<boolean> {
+  try {
+    const ns = await readHiddenKitBinding(access);
+    if (!ns) return false;
+    if ((await ns.get(igAppKey(appScopedId))) !== igUserId) await ns.put(igAppKey(appScopedId), igUserId);
+    if ((await ns.get(igAppOfKey(igUserId))) !== appScopedId) await ns.put(igAppOfKey(igUserId), appScopedId);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Store the app-scoped ID for a creator: SQL column (db/023; tolerant, false before
+ * it is applied) and the KV alias. Never throws and never fails the caller's write.
+ */
+export async function recordIgAppScopedId(
+  user: Pick<User, "id" | "ig_user_id">,
+  appScopedId: string,
+  access: HiddenKitAccess = "route",
+  sql?: SqlStore | null,
+): Promise<{ sql: boolean; kv: boolean }> {
+  let sqlOk = false;
+  try {
+    const store = sql === undefined ? await resolveSqlStore(access) : sql;
+    if (store && (await store.findUserById(user.id))) sqlOk = await store.setIgAppScopedId(user.id, appScopedId);
+  } catch {
+    sqlOk = false;
+  }
+  const kv = await writeIgAppScopedAlias(user.ig_user_id, appScopedId, access);
+  return { sql: sqlOk, kv };
 }
 
 function payloadKey(userId: string): string {
@@ -371,6 +427,11 @@ async function writeSqlSnapshot(
     // Best effort: a missing `connections` table (pre-db/007) must not push
     // the kit to the KV fallback.
     await sql.upsertInstagramConnection(snapshot.user);
+    // Best effort, its own statement: before db/023 the column is missing and this is a no-op.
+    if (snapshot.user.ig_app_scoped_id) {
+      await sql.setIgAppScopedId(snapshot.user.id, snapshot.user.ig_app_scoped_id);
+      await writeIgAppScopedAlias(snapshot.user.ig_user_id, snapshot.user.ig_app_scoped_id, access);
+    }
     // KV payload keeps only reach_series / audience / polled_at now.
     const { intro: _intro, past_brands: _brands, theme: _theme, details: _details, ...extras } =
       extrasFromSnapshot(snapshot);
@@ -533,6 +594,42 @@ export async function readGraphSnapshotByIgUserId(
   return kvSnapshotMigratingToSql(parseSnapshot(await ns.get(snapshotKey(userId))), access);
 }
 
+/**
+ * The creator Meta means by an app-scoped ID: SQL `users.ig_app_scoped_id`
+ * (db/023), else the KV alias → professional-account ID → the usual lookup.
+ */
+export async function readGraphSnapshotByIgAppScopedId(
+  appScopedId: string,
+  access: HiddenKitAccess = "route",
+): Promise<GraphSnapshot | null> {
+  try {
+    const sql = await resolveSqlStore(access);
+    if (sql) {
+      const user = await sql.findUserByIgAppScopedId(appScopedId);
+      if (user) {
+        return await loadSqlSnapshot(sql, user, access);
+      }
+    }
+  } catch {
+    // SQL threw — fall through to the KV alias.
+  }
+  try {
+    const ns = await readHiddenKitBinding(access);
+    const igUserId = ns ? await ns.get(igAppKey(appScopedId)) : null;
+    return igUserId ? await readGraphSnapshotByIgUserId(igUserId, access) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Meta callbacks: `user_id` may be the professional-account ID or the app-scoped ID. */
+export async function readGraphSnapshotByAnyIgId(
+  id: string,
+  access: HiddenKitAccess = "route",
+): Promise<GraphSnapshot | null> {
+  return (await readGraphSnapshotByIgUserId(id, access)) ?? (await readGraphSnapshotByIgAppScopedId(id, access));
+}
+
 export async function listTakenHandles(access: HiddenKitAccess = "page"): Promise<Set<string>> {
   try {
     const sql = await resolveSqlStore(access);
@@ -594,9 +691,19 @@ async function putSnapshot(ns: HiddenKitNamespace, snapshot: GraphSnapshot): Pro
       await ns.put(handleKey(previous.user.handle), "");
     }
     const merged = mergeKitProfile(snapshot, previous);
-    await ns.put(snapshotKey(snapshot.user.id), JSON.stringify(merged));
+    // A write without the app-scoped ID (e.g. a disconnect) keeps the one we had for the same Instagram.
+    const appScopedId =
+      merged.user.ig_app_scoped_id ??
+      (previous?.user.ig_user_id === merged.user.ig_user_id ? previous?.user.ig_app_scoped_id : null) ??
+      null;
+    const stored = appScopedId ? { ...merged, user: { ...merged.user, ig_app_scoped_id: appScopedId } } : merged;
+    await ns.put(snapshotKey(snapshot.user.id), JSON.stringify(stored));
     await ns.put(handleKey(snapshot.user.handle), snapshot.user.id);
     await ns.put(igKey(snapshot.user.ig_user_id), snapshot.user.id);
+    if (appScopedId) {
+      await ns.put(igAppKey(appScopedId), snapshot.user.ig_user_id);
+      await ns.put(igAppOfKey(snapshot.user.ig_user_id), appScopedId);
+    }
     return true;
   } catch {
     return false;

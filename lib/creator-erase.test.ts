@@ -350,21 +350,21 @@ describe("Meta data deletion callback", () => {
     assert.doesNotMatch(JSON.stringify(record), /erase\.me|17841400000000001|6f1c1b7e/);
   });
 
-  it("GAP (Meta review 5.4): an app-scoped ID does not match, because we store only the professional-account ID", async () => {
-    // Meta's callback doc says signed_request.user_id is an app-scoped ID; for Instagram Login that is
-    // `/me` `id`, while we key creators on `/me` `user_id` (igUserIdFromMe). Flip this test to expect
-    // "deleted" once the app-scoped ID is stored and matched (needs a schema change: Randy's yes).
+  it("Meta review 5.4: a request naming the app-scoped ID erases the creator (alias keys go too)", async () => {
+    // Meta's callback doc says signed_request.user_id is an app-scoped ID (`/me` `id`); we key creators on
+    // `/me` `user_id`, so the app-scoped ID is stored too (KV alias + db/023 column) and the callback matches either.
     setMetaAppSecretForTests(TEST_SECRET);
-    const { user } = await seedCreator(kv);
     const appScopedId = "26543210987654321";
+    const { user } = await seedCreator(kv, liveUser({ ig_app_scoped_id: appScopedId }));
     assert.notEqual(appScopedId, user.ig_user_id);
     const response = await handleMetaDataDeletion(
       deletionRequest(signedRequest({ algorithm: "HMAC-SHA256", user_id: appScopedId })),
     );
     assert.equal(response.status, 200);
     const body = (await response.json()) as { confirmation_code: string };
-    assert.equal((await readDeletionRecord(body.confirmation_code))?.status, "no_data");
-    assert.ok(await readGraphSnapshot(user.id, "route"), "the creator's data is still there");
+    assert.equal((await readDeletionRecord(body.confirmation_code))?.status, "deleted");
+    assert.equal(await readGraphSnapshot(user.id, "route"), null);
+    assert.deepEqual(kv.keys(), [`deletion:${body.confirmation_code}`], "graph:igapp:* aliases erased too");
   });
 
   it("valid request for an unknown user still confirms (no_data)", async () => {

@@ -14,7 +14,9 @@
 
 import type { AudienceMixes } from "./graph-store";
 import {
+  appScopedIdFromMe,
   createGraphClient,
+  fetchMe,
   fetchMediaInsights,
   graphGet,
   MEDIA_FIELDS,
@@ -59,6 +61,8 @@ export type HistoryGraph = {
   /** Current demographics; null when nothing usable came back. */
   demographics(igUserId: string, followers: number): Promise<AudienceMixes | null>;
   refreshToken(): Promise<TokenRefreshResult>;
+  /** `/me` `id` (app-scoped ID) for the db/023 backfill; null on any failure. Optional for fakes. */
+  appScopedId?(): Promise<string | null>;
 };
 
 /** Token revoked / expired / password changed: stop polling (token_status dead). */
@@ -156,6 +160,11 @@ export function createLiveHistoryGraph(input: {
       const mixes = await pollAudience(client, igUserId, followers);
       const any = mixes.country.length + mixes.city.length + mixes.age.length + mixes.gender.length;
       return any > 0 ? mixes : null;
+    },
+
+    async appScopedId() {
+      const me = await fetchMe(client);
+      return me.ok ? appScopedIdFromMe(me.data) : null;
     },
 
     async refreshToken() {

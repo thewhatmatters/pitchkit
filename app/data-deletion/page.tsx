@@ -29,8 +29,8 @@ export default function DataDeletionPage() {
         </PageCopy>
         <PageCopy>
           Removing Pitchkit from your Instagram apps on its own stops our access
-          but doesn&rsquo;t erase what we stored. Use one of the two ways above
-          for that.
+          and takes your kit offline, but doesn&rsquo;t erase what we stored. Use
+          one of the two ways above for that.
         </PageCopy>
         <PageCopy>
           When the request comes from Meta, you get a confirmation code and a

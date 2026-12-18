@@ -30,6 +30,8 @@ describe("schema SQL one-shot apply", () => {
       "018_rate_cards.sql",
       "019_pitch_quote.sql",
       "020_users_parked_by.sql",
+      // 021–022 are the location work (PR #121); 023 does not depend on them.
+      "023_users_ig_app_scoped_id.sql",
     ]);
 
     const texts = Object.fromEntries(
@@ -48,6 +50,7 @@ describe("schema SQL one-shot apply", () => {
       texts["020_users_parked_by.sql"]!,
       /ADD COLUMN IF NOT EXISTS parked_by uuid REFERENCES users \(id\) ON DELETE CASCADE/,
     );
+    assert.match(texts["023_users_ig_app_scoped_id.sql"]!, /ADD COLUMN IF NOT EXISTS ig_app_scoped_id text UNIQUE;/);
     assert.match(texts["017_kit_theme.sql"]!, /CHECK \(theme IN \('paper', 'studio', 'report'\)\)/);
 
     for (const [name, text] of Object.entries(texts)) {

@@ -149,10 +149,13 @@ export default function PrivacyPage() {
             working. It can’t be undone.
           </PageCopy>
           <PageCopy>
-            From Instagram: removing Pitchkit in your Instagram settings stops our access. To
-            erase your data, delete your account in Pitchkit or send a deletion request from
-            Instagram. When Meta passes us that request, we erase the same data for that
-            Instagram account and give you a confirmation code and a link to check its status.
+            From Instagram: when you remove Pitchkit in your Instagram settings, Meta tells us.
+            We delete your Instagram access token, stop reading from Instagram and take your kit
+            offline, the same as when you disconnect Instagram. What we stored stays in your
+            account until you delete it. To erase it, delete your account in Pitchkit or send a
+            deletion request for Pitchkit from Instagram. When Meta passes us that request, we
+            erase the same data for that Instagram account and give you a confirmation code and a
+            link to check its status.
             See <TextLink href="/data-deletion">data deletion</TextLink>.
           </PageCopy>
           <PageCopy>Or email {support} and we’ll do it for you.</PageCopy>

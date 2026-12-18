@@ -246,6 +246,22 @@ async function closeMonths(
 }
 
 /** One creator. Exported for tests. */
+/**
+ * db/023 backfill for creators connected before the app-scoped ID was stored. One `/me` call, only
+ * when the column exists and is empty; before db/023 the store answers `undefined` and nothing is
+ * called. Never throws and never changes the creator's outcome.
+ */
+export async function backfillAppScopedId(userId: string, graph: HistoryGraph, store: HistoryStore): Promise<void> {
+  try {
+    if (!graph.appScopedId || !store.igAppScopedId || !store.setIgAppScopedId) return;
+    if ((await store.igAppScopedId(userId)) !== null) return;
+    const appScopedId = await graph.appScopedId();
+    if (appScopedId) await store.setIgAppScopedId(userId, appScopedId);
+  } catch {
+    // Best effort.
+  }
+}
+
 export async function snapshotCreator(
   creator: HistoryCreator,
   deps: CronDeps,
@@ -283,6 +299,7 @@ export async function snapshotCreator(
   if (status !== creator.token_status) await store.setTokenStatus(creator.id, status);
 
   const graph = deps.graphFor(token);
+  await backfillAppScopedId(creator.id, graph, store);
   const backfill = creator.history_started_at == null;
   try {
     const daily = await collectDaily(graph, creator, now, backfill);

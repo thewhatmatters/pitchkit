@@ -186,6 +186,15 @@ export function igUserIdFromMe(me: GraphMe): string | null {
   return typeof id === "string" && id.length > 0 ? id : null;
 }
 
+/**
+ * `/me` `id` is the app user's app-scoped ID (Instagram API with Instagram Login,
+ * get-started). Stored next to `ig_user_id` so Meta's callbacks can match it.
+ */
+export function appScopedIdFromMe(me: GraphMe): string | null {
+  const id = typeof me.id === "number" ? String(me.id) : me.id;
+  return typeof id === "string" && id.length > 0 ? id : null;
+}
+
 /** Business or Media_Creator (any casing / underscore). Personal cannot power Insights. */
 export function isProfessionalAccount(accountType: string | null | undefined): boolean {
   const normalized = (accountType ?? "").toLowerCase().replaceAll("_", "").replaceAll(" ", "");

@@ -67,6 +67,13 @@ export type User = {
    * Not in USER_COLUMNS (the seed and Graph never write it).
    */
   parked_by?: string | null;
+  /**
+   * Instagram app-scoped user ID (`/me` `id`, db/023). Meta's deletion and
+   * deauthorize callbacks may name the user by it. Optional: absent before db/023
+   * and for creators who haven't connected or refreshed since. Not in
+   * USER_COLUMNS: written by its own tolerant UPDATE (`setIgAppScopedId`).
+   */
+  ig_app_scoped_id?: string | null;
 };
 
 export type Media = {

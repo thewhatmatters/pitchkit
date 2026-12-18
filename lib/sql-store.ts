@@ -23,6 +23,13 @@ export type SqlStore = {
   findUserById(id: string): Promise<User | null>;
   findUserByHandle(handle: string): Promise<User | null>;
   findUserByIgUserId(igUserId: string): Promise<User | null>;
+  /**
+   * db/023 `users.ig_app_scoped_id`. Tolerant: before db/023 is applied (or on any
+   * error) set → false and find → null; neither throws, so connect, refresh and
+   * deletion never depend on the column.
+   */
+  setIgAppScopedId(userId: string, appScopedId: string): Promise<boolean>;
+  findUserByIgAppScopedId(appScopedId: string): Promise<User | null>;
   listHandles(): Promise<string[]>;
   replaceUserMedia(userId: string, media: Media[]): Promise<boolean>;
   listMediaByUserId(userId: string): Promise<Media[]>;
@@ -173,8 +180,11 @@ function mediaType(value: unknown): MediaType {
 function mapUser(row: SqlQueryRow): User {
   // `SELECT *` carries `parked_by` once db/020 is applied; absent before.
   const parked = row.parked_by == null ? {} : { parked_by: String(row.parked_by) };
+  // Same for `ig_app_scoped_id` and db/023.
+  const appScoped = row.ig_app_scoped_id == null ? {} : { ig_app_scoped_id: String(row.ig_app_scoped_id) };
   return {
     ...parked,
+    ...appScoped,
     id: String(row.id),
     ig_user_id: String(row.ig_user_id),
     handle: String(row.handle),
@@ -255,6 +265,11 @@ ON CONFLICT (id) DO UPDATE SET
 export const SELECT_USER_BY_ID_SQL = `SELECT * FROM users WHERE id = $1 LIMIT 1`;
 export const SELECT_USER_BY_HANDLE_SQL = `SELECT * FROM users WHERE handle = $1 LIMIT 1`;
 export const SELECT_USER_BY_IG_SQL = `SELECT * FROM users WHERE ig_user_id = $1 LIMIT 1`;
+/** db/023. Its own statements, so a missing column only fails these (never the user upsert). */
+export const SELECT_USER_BY_IG_APP_SQL = `SELECT * FROM users WHERE ig_app_scoped_id = $1 LIMIT 1`;
+/** The latest connect wins: an older row holding the same app-scoped ID (UNIQUE) lets go first. */
+export const RELEASE_IG_APP_SCOPED_ID_SQL = `UPDATE users SET ig_app_scoped_id = NULL WHERE ig_app_scoped_id = $2 AND id <> $1`;
+export const SET_IG_APP_SCOPED_ID_SQL = `UPDATE users SET ig_app_scoped_id = $2 WHERE id = $1 AND ig_app_scoped_id IS DISTINCT FROM $2`;
 /**
  * Every stored handle, disconnected kits included: a disconnected kit keeps its
  * history and its URL for a same-account reconnect, so its handle stays taken
@@ -570,6 +585,27 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
       return kitUser(rows[0]);
     },
 
+    async setIgAppScopedId(userId, appScopedId) {
+      try {
+        await executor.query(RELEASE_IG_APP_SCOPED_ID_SQL, [userId, appScopedId]);
+        await executor.query(SET_IG_APP_SCOPED_ID_SQL, [userId, appScopedId]);
+        return true;
+      } catch {
+        // Before db/023: column "ig_app_scoped_id" does not exist. The KV alias still holds it.
+        return false;
+      }
+    },
+
+    async findUserByIgAppScopedId(appScopedId) {
+      try {
+        const rows = await executor.query(SELECT_USER_BY_IG_APP_SQL, [appScopedId]);
+        return kitUser(rows[0]);
+      } catch {
+        // Before db/023. Callers fall back to the KV alias.
+        return null;
+      }
+    },
+
     async listHandles() {
       const rows = await executor.query(SELECT_HANDLES_SQL);
       return rows.map((row) => String(row.handle));
@@ -797,7 +833,10 @@ export type MemorySqlStore = SqlStore & {
 /** In-memory SoT for unit tests. Same contract as the Hyperdrive store. */
 export function createMemorySqlStore(
   seed: { users?: User[]; media?: Media[] } = {},
+  options: { appScopedColumn?: boolean } = {},
 ): MemorySqlStore {
+  /** `false` behaves like a database without db/023. */
+  const hasAppScopedColumn = options.appScopedColumn !== false;
   const users = new Map<string, User>();
   const media = new Map<string, Media>();
   const kitProfiles = new Map<string, KitProfile>();
@@ -815,13 +854,15 @@ export function createMemorySqlStore(
   return {
     async upsertUser(user) {
       const previous = users.get(user.id);
-      // Like SQL, a Graph write never touches `parked_by`.
-      const { parked_by: _ignored, ...row } = user;
+      // Like SQL, a Graph write never touches `parked_by` or `ig_app_scoped_id` (own UPDATE).
+      const { parked_by: _ignored, ig_app_scoped_id: _appScoped, ...row } = user;
       void _ignored;
+      void _appScoped;
       users.set(user.id, {
         ...row,
         connected_at: previous?.connected_at ?? user.connected_at,
         ...(previous?.parked_by ? { parked_by: previous.parked_by } : {}),
+        ...(previous?.ig_app_scoped_id ? { ig_app_scoped_id: previous.ig_app_scoped_id } : {}),
       });
       return true;
     },
@@ -836,6 +877,21 @@ export function createMemorySqlStore(
 
     async findUserByIgUserId(igUserId) {
       return [...users.values()].find((row) => row.ig_user_id === igUserId) ?? null;
+    },
+
+    async setIgAppScopedId(userId, appScopedId) {
+      if (!hasAppScopedColumn) return false;
+      for (const row of users.values()) {
+        if (row.id !== userId && row.ig_app_scoped_id === appScopedId) row.ig_app_scoped_id = null;
+      }
+      const row = users.get(userId);
+      if (row) row.ig_app_scoped_id = appScopedId;
+      return true;
+    },
+
+    async findUserByIgAppScopedId(appScopedId) {
+      if (!hasAppScopedColumn) return null;
+      return [...users.values()].find((row) => row.ig_app_scoped_id === appScopedId) ?? null;
     },
 
     async listHandles() {
@@ -974,7 +1030,10 @@ export function createMemorySqlStore(
       if (account) {
         // The memory store keeps only kit rows, so the account row "clears" by leaving.
         users.delete(accountId);
-        users.set(parkedId, { ...account, id: parkedId, parked_by: accountId });
+        // Like SQL, `ig_app_scoped_id` is not a kit column: the parked row starts without it.
+        const { ig_app_scoped_id: _app, ...kit } = account;
+        void _app;
+        users.set(parkedId, { ...kit, id: parkedId, parked_by: accountId });
         move(parkedId, accountId);
       }
       if (restore && restoreUserId) {

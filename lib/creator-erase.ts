@@ -16,6 +16,9 @@
  * - Account Insights (reach_series), audience breakdowns, intro, past brands,
  *   theme when SQL owns the rows: `graph:payload:<userId>`.
  * - Hidden-post overlay: `hidden:<userId>` (`lib/hidden-kit-kv.ts`).
+ * - Instagram app-scoped ID (Meta callbacks): SQL `users.ig_app_scoped_id`
+ *   (db/023, goes with the row) and the KV aliases `graph:igapp:<appScopedId>` /
+ *   `graph:igapp-of:<igUserId>`.
  * - Parked Instagram kits (Switch Instagram): every row with
  *   `users.parked_by = <userId>` (db/020) and every id in KV
  *   `graph:parked:<userId>` is erased exactly like the current kit (all of the
@@ -35,6 +38,9 @@
 import {
   GRAPH_HANDLE_PREFIX,
   GRAPH_IG_PREFIX,
+  igAppKey,
+  igAppOfKey,
+  readGraphSnapshotByIgAppScopedId,
   GRAPH_PARKED_PREFIX,
   GRAPH_PAYLOAD_PREFIX,
   GRAPH_USER_PREFIX,
@@ -95,6 +101,8 @@ export type EraseTarget = {
   userId?: string | null;
   handle?: string | null;
   igUserId?: string | null;
+  /** Instagram app-scoped user ID (`/me` `id`), as Meta's callbacks may send it. */
+  igAppScopedId?: string | null;
 };
 
 export type EraseResult = {
@@ -115,24 +123,27 @@ async function removeKey(ns: HiddenKitNamespace, key: string): Promise<void> {
 async function resolveIdentity(
   target: EraseTarget,
   access: HiddenKitAccess,
-): Promise<{ userIds: Set<string>; handles: Set<string>; igUserIds: Set<string> }> {
+): Promise<{ userIds: Set<string>; handles: Set<string>; igUserIds: Set<string>; appIds: Set<string> }> {
   const userIds = new Set<string>();
   const handles = new Set<string>();
   const igUserIds = new Set<string>();
   if (target.userId) userIds.add(target.userId);
   if (target.handle) handles.add(target.handle);
   if (target.igUserId) igUserIds.add(target.igUserId);
+  const appIds = new Set<string>();
 
   const snapshots = await Promise.all([
     target.userId ? readGraphSnapshot(target.userId, access) : null,
     target.handle ? readGraphSnapshotByHandle(target.handle, access) : null,
     target.igUserId ? readGraphSnapshotByIgUserId(target.igUserId, access) : null,
+    target.igAppScopedId ? readGraphSnapshotByIgAppScopedId(target.igAppScopedId, access) : null,
   ]);
   for (const snapshot of snapshots) {
     if (!snapshot) continue;
     userIds.add(snapshot.user.id);
     handles.add(snapshot.user.handle);
     igUserIds.add(snapshot.user.ig_user_id);
+    if (snapshot.user.ig_app_scoped_id) appIds.add(snapshot.user.ig_app_scoped_id);
   }
 
   // Instagram kits this account parked (Switch Instagram) go with it.
@@ -143,6 +154,7 @@ async function resolveIdentity(
       if (parked) {
         handles.add(parked.user.handle);
         igUserIds.add(parked.user.ig_user_id);
+        if (parked.user.ig_app_scoped_id) appIds.add(parked.user.ig_app_scoped_id);
       }
     }
   }
@@ -157,16 +169,18 @@ async function resolveIdentity(
     for (const ig of igUserIds) {
       const id = await ns.get(`${GRAPH_IG_PREFIX}${ig}`);
       if (id) userIds.add(id);
+      const app = await ns.get(igAppOfKey(ig));
+      if (app) appIds.add(app);
     }
   }
-  return { userIds, handles, igUserIds };
+  return { userIds, handles, igUserIds, appIds };
 }
 
 export async function eraseCreatorData(
   target: EraseTarget,
   access: HiddenKitAccess = "route",
 ): Promise<EraseResult> {
-  const { userIds, handles, igUserIds } = await resolveIdentity(target, access);
+  const { userIds, handles, igUserIds, appIds } = await resolveIdentity(target, access);
   let ok = true;
   let found = false;
 
@@ -206,6 +220,10 @@ export async function eraseCreatorData(
     for (const ig of igUserIds) keys.push(`${GRAPH_IG_PREFIX}${ig}`);
     for (const key of keys) {
       if (await ns.get(key)) found = true;
+      await removeKey(ns, key);
+    }
+    // ID aliases only point at data; they never count as "found" on their own.
+    for (const key of [...[...appIds].map(igAppKey), ...[...igUserIds].map(igAppOfKey)]) {
       await removeKey(ns, key);
     }
     for (const userId of userIds) {

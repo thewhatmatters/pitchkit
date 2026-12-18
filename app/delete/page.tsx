@@ -74,7 +74,7 @@ export default async function DeletePage({ searchParams }: { searchParams: Promi
         <PageCopy>
           If you sign in again later, you start with an empty kit.{" "}
           {/* No Instagram connected: there's no Pitchkit entry in Instagram's settings to remove. */}
-          {deleter?.kind === "email" ? null : <>Removing Pitchkit in your Instagram settings stops our access. To erase your data, delete your account here or send a deletion request from Instagram. </>}
+          {deleter?.kind === "email" ? null : <>Removing Pitchkit in your Instagram settings stops our access and takes your kit offline, but keeps what we stored. To erase your data, delete your account here or send a deletion request from Instagram. </>}
           See{" "}
           <TextLink href="/data-deletion">data deletion</TextLink>
           .

@@ -8,6 +8,7 @@ import type { HiddenKitAccess } from "./hidden-kit-kv";
 import { readHyperdriveBinding, resolveHasHyperdrive } from "./hyperdrive";
 import { createPostgresExecutor, type SqlExecutor, type SqlQueryRow } from "./postgres";
 import type { Media } from "./schema";
+import { RELEASE_IG_APP_SCOPED_ID_SQL, SET_IG_APP_SCOPED_ID_SQL } from "./sql-store";
 import { DAILY_METRICS, type AccountDaily, type AccountMonthly } from "./snapshots";
 
 export type TokenStatus = "ok" | "expiring" | "dead";
@@ -57,7 +58,16 @@ export type HistoryStore = {
   monthlyRows(userId: string): Promise<AccountMonthly[]>;
   /** `users.token_status` (+ last snapshot clock) for the owner banner. Null when no row. */
   ownerState(userId: string): Promise<{ token_status: TokenStatus; last_snapshot_at: string | null; history_started_at: string | null } | null>;
+  /**
+   * db/023 backfill. `undefined` = the column is missing (before db/023, or any error): the cron
+   * then skips the `/me` call. `null` = column present, not stored yet.
+   */
+  igAppScopedId?(userId: string): Promise<string | null | undefined>;
+  /** Tolerant like `SqlStore.setIgAppScopedId`: false before db/023, never throws. */
+  setIgAppScopedId?(userId: string, appScopedId: string): Promise<boolean>;
 };
+
+export const SELECT_IG_APP_SCOPED_ID_SQL = `SELECT ig_app_scoped_id FROM users WHERE id = $1`;
 
 export type PollRetry = { cutoff: string; day: string; dayBefore: string };
 
@@ -382,6 +392,26 @@ export function createSqlHistoryStore(sql: SqlExecutor): HistoryStore {
       ]);
       await sql.query(SAVE_USER_TOKEN_SQL, [userId, token.token_encrypted, token.token_expires_at]);
     },
+    async igAppScopedId(userId) {
+      try {
+        const rows = await sql.query(SELECT_IG_APP_SCOPED_ID_SQL, [userId]);
+        const value = rows[0]?.ig_app_scoped_id;
+        return value == null ? null : String(value);
+      } catch {
+        return undefined;
+      }
+    },
+
+    async setIgAppScopedId(userId, appScopedId) {
+      try {
+        await sql.query(RELEASE_IG_APP_SCOPED_ID_SQL, [userId, appScopedId]);
+        await sql.query(SET_IG_APP_SCOPED_ID_SQL, [userId, appScopedId]);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+
     async setTokenStatus(userId, status) {
       await sql.query(SET_TOKEN_STATUS_SQL, [userId, status]);
       if (status === "dead") await sql.query(SET_CONNECTION_STATUS_SQL, [userId, "dead"]);

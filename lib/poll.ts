@@ -14,6 +14,7 @@ import {
   fetchReachFollowType,
   fetchUserReachSeries,
   igUserIdFromMe,
+  appScopedIdFromMe,
   isPersonalAccount,
   isProfessionalAccount,
   mapMediaType,
@@ -125,7 +126,9 @@ export function mapMeToUser(input: {
   tokenExpiresAt: string | null;
 }): User {
   const igUserId = igUserIdFromMe(input.me) ?? input.existing?.ig_user_id ?? input.userId;
+  const appScopedId = appScopedIdFromMe(input.me) ?? input.existing?.ig_app_scoped_id ?? null;
   return {
+    ...(appScopedId ? { ig_app_scoped_id: appScopedId } : {}),
     id: input.userId,
     ig_user_id: igUserId,
     handle: input.handle,
