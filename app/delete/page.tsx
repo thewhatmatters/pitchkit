@@ -64,9 +64,9 @@ export default async function DeletePage({ searchParams }: { searchParams: Promi
             {deleter ? null : <PageCopy>{DELETE_PAGE_SIGNED_OUT}</PageCopy>}
             <PageCopy>
               We erase your account and sign-in email, your stored profile, posts and their
-              metrics, Insights and history, audience breakdowns, your intro, past brands,
-              rates, contact email, hidden&#8209;post settings, pitch links and their opens,
-              your Instagram tokens and every Pitchkit sign-in. It happens right away, your
+              metrics, Insights and history, audience breakdowns, your intro, location,
+              topics, past brands, rates, reply note, contact email, hidden&#8209;post
+              settings, pitch links and their opens, your Instagram tokens and every Pitchkit sign-in. It happens right away, your
               kit link stops working, and it can&rsquo;t be undone.
             </PageCopy>
           </>

@@ -40,7 +40,7 @@ export default function PrivacyPage() {
             items={[
               "The email address you sign in with.",
               "A contact email, if you add one to your kit.",
-              "What you write for your kit: intro, city, topics, past brands, rates and reply note.",
+              "What you write for your kit: intro, location (country, state or region, and city), topics, past brands, rates and reply note.",
               "Pitch links you create: the brand’s name, your note, the valid-until date and any quote.",
             ]}
           />
@@ -52,7 +52,7 @@ export default function PrivacyPage() {
           <PageList
             items={[
               "Profile: account ID, username, name, account type, profile picture, follower count and post count.",
-              "Posts: caption, type, date, link, likes, comments and the image address. We show Instagram’s own image links; we don’t copy your images.",
+              "Posts: caption, type, date, link, like count, comment count and the image address. We show Instagram’s own image links; we don’t copy your images.",
               "Post insights: reach, views, saves and shares.",
               "Daily account insights: reach, follower count, views, accounts engaged, interactions, likes, comments, saves, shares and profile link taps. We keep these day by day, so your history can go back further than Instagram’s.",
               "How much of your reach came from followers and from non-followers.",
@@ -143,8 +143,8 @@ export default function PrivacyPage() {
             In Pitchkit: open Account from your avatar, then Delete account under Danger zone, or
             go to <TextLink href="/delete">pitchkit.app/delete</TextLink>. We erase right away
             your account and sign-in email, your profile, posts and their metrics, Insights and
-            history, audience breakdowns, intro, past brands, rates, contact email,
-            hidden&#8209;post settings, pitch links and their opens, Instagram tokens, every
+            history, audience breakdowns, intro, location, topics, past brands, rates, reply note,
+            contact email, hidden&#8209;post settings, pitch links and their opens, Instagram tokens, every
             sign-in, and any earlier kit kept offline in your account. Your kit link stops
             working. It can’t be undone.
           </PageCopy>

@@ -23,8 +23,8 @@ export default function DataDeletionPage() {
         <PageCopy>
           Either way, we erase everything we stored about you: your account and
           sign-in email, profile, posts and their metrics, Insights and history,
-          audience breakdowns, intro, past brands, rates, contact email,
-          hidden&#8209;post settings, pitch links and their opens, Instagram
+          audience breakdowns, intro, location, topics, past brands, rates,
+          reply note, contact email, hidden&#8209;post settings, pitch links and their opens, Instagram
           tokens and sign-ins. Your kit link stops working right&nbsp;away.
         </PageCopy>
         <PageCopy>
