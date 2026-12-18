@@ -59,7 +59,7 @@ async function run(engineName) {
     const laredo = rows.findIndex((r) => r.startsWith("Laredo"));
     const lastVisible = rows.map((r, i) => (/\bsan/i.test(r.replace(/Texas$/, "")) ? i : -1)).reduce((a, b) => Math.max(a, b), -1);
     await page.screenshot({ path: `${out}/15-texas-san-${tag}.png` });
-    check(tag, "(8) Laredo after every row whose shown name has 'san'", laredo === -1 || laredo > lastVisible, `Laredo at ${laredo}, last shown-name match at ${lastVisible} of ${rows.length}`);
+    check(tag, "(8) Laredo after every row whose shown name has 'san' (tier 4)", laredo === -1 || laredo > lastVisible, `Laredo at ${laredo}, last shown-name match at ${lastVisible} of ${rows.length}`);
     await ctx.close();
   }
 

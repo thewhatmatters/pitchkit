@@ -94,23 +94,28 @@ describe("city search SQL (PGlite, db/021)", () => {
     assert.deepEqual(names(await search({ q: "são p", country: "BR" })), ["São Paulo|São Paulo"]);
   });
 
-  it("finds alternate names, after every row whose shown name matches", async () => {
-    assert.deepEqual(names(await search({ q: "munchen", country: "DE" })), ["Ottobrunn bei München|Bavaria", "Munich|Bavaria"]);
+  it("an alternate name that starts with the text beats a later word of a shown name", async () => {
+    assert.deepEqual(names(await search({ q: "munchen", country: "DE" })), ["Munich|Bavaria", "Ottobrunn bei München|Bavaria"]);
+    assert.deepEqual(names(await search({ q: "nyc", country: "US" })).slice(0, 1), ["New York City|New York"]);
     assert.deepEqual(names(await search({ q: "sampa", country: "BR" })), ["São Paulo|São Paulo"]);
   });
 
   it("the shown name beats an alternate; later words match", async () => {
-    // Warner Robins carries "York" as an alternate: it comes after York PA and New York City, whose shown names match.
+    // Warner Robins carries "York" as a whole alternate name, so it comes before New York City's later word.
     assert.deepEqual(names(await search({ q: "york", country: "US" })), [
       "York|Pennsylvania",
-      "New York City|New York",
       "Warner Robins|-",
+      "New York City|New York",
     ]);
   });
 
-  it("Texas + 'san': Laredo (GeoNames alternate 'Villa de San Augustine de Laredo') comes after every visible-name match", async () => {
+  it("Texas + 'san': San … names first, Laredo (only a later word of 'Villa de San Augustine de Laredo') last", async () => {
     const rows = (await search({ q: "san", country: "US", admin1: "US.TX" })).cities.map((c) => c.name);
     assert.deepEqual(rows, ["San Antonio", "San Marcos", "Laredo"]);
+  });
+
+  it("India + 'bombay': Mumbai first (its other name)", async () => {
+    assert.deepEqual(names(await search({ q: "bombay", country: "IN" })), ["Mumbai|Maharashtra"]);
   });
 
   it("stays inside the country", async () => {
@@ -130,7 +135,7 @@ describe("city search SQL (PGlite, db/021)", () => {
 
   it("lists countries and admin1 by name; a country with no admin1 lists none", async () => {
     const countries = await listCountries(db);
-    assert.deepEqual(countries.map((c) => c.code), ["BR", "CA", "DE", "SG", "GB", "US"]);
+    assert.deepEqual(countries.map((c) => c.code), ["BR", "CA", "DE", "IN", "SG", "GB", "US"]);
     assert.deepEqual(await listAdmin1(db, "CA"), [
       { id: "CA.08", name: "Ontario" },
       { id: "CA.10", name: "Quebec" },
