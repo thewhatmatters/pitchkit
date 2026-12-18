@@ -107,8 +107,8 @@ function EmailLanding({
 /**
  * Signed in by email, Instagram not connected: the owner admin as an inert skeleton with the
  * Connect Instagram step in a WMDS Dialog on top (Product Designer's connect restyle). Full bleed,
- * so no AppFrame; no SupportFooter (it would sit under the scrim; the dialog carries the Privacy /
- * Support / Delete your data pill). Delete lives on `/delete`, not in the dialog. Dialog portals
+ * so no AppFrame; no SupportFooter (it would sit under the scrim; the dialog carries a Privacy link
+ * under the disclosure). Delete lives on `/delete`, not in the dialog. Dialog portals
  * render nothing on the server, so the `<noscript>` card keeps Connect, Sign out and the links working
  * without JS.
  */

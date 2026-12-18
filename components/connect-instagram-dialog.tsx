@@ -12,17 +12,15 @@ import {
   CONNECT_INSTAGRAM_PENDING,
   CONNECT_PLATFORM_INSTAGRAM,
   CONNECT_PLATFORMS_LABEL,
-  DELETE_YOUR_DATA_LINK,
   DISCONNECTED_NOTICE_BODY,
   DISCONNECTED_NOTICE_TITLE,
   RECONNECT_DIALOG_TITLE,
   reconnectDialogSubtitle,
+  CONNECT_PRIVACY_LINK,
   DISCLOSURE_V2,
-  LEGAL_LINKS_LABEL,
   PROFESSIONAL_NOTE,
   SIGN_OUT_ACTION,
   SIGNED_IN_AS,
-  SUPPORT_EMAIL,
   type ConnectRefusalCopy,
 } from "@/lib/copy";
 
@@ -30,7 +28,8 @@ import {
 const DESKTOP_QUERY = "(min-width: 40rem)";
 
 /**
- * Desktop panel: 600px, radius 20 (the links pill is WMDS Dialog.Outside, below the panel).
+ * Desktop panel: 600px, radius 20. No links pill outside the panel (Randy 2026-12-18): it sat over
+ * the scrim on phones; Privacy is a link under the disclosure instead.
  * Horizontal insets (32px / 20px) live on our own rows so the
  * carousel can run to the panel's right edge; the WMDS header and body insets are zeroed. Layout-only.
  */
@@ -42,7 +41,6 @@ const DIALOG_PANEL_CLASS = [
 
 /**
  * Phone sheet: 20px insets (the WMDS sheet panel adds 16px on top), no hairline under the header.
- * The links pill is WMDS Sheet.Outside (12px above the panel; the sheet shrinks to keep it in view).
  * The body is the last child and scrolls. Layout-only.
  */
 const SHEET_CONTENT_CLASS = [
@@ -76,6 +74,9 @@ const INSET_CLASS = "px-5 sm:px-8";
 const ACCOUNT_ACTION_CLASS =
   "inline-flex min-h-11 shrink-0 cursor-pointer items-center text-[13.5px] font-medium decoration-current! hover:decoration-2!";
 
+/** Privacy link under the disclosure: quiet 13px, 44px tap target on phones. */
+const PRIVACY_LINK_CLASS = "inline-flex min-h-11 items-center text-[12.5px] text-muted sm:min-h-8 sm:text-[13px]";
+
 /** Instagram glyph (brand mark; Lucide ships no brand icons). */
 export function InstagramGlyph() {
   return (
@@ -105,7 +106,8 @@ function useDesktop(): boolean {
  * bottom Sheet (phone) that can't be dismissed: no close; Escape and scrim do nothing, as there's
  * nothing usable behind it. Top to bottom: title, subtitle, benefit carousel, the platform list (one
  * Instagram row whose Connect posts `/auth/instagram`), the disclosure and the account row (Sign out
- * only). Delete moved out of the dialog to `/delete`, linked from the pill outside the panel.
+ * only). Delete moved out of the dialog to `/delete` (linked from `/privacy`); a Privacy link sits under the
+ * disclosure.
  * Initial focus is on Connect.
  *
  * Returning variant (after Disconnect Instagram, `returningHandle` set): "Connect Instagram to bring
@@ -288,6 +290,11 @@ export function ConnectInstagramDialog({
       </div>
 
       <p className={`${INSET_CLASS} pt-3 text-[12.5px] leading-[1.55] text-muted sm:pt-4 sm:text-[13px]`}>{DISCLOSURE_V2}</p>
+      <p className={INSET_CLASS}>
+        <TextLink href="/privacy" className={PRIVACY_LINK_CLASS}>
+          {CONNECT_PRIVACY_LINK}
+        </TextLink>
+      </p>
 
       <div className={INSET_CLASS}>
         <div className="mt-3 flex items-center justify-between gap-4 border-t border-border pb-1 sm:mt-5 sm:py-1.5">
@@ -322,11 +329,6 @@ export function ConnectInstagramDialog({
         >
           {body}
         </Sheet.Content>
-        <Sheet.Outside as="nav" aria-label={LEGAL_LINKS_LABEL}>
-          <TextLink href="/privacy">Privacy</TextLink>
-          <TextLink href={`mailto:${SUPPORT_EMAIL}`}>Support</TextLink>
-          <TextLink href="/delete">{DELETE_YOUR_DATA_LINK}</TextLink>
-        </Sheet.Outside>
       </Sheet>
     );
   }
@@ -342,11 +344,6 @@ export function ConnectInstagramDialog({
       >
         {body}
       </Dialog.Content>
-      <Dialog.Outside as="nav" aria-label={LEGAL_LINKS_LABEL}>
-        <TextLink href="/privacy">Privacy</TextLink>
-        <TextLink href={`mailto:${SUPPORT_EMAIL}`}>Support</TextLink>
-        <TextLink href="/delete">{DELETE_YOUR_DATA_LINK}</TextLink>
-      </Dialog.Outside>
     </Dialog>
   );
 }

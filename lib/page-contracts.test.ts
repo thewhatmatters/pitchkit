@@ -793,7 +793,7 @@ describe("signed in by email, Instagram not connected: skeleton + Connect Instag
     assert.match(copy, /export const CONNECT_INSTAGRAM_PROMPT = "Connect Instagram to build your live media kit.";/);
     assert.match(copy, /export const CONNECT_DIALOG_TITLE = "Build your live media kit";/);
     assert.match(copy, /export const CONNECT_DIALOG_SUBTITLE =\s+"Connect Instagram once and Pitchkit keeps your numbers, audience and best posts up to(?: |\u00a0|\\u00a0)date\.";/);
-    for (const name of ["CONNECT_DIALOG_TITLE", "CONNECT_DIALOG_SUBTITLE", "DISCLOSURE_V2", "PROFESSIONAL_NOTE", "SIGN_OUT_ACTION", "DELETE_YOUR_DATA_LINK"]) {
+    for (const name of ["CONNECT_DIALOG_TITLE", "CONNECT_DIALOG_SUBTITLE", "DISCLOSURE_V2", "PROFESSIONAL_NOTE", "SIGN_OUT_ACTION", "CONNECT_PRIVACY_LINK"]) {
       assert.match(dialog, new RegExp(`\\{${name}\\}|=\\{${name}\\}|: ${name}\\b`), name);
     }
     assert.match(dialog, /\{pending \? \(\s+CONNECT_INSTAGRAM_PENDING/);
@@ -806,7 +806,8 @@ describe("signed in by email, Instagram not connected: skeleton + Connect Instag
     assert.match(dialog, /max-w-\[600px\]!/);
     assert.match(dialog, /action=\{paths\.connect\} method="post"/);
     assert.match(dialog, /action=\{paths\.signOut\} method="post"/);
-    assert.equal(dialog.match(/<TextLink href="\/delete">\{DELETE_YOUR_DATA_LINK\}<\/TextLink>/g)?.length, 2, "Dialog.Outside + Sheet.Outside");
+    assert.doesNotMatch(dialog, /href="\/delete"/, "no links pill; Delete is reached from /privacy");
+    assert.match(dialog, /<TextLink href="\/privacy" className=\{PRIVACY_LINK_CLASS\}>/);
     assert.doesNotMatch(dialog, /AlertDialog|DELETE_ACCOUNT|paths\.disconnect|confirm/);
     assert.doesNotMatch(dialog, /from "@\/lib\/session"/);
   });

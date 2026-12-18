@@ -1,6 +1,6 @@
 /** disclosure_version = 1 — show before Continue with Instagram. */
 export const DISCLOSURE =
-  "We only use your public posts and Instagram Insights to build your media kit. We don’t read DMs, who you follow, or unfollowers. Deleting your account erases your kit and the copies we\u00a0stored.";
+  "We use your Instagram profile, public posts and Insights only to build your media kit. We don’t read DMs, who you follow, or unfollowers. Deleting your account erases your kit and the copies we\u00a0stored.";
 
 export const PROFESSIONAL_NOTE =
   "Pitchkit works with Instagram Professional accounts (Business or Creator).";
@@ -235,7 +235,8 @@ export const DELETE_YOUR_DATA_LINK = "Delete your data";
 /** "Last updated" date on /privacy and /terms. Change it with every edit to either page. */
 export const LEGAL_UPDATED = "18 December 2026";
 export const FOOTER_TERMS = "Terms";
-export const LEGAL_LINKS_LABEL = "Privacy and your data";
+/** Connect dialog: the Privacy link under the disclosure (the pill outside the panel is gone). */
+export const CONNECT_PRIVACY_LINK = "Privacy policy";
 
 /** `/delete` for a signed-in creator: type-to-confirm word. Email-only accounts type their email (or DELETE). */
 /** `/delete`: text link back to sign-in, above the card. */
@@ -253,7 +254,7 @@ export const EMAIL_ACCOUNT_DELETE_CONFIRM =
 
 /** disclosure_version = 2 — email sign-in, Instagram as a connection. */
 export const DISCLOSURE_V2 =
-  "We use your email to sign you in. We only use your public posts and Instagram Insights to build your media kit and keep its history. We don’t read DMs, who you follow, or unfollowers. Deleting your account erases your kit and the copies we\u00a0stored.";
+  "We use your email to sign you in. We use your Instagram profile, public posts and Insights only to build your media kit and keep its history. We don’t read DMs, who you follow, or unfollowers. Deleting your account erases your kit and the copies we\u00a0stored.";
 
 /** OAuth errors name "Continue with Instagram"; the Connect dialog's button says Connect. */
 const CONTINUE_RETRY = "Try Continue with Instagram again.";

@@ -22,7 +22,7 @@ If they rename on Instagram, this URL stays put unless they opt in on reconnect 
 
 On the connect screen, before they tap Instagram:
 
-> We only use your public posts and Instagram Insights to build your media kit. We don’t read DMs, who you follow, or unfollowers. Disconnect deletes your kit and the copies we stored.
+> We use your Instagram profile, public posts and Insights only to build your media kit. We don’t read DMs, who you follow, or unfollowers. Disconnect deletes your kit and the copies we stored.
 
 Landing stays product copy: disclosure, Professional note, **Continue with Instagram**. A quiet demo-session line may sit under the button. Do not lead with stub-token language. If they already have a resolvable `pitchkit_session`, `/` and `/signin` redirect to `/insights`. A leftover seed `demo` cookie is not resolvable when live Instagram secrets are set.
 

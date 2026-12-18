@@ -181,40 +181,43 @@ describe("Connect Instagram dialog (restyle)", () => {
     const tabbables = [...dialog.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].map(
       (el) => el.getAttribute("aria-label") ?? el.textContent,
     );
-    assert.deepEqual(tabbables.slice(-5), ["Connect Instagram", "Sign out", "Privacy", "Support", "Delete your data"]);
+    assert.deepEqual(tabbables.slice(-3), ["Connect Instagram", "Privacy policy", "Sign out"]);
     await unmount();
   });
 
-  it("Privacy / Support / Delete your data pill sits inside the dialog (focus trap), after the panel content", async () => {
+  it("no links pill outside the panel; a Privacy link sits under the disclosure, inside the panel", async () => {
     const copy = await import("./copy");
     const { dialog, unmount } = await mount({ email: null, failCopy: null });
-    const nav = dialog.querySelector<HTMLElement>(`nav[aria-label="${copy.LEGAL_LINKS_LABEL}"]`);
-    assert.ok(nav, "pill is inside role=dialog");
-    const links = [...nav.querySelectorAll("a")].map((a) => [a.textContent, a.getAttribute("href")]);
-    assert.deepEqual(links, [
-      ["Privacy", "/privacy"],
-      ["Support", `mailto:${copy.SUPPORT_EMAIL}`],
-      [copy.DELETE_YOUR_DATA_LINK, "/delete"],
-    ]);
-    assert.equal(nav.closest("[inert]"), null, "links are not inert");
-    await unmount();
+    try {
+      assert.equal(dialog.querySelector(`nav[aria-label="Privacy and your data"]`) === null, true, "no pill nav");
+      assert.equal(document.querySelector("[data-dialog-outside]:not(:empty), [data-sheet-outside]:not(:empty)") === null, true, "WMDS Outside slot stays empty");
+      const link = dialog.querySelector<HTMLAnchorElement>('a[href="/privacy"]');
+      assert.ok(link, "Privacy link inside role=dialog");
+      assert.equal(link.textContent, copy.CONNECT_PRIVACY_LINK);
+      assert.ok(link.closest("[data-connect-dialog]"), "inside the panel");
+      assert.match(link.className, /min-h-11/, "44px tap target on phones");
+      assert.equal(document.activeElement === link, false, "does not take initial focus");
+      assert.equal(dialog.querySelector('a[href="/delete"]') === null, true, "Delete lives on /delete, reached from /privacy");
+    } finally {
+      await unmount();
+    }
   });
 
-  it("phone: WMDS Sheet.Outside pill is inside role=dialog, outside the sliding panel (its first child), last in tab order", async () => {
+  it("phone: the sheet has no links pill either; Privacy link inside the sliding panel", async () => {
     const copy = await import("./copy");
     phoneLayout = true;
     try {
       const { dialog, unmount } = await mount({ email: "noor@example.com", failCopy: null });
       const panel = dialog.firstElementChild as HTMLElement;
       assert.ok(panel.querySelector("[data-connect-dialog]"), "the panel is the dialog column's first child");
-      const nav = dialog.querySelector<HTMLElement>(`nav[aria-label="${copy.LEGAL_LINKS_LABEL}"]`);
-      assert.ok(nav, "pill is inside role=dialog (focus trap)");
-      assert.equal(panel.contains(nav), false, "pill is outside the panel");
-      assert.ok(nav.closest("[data-sheet-outside]"), "WMDS Sheet.Outside slot");
+      assert.equal(dialog.querySelector(`nav[aria-label="Privacy and your data"]`) === null, true, "no pill nav");
+      assert.equal(document.querySelector("[data-sheet-outside]:not(:empty)") === null, true, "WMDS Sheet.Outside slot stays empty");
+      const link = panel.querySelector<HTMLAnchorElement>('a[href="/privacy"]');
+      assert.equal(link?.textContent, copy.CONNECT_PRIVACY_LINK);
       const tabbables = [...dialog.querySelectorAll<HTMLElement>("a[href], button:not([disabled])")].map(
         (el) => el.getAttribute("aria-label") ?? el.textContent,
       );
-      assert.deepEqual(tabbables.slice(-5), ["Connect Instagram", "Sign out", "Privacy", "Support", "Delete your data"]);
+      assert.deepEqual(tabbables.slice(-3), ["Connect Instagram", "Privacy policy", "Sign out"]);
       await unmount();
     } finally {
       phoneLayout = false;
@@ -341,7 +344,7 @@ describe("Connect Instagram dialog (restyle)", () => {
     assert.match(source, /status=\{failCopy && !refusal \? "error"/);
   });
 
-  it("source keeps the undismissable skeleton dialog and the light-ground pill", () => {
+  it("source keeps the undismissable skeleton dialog with no links pill", () => {
     const source = readFileSync(join(process.cwd(), "components/connect-instagram-dialog.tsx"), "utf8");
     assert.match(source, /dismissOnBackdrop=\{false\} dismissOnEscape=\{false\}/);
     assert.match(source, /showClose=\{false\}/);
@@ -350,9 +353,8 @@ describe("Connect Instagram dialog (restyle)", () => {
     assert.match(source, /<Sheet open onOpenChange=\{\(\) => \{\}\} dismissOnBackdrop=\{false\} dismissOnEscape=\{false\}>/, "phone sheet can't be dismissed");
     assert.equal(source.match(/showClose=\{false\}/g)?.length, 2);
     assert.match(source, /max-w-\[600px\]/);
-    // Desktop: WMDS Dialog.Outside; phones: WMDS Sheet.Outside (beside Sheet.Content).
-    assert.match(source, /<Dialog\.Outside as="nav" aria-label=\{LEGAL_LINKS_LABEL\}>/);
-    assert.match(source, /<\/Sheet\.Content>\s*<Sheet\.Outside as="nav" aria-label=\{LEGAL_LINKS_LABEL\}>/);
+    // No links pill outside the panel (Randy 2026-12-18): it sat over the scrim on phones.
+    assert.doesNotMatch(source, /Dialog\.Outside|Sheet\.Outside/);
     assert.match(source, /import \{ Button, ConnectionList, Dialog, Notice, Sheet, TextLink \} from "@\/components\/wmds";/);
     assert.doesNotMatch(source, /SheetOutside|TODO\(wmds\)/);
     for (const file of ["components/dialog-outside.tsx", "components/connection-list.tsx", "components/sheet-outside.tsx"]) {

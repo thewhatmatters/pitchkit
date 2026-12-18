@@ -159,6 +159,7 @@ export default function PrivacyPage() {
             See <TextLink href="/data-deletion">data deletion</TextLink>.
           </PageCopy>
           <PageCopy>Or email {support} and we’ll do it for you.</PageCopy>
+          <PageCopy>To get a copy of your data or correct it, email {support}.</PageCopy>
         </PageSection>
 
         <PageSection title="Security">
