@@ -15,6 +15,7 @@ export const FIXTURE_COUNTRY_INFO = [
   "BR\tBRA\t076\tBR\tBrazil\tBrasilia\t8511965\t209469333\tSA\t.br\tBRL\tReal\t55\t\t\tpt-BR\t3469034\t\t",
   "DE\tDEU\t276\tGM\tGermany\tBerlin\t357021\t82927922\tEU\t.de\tEUR\tEuro\t49\t\t\tde\t2921044\t\t",
   "GB\tGBR\t826\tUK\tUnited Kingdom\tLondon\t244820\t66488991\tEU\t.uk\tGBP\tPound\t44\t\t\ten-GB\t2635167\t\t",
+  "IN\tIND\t356\tIN\tIndia\tNew Delhi\t3287590\t1352617328\tAS\t.in\tINR\tRupee\t91\t\t\thi,en\t1269750\t\t",
   "SG\tSGP\t702\tSN\tSingapore\tSingapore\t692.7\t5638676\tAS\t.sg\tSGD\tDollar\t65\t\t\ten-SG\t1880251\t\t",
 ].join("\n");
 
@@ -29,6 +30,7 @@ export const FIXTURE_ADMIN1 = [
   "BR.27\tSão Paulo\tSao Paulo\t3448433",
   "DE.02\tBavaria\tBavaria\t2951839",
   "GB.ENG\tEngland\tEngland\t6269131",
+  "IN.16\tMaharashtra\tMaharashtra\t1264418",
   "XX.01\tNowhere\tNowhere\t1",
 ].join("\n");
 
@@ -53,6 +55,7 @@ const CITIES: FixtureCity[] = [
   [3448439, "São Paulo", "Sao Paulo", "Sampa,San Paulo", "PPLA", "BR", "27", 12400232],
   [2867714, "Munich", "Munich", "München,Muenchen,Monaco di Baviera", "PPLA", "DE", "02", 1505005],
   [2857291, "Ottobrunn bei München", "Ottobrunn bei Munchen", "", "PPL", "DE", "02", 19204],
+  [1275339, "Mumbai", "Mumbai", "Bombay,Bombaim", "PPLA", "IN", "16", 12691836],
   [1880252, "Singapore", "Singapore", "", "PPLC", "SG", "", 5638676],
   [9999901, "Old Austin", "Old Austin", "", "PPLH", "US", "TX", 20000],
   [9999902, "Atlantis", "Atlantis", "", "PPL", "ZZ", "01", 20000],

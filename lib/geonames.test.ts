@@ -10,7 +10,7 @@ const cities = parseCities(FIXTURE_CITIES, codes, new Set(admin1.map((a) => a.id
 
 describe("GeoNames parsers", () => {
   it("reads countries, skipping the header", () => {
-    assert.equal(countries.length, 6);
+    assert.equal(countries.length, 7);
     assert.deepEqual(countries[0], {
       code: "US",
       name: "United States",
