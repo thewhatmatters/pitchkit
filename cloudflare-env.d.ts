@@ -11,6 +11,10 @@ interface CloudflareEnv {
   HYPERDRIVE_PREVIEW?: {
     connectionString: string;
   };
+  /** Workers Rate Limiting binding for GET /api/places/* (wrangler.jsonc `ratelimits`). */
+  PLACES_RATE_LIMIT?: {
+    limit(options: { key: string }): Promise<{ success: boolean }>;
+  };
   IG_APP_ID?: string;
   IG_APP_SECRET?: string;
   TOKEN_KEY?: string;

@@ -7,6 +7,7 @@
  * Usage (after Randy has the Supabase **direct** URI, port 5432):
  *   HYPERDRIVE_LOCAL_CONNECTION_STRING='postgresql://…:5432/postgres' npm run db:apply
  *   DATABASE_URL='postgresql://…:5432/postgres' npm run db:apply
+ *   DATABASE_URL=… npm run db:apply -- 021_places.sql 022_kit_profile_place.sql   # only these files, in order
  */
 
 import { readdir, readFile } from "node:fs/promises";
@@ -29,9 +30,16 @@ if (!connectionString) {
 }
 
 const dir = join(root, "db");
-const files = (await readdir(dir))
+const all = (await readdir(dir))
   .filter((name) => name.endsWith(".sql"))
   .sort();
+const only = process.argv.slice(2).map((arg) => arg.replace(/^db\//, ""));
+const unknown = only.filter((name) => !all.includes(name));
+if (unknown.length > 0) {
+  console.error(`Not in db/: ${unknown.join(", ")}`);
+  process.exit(1);
+}
+const files = only.length > 0 ? only : all;
 
 if (files.length === 0) {
   console.error(`No db/*.sql files in ${dir}`);

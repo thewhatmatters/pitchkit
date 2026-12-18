@@ -30,6 +30,8 @@ describe("schema SQL one-shot apply", () => {
       "018_rate_cards.sql",
       "019_pitch_quote.sql",
       "020_users_parked_by.sql",
+      "021_places.sql",
+      "022_kit_profile_place.sql",
     ]);
 
     const texts = Object.fromEntries(
@@ -49,6 +51,15 @@ describe("schema SQL one-shot apply", () => {
       /ADD COLUMN IF NOT EXISTS parked_by uuid REFERENCES users \(id\) ON DELETE CASCADE/,
     );
     assert.match(texts["017_kit_theme.sql"]!, /CHECK \(theme IN \('paper', 'studio', 'report'\)\)/);
+    for (const table of ["place_countries", "place_admin1", "place_cities", "place_city_names"]) {
+      assert.match(texts["021_places.sql"]!, new RegExp(`CREATE TABLE IF NOT EXISTS ${table} \\(`));
+    }
+    assert.match(texts["021_places.sql"]!, /search_name text COLLATE "C" NOT NULL/);
+    assert.doesNotMatch(texts["021_places.sql"]!, /\buser_id\b/, "place tables are reference data, not creator data");
+    for (const column of ["place_country_code", "place_admin1_id", "place_city_geoname_id", "place_label"]) {
+      assert.match(texts["022_kit_profile_place.sql"]!, new RegExp(`ALTER TABLE kit_profile ADD COLUMN IF NOT EXISTS ${column}\\b`));
+    }
+    assert.doesNotMatch(texts["022_kit_profile_place.sql"]!, /DROP COLUMN/, "the free-text city stays");
 
     for (const [name, text] of Object.entries(texts)) {
       // No seed rows. 013 copies existing users into connections (INSERT … SELECT).
