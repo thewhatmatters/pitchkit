@@ -1,11 +1,11 @@
-PASS chromium-390 (1) City list starts above y=508 without a resize — field bottom 853 → 242, list top 249
+PASS chromium-390 (1) City list fully visible, field not covered — field bottom 853 → 842, list 554–794
 PASS chromium-390 (8) Laredo after every row whose shown name has 'san' (last tier) — Laredo at 5, last shown-name match at 4 of 6
 PASS chromium-1440 (2) "uk" lists United Kingdom first — first: United Kingdom
 PASS chromium-1440 (2) "america" lists United States first — first: United States
 PASS chromium-1440 (2) "uni" lists United Arab Emirates first — first: United Arab Emirates
 PASS chromium-1440 (3) Monaco: no state field — state fields: 0
 PASS chromium-1440 (7) help line — Shown on your kit as “Monaco”. Clear the fields to hide it.
-PASS webkit-390 (1) City list starts above y=508 without a resize — field bottom 853 → 242, list top 249
+PASS webkit-390 (1) City list fully visible, field not covered — field bottom 853 → 853, list 565–805
 PASS webkit-390 (8) Laredo after every row whose shown name has 'san' (last tier) — Laredo at 5, last shown-name match at 4 of 6
 PASS webkit-1440 (2) "uk" lists United Kingdom first — first: United Kingdom
 PASS webkit-1440 (2) "america" lists United States first — first: United States

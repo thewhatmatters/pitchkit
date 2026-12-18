@@ -1,40 +1,36 @@
-PASS chromium-390x844 (B) list fully visible — list 246–486, body top 73, spacer 318px, coarse=true
-PASS chromium-390x844 (B) spacer never a full window — spacer 318px of 844
-PASS chromium-390x844 (B) no blank body at the scroll end — blank 348px of 769
-PASS chromium-390x844 (B) Tab to Contact email: no jump — email top 334 → 334 (visible before: true), spacer 318 → 318
-PASS chromium-1440x760 (B) list fully visible — list 445–685, body top 138, spacer 0px, coarse=false
-PASS chromium-1440x760 (B) spacer never a full window — spacer 0px of 760
-PASS chromium-1440x760 (B) mouse: no spacer when the list fits below; else only what is missing — City bottom 854, list fits below: false, spacer 0
+PASS chromium-390x844 (B) list fully visible (WMDS placement, no app scroll room) — City bottom 853, list 554–794, body top 73
+PASS chromium-390x844 (B) no spacer in the dialog
+PASS chromium-390x844 (B) no blank body at the scroll end — blank 30px of 769
+PASS chromium-390x844 (B) Tab to Contact email: no jump — email top 652 → 652 (visible before: true)
+PASS chromium-1440x760 (B) list fully visible (WMDS placement, no app scroll room) — City bottom 854, list 445–685, body top 138
+PASS chromium-1440x760 (B) no spacer in the dialog
 PASS chromium-1440x760 (B) no blank body at the scroll end — blank 30px of 563
-PASS chromium-1440x760 (B) Tab to Contact email: no jump — email top 511 → 511 (visible before: true), spacer 0 → 0
-PASS chromium-1440x1000 (B) list fully visible — list 740–980, body top 156, spacer 0px, coarse=false
-PASS chromium-1440x1000 (B) spacer never a full window — spacer 0px of 1000
-PASS chromium-1440x1000 (B) mouse: no spacer when the list fits below; else only what is missing — City bottom 872, list fits below: false, spacer 0
+PASS chromium-1440x760 (B) Tab to Contact email: no jump — email top 511 → 511 (visible before: true)
+PASS chromium-1440x1000 (B) list fully visible (WMDS placement, no app scroll room) — City bottom 872, list 584–824, body top 156
+PASS chromium-1440x1000 (B) no spacer in the dialog
 PASS chromium-1440x1000 (B) no blank body at the scroll end — blank 30px of 767
-PASS chromium-1440x1000 (B) Tab to Contact email: no jump — email top 733 → 733 (visible before: true), spacer 0 → 0
-NOTE chromium-1440 (A) City "york" (exact label) + Tab — City="York" State="Pennsylvania"
-NOTE chromium-1440 (A) City "yor" (not a label) + Tab — City="" State=""
-NOTE chromium-1440 (A) Country "canada" (exact label) + Tab — Country="Canada"
-NOTE chromium-1440 (A) Country "canad" (not a label) + Tab — Country=""
+PASS chromium-1440x1000 (B) Tab to Contact email: no jump — email top 733 → 733 (visible before: true)
+PASS chromium-1440 (A) City "york" (exact label) + Tab picks nothing — City="" State=""
+PASS chromium-1440 (A) City "yor" (not a label) + Tab picks nothing — City="" State=""
+PASS chromium-1440 (A) Country "canada" (exact label) + Tab picks Canada (WMDS default) — Country="Canada"
+PASS chromium-1440 (A) Country "canad" (not a label) + Tab picks nothing — Country=""
 PASS chromium-1440 (C) help line names Monaco once — Shown on your kit as “Monaco”. Clear the fields to hide it.
 PASS chromium-1440 (C) kit line names Monaco once — @demo · Monaco
-PASS webkit-390x844 (B) list fully visible — list 246–486, body top 73, spacer 318px, coarse=true
-PASS webkit-390x844 (B) spacer never a full window — spacer 318px of 844
-PASS webkit-390x844 (B) no blank body at the scroll end — blank 348px of 769
-PASS webkit-390x844 (B) Tab to Contact email: no jump — email top 334 → 334 (visible before: true), spacer 318 → 318
-PASS webkit-1440x760 (B) list fully visible — list 500–740, body top 138, spacer 0px, coarse=false
-PASS webkit-1440x760 (B) spacer never a full window — spacer 0px of 760
-PASS webkit-1440x760 (B) mouse: no spacer when the list fits below; else only what is missing — City bottom 854, list fits below: false, spacer 0
+PASS webkit-390x844 (B) list fully visible (WMDS placement, no app scroll room) — City bottom 853, list 565–805, body top 73
+PASS webkit-390x844 (B) no spacer in the dialog
+PASS webkit-390x844 (B) no blank body at the scroll end — blank 30px of 769
+PASS webkit-390x844 (B) Tab to Contact email: no jump — email top 652 → 652 (visible before: true)
+PASS webkit-1440x760 (B) list fully visible (WMDS placement, no app scroll room) — City bottom 854, list 445–685, body top 138
+PASS webkit-1440x760 (B) no spacer in the dialog
 PASS webkit-1440x760 (B) no blank body at the scroll end — blank 30px of 563
-PASS webkit-1440x760 (B) Tab to Contact email: no jump — email top 511 → 511 (visible before: true), spacer 0 → 0
-PASS webkit-1440x1000 (B) list fully visible — list 740–980, body top 156, spacer 0px, coarse=false
-PASS webkit-1440x1000 (B) spacer never a full window — spacer 0px of 1000
-PASS webkit-1440x1000 (B) mouse: no spacer when the list fits below; else only what is missing — City bottom 872, list fits below: false, spacer 0
+PASS webkit-1440x760 (B) Tab to Contact email: no jump — email top 511 → 511 (visible before: true)
+PASS webkit-1440x1000 (B) list fully visible (WMDS placement, no app scroll room) — City bottom 872, list 584–824, body top 156
+PASS webkit-1440x1000 (B) no spacer in the dialog
 PASS webkit-1440x1000 (B) no blank body at the scroll end — blank 30px of 767
-PASS webkit-1440x1000 (B) Tab to Contact email: no jump — email top 733 → 733 (visible before: true), spacer 0 → 0
-NOTE webkit-1440 (A) City "york" (exact label) + Tab — City="York" State="Pennsylvania"
-NOTE webkit-1440 (A) City "yor" (not a label) + Tab — City="" State=""
-NOTE webkit-1440 (A) Country "canada" (exact label) + Tab — Country="Canada"
-NOTE webkit-1440 (A) Country "canad" (not a label) + Tab — Country=""
+PASS webkit-1440x1000 (B) Tab to Contact email: no jump — email top 733 → 733 (visible before: true)
+PASS webkit-1440 (A) City "york" (exact label) + Tab picks nothing — City="" State=""
+PASS webkit-1440 (A) City "yor" (not a label) + Tab picks nothing — City="" State=""
+PASS webkit-1440 (A) Country "canada" (exact label) + Tab picks Canada (WMDS default) — Country="Canada"
+PASS webkit-1440 (A) Country "canad" (not a label) + Tab picks nothing — Country=""
 PASS webkit-1440 (C) help line names Monaco once — Shown on your kit as “Monaco”. Clear the fields to hide it.
 PASS webkit-1440 (C) kit line names Monaco once — @demo · Monaco

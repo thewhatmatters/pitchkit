@@ -48,9 +48,16 @@ async function run(engineName) {
     await page.getByRole("option").first().waitFor({ timeout: 10000 });
     await page.waitForTimeout(300);
     const fieldBottom = await city.evaluate((el) => Math.round(el.getBoundingClientRect().bottom));
-    const listTop = await page.getByRole("listbox").evaluate((el) => Math.round(el.getBoundingClientRect().top));
-    await page.screenshot({ path: `${out}/14-phone-city-raised-${tag}.png` });
-    check(tag, "(1) City list starts above y=508 without a resize", listTop < 508, `field bottom ${before} → ${fieldBottom}, list top ${listTop}`);
+    const list = await page.getByRole("listbox").evaluate((lb) => {
+      let clip = lb;
+      while (clip && !["auto", "scroll"].includes(getComputedStyle(clip).overflowY)) clip = clip.parentElement;
+      const r = (clip && clip.contains(lb) ? clip : lb).getBoundingClientRect();
+      return [Math.round(r.top), Math.round(r.bottom)];
+    });
+    await page.screenshot({ path: `${out}/14-phone-city-list-${tag}.png` });
+    // WMDS 0.6.1 places the list (below, or above when there is no room); the keyboard case is
+    // placement.mjs at 390x508.
+    check(tag, "(1) City list fully visible, field not covered", list[0] >= 0 && list[1] <= 844 && (list[1] <= fieldBottom - 44 || list[0] >= fieldBottom), `field bottom ${before} → ${fieldBottom}, list ${list.join("–")}`);
     // Laredo after every visible-name match (Texas + "san").
     await city.fill("");
     await city.pressSequentially("san", { delay: 40 });
