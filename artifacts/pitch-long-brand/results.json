@@ -1,0 +1,202 @@
+[
+  {
+    "tag": "chromium-1440",
+    "checks": [
+      {
+        "label": "long: inside card, not clipped",
+        "ok": true,
+        "m": {
+          "cardRight": 1266,
+          "h3Right": 807.9375,
+          "h3Scroll": 618,
+          "h3Client": 618,
+          "h3Height": 20,
+          "badgeMaxRight": 949,
+          "docScroll": 1440,
+          "vw": 1440,
+          "text": 80
+        }
+      },
+      {
+        "label": "normal: inside card, not clipped",
+        "ok": true,
+        "m": {
+          "cardRight": 1266,
+          "h3Right": 326.984375,
+          "h3Scroll": 137,
+          "h3Client": 137,
+          "h3Height": 20,
+          "badgeMaxRight": 468.046875,
+          "docScroll": 1440,
+          "vw": 1440,
+          "text": 19
+        }
+      },
+      {
+        "label": "normal: one line",
+        "ok": true,
+        "m": {
+          "cardRight": 1266,
+          "h3Right": 326.984375,
+          "h3Scroll": 137,
+          "h3Client": 137,
+          "h3Height": 20,
+          "badgeMaxRight": 468.046875,
+          "docScroll": 1440,
+          "vw": 1440,
+          "text": 19
+        }
+      }
+    ]
+  },
+  {
+    "tag": "chromium-390",
+    "checks": [
+      {
+        "label": "long: inside card, not clipped",
+        "ok": true,
+        "m": {
+          "cardRight": 374,
+          "h3Right": 358,
+          "h3Scroll": 326,
+          "h3Client": 326,
+          "h3Height": 40,
+          "badgeMaxRight": 165.0625,
+          "docScroll": 390,
+          "vw": 390,
+          "text": 80
+        }
+      },
+      {
+        "label": "normal: inside card, not clipped",
+        "ok": true,
+        "m": {
+          "cardRight": 374,
+          "h3Right": 167.34375,
+          "h3Scroll": 135,
+          "h3Client": 135,
+          "h3Height": 20,
+          "badgeMaxRight": 308.40625,
+          "docScroll": 390,
+          "vw": 390,
+          "text": 18
+        }
+      },
+      {
+        "label": "normal: one line",
+        "ok": true,
+        "m": {
+          "cardRight": 374,
+          "h3Right": 167.34375,
+          "h3Scroll": 135,
+          "h3Client": 135,
+          "h3Height": 20,
+          "badgeMaxRight": 308.40625,
+          "docScroll": 390,
+          "vw": 390,
+          "text": 18
+        }
+      }
+    ]
+  },
+  {
+    "tag": "webkit-1440",
+    "checks": [
+      {
+        "label": "long: inside card, not clipped",
+        "ok": true,
+        "m": {
+          "cardRight": 1266,
+          "h3Right": 817.21875,
+          "h3Scroll": 627,
+          "h3Client": 627,
+          "h3Height": 20,
+          "badgeMaxRight": 958.28125,
+          "docScroll": 1440,
+          "vw": 1440,
+          "text": 80
+        }
+      },
+      {
+        "label": "normal: inside card, not clipped",
+        "ok": true,
+        "m": {
+          "cardRight": 1266,
+          "h3Right": 331.84375,
+          "h3Scroll": 142,
+          "h3Client": 142,
+          "h3Height": 20,
+          "badgeMaxRight": 472.90625,
+          "docScroll": 1440,
+          "vw": 1440,
+          "text": 19
+        }
+      },
+      {
+        "label": "normal: one line",
+        "ok": true,
+        "m": {
+          "cardRight": 1266,
+          "h3Right": 331.84375,
+          "h3Scroll": 142,
+          "h3Client": 142,
+          "h3Height": 20,
+          "badgeMaxRight": 472.90625,
+          "docScroll": 1440,
+          "vw": 1440,
+          "text": 19
+        }
+      }
+    ]
+  },
+  {
+    "tag": "webkit-390",
+    "checks": [
+      {
+        "label": "long: inside card, not clipped",
+        "ok": true,
+        "m": {
+          "cardRight": 374,
+          "h3Right": 358,
+          "h3Scroll": 326,
+          "h3Client": 326,
+          "h3Height": 40,
+          "badgeMaxRight": 165.0625,
+          "docScroll": 390,
+          "vw": 390,
+          "text": 80
+        }
+      },
+      {
+        "label": "normal: inside card, not clipped",
+        "ok": true,
+        "m": {
+          "cardRight": 374,
+          "h3Right": 170.96875,
+          "h3Scroll": 139,
+          "h3Client": 139,
+          "h3Height": 20,
+          "badgeMaxRight": 312.03125,
+          "docScroll": 390,
+          "vw": 390,
+          "text": 18
+        }
+      },
+      {
+        "label": "normal: one line",
+        "ok": true,
+        "m": {
+          "cardRight": 374,
+          "h3Right": 170.96875,
+          "h3Scroll": 139,
+          "h3Client": 139,
+          "h3Height": 20,
+          "badgeMaxRight": 312.03125,
+          "docScroll": 390,
+          "vw": 390,
+          "text": 18
+        }
+      }
+    ]
+  }
+]

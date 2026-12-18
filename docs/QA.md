@@ -291,7 +291,7 @@ The rule is the public link's: a pitch stops working at **12:00 UTC on the day a
 2. Press **Continue with Instagram**. With no Instagram secrets you are signed in as the seed `demo` account.
 3. Open `http://localhost:3000/insights?view=pitches`. Pitches live in memory: a dev restart empties the list, which is the "no pitches" state.
 
-**Making a pitch that is already past its date (UI).** **New pitch** → Brand `QA expired` → **Valid until**: a date **two or more days ago** → **Create and copy link**. The date field takes past dates.
+**Making a pitch that is already past its date (UI).** **New pitch** → Brand `QA expired` → **Valid until**: a date **two or more days ago** → **Create and copy link** (**Create link** below 480px wide). The date field takes past dates. Over plain `http://localhost` the browser refuses the clipboard, so a "Couldn't copy the link" toast shows after create: that is expected locally, the pitch is still created.
 - Two days back is always past.
 - Yesterday is past only from 12:00 UTC today.
 - Today is never past.
@@ -304,19 +304,20 @@ Steps marked **Unit** are covered by `lib/pitch-expiry.test.ts` and `lib/pitch-l
 | PX-2 | Signed in | Fresh dev start, then `/insights?view=pitches` at 1440×900. | "No pitch links yet." No label anywhere. |
 | PX-3 | Signed in | **New pitch**: Brand `QA no date`, no Valid until, **Create and copy link**. | The new card shows the brand, then one grey pill "Kit rates" (or "Quote $…"). No "Expired". |
 | PX-4 | Signed in | **New pitch**: Brand `QA today`, Valid until = today. | No "Expired". The link works through 11:59:59 UTC tomorrow. |
-| PX-5 | Signed in, past-date pitch | Make `QA expired` (three days ago, see above). | Straight after create, with no reload: a grey "Expired" pill after the brand and before "Kit rates". Same tone as "Archived", with no red or warning colour. Reload: it is still there, in the first paint with no flash. |
+| PX-5 | Signed in, past-date pitch | Make `QA expired` (three days ago, see above). | A "Couldn't copy the link" toast locally is expected (plain http). Straight after create, with no reload: a grey "Expired" pill after the brand and before "Kit rates". Same tone as "Archived", with no red or warning colour. Reload: it is still there, in the first paint with no flash. |
 | PX-6 | Signed in, past-date pitch | On `QA expired`, press **Preview**. | A new tab shows "This link has expired" (PE-1). Nothing about the brand, note or price. The row still says "Not opened yet". |
 | PX-7 | Signed in, past-date pitch | `QA expired` → **Edit**. | **Valid until** shows the past date. There is no new message about the date. |
-| PX-8 | Signed in, past-date pitch | Set Valid until to a future date → **Save**. Then **Edit**, clear the date → **Save**. | Toast "Pitch saved". "Expired" goes away at once, with no reload. **Preview** shows the pitch page. |
-| PX-9 | Signed in | **Edit** → Valid until three days ago → **Save**. | "Expired" comes back at once. |
-| PX-10 | Signed in, past-date pitch | **Archive** → **Archive** on `QA expired`. Then **Restore**. | Archived: only "Archived" shows, never both. Restore: "Archived" goes and "Expired" is back. |
-| PX-11 | Signed in, past-date pitch | Phone 390×844 (touch): repeat PX-2 and PX-5. | The brand, "Expired" and the price pill sit on one line, or wrap under the brand. No sideways scroll. The buttons are unchanged. |
-| PX-12 | Signed in, past-date pitch | Keyboard: Tab through the `QA expired` card. Safari + VoiceOver: move by headings (VO+Cmd+H) to the brand. | Tab order is unchanged (Preview, Copy link, Edit, Archive), and "Expired" takes no focus. VoiceOver reads "QA expired, heading level 3, Expired". The word carries the meaning, not the colour. |
+| PX-8 | Signed in, past-date pitch | Set Valid until to a future date → **Save**. Wait for the "Pitch saved" toast to go (or check the row) before the next save. Then **Edit**, clear the date → **Save**. | Toast "Pitch saved". "Expired" goes away at once, with no reload. **Preview** shows the pitch page. |
+| PX-9 | Signed in | Wait for the last "Pitch saved" toast to go (or check the row). **Edit** → Valid until three days ago → **Save**. | "Expired" comes back at once. |
+| PX-10 | Signed in, past-date pitch | Wait for the "Pitch saved" toast to go (or check the row). **Archive** → **Archive** on `QA expired`. Then **Restore**. | Archived: only "Archived" shows, never both. Restore: "Archived" goes and "Expired" is back. |
+| PX-11 | Signed in, past-date pitch | Phone 390×844 (touch): repeat PX-2 and PX-5. The create button reads **Create link** here (**Create and copy link** at 480px and wider). | The brand, "Expired" and the price pill sit on one line, or wrap under the brand. No sideways scroll. The buttons are unchanged. |
+| PX-12 | Signed in, past-date pitch | Keyboard: Tab through the `QA expired` card. Safari + VoiceOver: move by headings (VO+Cmd+H) to the brand. | From the brand, Tab goes to the pitch link first, then Preview, Copy link, Edit, Archive. "Expired" takes no focus. VoiceOver reads "QA expired, heading level 3, Expired". The word carries the meaning, not the colour. |
 | PX-13 | Signed in, past-date pitch | Error: DevTools → Network → Offline. **Edit** `QA expired`, change the date, **Save**. | Toast "Couldn't save the pitch". The label does not change. |
 | PX-14 | Randy | On his own account at `https://pitchkit.app/insights?view=pitches`, look at any real pitch whose Valid until date has passed. | It shows "Expired", or "Archived" if archived, and its public link shows "This link has expired". Live pitches are unchanged. |
 | PX-15 | **Unit** | Boundary: valid until Jan 31 shows no label through 11:59:59 UTC Feb 1, and "Expired" from 12:00:00 UTC. | Skip. |
 | PX-16 | **Unit** + local browser run | A tab left open across 12:00 UTC flips the row with no reload. The clock is the server's render time plus the time passed in the tab, re-checked when the tab comes back. | Skip. |
 | PX-17 | **Unit** | No date, a date that is not a real day, and archived + past its date. | Skip. |
+| PX-18 | Signed in (local build) | **New pitch** with an 80-character brand with no spaces (e.g. `QAexpiredlongbrandname` repeated to 80 characters), Valid until three days ago; and a normal brand. Check at 390×844 and 1440×900. | The long brand wraps inside the card, broken mid-word, with nothing clipped and no sideways scroll; "Expired" and the price pill sit after it. The normal brand stays on one line as before. |
 
 ## AS. Account (`/insights?view=account`; avatar menu → Account; `/settings` redirects here)
 

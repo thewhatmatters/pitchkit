@@ -354,7 +354,7 @@ export function OwnerPitches({
                           data-pitch-title={pitch.id}
                           tabIndex={-1}
                           aria-describedby={pitchListStatus(pitch, now) ? `pitch-status-${pitch.id}` : undefined}
-                          className="type-label text-fg focus-visible:outline-none"
+                          className="type-label min-w-0 max-w-full text-fg [overflow-wrap:anywhere] focus-visible:outline-none"
                         >
                           {pitch.brand_name}
                         </h3>
