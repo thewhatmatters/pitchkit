@@ -7,7 +7,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Combobox, type ComboboxOption } from "@/components/wmds";
+import { Combobox, filterComboboxOptions, type ComboboxOption } from "@/components/wmds";
 import {
   LOCATION_ADMIN1_BEFORE,
   LOCATION_CHOOSE_COUNTRY_FIRST,
@@ -34,10 +34,10 @@ import {
   locationHelpChosen,
 } from "@/lib/copy";
 import type { KitPlace, KitPlaceSelection } from "@/lib/kit-profile";
-import { ADMIN1_FIELD_COPY, admin1Kind, placeLabel } from "@/lib/places-label";
+import { ADMIN1_FIELD_COPY, admin1Kind, placeLabel, rankCountryOptions } from "@/lib/places-label";
 import { normalizePlaceSearch } from "@/lib/places-normalize";
 import { CITY_SEARCH_LIMIT_MAX, CITY_SEARCH_MIN_CHARS } from "@/lib/places-search";
-import { EMPTY_LOCATION, withAdmin1, withCity, withCountry, type LocationValue } from "@/lib/location-value";
+import { admin1FieldShown, EMPTY_LOCATION, showOldText, withAdmin1, withCity, withCountry, type LocationValue } from "@/lib/location-value";
 
 export type { LocationValue } from "@/lib/location-value";
 export { EMPTY_LOCATION } from "@/lib/location-value";
@@ -108,16 +108,38 @@ function loadAdmin1(country: string): Promise<Admin1Row[]> {
   return request;
 }
 
+/** The dialog's bottom spacer (`LOCATION_SPACER_ATTR` in Edit profile), sized while Location has focus. */
+export const LOCATION_SPACER_ATTR = "data-location-spacer";
+
+function spacerFor(el: HTMLElement): HTMLElement | null {
+  return el.closest('[role="dialog"]')?.querySelector<HTMLElement>(`[${LOCATION_SPACER_ATTR}]`) ?? null;
+}
+
 /**
- * A field focused in the lower part of the screen moves as high in the dialog body as it will go, so
- * its list (which opens downward and, on phones, stops above the keyboard) has room. WMDS 0.6.0 does
- * not open the list upward.
+ * A focused location field moves near the top of the dialog body so its list, which opens downward
+ * and (on phones) stops above the keyboard, has room. On iOS the keyboard only shrinks the visual
+ * viewport, and the body is already at its maximum scroll, so a spacer at the bottom of the body
+ * (one visual viewport tall, only while Location has focus) gives it room to scroll. Phones always
+ * raise; wider screens only when the field sits in the lower part. WMDS 0.6.0 does not open the list
+ * upward (WMDS #169 will help; this does not depend on it).
  */
-function raiseField(event: React.FocusEvent<HTMLDivElement>) {
+export function raiseField(event: React.FocusEvent<HTMLElement>) {
   if (typeof window === "undefined") return;
   const field = event.currentTarget;
+  const phone = window.matchMedia("(max-width: 767px)").matches;
   const height = window.visualViewport?.height ?? window.innerHeight;
-  if (field.getBoundingClientRect().bottom > height * 0.55) field.scrollIntoView({ block: "start" });
+  if (!phone && field.getBoundingClientRect().bottom <= height * 0.55) return;
+  const spacer = spacerFor(field);
+  if (spacer) spacer.style.height = `${Math.round(window.innerHeight)}px`;
+  field.scrollIntoView({ block: "start" });
+}
+
+/** Focus left Location: the spacer goes (the body keeps its scroll where it can). */
+function dropSpacer(event: React.FocusEvent<HTMLElement>) {
+  const next = event.relatedTarget as Node | null;
+  if (next && event.currentTarget.contains(next)) return;
+  const spacer = spacerFor(event.currentTarget);
+  if (spacer) spacer.style.height = "0px";
 }
 
 type Load<T> = { state: "loading" } | { state: "ready"; rows: T } | { state: "failed" };
@@ -179,16 +201,21 @@ export function LocationFields({
 
   const kind = admin1Kind(country);
   const admin1Copy = ADMIN1_FIELD_COPY[kind];
-  // A country GeoNames lists no admin1 for (Singapore, Monaco): no State field at all.
-  const hideAdmin1 = country != null && admin1.state === "ready" && admin1.rows.length === 0;
+  // A country with no admin1 (Singapore) or a single one (Monaco, Martinique): no State field. The
+  // single admin1 is not saved on its own (it would make the kit line "Monaco, Monaco"); a picked city
+  // brings its own admin1 (`withCity`).
+  const hideAdmin1 = country != null && !admin1FieldShown(admin1.state === "ready" ? admin1.rows.length : null);
   const label = locationLabel(value);
 
   return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
+    <fieldset className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0" onBlurCapture={dropSpacer}>
       <div className="flex flex-col gap-1">
         <legend className="p-0 type-label text-fg">{LOCATION_LEGEND}</legend>
         <p className="m-0 type-supporting text-muted">{label ? locationHelpChosen(label) : LOCATION_HELP_EMPTY}</p>
-        {oldText && !value.country ? <p className="m-0 type-supporting text-muted">{locationHadText(oldText)}</p> : null}
+        {/* Not above a list that can't load (before db/021, or an outage): then only the load error shows. */}
+        {showOldText(oldText, value, countries.state === "failed") ? (
+          <p className="m-0 type-supporting text-muted">{locationHadText(oldText ?? "")}</p>
+        ) : null}
       </div>
 
       <div className="min-w-0 scroll-mt-3" onFocusCapture={raiseField}>
@@ -199,6 +226,8 @@ export function LocationFields({
           value={value.country?.code ?? ""}
           valueLabel={value.country?.name}
           emptyText={LOCATION_COUNTRY_EMPTY}
+          // An exact name or other name first ("uk" → United Kingdom), then WMDS's own order.
+          filter={(opts, query) => rankCountryOptions(opts, query, filterComboboxOptions)}
           clearable
           clearLabel={LOCATION_CLEAR_COUNTRY}
           disabled={countries.state === "loading" && !value.country}

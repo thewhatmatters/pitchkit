@@ -14,4 +14,4 @@ Third-party data Pitchkit stores and shows, and what its licence asks of us.
 
   > Place names from [GeoNames](https://www.geonames.org/), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Filtered and normalized by Pitchkit.
 
-- **Still to do with the location UI:** put the credit line where people see place data (the privacy page's list of sources, or a line under the location fields). Randy and Product Designer choose where.
+- **Shown to people:** `/privacy` (the app's only legal page), last line: "Place data from GeoNames, CC BY 4.0." with GeoNames linked (placement by Product Designer, 2026-12-18; Randy to confirm). Not in the Edit profile dialog, not on the public kit.

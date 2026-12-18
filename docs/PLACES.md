@@ -23,7 +23,7 @@ Creators pick country, state / province / region and city from lists (design spe
 - Owner session only (401 otherwise); read-only (no statement writes, tested).
 - Cities: `country` required, `admin1` optional and must sit in that country, `q` at least 2 letters after normalizing (60 max), `limit` 1–50 (default 10). Answer: `{ cities: [{ geoname_id, name, country_code, country_name, admin1_id, admin1_name, population, latitude, longitude }], total }`.
 - Matches the start of any word of a city's name or its Latin alternate names, ignoring accents and case ("montreal" → Montréal, "munchen" → Munich, "york" → York, then New York City).
-- Order: own name equal to the query, own name starts with it, alternate equal, alternate starts with it, a later word of the own name, of an alternate; then population, largest first.
+- Order: every row whose shown name matches before any row that matches only through an alternate name (Texas + "san": Laredo, via "Villa de San Augustine de Laredo", comes last); inside each group an exact name, then starts with, then a later word; then population, largest first.
 - Countries: `{ countries: [{ code, name, keywords }] }` (keywords: USA, UK, Holland, UAE …). Admin1: `{ admin1: [{ id, name }], field: { label, placeholder } }`; an empty list means hide the field (Singapore).
 - Rate: Workers Rate Limiting binding `PLACES_RATE_LIMIT`, 120 a minute per account (`wrangler.jsonc`); no KV counters. A limiter error lets the request through (the session gate still holds).
 - Cache: `private, max-age` (cities 1 h, lists 24 h) and the Worker cache keyed by the normalized query; Hyperdrive caches the reads too.
@@ -76,7 +76,7 @@ Workers previews share production's database and KV: never run any of this from 
    DATABASE_URL="$DIRECT_URI" npx tsx scripts/places-map-cities.mts --apply --confirm-remote=<host>
    ```
 
-   Exact matches only: "Austin, Texas" / "Austin, TX" → Austin, Texas; "London" alone is ambiguous (England, Ontario) and stays for a manual fix or the creator's own pick. The free text is never changed or dropped. The report prints the city text per row (creator data): keep it off shared channels.
+   Exact matches only. Hints after a comma may be a state or province name, a US code (TX), a Canadian or Australian postal code (QC, ON, NSW) or the country. A match that comes only through an alternate name ("LA" → Los Angeles, "Bombay" → Mumbai, "Atlantis" → Atlantis, South Africa) is listed as "matched by other name" and written only with `--include-other-names`. "Austin, Texas" / "Austin, TX" → Austin, Texas; "London" alone is ambiguous (England, Ontario) and stays for a manual fix or the creator's own pick. The free text is never changed or dropped. The report prints the city text per row (creator data): keep it off shared channels.
 
 Refresh later: repeat step 2 with a newer dump. Cities that left the dump are retired, never deleted.
 
@@ -84,12 +84,14 @@ Refresh later: repeat step 2 with a newer dump. Cities that left the dump are re
 
 `components/kit/location-fields.tsx` in `EditProfileDialog` (`components/kit/kit-dialogs.tsx`), in place of the City input: a `fieldset` "Location", help line, then Country, State / Province / Region (hidden when the country has none), City, each the WMDS `Combobox` (0.6.0).
 
-- **Country:** the list from `/api/places/countries` (loaded once per page), WMDS default filter plus `keywords` (USA, UK, Holland, UAE …), `clearable` ("Clear country"), `valueLabel` for the saved pick, `disabledReason` while the list loads.
-- **State / Province / Region:** that country's list (once per country); label and placeholder follow the country; `disabledReason` "Choose a country first"; `clearable` ("Clear state" / "Clear province" / "Clear region"); hidden when the country has none (Singapore).
+- **Country:** the list from `/api/places/countries` (loaded once per page); a name or other name equal to the typed text first ("uk" → United Kingdom before Ukraine, "america" → United States before American Samoa; `rankCountryOptions`), then WMDS's default filter with `keywords` (USA, UK, Holland, UAE …), `clearable` ("Clear country"), `valueLabel` for the saved pick, `disabledReason` while the list loads.
+- **State / Province / Region:** that country's list (once per country); label and placeholder follow the country; `disabledReason` "Choose a country first"; `clearable` ("Clear state" / "Clear province" / "Clear region"); hidden when the country has none (Singapore) or one (Monaco, Martinique, Guadeloupe, French Guiana, Réunion). The single admin1 is not saved on its own (the kit line would read "Monaco, Monaco"); a picked city brings its own (`lib/location-value.ts`).
 - **City:** WMDS **Pattern — city search** (`filter={false}`): typed text → `GET /api/places/cities` (200 ms debounce, 2+ letters, `minQueryLength={2}` keeps the list closed below that, inside the chosen country and state); `loading` from the keystroke ("Searching…" past 300 ms); `errorText` "Couldn’t search cities. Try again."; `emptyText` "No city in Texas matches “Bartonvile”" + `emptyDescription` "Check the spelling, or pick the nearest larger city."; rows carry the state as `description` with `descriptionPlacement="end"`; `totalResults` + `moreText` "Showing 50 of 67. Keep typing to narrow it down."; polite count `resultsText` "50 cities, 67 in all"; `clearable` "Clear city"; `valueLabel` for the saved city; `disabledReason` "Choose a country first".
 - Picking a city with State empty fills State. Changing Country clears State and City; changing State clears City. Leaving a field with text that was not picked puts back the last pick; an ambiguous typed name is no longer picked on its own (WMDS 0.6.0).
 
 Save: with the dialog's Save, only when the location changed. The patch sends ids (`details.place`), the route resolves them against the place tables (`lib/places-resolve.ts`, read-only) and stores ids + names + kit line; picking or clearing also clears the old free-text `city`, so clearing all three hides the line. An unchanged location never touches the `place_*` columns. Before db/022: saves without a place still work, a save with a place fails (`UPDATE_KIT_PLACE_SQL` is its own statement), reads return no place (`to_jsonb(kp) ->> 'place_*'`).
+
+Phones (iOS: the keyboard only shrinks the visual viewport, and the body is at its maximum scroll): focusing a location field sizes a spacer at the bottom of the dialog body (`data-location-spacer`, one window tall, only while Location has focus) and scrolls the field to the top of the body, so its list opens above the keyboard (checked at 390×844 without resizing: list top under y=508). Wider screens do the same when the field sits in the lower part of the screen.
 
 Kit line: `kitLocationLine` — the picked place's label, else the old free text ("You had “Austin, TX”. Pick it from the lists to keep it." shows in the editor until a pick).
 
@@ -99,13 +101,13 @@ Screenshots: `artifacts/location/<state>-<engine>-<width>.png` (Chromium and Web
 
 The preview shares production's database, which has no place tables yet. What a tester sees:
 
-- Edit profile opens; Location shows its legend and help; **Country** shows the error "Couldn’t load the list. Close and open Edit profile to try again." (the routes answer 503 `places_unavailable`); State and City stay disabled with "Choose a country first". A creator with an old free-text city also sees "You had “…”. Pick it from the lists to keep it."
+- Edit profile opens; Location shows its legend and help; **Country** shows the error "Couldn’t load the list. Close and open Edit profile to try again." (the routes answer 503 `places_unavailable`); State and City stay disabled with "Choose a country first". The "You had “…”" line is not shown above a list that cannot load; only the load error.
 - Saving any other field (About you, Topics, Contact email, Reply note) works and the toast says "Profile saved"; the kit keeps showing the old free-text city.
 - No request writes the place tables or the `place_*` columns (the columns don't exist; an unchanged location never sends `place`).
 
 ### Local QA with the data loaded
 
-1. A local Postgres: any Postgres 14+ on your machine, or `npx embedded-postgres`-style binaries (this branch was checked with `embedded-postgres` 18 in a scratch folder: `initdb -D <dir> -U postgres --auth=trust`, `pg_ctl -D <dir> -o "-p 54330" start`).
+1. A local Postgres 14+ (this branch was checked with `embedded-postgres` 18 in a scratch folder: `initdb -D <dir> -U postgres --auth=trust`). Start it with room for `next dev`'s connections: `lib/postgres.ts` opens a client per request and never closes it (Hyperdrive pools them in production), so a plain local Postgres runs out of connections ("sorry, too many clients already") after a few minutes of clicking. QA's flags: `pg_ctl -D <dir> -o "-p 54330 -c max_connections=600 -c idle_session_timeout=60000" start` (`idle_session_timeout` is in ms and lets Postgres drop the idle clients).
 2. `DATABASE_URL=postgres://postgres@127.0.0.1:54330/postgres npm run db:apply`
 3. Download GeoNames (step 2 under Production steps, into `/tmp/geonames`), then `DATABASE_URL=… npx tsx scripts/places-import.mts --dir /tmp/geonames --apply` (local host, no `--confirm-remote`).
 4. `HYPERDRIVE_LOCAL_CONNECTION_STRING=postgres://postgres@127.0.0.1:54330/postgres npm run dev`; sign in with **Continue with Instagram** (demo), `/insights?view=edit` → **Profile**.
@@ -119,7 +121,7 @@ PGlite (`@electric-sql/pglite`) runs the unit tests; its socket server is not en
 | Gap | What happens on 0.6.0 | Wanted |
 |---|---|---|
 | Stale Enter pick | Type "spring", results show, type "x": while the new search loads, row 0 of the old results stays active (`aria-activedescendant`) and Enter picks it ("Spring") | With `filter={false}` + `loading`, a text change clears the active row until `options` change; Enter does nothing while loading with no active row |
-| `aria-busy` | Nothing carries `aria-busy` while `loading` | `aria-busy="true"` on the listbox (and the loading/empty container) while `loading` |
+| `aria-busy` | The City input (role combobox) carries `aria-busy` while `loading`; the listbox does not | `aria-busy="true"` on the listbox (and the loading/empty container) while `loading` |
 | List opens downward only | Near the bottom of the dialog the list has little room (off-screen in WebKit at 390 before the app fix) | Open upward when there is more room above |
 
 App-side, not a Combobox patch: a location field focused in the lower 45% of the screen scrolls itself as high in the dialog body as it will go (`raiseField`), so the list has room on desktop and on phones (`05-city-results-*`, `11-phone-city-list-*`).
@@ -131,7 +133,7 @@ Accepted as they are (Product Designer, 2026-12-18): 240px list height, 40px des
 1. Each clear button is in the accessibility tree with its own name (Clear country / Clear state / Clear city): holds.
 2. Deleting all the text and leaving clears the value and the fields below: holds (`lib/location-value.ts`, `lib/location-value.test.ts`, and the browser script).
 3. Enter cannot pick from old results after the text changed: WMDS gap (above).
-4. `aria-busy` while loading: WMDS gap (above).
+4. `aria-busy` while loading: on the input, yes; on the listbox, WMDS gap (above).
 
 ## Not covered yet
 

@@ -2,7 +2,9 @@
 /**
  * One-off: map the old free-text kit_profile.city onto place data (db/022), exact matches only
  * (lib/places-map.ts). Dry run is the default: prints matched / ambiguous / unmatched and writes
- * nothing. --apply writes the matched rows (keeps the free text) in one transaction.
+ * nothing. --apply writes the matched rows (keeps the free text) in one transaction. Rows that
+ * matched only through an alternate name ("LA" → Los Angeles) are a separate group, written only
+ * with --include-other-names.
  *
  * Needs db/021 + db/022 applied and GeoNames loaded (scripts/places-import.mts).
  * KV-only creators (no kit_profile row yet) are not covered: their snapshot moves to SQL on first
@@ -11,6 +13,7 @@
  * Usage:
  *   DATABASE_URL=… npx tsx scripts/places-map-cities.mts [--report out.json]
  *   DATABASE_URL=… npx tsx scripts/places-map-cities.mts --apply                    # local database
+ *   … --apply --include-other-names                                                  # also write "matched by other name"
  *   … --apply --confirm-remote=<host>                                               # production: Randy's yes first
  */
 
@@ -30,6 +33,7 @@ import { createPostgresExecutor } from "../lib/postgres.ts";
 const { values: args } = parseArgs({
   options: {
     apply: { type: "boolean", default: false },
+    "include-other-names": { type: "boolean", default: false },
     "confirm-remote": { type: "string" },
     report: { type: "string" },
   },
@@ -62,15 +66,22 @@ for (const row of rows) results.push({ ...row, outcome: await mapFreeTextCity(ro
 
 const count = (kind: MapOutcome["kind"]) => results.filter((r) => r.outcome.kind === kind).length;
 console.log(`${guard.host}: ${rows.length} kit profiles with a free-text city and no place.`);
-console.table({ matched: count("matched"), ambiguous: count("ambiguous"), unmatched: count("unmatched") });
+console.table({
+  matched: count("matched"),
+  "matched by other name": count("matched_other_name"),
+  ambiguous: count("ambiguous"),
+  unmatched: count("unmatched"),
+});
 console.table(
   results.map(({ user_id, city, outcome }) => ({
     user: user_id.slice(0, 8),
     city,
     outcome: outcome.kind,
     detail:
-      outcome.kind === "matched"
-        ? `${outcome.place.label} (${outcome.place.city_geoname_id ?? outcome.place.country_code})`
+      outcome.kind === "matched_other_name"
+        ? `${outcome.place.label} (${outcome.place.city_geoname_id}) by other name of ${outcome.name}`
+        : outcome.kind === "matched"
+        ? `${outcome.place.label} (${outcome.place.city_geoname_id ?? outcome.place.country_code})${outcome.hinted ? "" : " — name only, check it"}`
         : outcome.kind === "ambiguous"
           ? outcome.candidates
               .slice(0, 4)
@@ -89,11 +100,15 @@ if (!args.apply) {
   process.exit(0);
 }
 
-const matched = results.filter((r) => r.outcome.kind === "matched");
+const writable = (kind: MapOutcome["kind"]) => kind === "matched" || (kind === "matched_other_name" && args["include-other-names"]);
+const matched = results.filter((r) => writable(r.outcome.kind));
+if (count("matched_other_name") > 0 && !args["include-other-names"]) {
+  console.log(`${count("matched_other_name")} "matched by other name" rows skipped (add --include-other-names to write them).`);
+}
 const written = await sql.transaction!(async (tx) => {
   let n = 0;
   for (const r of matched) {
-    if (r.outcome.kind !== "matched") continue;
+    if (r.outcome.kind !== "matched" && r.outcome.kind !== "matched_other_name") continue;
     const p = r.outcome.place;
     const updated = await tx.query(`${APPLY_PLACE_SQL} RETURNING user_id`, [
       r.user_id,

@@ -2,7 +2,7 @@
 
 import { X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { LocationFields, locationFromPlace, locationSelection, sameLocation, type LocationValue } from "@/components/kit/location-fields";
+import { LOCATION_SPACER_ATTR, LocationFields, locationFromPlace, locationSelection, sameLocation, type LocationValue } from "@/components/kit/location-fields";
 import { OwnerPastBrands } from "@/components/past-brands";
 import { RatesEditor } from "@/components/rates-editor";
 import { AlertDialog, Avatar, Button, Dialog, IconButton, Input, Notice, TextArea } from "@/components/wmds";
@@ -356,6 +356,8 @@ export function EditProfileDialog({
           value={draft.reply_note}
           onChange={set("reply_note")}
         />
+        {/* Room for Location's list above a phone keyboard; sized only while Location has focus. */}
+        <div aria-hidden className="-mt-5 shrink-0" style={{ height: 0 }} {...{ [LOCATION_SPACER_ATTR]: "" }} />
       </div>
     </BarDialog>
   );

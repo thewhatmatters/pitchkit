@@ -31,3 +31,17 @@ export function withCity(value: LocationValue, city: LocationValue["city"]): Loc
     value.admin1 == null && city.admin1_id ? { id: city.admin1_id, name: city.admin1_name ?? city.admin1_id } : value.admin1;
   return { ...value, admin1, city };
 }
+
+/**
+ * Whether the State / Province / Region field shows for a country, from its admin1 list size (null
+ * while the list loads). Zero (Singapore) or one (Monaco) → hidden; the single admin1 is not saved on
+ * its own ("Monaco, Monaco"), a picked city brings its own.
+ */
+export function admin1FieldShown(admin1Count: number | null): boolean {
+  return admin1Count == null || admin1Count > 1;
+}
+
+/** "You had “…”" only while the lists can load: above a list that failed, only the error shows. */
+export function showOldText(oldText: string | null, value: LocationValue, listsFailed: boolean): boolean {
+  return Boolean(oldText?.trim()) && value.country == null && !listsFailed;
+}
