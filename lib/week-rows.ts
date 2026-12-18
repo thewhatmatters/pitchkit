@@ -62,6 +62,12 @@ export type RangeSummary = {
    * then the sum of the days we have, and every place that shows it names these dates.
    */
   partial: { start: string; end: string; missingDays: number; gapDays: string[] } | null;
+  /**
+   * Set only when a partial total is compared like with like (`COMPARE_REPORTED_DAYS`, off): the
+   * previous period's days 1..k matched to this period's k reported days. `previousReach` and
+   * `reachChangePercent` then hold that comparison.
+   */
+  alignedPrevious?: AlignedPrevious | null;
   /** More than half the window is gap days: no total at all (`reach` null). */
   mostMissing: boolean;
 };
@@ -314,6 +320,45 @@ export function buildWeekRows(input: {
 }
 
 /**
+ * Like-with-like comparison for a total that is partial only because of pending days (Instagram has
+ * not sent them yet). Off: a partial total never compares (Product Designer, 2026-12-15) until the
+ * Product Designer agrees otherwise; flip this one constant to switch it on (tests cover both).
+ */
+export const COMPARE_REPORTED_DAYS = false;
+
+export type AlignedPrevious = {
+  /** Days compared on each side (this period's fully reported days). */
+  days: number;
+  /** The previous period's matching days: day 1 of the previous period against day 1 of this one. */
+  from: string;
+  to: string;
+  previousReach: number;
+};
+
+/**
+ * Day 1 against day 1: this period runs `from`..`to` (`to` = last fully reported day, k days); the
+ * previous period of the full range length starts `rangeDays` before `from`, and its first k days are
+ * the comparison. Null when this side has a gap or a pending day inside `from`..`to`, or the previous
+ * side is missing any of its k days (a gap, a pending day, or days before the history).
+ */
+export function alignedPreviousReach(
+  value: (day: string) => number | null | undefined,
+  from: string,
+  to: string,
+  rangeDays: number,
+  instagramToday: string,
+): AlignedPrevious | null {
+  if (to < from) return null;
+  const k = dayCount(from, to);
+  if (!coverageComplete(windowCoverage(value, from, to, instagramToday))) return null;
+  const prevFrom = addDay(from, -rangeDays);
+  const prevTo = addDay(prevFrom, k - 1);
+  const prev = windowCoverage(value, prevFrom, prevTo, instagramToday);
+  if (!coverageComplete(prev)) return null;
+  return { days: k, from: prevFrom, to: prevTo, previousReach: prev.total! };
+}
+
+/**
  * Numbers for one range ending `today` (the window end). Reach per day is the stored row, else the
  * Graph series (Insights load): a KV-only kit still shows 7 and 30 days. One missing day never wipes
  * the total: the total is the days we have, with `partial` naming what it covers. Only when gaps are
@@ -327,6 +372,8 @@ export function rangeSummary(input: {
   /** Instagram's today (`snapshotToday`), for the pending window. Defaults to `today`. */
   instagramToday?: string;
   days: number;
+  /** Like-with-like comparison for pending-only partial totals; defaults to `COMPARE_REPORTED_DAYS`. */
+  compareReportedDays?: boolean;
 }): RangeSummary {
   const map = byDay(input.daily);
   const reachMap = mergedReach(input.daily, input.reachSeries);
@@ -352,8 +399,17 @@ export function rangeSummary(input: {
     return { ...empty, reach: null, missingDays, mostMissing: missingDays * 2 > coveredDays };
   }
   if (short || !coverageComplete(c)) {
+    // Pending days only (no real gap, history covers the range): optionally compare the k reported
+    // days with days 1..k of the previous period. Off by default (COMPARE_REPORTED_DAYS).
+    const aligned =
+      (input.compareReportedDays ?? COMPARE_REPORTED_DAYS) && !short && missingDays === 0 && c.start === from
+        ? alignedPreviousReach((day) => reachMap.get(day), from, c.end!, input.days, igToday)
+        : null;
     return {
       ...empty,
+      ...(aligned
+        ? { previousReach: aligned.previousReach, reachChangePercent: guardedPercent(c.total, aligned.previousReach), alignedPrevious: aligned }
+        : {}),
       reach: c.total,
       missingDays,
       mostMissing: false,

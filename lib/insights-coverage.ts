@@ -11,12 +11,14 @@ import {
   chartCoverageLabel,
   chartGapSentence,
   insightsMostMissingSentence,
+  insightsAlignedSentence,
   insightsPartialSentence,
   insightsRangeSentence,
   pendingDaysSentence,
   reachDownFrom,
   reachSameAs,
   reachUpFrom,
+  statDailyReachAligned,
   statDailyReachPartial,
   weekReachedCaption,
   weekReachNote,
@@ -37,6 +39,9 @@ import type { RangeSummary, WeekRow } from "./week-rows";
 export function rangeSentence(summary: RangeSummary, days: number, today: string): string {
   if (summary.reach != null && summary.partial) {
     const p = summary.partial;
+    if (summary.alignedPrevious) {
+      return insightsAlignedSentence(formatCount(summary.reach), coverageDay(p.start, today), utcMonthDay(p.end), summary.reachChangePercent, summary.alignedPrevious.days);
+    }
     return insightsPartialSentence(formatCount(summary.reach), coverageDay(p.start, today), utcMonthDay(p.end), p.missingDays);
   }
   if (summary.reach != null) return insightsRangeSentence(formatCount(summary.reach), days, summary.reachChangePercent);
@@ -98,6 +103,9 @@ export function reachTileLine(summary: RangeSummary, range: InsightsRange, today
   if (rangeReachFigure(summary, range) == null) return null;
   if (summary.partial) {
     const p = summary.partial;
+    if (summary.alignedPrevious && summary.reachChangePercent != null) {
+      return statDailyReachAligned(coverageDay(p.start, today), utcMonthDay(p.end), signedPercent(summary.reachChangePercent));
+    }
     return statDailyReachPartial(coverageDay(p.start, today), utcMonthDay(p.end), p.missingDays);
   }
   return reachChangeLine(rangeReachChange(summary), RANGE_DAYS[range]);

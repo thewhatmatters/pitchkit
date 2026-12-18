@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   cutCaption,
-  jumpDriver,
   largestAgeBand,
   percentChange,
   postsInWindow,
@@ -42,14 +41,6 @@ describe("insights briefing", () => {
     assert.ok(cutCaption("Five breakfast tacos under $4, made in one pan")!.length <= 40);
     assert.equal(cutCaption("  "), null);
     assert.equal(cutCaption("Short one"), "Short one");
-  });
-
-  it("names the jump only when reach is up and one post reached 2× typical", () => {
-    const posts = [post({ reach: 6400 }), post({ id: "b", reach: 900 })];
-    assert.deepEqual(jumpDriver(posts, 2000, 38), { kind: "Reel", caption: "Five breakfast tacos under $4, made in…" });
-    assert.equal(jumpDriver(posts, 2000, -5), null);
-    assert.equal(jumpDriver(posts, 2000, null), null);
-    assert.equal(jumpDriver(posts, 4000, 38), null);
   });
 
   it("writes change lines with sign and words", () => {

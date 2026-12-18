@@ -786,6 +786,15 @@ const dayWord = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 /** Headline (Insights and the Kit sentence) for a partial total: pending days move the end date, gaps are counted. */
 export const insightsPartialSentence = (reach: string, start: string, end: string, missing: number) =>
   `Your daily reach added up to ${reach} from ${start} to ${end}${missing > 0 ? `, with ${dayWord(missing)} missing` : ""}.`;
+/**
+ * Like-with-like (COMPARE_REPORTED_DAYS, off until the Product Designer agrees): a total of the k
+ * reported days, compared with the previous period's first k days.
+ */
+export const insightsAlignedSentence = (reach: string, start: string, end: string, change: number | null, days: number) =>
+  change == null || change === 0
+    ? `Your daily reach added up to ${reach} from ${start} to ${end}.`
+    : `Your daily reach added up to ${reach} from ${start} to ${end}, ${Math.abs(change)}% ${change > 0 ? "more" : "less"} than the same ${dayWord(days)} of the period before.`;
+export const statDailyReachAligned = (start: string, end: string, change: string) => `added up, ${start} to ${end} · ${change} vs same days before`;
 /** Gaps are more than half the range: no total (the tile shows a dash). */
 export const insightsMostMissingSentence = (days: number) =>
   days === 365
@@ -1012,8 +1021,8 @@ export const editPitchTitle = (brand: string) => `Edit the ${brand} pitch`;
 export const EDIT_PITCH_DESCRIPTION = "The link stays the same.";
 
 // Insights briefing (Product Designer's insights-briefing spec, 2026-12-14).
-export const briefingOneReel = (kind: string, caption: string) =>
-  `Most of the jump came from one ${kind}: ${caption}${caption.endsWith("…") ? "" : "."}`;
+export const briefingOneReel = (kind: string, caption: string | null) =>
+  caption ? `Most of the jump came from one ${kind}: ${caption}${caption.endsWith("…") ? "" : "."}` : `Most of the jump came from one ${kind}.`;
 export const changeVsPrevious = (value: string) => `${value} vs previous`;
 export const METRIC_PICKER_LABEL = "Chart shows";
 export const METRIC_REACH = "Reach";

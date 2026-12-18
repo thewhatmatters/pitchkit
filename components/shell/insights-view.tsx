@@ -5,8 +5,9 @@ import { InsightsLoading } from "@/components/insights-loading";
 import { ReachChart } from "@/components/reach-chart";
 import { AgeGenderCard, BestDayLine, PostsWork, TopCitiesCard, WhoSawCard } from "@/components/shell/insights-briefing";
 import { resolveOwnerAudience } from "@/lib/audience";
-import { jumpDriver, percentChange, postsInWindow, signedPercent, signedPoints, windowStats } from "@/lib/insights-briefing";
-import { NumbersRow, ShellSentence } from "@/components/shell/today-view";
+import { percentChange, postsInWindow, signedPercent, signedPoints, windowStats } from "@/lib/insights-briefing";
+import { insightsSentence } from "@/lib/insights-sentence";
+import { NumbersRow } from "@/components/shell/today-view";
 import { WeekTable } from "@/components/shell/week-table";
 import { SegmentedControl } from "@/components/wmds";
 import {
@@ -30,7 +31,6 @@ import {
   statNewFollowers,
   METRIC_PICKER_LABEL,
   METRIC_REACH,
-  briefingOneReel,
   changeVsPrevious,
   shellRefreshed,
   statMedianOf,
@@ -50,7 +50,7 @@ import type { ReachPoint } from "@/lib/reach-series";
 import type { ClientUser, Media } from "@/lib/schema";
 import type { TodayNumber } from "@/lib/shell-today";
 import { chartSeriesForRange, weeksForRange, type InsightsHistory } from "@/lib/week-rows";
-import { chartCoverage, rangeSentence, reachTileLine } from "@/lib/insights-coverage";
+import { chartCoverage, reachTileLine } from "@/lib/insights-coverage";
 
 /** 7 days, 30 days, 90 days and Year: all open to everyone (Randy, 2026-12-15: no lock, no Pro label until Pro exists). */
 export function RangeControl({
@@ -226,15 +226,14 @@ export function InsightsView(props: {
   const inRange = postsInWindow(props.posts, days, now);
   const window = windowStats(props.posts, days, now);
   const typical = window.typicalReach ?? props.typicalReach;
-  // No percent (small base) → no "most of the jump" line either: jumpDriver needs the percent.
-  const driver = jumpDriver(inRange, typical, summary.reachChangePercent);
   const under100 = followersUnder100(props.user.followers, history);
   // The kit's typical is the median of its six posts with reach (selectSixPosts): count those.
   const kitTypicalPostCount = selectSixPosts(excludeHiddenFromPublicKit(props.posts), now).filter(
     (p) => p.reach != null && p.reach > 0,
   ).length;
   const figure = rangeReachFigure(summary, range);
-  const sentence = rangeSentence(summary, days, today.day);
+  // One sentence: the range headline, then (muted) the post that clearly drove a rise it states.
+  const sentence = insightsSentence({ summary, days, today: today.day, postsInRange: inRange });
   const pendingDays = shownMetric === "reach" ? today.reachPendingDays : today.followersPendingDays;
   const coverage = chartCoverage(chart.series, pendingDays, today.day);
   const mixes = resolveOwnerAudience(props.audience);
@@ -252,10 +251,10 @@ export function InsightsView(props: {
             <RangeControl value={range} onChange={props.onRangeChange} />
           </InsightsMeta>
         </div>
-      <div className="flex flex-col gap-2">
-        <ShellSentence>{sentence}</ShellSentence>
-        {driver ? <p className="type-lead max-w-3xl text-muted [overflow-wrap:anywhere]">{briefingOneReel(driver.kind, driver.caption)}</p> : null}
-      </div>
+      <p data-insights-sentence="" className="type-display-3 font-normal text-pretty text-fg [--font-display-weight:400] [overflow-wrap:anywhere]">
+        {sentence.lead}
+        {sentence.rest ? <span className="text-muted"> {sentence.rest}</span> : null}
+      </p>
       </div>
       <div className={muted}>
         <NumbersRow

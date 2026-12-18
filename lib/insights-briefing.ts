@@ -1,5 +1,5 @@
 import { guardedPercent } from "./percent";
-import { engagementRate, typicalFromPosts } from "./engagement";
+import { engagementRate, median, typicalFromPosts } from "./engagement";
 import type { Media } from "./schema";
 import { kindWord } from "./shell-today";
 
@@ -51,19 +51,28 @@ export function timesTypical(value: number | null, typical: number | null): stri
 }
 
 /**
- * Briefing row 1: the post that explains a rise. Only when reach is up and the range's top post
- * reached 2× typical or more (and has a caption to quote).
+ * "Clearly drove it" (the sentence's rest names a post only when all hold):
+ * - reach is up by at least `minChangePercent` (the guarded percent the lead and the tile show);
+ * - the range has at least `minPosts` posts with Insights reach (one or two posts have no "typical");
+ * - the top post's reach is at least `timesOthersMedian` × the median reach of the other posts;
+ * - and at least `timesRunnerUp` × the runner-up's, so it is one post, not two that did well.
+ * Post reach is lifetime unique accounts per post; it is never added to or compared with daily reach.
  */
+export const DRIVER_RULE = { minChangePercent: 10, minPosts: 3, timesOthersMedian: 2, timesRunnerUp: 1.5 } as const;
+
 export function jumpDriver(
   postsInRange: readonly BriefingPost[],
-  typicalReach: number | null,
   reachChangePercent: number | null,
-): { kind: string; caption: string } | null {
-  if (reachChangePercent == null || reachChangePercent <= 0 || typicalReach == null || typicalReach <= 0) return null;
-  const top = [...postsInRange].filter((p) => p.reach != null).sort((a, b) => b.reach! - a.reach!)[0];
-  if (!top || top.reach! < 2 * typicalReach) return null;
-  const caption = cutCaption(top.caption);
-  return caption ? { kind: kindWord(top), caption } : null;
+): { kind: string; caption: string | null; id: string } | null {
+  if (reachChangePercent == null || reachChangePercent < DRIVER_RULE.minChangePercent) return null;
+  const ranked = [...postsInRange].filter((p) => p.reach != null).sort((a, b) => b.reach! - a.reach!);
+  if (ranked.length < DRIVER_RULE.minPosts) return null;
+  const [top, runnerUp] = ranked as [BriefingPost, BriefingPost];
+  const othersMedian = median(ranked.slice(1).map((p) => p.reach!));
+  if (othersMedian == null || top.reach! <= 0) return null;
+  if (top.reach! < DRIVER_RULE.timesOthersMedian * othersMedian) return null;
+  if (top.reach! < DRIVER_RULE.timesRunnerUp * runnerUp.reach!) return null;
+  return { kind: kindWord(top), caption: cutCaption(top.caption), id: top.id };
 }
 
 /** Same floor as reach (lib/percent.ts): no percent when the earlier value is under PERCENT_MIN_BASE. */
