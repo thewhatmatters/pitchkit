@@ -33,7 +33,7 @@ type PitchPageProps = {
 const NOINDEX = { index: false, follow: false, nocache: true } as const;
 
 /**
- * Archived pitch: the static default share card and this page's title. Never the brand, the offer,
+ * Archived or past-its-date pitch: the static default share card and this page's title. Never the brand, the offer,
  * the price or the kit card.
  */
 const EXPIRED_TITLE = `${PITCH_EXPIRED_TITLE} · Pitchkit`;
@@ -89,7 +89,8 @@ export default async function PitchPage({ params, searchParams }: PitchPageProps
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
 
-  // Archived (kit still live): "This link has expired", 410 (worker.ts), no beacon, so never an open.
+  // Archived or past its valid-until day (kit still live): "This link has expired", 410 (worker.ts),
+  // no beacon, so never an open.
   // Ordering guarantee: for an HTML request Next sends the status only once the shell has rendered,
   // and this page is in the shell (no loading.tsx, template or Suspense above it), the same rule that
   // gives notFound() its 404. So this call runs before handler.fetch resolves. Keep it that way

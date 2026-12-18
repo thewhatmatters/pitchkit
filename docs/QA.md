@@ -232,7 +232,7 @@ Randy 2026-12-14 (top-bar-frame spec; replaces shell C). **Demo**; `&history=sam
 | PT-7 | Pitches heading. | The view opens with the serif sentence "One link per brand. You see when it is opened and what they looked at." with "Your own views are not counted." in small text under it; the h1 "Pitches" is visually hidden as on the other tabs (one h1). **New pitch** sits beside it. |
 | PT-2 | Preview (`?preview=1`). | Pitch page with a "not counted" bar; no view counted. |
 | PT-3 | Edit. Also clear Brand, then spaces only, and **Save**. | Bar dialog "Edit the <Brand> pitch" / "The link stays the same."; **Save** disabled until something changes and while Brand is empty; full screen on phones; closing with changes asks first; slug unchanged after save, toast "Pitch saved". Spaces only: not saved, the error under Brand, focus to it; `POST /api/pitches/update` answers the same 400. |
-| PT-4 | Archive → "Keep pitch" / "Archive" → Restore. | Toast "Pitch archived". The archived link shows "This link has expired" ([PE](#pe-expired-pitch-link-khandleslug-archived)); Restore shows the pitch again. |
+| PT-4 | Archive → "Keep pitch" / "Archive" → Restore. | Toast "Pitch archived". The archived link shows "This link has expired" ([PE](#pe-expired-pitch-link-khandleslug-archived-or-past-its-date)); Restore shows the pitch again. |
 | PT-5 | Quote. | "Quote for {brand}" with the total (creator's number or the sum); no quote → kit rates under "Rates". |
 
 ## AS. Account (`/insights?view=account`; avatar menu → Account; `/settings` redirects here)
@@ -259,20 +259,21 @@ Confirm only on a throwaway account; on the demo session it acts on the seed.
 | DA-5 | `/delete?preview=email` (email account, no Instagram). **Dev** | Confirm word is the email (or `DELETE` when there isn't one); copy `EMAIL_ACCOUNT_DELETE_CONFIRM`. |
 | DA-6 | `/data-deletion/status?code=bogus`. | Plain not-found state, no error page. |
 
-## PE. Expired pitch link (`/k/<handle>/<slug>`, archived)
+## PE. Expired pitch link (`/k/<handle>/<slug>`, archived or past its date)
 
-**Demo** with `PITCHKIT_DEV_MEMORY_PITCHES=1`: create a pitch, copy its link, Archive it, then open the link in a private window (signed out). The 410 status comes from the Worker (`worker.ts`): check it on `npm run preview` or a Workers preview; `next dev` answers 200 with the same page. Unit: `lib/pitch-link-expired.test.ts`.
+**Demo** with `PITCHKIT_DEV_MEMORY_PITCHES=1` (local data only; never archive or edit a pitch on a preview, it shares production's database): create a pitch, copy its link, Archive it (or Edit it to a valid-until day before today in UTC), then open the link in a private window (signed out). "Past its date" is the UTC calendar day: a pitch valid until Jan 31 works all of Jan 31 UTC and expires at 00:00 UTC on Feb 1 (`pitchPastValidUntil`). The 410 status comes from the Worker (`worker.ts`): check it on `npm run preview` or a Workers preview; `next dev` answers 200 with the same page. Unit: `lib/pitch-link-expired.test.ts`.
 
 | ID | Steps | Expected |
 |---|---|---|
-| PE-1 | Open the archived link. | Paper ground; "Pitchkit" brand row (not a link); letter avatar; H1 "This link has expired" (the only heading); "{Name} closed this pitch. Their kit is still live, with this week’s numbers."; **See {Name}’s kit** → `/k/<handle>` in the same tab; `pitchkit.app/k/<handle>` as plain text; footer "Make your own kit" (signed out only) · Privacy · Support, links 44px tall, at the bottom of the viewport. Desktop centred; phone left-aligned with a full-width button. Nothing animates. |
+| PE-1 | Open the archived link, and a link past its valid-until day. | Same page for both. Paper ground; "Pitchkit" brand row (not a link); letter avatar; H1 "This link has expired" (the only heading); "This pitch from {Name} is no longer available. Their kit is still live, with this week’s numbers."; **See {Name}’s kit** → `/k/<handle>` in the same tab; `pitchkit.app/k/<handle>` as plain text; footer "Make your own kit" (signed out only) · Privacy · Support, links 44px tall, at the bottom of the viewport. Desktop centred; phone left-aligned with a full-width button. Nothing animates. |
 | PE-2 | Status and metadata. | Status 410 (Worker); `<meta name="robots">` noindex. `<title>` and `og:title` "This link has expired · Pitchkit"; `og:image` the static `/og.png`, not the kit card. The brand's name, the note, the quote and the rates appear nowhere in the HTML or metadata. |
 | PE-3 | Name over 24 characters, or with a word over 11 characters (no spaces or hyphens); a name ending in s. **Unit** | Button "See their kit", body keeps the full name and wraps; "See Chris’s kit". The button is never more than two lines at 320; no sideways scroll. |
 | PE-4 | Keyboard. | Tab: Skip to content, then the button, then the footer links. |
 | PE-5 | Not counted. | No beacon request (`/api/v/…`) from the page; the pitch's views stay the same in the Pitches tab. **Unit** for the beacon endpoint (archived → nothing stored). |
-| PE-6 | Restore the pitch, reload the link. | The pitch page again (status 200, beacon back). |
-| PE-7 | Archived pitch whose kit is offline (Disconnect Instagram) or deleted. **Unit** | Today's "Not found" 404, unchanged; nothing says a pitch existed. |
-| PE-8 | A slug that never existed; a pitch past its valid-until date. | Unchanged: 404 "Not found"; a past valid-until still shows the pitch page. |
+| PE-6 | Restore the pitch (or Edit its valid-until to today or later, or clear it), reload the link. | The pitch page again (status 200, beacon back). **Unit** |
+| PE-7 | Archived or past-its-date pitch whose kit is offline (Disconnect Instagram) or deleted. **Unit** | Today's "Not found" 404, unchanged; nothing says a pitch existed. |
+| PE-8 | A slug that never existed. **Unit** | Unchanged: 404 "Not found". |
+| PE-9 | Valid-until day boundary. **Unit** | Valid until Jan 31: the pitch page through 23:59:59 UTC on Jan 31; this page from 00:00 UTC Feb 1. No valid-until: never expires. |
 
 ## KP. Public kit (`/k/<handle>`)
 

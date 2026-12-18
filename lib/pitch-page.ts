@@ -1,7 +1,8 @@
 /**
  * `/k/[handle]/[slug]` loader. A pitch page is the public kit plus
  * "Prepared for {brand}", note and valid-until. 404 unless the slug belongs to
- * this handle's creator. Archived → "This link has expired" (410, untracked; 2026-12-13).
+ * this handle's creator. Archived, or past its valid-until day → "This link has expired" (410,
+ * untracked; archived 2026-12-13, past its date 2026-12-17).
  * No SQL (no Hyperdrive) → 404: pitch links are off.
  */
 
@@ -15,7 +16,7 @@ import { hiddenOverlayForHandle, loadPublicKit } from "./store";
 
 export type PitchPage = {
   kit: PublicKit;
-  /** Null when the pitch is archived: the "This link has expired" page (410, no beacon). */
+  /** Null when the pitch is archived or past its date: the "This link has expired" page (410, no beacon). */
   pitch: Pitch | null;
 };
 
@@ -55,7 +56,18 @@ export async function loadPitchPage(
   const overlay = await hiddenOverlayForHandle(handle);
   const kit = await loadPublicKit(handle, now, overlay);
   if (!kit || kit.user.id !== pitch.user_id) return null;
-  return { kit, pitch: pitch.archived_at ? null : pitch };
+  return { kit, pitch: pitch.archived_at || pitchPastValidUntil(pitch.valid_until, now) ? null : pitch };
+}
+
+/**
+ * Past its date: `valid_until` is a calendar day (`YYYY-MM-DD`, no time) and the pitch is good through
+ * the whole of that day in UTC, the same day boundary `formatValidUntil` prints ("valid until Jan 31,
+ * 2027" works all of Jan 31 UTC) and the pitch store and salts use (`utcDay`). It expires at 00:00 UTC
+ * the day after. No date → never past it.
+ */
+export function pitchPastValidUntil(validUntil: string | null, now: Date): boolean {
+  if (!validUntil) return false;
+  return utcDay(now) > validUntil;
 }
 
 /** `2027-01-31` → `Jan 31, 2027` (date only, no time zone shift). */

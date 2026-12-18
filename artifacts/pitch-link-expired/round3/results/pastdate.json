@@ -1,0 +1,418 @@
+[
+ {
+  "engine": "chromium",
+  "width": 320,
+  "status": 200,
+  "sideways": false,
+  "headings": 1,
+  "footerBottom": 640,
+  "viewport": 640,
+  "docHeight": 640,
+  "footerLinkHeights": [
+   44,
+   44,
+   44
+  ],
+  "button": {
+   "text": "See Demo Creator’s kit",
+   "w": 288,
+   "h": 48,
+   "left": 16
+  },
+  "avatar": 48,
+  "h1Size": "36px",
+  "h1Font": "\"Geist Serif\"",
+  "body": "This pitch from Demo Creator is no longer available. Their kit is still live, with this week’s numbers.",
+  "address": "pitchkit.app/k/demo",
+  "animations": 0,
+  "bg": "rgb(243, 238, 230)",
+  "lefts": [
+   16,
+   16,
+   16,
+   16
+  ],
+  "centreOffsets": [
+   -120,
+   0,
+   0,
+   0
+  ],
+  "buttonLines": 48,
+  "axe": [],
+  "tabStops": [
+   "a:Skip to content",
+   "a:See Demo Creator’s kit",
+   "a:Make your own kit",
+   "a:Privacy",
+   "a:Support"
+  ],
+  "beacons": 0,
+  "consoleErrors": 0,
+  "screenshot": "/Users/bojacksondaniel/orca/workspaces/pitchkit/gramma/artifacts/pitch-link-expired/round3/chromium-pastdate-320.png"
+ },
+ {
+  "engine": "chromium",
+  "width": 390,
+  "status": 200,
+  "sideways": false,
+  "headings": 1,
+  "footerBottom": 844,
+  "viewport": 844,
+  "docHeight": 844,
+  "footerLinkHeights": [
+   44,
+   44,
+   44
+  ],
+  "button": {
+   "text": "See Demo Creator’s kit",
+   "w": 358,
+   "h": 48,
+   "left": 16
+  },
+  "avatar": 48,
+  "h1Size": "36px",
+  "h1Font": "\"Geist Serif\"",
+  "body": "This pitch from Demo Creator is no longer available. Their kit is still live, with this week’s numbers.",
+  "address": "pitchkit.app/k/demo",
+  "animations": 0,
+  "bg": "rgb(243, 238, 230)",
+  "lefts": [
+   16,
+   16,
+   16,
+   16
+  ],
+  "centreOffsets": [
+   -155,
+   0,
+   0,
+   0
+  ],
+  "buttonLines": 48,
+  "axe": [],
+  "tabStops": [
+   "a:Skip to content",
+   "a:See Demo Creator’s kit",
+   "a:Make your own kit",
+   "a:Privacy",
+   "a:Support"
+  ],
+  "beacons": 0,
+  "consoleErrors": 0,
+  "screenshot": "/Users/bojacksondaniel/orca/workspaces/pitchkit/gramma/artifacts/pitch-link-expired/round3/chromium-pastdate-390.png"
+ },
+ {
+  "engine": "chromium",
+  "width": 768,
+  "status": 200,
+  "sideways": false,
+  "headings": 1,
+  "footerBottom": 1024,
+  "viewport": 1024,
+  "docHeight": 1024,
+  "footerLinkHeights": [
+   44,
+   44,
+   44
+  ],
+  "button": {
+   "text": "See Demo Creator’s kit",
+   "w": 256,
+   "h": 48,
+   "left": 256
+  },
+  "avatar": 48,
+  "h1Size": "48px",
+  "h1Font": "\"Geist Serif\"",
+  "body": "This pitch from Demo Creator is no longer available. Their kit is still live, with this week’s numbers.",
+  "address": "pitchkit.app/k/demo",
+  "animations": 0,
+  "bg": "rgb(243, 238, 230)",
+  "lefts": [
+   360,
+   163,
+   164,
+   256
+  ],
+  "centreOffsets": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "buttonLines": 48,
+  "axe": [],
+  "tabStops": [
+   "a:Skip to content",
+   "a:See Demo Creator’s kit",
+   "a:Make your own kit",
+   "a:Privacy",
+   "a:Support"
+  ],
+  "beacons": 0,
+  "consoleErrors": 0,
+  "screenshot": "/Users/bojacksondaniel/orca/workspaces/pitchkit/gramma/artifacts/pitch-link-expired/round3/chromium-pastdate-768.png"
+ },
+ {
+  "engine": "chromium",
+  "width": 1440,
+  "status": 200,
+  "sideways": false,
+  "headings": 1,
+  "footerBottom": 900,
+  "viewport": 900,
+  "docHeight": 900,
+  "footerLinkHeights": [
+   44,
+   44,
+   44
+  ],
+  "button": {
+   "text": "See Demo Creator’s kit",
+   "w": 256,
+   "h": 48,
+   "left": 592
+  },
+  "avatar": 48,
+  "h1Size": "48px",
+  "h1Font": "\"Geist Serif\"",
+  "body": "This pitch from Demo Creator is no longer available. Their kit is still live, with this week’s numbers.",
+  "address": "pitchkit.app/k/demo",
+  "animations": 0,
+  "bg": "rgb(243, 238, 230)",
+  "lefts": [
+   696,
+   499,
+   500,
+   592
+  ],
+  "centreOffsets": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "buttonLines": 48,
+  "axe": [],
+  "tabStops": [
+   "a:Skip to content",
+   "a:See Demo Creator’s kit",
+   "a:Make your own kit",
+   "a:Privacy",
+   "a:Support"
+  ],
+  "beacons": 0,
+  "consoleErrors": 0,
+  "screenshot": "/Users/bojacksondaniel/orca/workspaces/pitchkit/gramma/artifacts/pitch-link-expired/round3/chromium-pastdate-1440.png"
+ },
+ {
+  "engine": "webkit",
+  "width": 320,
+  "status": 200,
+  "sideways": false,
+  "headings": 1,
+  "footerBottom": 640,
+  "viewport": 640,
+  "docHeight": 640,
+  "footerLinkHeights": [
+   44,
+   44,
+   44
+  ],
+  "button": {
+   "text": "See Demo Creator’s kit",
+   "w": 288,
+   "h": 48,
+   "left": 16
+  },
+  "avatar": 48,
+  "h1Size": "36px",
+  "h1Font": "Geist Serif",
+  "body": "This pitch from Demo Creator is no longer available. Their kit is still live, with this week’s numbers.",
+  "address": "pitchkit.app/k/demo",
+  "animations": 0,
+  "bg": "rgb(243, 238, 230)",
+  "lefts": [
+   16,
+   16,
+   16,
+   16
+  ],
+  "centreOffsets": [
+   -120,
+   0,
+   0,
+   0
+  ],
+  "buttonLines": 48,
+  "axe": [],
+  "tabStops": [
+   "a:Skip to content",
+   "a:See Demo Creator’s kit",
+   "a:Make your own kit",
+   "a:Privacy",
+   "a:Support"
+  ],
+  "beacons": 0,
+  "consoleErrors": 0,
+  "screenshot": "/Users/bojacksondaniel/orca/workspaces/pitchkit/gramma/artifacts/pitch-link-expired/round3/webkit-pastdate-320.png"
+ },
+ {
+  "engine": "webkit",
+  "width": 390,
+  "status": 200,
+  "sideways": false,
+  "headings": 1,
+  "footerBottom": 844,
+  "viewport": 844,
+  "docHeight": 844,
+  "footerLinkHeights": [
+   44,
+   44,
+   44
+  ],
+  "button": {
+   "text": "See Demo Creator’s kit",
+   "w": 358,
+   "h": 48,
+   "left": 16
+  },
+  "avatar": 48,
+  "h1Size": "36px",
+  "h1Font": "Geist Serif",
+  "body": "This pitch from Demo Creator is no longer available. Their kit is still live, with this week’s numbers.",
+  "address": "pitchkit.app/k/demo",
+  "animations": 0,
+  "bg": "rgb(243, 238, 230)",
+  "lefts": [
+   16,
+   16,
+   16,
+   16
+  ],
+  "centreOffsets": [
+   -155,
+   0,
+   0,
+   0
+  ],
+  "buttonLines": 48,
+  "axe": [],
+  "tabStops": [
+   "a:Skip to content",
+   "a:See Demo Creator’s kit",
+   "a:Make your own kit",
+   "a:Privacy",
+   "a:Support"
+  ],
+  "beacons": 0,
+  "consoleErrors": 0,
+  "screenshot": "/Users/bojacksondaniel/orca/workspaces/pitchkit/gramma/artifacts/pitch-link-expired/round3/webkit-pastdate-390.png"
+ },
+ {
+  "engine": "webkit",
+  "width": 768,
+  "status": 200,
+  "sideways": false,
+  "headings": 1,
+  "footerBottom": 1024,
+  "viewport": 1024,
+  "docHeight": 1024,
+  "footerLinkHeights": [
+   44,
+   44,
+   44
+  ],
+  "button": {
+   "text": "See Demo Creator’s kit",
+   "w": 256,
+   "h": 48,
+   "left": 256
+  },
+  "avatar": 48,
+  "h1Size": "48px",
+  "h1Font": "Geist Serif",
+  "body": "This pitch from Demo Creator is no longer available. Their kit is still live, with this week’s numbers.",
+  "address": "pitchkit.app/k/demo",
+  "animations": 0,
+  "bg": "rgb(243, 238, 230)",
+  "lefts": [
+   360,
+   163,
+   164,
+   256
+  ],
+  "centreOffsets": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "buttonLines": 48,
+  "axe": [],
+  "tabStops": [
+   "a:Skip to content",
+   "a:See Demo Creator’s kit",
+   "a:Make your own kit",
+   "a:Privacy",
+   "a:Support"
+  ],
+  "beacons": 0,
+  "consoleErrors": 0,
+  "screenshot": "/Users/bojacksondaniel/orca/workspaces/pitchkit/gramma/artifacts/pitch-link-expired/round3/webkit-pastdate-768.png"
+ },
+ {
+  "engine": "webkit",
+  "width": 1440,
+  "status": 200,
+  "sideways": false,
+  "headings": 1,
+  "footerBottom": 900,
+  "viewport": 900,
+  "docHeight": 900,
+  "footerLinkHeights": [
+   44,
+   44,
+   44
+  ],
+  "button": {
+   "text": "See Demo Creator’s kit",
+   "w": 256,
+   "h": 48,
+   "left": 592
+  },
+  "avatar": 48,
+  "h1Size": "48px",
+  "h1Font": "Geist Serif",
+  "body": "This pitch from Demo Creator is no longer available. Their kit is still live, with this week’s numbers.",
+  "address": "pitchkit.app/k/demo",
+  "animations": 0,
+  "bg": "rgb(243, 238, 230)",
+  "lefts": [
+   696,
+   499,
+   500,
+   592
+  ],
+  "centreOffsets": [
+   0,
+   0,
+   0,
+   0
+  ],
+  "buttonLines": 48,
+  "axe": [],
+  "tabStops": [
+   "a:Skip to content",
+   "a:See Demo Creator’s kit",
+   "a:Make your own kit",
+   "a:Privacy",
+   "a:Support"
+  ],
+  "beacons": 0,
+  "consoleErrors": 0,
+  "screenshot": "/Users/bojacksondaniel/orca/workspaces/pitchkit/gramma/artifacts/pitch-link-expired/round3/webkit-pastdate-1440.png"
+ }
+]

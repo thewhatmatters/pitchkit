@@ -859,7 +859,8 @@ export const PITCH_EXPIRED_TITLE = "This link has expired";
 /** Over this many characters the button says "See their kit"; the body keeps the full name. */
 export const PITCH_EXPIRED_NAME_MAX = 24;
 export function pitchExpiredBody(name: string): string {
-  return `${name} closed this pitch. Their kit is still live, with this week’s numbers.`;
+  // Archived or past its date (2026-12-17: "closed this pitch" was untrue for a pitch that ran past its date).
+  return `This pitch from ${name} is no longer available. Their kit is still live, with this week’s numbers.`;
 }
 /**
  * Longest unbroken run (between spaces or hyphens) that keeps the 320px button to two lines; measured
