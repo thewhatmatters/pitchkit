@@ -2,14 +2,8 @@
 
 /**
  * Location in Edit profile (design spec 2026-12-17, location fields): Country, State / Province /
- * Region and City, each a WMDS Combobox, nothing typed freely. Countries load once per page, a
- * country's admin1 list once per country, cities per query from `GET /api/places/cities` (the spec's
- * workaround for options that load as you type: the typed text drives a fetch, the fetched rows are
- * the options, and `filter` hands them back unchanged).
- *
- * Waiting on WMDS (not patched here): a visible clear button (Escape clears today), a footer line
- * with the server's total ("Showing 5 of 41"), a closed list under 2 letters, a two-line empty
- * message, and aria-describedby on a disabled field.
+ * Region and City, each a WMDS Combobox (0.6.0), nothing typed freely. Countries load once per page,
+ * a country's admin1 list once per country, cities per query from `GET /api/places/cities`.
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -18,10 +12,16 @@ import {
   LOCATION_ADMIN1_BEFORE,
   LOCATION_CHOOSE_COUNTRY_FIRST,
   LOCATION_CITY,
+  LOCATION_CITY_EMPTY_HINT,
   LOCATION_CITY_FAILED,
   LOCATION_CITY_PLACEHOLDER,
   LOCATION_CITY_SEARCHING,
-  LOCATION_CITY_TYPE_MORE,
+  LOCATION_CLEAR_CITY,
+  LOCATION_CLEAR_COUNTRY,
+  LOCATION_COUNTRY_LOADING_LIST,
+  locationCityMore,
+  locationCityResults,
+  locationClearAdmin1,
   LOCATION_COUNTRY,
   LOCATION_COUNTRY_EMPTY,
   LOCATION_COUNTRY_LOADING,
@@ -37,14 +37,11 @@ import type { KitPlace, KitPlaceSelection } from "@/lib/kit-profile";
 import { ADMIN1_FIELD_COPY, admin1Kind, placeLabel } from "@/lib/places-label";
 import { normalizePlaceSearch } from "@/lib/places-normalize";
 import { CITY_SEARCH_LIMIT_MAX, CITY_SEARCH_MIN_CHARS } from "@/lib/places-search";
+import { EMPTY_LOCATION, withAdmin1, withCity, withCountry, type LocationValue } from "@/lib/location-value";
 
-export type LocationValue = {
-  country: { code: string; name: string } | null;
-  admin1: { id: string; name: string } | null;
-  city: { id: number; name: string; admin1_id: string | null; admin1_name: string | null } | null;
-};
+export type { LocationValue } from "@/lib/location-value";
+export { EMPTY_LOCATION } from "@/lib/location-value";
 
-export const EMPTY_LOCATION: LocationValue = { country: null, admin1: null, city: null };
 
 export function locationFromPlace(place: KitPlace | null): LocationValue {
   if (!place) return EMPTY_LOCATION;
@@ -111,14 +108,19 @@ function loadAdmin1(country: string): Promise<Admin1Row[]> {
   return request;
 }
 
-type Load<T> = { state: "loading" } | { state: "ready"; rows: T } | { state: "failed" };
-
-/** Phones: bring the focused field to the top of the dialog body so its results fit above the keyboard. */
-function scrollFieldUp(event: React.FocusEvent<HTMLDivElement>) {
-  if (typeof window === "undefined" || !window.matchMedia("(max-width: 767px)").matches) return;
+/**
+ * A field focused in the lower part of the screen moves as high in the dialog body as it will go, so
+ * its list (which opens downward and, on phones, stops above the keyboard) has room. WMDS 0.6.0 does
+ * not open the list upward.
+ */
+function raiseField(event: React.FocusEvent<HTMLDivElement>) {
+  if (typeof window === "undefined") return;
   const field = event.currentTarget;
-  window.setTimeout(() => field.scrollIntoView({ block: "start", behavior: "smooth" }), 60);
+  const height = window.visualViewport?.height ?? window.innerHeight;
+  if (field.getBoundingClientRect().bottom > height * 0.55) field.scrollIntoView({ block: "start" });
 }
+
+type Load<T> = { state: "loading" } | { state: "ready"; rows: T } | { state: "failed" };
 
 export function LocationFields({
   value,
@@ -189,156 +191,178 @@ export function LocationFields({
         {oldText && !value.country ? <p className="m-0 type-supporting text-muted">{locationHadText(oldText)}</p> : null}
       </div>
 
-      <div className="min-w-0 scroll-mt-2" onFocusCapture={scrollFieldUp}>
+      <div className="min-w-0 scroll-mt-3" onFocusCapture={raiseField}>
         <Combobox
           label={LOCATION_COUNTRY}
-          placeholder={countries.state === "loading" ? LOCATION_COUNTRY_LOADING : LOCATION_COUNTRY_PLACEHOLDER}
+          placeholder={LOCATION_COUNTRY_PLACEHOLDER}
           options={countryOptions}
           value={value.country?.code ?? ""}
+          valueLabel={value.country?.name}
           emptyText={LOCATION_COUNTRY_EMPTY}
+          clearable
+          clearLabel={LOCATION_CLEAR_COUNTRY}
           disabled={countries.state === "loading" && !value.country}
+          disabledReason={LOCATION_COUNTRY_LOADING}
           status={countries.state === "failed" ? "error" : undefined}
           message={countries.state === "failed" ? LOCATION_LISTS_FAILED : undefined}
           onValueChange={(code) => {
             if (code === (value.country?.code ?? "")) return;
             const row = countries.state === "ready" ? countries.rows.find((c) => c.code === code) : undefined;
             // Changing or clearing the country clears State and City.
-            onChange({ country: row ? { code: row.code, name: row.name } : null, admin1: null, city: null });
+            onChange(withCountry(value, row ? { code: row.code, name: row.name } : null));
           }}
         />
       </div>
 
       {hideAdmin1 ? null : (
-        <div className="min-w-0 scroll-mt-2" onFocusCapture={scrollFieldUp}>
+        <div className="min-w-0 scroll-mt-3" onFocusCapture={raiseField}>
           <Combobox
             // Remount per country so a half-typed state from another country never carries over.
             key={country ?? "none"}
             label={country ? admin1Copy.label : LOCATION_ADMIN1_BEFORE}
-            placeholder={country ? admin1Copy.placeholder : LOCATION_CHOOSE_COUNTRY_FIRST}
+            placeholder={admin1Copy.placeholder}
             options={admin1Options}
             value={value.admin1?.id ?? ""}
+            valueLabel={value.admin1?.name}
             emptyText={`No ${admin1Copy.label.toLowerCase()} matches`}
+            clearable
+            clearLabel={locationClearAdmin1(country ? admin1Copy.label : LOCATION_ADMIN1_BEFORE)}
             disabled={!country || (admin1.state === "loading" && !value.admin1)}
+            disabledReason={country ? LOCATION_COUNTRY_LOADING_LIST : LOCATION_CHOOSE_COUNTRY_FIRST}
             status={country && admin1.state === "failed" ? "error" : undefined}
             message={country && admin1.state === "failed" ? LOCATION_LISTS_FAILED : undefined}
             onValueChange={(id) => {
               if (id === (value.admin1?.id ?? "")) return;
               const row = admin1Rows.find((a) => a.id === id);
               // Changing or clearing the state clears City.
-              onChange({ ...value, admin1: row ? { id: row.id, name: row.name } : null, city: null });
+              onChange(withAdmin1(value, row ? { id: row.id, name: row.name } : null));
             }}
           />
         </div>
       )}
 
-      <div className="min-w-0 scroll-mt-2" onFocusCapture={scrollFieldUp}>
+      <div className="min-w-0 scroll-mt-3" onFocusCapture={raiseField}>
         <CityField value={value} onChange={onChange} />
       </div>
     </fieldset>
   );
 }
 
-type CitySearch =
-  | { state: "idle" }
-  | { state: "loading"; slow: boolean }
-  | { state: "ready"; rows: CityRow[]; total: number; typed: string }
-  | { state: "failed" };
+type CityResult = { rows: CityRow[]; total: number };
 
+/**
+ * City: WMDS Pattern — city search (Combobox `filter={false}`): the typed text drives a server search
+ * (200 ms debounce, 2+ letters, inside the chosen country and state); `loading` is set on the keystroke
+ * so the list shows "Searching…" past 300 ms and never flashes "no match".
+ */
 function CityField({ value, onChange }: { value: LocationValue; onChange: (next: LocationValue) => void }) {
   const country = value.country?.code ?? null;
   const admin1 = value.admin1?.id ?? null;
   const [typed, setTyped] = useState("");
-  const [search, setSearch] = useState<CitySearch>({ state: "idle" });
-  const [rows, setRows] = useState<CityRow[]>([]);
-  const request = useRef(0);
+  const [result, setResult] = useState<CityResult>({ rows: [], total: 0 });
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const pending = useRef<{ timer?: number; controller?: AbortController }>({});
 
   useEffect(() => {
-    const q = normalizePlaceSearch(typed);
-    if (!country || q.length < CITY_SEARCH_MIN_CHARS) {
-      request.current += 1;
-      setSearch({ state: "idle" });
-      setRows([]);
+    const current = pending.current;
+    return () => {
+      window.clearTimeout(current.timer);
+      current.controller?.abort();
+    };
+  }, []);
+
+  // A new country or state starts the search over.
+  useEffect(() => {
+    const current = pending.current;
+    window.clearTimeout(current.timer);
+    current.controller?.abort();
+    setResult({ rows: [], total: 0 });
+    setLoading(false);
+    setFailed(false);
+  }, [country, admin1]);
+
+  function handleInputChange(text: string) {
+    const current = pending.current;
+    window.clearTimeout(current.timer);
+    current.controller?.abort();
+    setFailed(false);
+    setTyped(text.trim());
+    if (!country || normalizePlaceSearch(text).length < CITY_SEARCH_MIN_CHARS) {
+      setResult({ rows: [], total: 0 });
+      setLoading(false);
       return;
     }
-    const id = ++request.current;
+    setLoading(true);
     const controller = new AbortController();
-    // 200 ms debounce; "Searching…" only once a request runs past 300 ms.
-    const debounce = window.setTimeout(() => {
-      setSearch((prev) => (prev.state === "loading" ? prev : { state: "loading", slow: false }));
-      const slow = window.setTimeout(() => {
-        if (request.current === id) setSearch({ state: "loading", slow: true });
-      }, 300);
-      const params = new URLSearchParams({ country, q: typed, limit: String(CITY_SEARCH_LIMIT_MAX) });
+    current.controller = controller;
+    current.timer = window.setTimeout(() => {
+      const params = new URLSearchParams({ country, q: text, limit: String(CITY_SEARCH_LIMIT_MAX) });
       if (admin1) params.set("admin1", admin1);
       getJson<{ cities: CityRow[]; total: number }>(`/api/places/cities?${params}`, controller.signal).then(
-        (result) => {
-          window.clearTimeout(slow);
-          if (request.current !== id) return;
-          setRows(result.cities);
-          setSearch({ state: "ready", rows: result.cities, total: result.total, typed });
+        (next) => {
+          if (controller.signal.aborted) return;
+          setResult({ rows: next.cities, total: next.total });
+          setLoading(false);
         },
         () => {
-          window.clearTimeout(slow);
-          if (request.current !== id || controller.signal.aborted) return;
-          setRows([]);
-          setSearch({ state: "failed" });
+          if (controller.signal.aborted) return;
+          setResult({ rows: [], total: 0 });
+          setLoading(false);
+          setFailed(true);
         },
       );
     }, 200);
-    return () => {
-      window.clearTimeout(debounce);
-      controller.abort();
-    };
-  }, [typed, country, admin1]);
+  }
 
-  const shown = search.state === "loading" && search.slow ? [] : rows;
-  const shownIds = useMemo(() => new Set(shown.map((c) => String(c.geoname_id))), [shown]);
-  const options = useMemo<ComboboxOption[]>(() => {
-    const list: ComboboxOption[] = shown.map((c) => ({
-      value: String(c.geoname_id),
-      label: c.name,
-      // State or province on the right, so same-named cities can be told apart.
-      end: c.admin1_name ? <span className="text-muted">{c.admin1_name}</span> : undefined,
-    }));
-    // The chosen city stays an option (hidden from the list) so the field can show its name.
-    if (value.city && !shownIds.has(String(value.city.id))) list.push({ value: String(value.city.id), label: value.city.name });
-    return list;
-  }, [shown, shownIds, value.city]);
+  const options = useMemo<ComboboxOption[]>(
+    () =>
+      result.rows.map((c) => ({
+        value: String(c.geoname_id),
+        label: c.name,
+        // State or province at the row's end, so same-named cities can be told apart.
+        description: c.admin1_name ?? undefined,
+      })),
+    [result.rows],
+  );
 
   const where = value.admin1?.name ?? value.country?.name ?? "";
-  const emptyText =
-    search.state === "failed"
-      ? LOCATION_CITY_FAILED
-      : search.state === "loading"
-        ? LOCATION_CITY_SEARCHING
-        : search.state === "ready"
-          ? locationCityNoMatch(where, search.typed.trim())
-          : LOCATION_CITY_TYPE_MORE;
 
   return (
     <Combobox
-      key={`${country ?? "none"}:${admin1 ?? ""}`}
+      // Remount per country only: a State filled from a picked city must not take focus away (WebKit
+      // then scrolls the dialog to the top). A State change clears the city through `value`.
+      key={country ?? "none"}
       label={LOCATION_CITY}
-      placeholder={country ? LOCATION_CITY_PLACEHOLDER : LOCATION_CHOOSE_COUNTRY_FIRST}
+      placeholder={LOCATION_CITY_PLACEHOLDER}
       disabled={!country}
+      disabledReason={LOCATION_CHOOSE_COUNTRY_FIRST}
       options={options}
-      // Rows come from the server already matched and ranked; only the chosen city's extra row is dropped.
-      filter={(opts) => opts.filter((o) => shownIds.has(o.value))}
+      totalResults={result.total}
+      filter={false}
+      minQueryLength={CITY_SEARCH_MIN_CHARS}
       maxResults={CITY_SEARCH_LIMIT_MAX}
+      descriptionPlacement="end"
+      loading={loading}
+      loadingText={LOCATION_CITY_SEARCHING}
+      errorText={failed ? LOCATION_CITY_FAILED : undefined}
+      emptyText={locationCityNoMatch(where, typed)}
+      emptyDescription={LOCATION_CITY_EMPTY_HINT}
+      resultsText={locationCityResults}
+      moreText={locationCityMore}
+      clearable
+      clearLabel={LOCATION_CLEAR_CITY}
       value={value.city ? String(value.city.id) : ""}
-      emptyText={emptyText}
-      onInputChange={setTyped}
+      valueLabel={value.city?.name}
+      onInputChange={handleInputChange}
       onValueChange={(id) => {
         if (id === "") {
-          onChange({ ...value, city: null });
+          onChange(withCity(value, null));
           return;
         }
-        const row = rows.find((c) => String(c.geoname_id) === id);
+        const row = result.rows.find((c) => String(c.geoname_id) === id);
         if (!row) return;
-        const city = { id: row.geoname_id, name: row.name, admin1_id: row.admin1_id, admin1_name: row.admin1_name };
-        // Fast path: country, then city. An empty State fills from the city.
-        const fill = value.admin1 == null && row.admin1_id ? { id: row.admin1_id, name: row.admin1_name ?? row.admin1_id } : value.admin1;
-        onChange({ ...value, admin1: fill, city });
+        onChange(withCity(value, { id: row.geoname_id, name: row.name, admin1_id: row.admin1_id, admin1_name: row.admin1_name }));
       }}
     />
   );

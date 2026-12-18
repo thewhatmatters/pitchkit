@@ -81,13 +81,13 @@ Disconnect Instagram (Account settings or the avatar menu; `POST /auth/instagram
 | Auth | Instagram Login + httpOnly cookie |
 | Charts | WMDS `Chart` (`@visx/visx` peer). No Nivo in this app. |
 
-Install WMDS pinned to a main SHA:
+Install WMDS from the npm registry (the package is `@thewhatmatters/wmds`; the app imports it as `@whatmatters/wmds` through an npm alias):
 
 ```bash
-npm install github:thewhatmatters/wmds#7515025b0beb9537d0a0f91b1d5dac6f732234e0
+npm install @whatmatters/wmds@npm:@thewhatmatters/wmds@0.6.0
 ```
 
-`prepare` builds `dist/`. Local `npm install ../wmds` still works after `npm run build` there. `postinstall` / `predev` / `prebuild` copy Geist font files into the WMDS `dist/files` path that `styles.css` expects (otherwise Next 500s on the font URLs). Chart needs the `@visx/visx` peer. Details: [PLAN.md](./PLAN.md#stack-locked), [ARCHITECTURE.md](./ARCHITECTURE.md), WMDS [`CONSUMING.md`](https://github.com/thewhatmatters/wmds/blob/main/CONSUMING.md).
+The registry package ships `dist/`. Local `npm install ../wmds` still works after `npm run build` there. `postinstall` / `predev` / `prebuild` copy Geist font files into the WMDS `dist/files` path that `styles.css` expects (otherwise Next 500s on the font URLs). Chart needs the `@visx/visx` peer. Details: [PLAN.md](./PLAN.md#stack-locked), [ARCHITECTURE.md](./ARCHITECTURE.md), WMDS [`CONSUMING.md`](https://github.com/thewhatmatters/wmds/blob/main/CONSUMING.md).
 
 Cloudflare and Support (for now): randy@whatmatters.so. Supabase region is chosen when we create the database. Hyperdrive uses the direct Postgres port (5432), not the 6543 pooler.
 

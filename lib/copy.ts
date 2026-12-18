@@ -939,12 +939,20 @@ export const LOCATION_ADMIN1_BEFORE = "State or province";
 export const LOCATION_CITY = "City";
 export const LOCATION_CITY_PLACEHOLDER = "Search cities";
 export const LOCATION_CHOOSE_COUNTRY_FIRST = "Choose a country first";
-export const LOCATION_CITY_TYPE_MORE = "Type 2 letters to search.";
+export const LOCATION_COUNTRY_LOADING_LIST = "Loading the list…";
+export const LOCATION_CLEAR_COUNTRY = "Clear country";
+export const LOCATION_CLEAR_CITY = "Clear city";
+export const locationClearAdmin1 = (label: string) => `Clear ${label.toLowerCase()}`;
+/** Polite count after the city list changes (design spec: "5 cities, 41 in all"). */
+export const locationCityResults = (shown: number, total: number) =>
+  shown < total ? `${shown} cities, ${total} in all` : `${total} ${total === 1 ? "city" : "cities"}`;
+/** Line under the city rows when more match than show. */
+export const locationCityMore = (shown: number, total: number) => `Showing ${shown} of ${total}. Keep typing to narrow it down.`;
 export const LOCATION_CITY_SEARCHING = "Searching…";
 export const LOCATION_CITY_FAILED = "Couldn’t search cities. Try again.";
 export const LOCATION_LISTS_FAILED = "Couldn’t load the list. Close and open Edit profile to try again.";
-export const locationCityNoMatch = (where: string, typed: string) =>
-  `No city in ${where} matches “${typed}”. Check the spelling, or pick the nearest larger city.`;
+export const LOCATION_CITY_EMPTY_HINT = "Check the spelling, or pick the nearest larger city.";
+export const locationCityNoMatch = (where: string, typed: string) => `No city in ${where} matches “${typed}”`;
 export const DISCARD_TITLE = "Discard your changes?";
 export const DISCARD_CONFIRM = "Discard";
 export const DISCARD_KEEP = "Keep editing";

@@ -1,0 +1,22 @@
+PASS chromium (1) "Clear country" button — {"hidden":false,"tabindex":"-1"}
+PASS chromium (1) "Clear state" button — {"hidden":false,"tabindex":"-1"}
+PASS chromium (1) "Clear city" button — {"hidden":false,"tabindex":"-1"}
+PASS chromium (2) City emptied + blur clears city — city="" state="Illinois"
+PASS chromium (2) State emptied + blur clears state and city — state="" city=""
+PASS chromium (2) Country emptied + blur clears country, state, city — country="" cityDisabled=true
+PASS chromium (2) help back to empty — Where you’re based. Leave empty to hide it on your kit.
+FAIL chromium (3) no active row once the text changed — aria-activedescendant=_r_q_-row-0
+FAIL chromium (3) Enter during the new search picks nothing — field="Spring"
+FAIL chromium (4) listbox aria-busy while loading — aria-busy=null
+PASS chromium (4) aria-busy cleared after results — aria-busy=null
+PASS webkit (1) "Clear country" button — {"hidden":false,"tabindex":"-1"}
+PASS webkit (1) "Clear state" button — {"hidden":false,"tabindex":"-1"}
+PASS webkit (1) "Clear city" button — {"hidden":false,"tabindex":"-1"}
+PASS webkit (2) City emptied + blur clears city — city="" state="Illinois"
+PASS webkit (2) State emptied + blur clears state and city — state="" city=""
+PASS webkit (2) Country emptied + blur clears country, state, city — country="" cityDisabled=true
+PASS webkit (2) help back to empty — Where you’re based. Leave empty to hide it on your kit.
+FAIL webkit (3) no active row once the text changed — aria-activedescendant=_r_q_-row-0
+FAIL webkit (3) Enter during the new search picks nothing — field="Spring"
+FAIL webkit (4) listbox aria-busy while loading — aria-busy=null
+PASS webkit (4) aria-busy cleared after results — aria-busy=null

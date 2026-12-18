@@ -150,6 +150,10 @@ export async function placesRoute(kind: PlacesKind, request: Request, deps: Plac
     }
   }
 
+  // Local QA only (`next dev`): slow the answer to see "Searching…" (docs/PLACES.md). Never in a build.
+  const devDelay = process.env.NODE_ENV === "development" ? Number(process.env.PITCHKIT_DEV_PLACES_DELAY_MS) : 0;
+  if (devDelay > 0) await new Promise((resolve) => setTimeout(resolve, Math.min(devDelay, 10_000)));
+
   const sql = await deps.sql();
   if (!sql) return json({ error: "places_unavailable" }, 503);
   let body: string;
