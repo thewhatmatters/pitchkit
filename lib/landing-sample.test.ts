@@ -15,13 +15,13 @@ import { rateRange } from "./rate-model";
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 
 describe("landing sample rates come from the real model", () => {
-  const { medianReach, engagementRate } = SAMPLE_KIT;
-  const reel = rateRange("reel", medianReach, engagementRate);
-  const carousel = rateRange("carousel", medianReach, engagementRate);
-  const feed = rateRange("feed", medianReach, engagementRate);
+  const { medianReach } = SAMPLE_KIT;
+  const reel = rateRange("reel", medianReach);
+  const carousel = rateRange("carousel", medianReach);
+  const feed = rateRange("feed", medianReach);
 
   it("Reel, carousel and feed ranges match rateRange for the sample kit", () => {
-    assert.deepEqual([reel.low, reel.high], [170, 370]);
+    assert.deepEqual([reel.low, reel.high], [245, 625]);
     assert.equal(SAMPLE_REEL_RANGE, `$${reel.low}–$${reel.high}`);
     assert.equal(SAMPLE_CPM, `$${reel.cpmLow}–$${reel.cpmHigh} per 1,000`);
     assert.deepEqual(SAMPLE_FORMATS, [

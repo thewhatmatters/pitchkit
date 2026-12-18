@@ -2,11 +2,13 @@
  * Suggested rates (V1-PLAN-2026-12 §7). ONE config file for the model.
  *
  * ┌──────────────────────────────────────────────────────────────────────────┐
- * │ SIGNED OFF by Randy 2026-12-11, as drafted (§10 question 3).             │
- * │ Numbers come from Researcher's CPM table, 2026-12-10:                    │
- * │ ~/.orca/bots/researcher/files/pitchkit-cpm-table-2026-12-10.md           │
- * │ Approved as is: Reel mid $22 (Kolect accepted fees), perpetual +60%      │
- * │ (Aspire micro), whitelisting 25%/month, engagement adjustment ships.     │
+ * │ CPM table SIGNED OFF by Randy 2026-12-11, as drafted (§10 question 3).   │
+ * │ Range rule: option A, Randy 2026-12-17 (docs/DECISIONS.md #26): the low  │
+ * │ end prices at the band's Mid CPM, the high end at its High CPM.          │
+ * │ Sources: the one-line `source` notes on each band below (Researcher's    │
+ * │ 2026-12-10 CPM table; the full report is no longer kept). Approved as    │
+ * │ is: Reel mid $22 (Kolect accepted fees), perpetual +60% (Aspire micro),  │
+ * │ whitelisting 25%/month.                                                  │
  * │ Change a number → bump RATE_MODEL_VERSION (old cards keep theirs).       │
  * └──────────────────────────────────────────────────────────────────────────┘
  *
@@ -17,7 +19,7 @@
 import { engagementRate, median } from "./engagement";
 import type { Media } from "./schema";
 
-export const RATE_MODEL_VERSION = "draft-2026-12-10";
+export const RATE_MODEL_VERSION = "mid-high-2026-12-17";
 export const RATE_MODEL_PENDING_SIGNOFF = false;
 
 export const RATE_DELIVERABLES = ["reel", "feed", "carousel", "story"] as const;
@@ -69,8 +71,9 @@ export const CPM_BANDS: Record<RateDeliverable, CpmBand> = {
 };
 
 /**
- * Engagement adjustment on the mid CPM, clamped to the band (InfluenceFlow
- * modifiers; the weakest part of the model, see Researcher's note 8).
+ * Engagement steps (InfluenceFlow modifiers). Engagement may only lift a rate within the High cap.
+ * Since option A (2026-12-17) the high end already sits at High CPM, so Engagement rate no longer
+ * moves the numbers; the step only words the reasoning line.
  */
 export const ENGAGEMENT_STEPS: { minRate: number; multiplier: number; label: string }[] = [
   { minRate: 0.05, multiplier: 1.5, label: "5% and over" },
@@ -123,15 +126,15 @@ export function engagementStep(rate: number | null) {
 }
 
 /**
- * The range math alone: median reach ÷ 1,000 × CPM, low end at the band's Low CPM, high end at Mid
- * moved by Engagement rate and never above High, rounded to $5. `suggestRate` and the landing page's
- * sample rate card both use it, so the sample can't drift from the real model.
+ * The range math alone: median reach ÷ 1,000 × CPM, low end at the band's Mid CPM, high end at its
+ * High CPM (option A, Randy 2026-12-17), rounded to $5 with a $5 floor. Engagement can only lift
+ * within the High cap, and the high end is already there, so it doesn't enter the math. `suggestRate`
+ * and the landing page's sample rate card both use it, so the sample can't drift from the real model.
  */
-export function rateRange(deliverable: RateDeliverable, medianReach: number, rate: number | null) {
+export function rateRange(deliverable: RateDeliverable, medianReach: number) {
   const band = CPM_BANDS[deliverable];
-  const step = engagementStep(rate);
-  const cpmHigh = Math.min(band.high, Math.max(band.mid, band.mid * (step?.multiplier ?? 1)));
-  const cpmLow = band.low;
+  const cpmLow = band.mid;
+  const cpmHigh = band.high;
   const low = roundTo5((medianReach / 1000) * cpmLow);
   const high = Math.max(low, roundTo5((medianReach / 1000) * cpmHigh));
   return { low, high, cpmLow, cpmHigh };
@@ -139,8 +142,8 @@ export function rateRange(deliverable: RateDeliverable, medianReach: number, rat
 
 /**
  * One deliverable's suggested range: median reach ÷ 1,000 × CPM.
- * Low end uses the band's Low CPM; the high end uses Mid, moved by Engagement
- * rate and never above High. Rounded to $5. Story waits for story history.
+ * Low end at the band's Mid CPM, high end at High (see `rateRange`). Rounded to
+ * $5. Story waits for story history.
  */
 export function suggestRate(
   deliverable: RateDeliverable,
@@ -174,13 +177,13 @@ export function suggestRate(
   const medianReach = median(format.map((post) => post.reach!))!;
   const rate = engagementRate(recent);
   const step = engagementStep(rate);
-  const { low, high, cpmLow, cpmHigh } = rateRange(deliverable, medianReach, rate);
+  const { low, high, cpmLow, cpmHigh } = rateRange(deliverable, medianReach);
   const engagementNote =
-    rate == null
+    rate == null || step == null
       ? ""
-      : step && step.multiplier > 1
-        ? ` Your Engagement rate of ${(rate * 100).toFixed(1)}% (${step.label}) lifts the top to $${cpmHigh} per 1,000.`
-        : ` Your Engagement rate of ${(rate * 100).toFixed(1)}% keeps the top at the median, $${cpmHigh} per 1,000.`;
+      : step.multiplier > 1
+        ? ` Your Engagement rate of ${(rate * 100).toFixed(1)}% (${step.label}) backs asking near the top.`
+        : ` Your Engagement rate of ${(rate * 100).toFixed(1)}% points to starting nearer the low end.`;
   return {
     status: "ok",
     low,

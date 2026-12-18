@@ -8,6 +8,7 @@ import { resetHyperdriveForTests, setHasHyperdriveForTests } from "./hyperdrive"
 import { normalizeRateCard, parseRatesBody, publicRates, type RateCard } from "./rate-card";
 import {
   CPM_BANDS,
+  rateRange,
   RATE_MODEL_PENDING_SIGNOFF,
   RATE_MODEL_VERSION,
   suggestRate,
@@ -71,31 +72,61 @@ afterEach(() => {
   setHiddenKitNamespaceForTests(undefined);
 });
 
-describe("rate model (signed off 2026-12-11)", () => {
+describe("rate model (CPM table signed off 2026-12-11, option A 2026-12-17)", () => {
   it("is one versioned, signed-off table", () => {
-    assert.equal(RATE_MODEL_VERSION, "draft-2026-12-10");
+    assert.equal(RATE_MODEL_VERSION, "mid-high-2026-12-17");
     assert.equal(RATE_MODEL_PENDING_SIGNOFF, false);
     assert.deepEqual([CPM_BANDS.reel.low, CPM_BANDS.reel.mid, CPM_BANDS.reel.high], [15, 22, 56]);
     const source = readFileSync(join(process.cwd(), "lib/rate-model.ts"), "utf8");
     assert.match(source, /SIGNED OFF by Randy 2026-12-11/);
+    assert.doesNotMatch(source, /researcher\/files/, "no citation to the deleted researcher report");
+    assert.match(source, /docs\/DECISIONS\.md/);
   });
 
-  it("median reach ÷ 1,000 × CPM, low at Low, top at Mid moved by Engagement rate", () => {
-    // Engagement (100 + 10 + 50 + 10) / 10,000 = 1.7% → top stays at Mid.
+  it("option A: feed post figures Randy signed off (docs/DECISIONS.md #26)", () => {
+    const feed = (reach: number) => {
+      const r = rateRange("feed", reach);
+      return [r.low, r.high];
+    };
+    assert.deepEqual(feed(1_810), [20, 55]); // 1.81 × $12 = $21.72, 1.81 × $30 = $54.30
+    assert.deepEqual(feed(10_000), [120, 300]);
+    assert.deepEqual(feed(50_000), [600, 1_500]);
+  });
+
+  it("small amounts round to $5 with a $5 floor, never a low above the high", () => {
+    assert.deepEqual(rateRange("feed", 100), { low: 5, high: 5, cpmLow: 12, cpmHigh: 30 });
+    assert.deepEqual(rateRange("feed", 300), { low: 5, high: 10, cpmLow: 12, cpmHigh: 30 });
+    assert.deepEqual(rateRange("reel", 0), { low: 5, high: 5, cpmLow: 22, cpmHigh: 56 });
+  });
+
+  it("median reach ÷ 1,000 × CPM, low at Mid, high at High; Engagement rate never lifts past High", () => {
+    // Engagement (100 + 10 + 50 + 10) / 10,000 = 1.7%.
     const reels = [post(1, { reach: 9_000 }), post(2, { reach: 10_000 }), post(3, { reach: 11_000 })];
     const s = suggestRate("reel", reels, NOW);
     assert.equal(s.status, "ok");
     assert.ok(s.status === "ok");
-    assert.equal(s.low, 150); // 10 × $15
-    assert.equal(s.high, 220); // 10 × $22
-    assert.match(s.reasoning, /median Reel reach of 10,000 people over the last 90 days \(3 Reels\)/);
+    assert.equal(s.low, 220); // 10 × $22
+    assert.equal(s.high, 560); // 10 × $56
+    assert.deepEqual([s.inputs.cpmLow, s.inputs.cpmHigh], [22, 56]);
+    assert.match(s.reasoning, /median Reel reach of 10,000 people over the last 90 days \(3 Reels\), at \$22–\$56 per 1,000/);
+    assert.match(s.reasoning, /1\.7% points to starting nearer the low end/);
 
-    // 6% engagement → Mid × 1.5 = $33 (under High $56).
+    // 6% engagement: same numbers (already at the High cap), stronger wording.
     const engaged = reels.map((p) => ({ ...p, saves: 450 }));
     const e = suggestRate("reel", engaged, NOW);
     assert.ok(e.status === "ok");
-    assert.equal(e.high, 330);
-    assert.match(e.reasoning, /lifts the top to \$33 per 1,000/);
+    assert.deepEqual([e.low, e.high], [220, 560]);
+    assert.match(e.reasoning, /\(5% and over\) backs asking near the top/);
+  });
+
+  it("a small account (97 followers, 2 posts, low reach) gets no suggestion, only the reason", () => {
+    const two = [
+      post(1, { media_type: "IMAGE", product_type: "FEED", reach: 40 }),
+      post(2, { media_type: "IMAGE", product_type: "FEED", reach: 25 }),
+    ];
+    const all = suggestRates(two, NOW);
+    for (const d of ["reel", "feed", "carousel"] as const) assert.equal(all[d].status, "insufficient");
+    assert.match(all.feed.reasoning, /Needs at least 3 feed posts with Insights in the last 90 days \(you have 2\)/);
   });
 
   it("needs 3 posts of the format in the 90 days before the newest fetch", () => {

@@ -18,7 +18,7 @@ const usd = (n: number) => `$${n.toLocaleString("en-US")}`;
 const rangeText = (r: { low: number; high: number }) => `${usd(r.low)}–${usd(r.high)}`;
 
 function range(deliverable: RateDeliverable) {
-  return rateRange(deliverable, SAMPLE_KIT.medianReach, SAMPLE_KIT.engagementRate);
+  return rateRange(deliverable, SAMPLE_KIT.medianReach);
 }
 
 export const sampleReel = range("reel");

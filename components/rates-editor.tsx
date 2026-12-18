@@ -167,7 +167,8 @@ export function RatesEditor({
                     <h3 className="type-label text-fg">{label}</h3>
                     {s.status === "ok" ? (
                       <p className="type-body text-fg">
-                        Suggested <span className="tabular-nums">{usd(s.low)}–{usd(s.high)}</span>
+                        Suggested{" "}
+                        <span className="tabular-nums">{s.low === s.high ? usd(s.low) : `${usd(s.low)}–${usd(s.high)}`}</span>
                       </p>
                     ) : null}
                     <p className={PATTERN_SUPPORTING_CLASS}>{s.reasoning}</p>
