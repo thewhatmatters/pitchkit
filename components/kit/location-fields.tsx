@@ -37,7 +37,7 @@ import type { KitPlace, KitPlaceSelection } from "@/lib/kit-profile";
 import { ADMIN1_FIELD_COPY, admin1Kind, placeLabel, rankCountryOptions } from "@/lib/places-label";
 import { normalizePlaceSearch } from "@/lib/places-normalize";
 import { CITY_SEARCH_LIMIT_MAX, CITY_SEARCH_MIN_CHARS } from "@/lib/places-search";
-import { admin1FieldShown, EMPTY_LOCATION, locationRoom, showOldText, trimRoom, withAdmin1, withCity, withCountry, type LocationValue } from "@/lib/location-value";
+import { admin1FieldShown, EMPTY_LOCATION, showOldText, withAdmin1, withCity, withCountry, type LocationValue } from "@/lib/location-value";
 
 export type { LocationValue } from "@/lib/location-value";
 export { EMPTY_LOCATION } from "@/lib/location-value";
@@ -108,84 +108,6 @@ function loadAdmin1(country: string): Promise<Admin1Row[]> {
   return request;
 }
 
-/** The dialog's bottom spacer (`LOCATION_SPACER_ATTR` in Edit profile), sized while Location has focus. */
-export const LOCATION_SPACER_ATTR = "data-location-spacer";
-
-function spacerFor(el: HTMLElement): HTMLElement | null {
-  return el.closest('[role="dialog"]')?.querySelector<HTMLElement>(`[${LOCATION_SPACER_ATTR}]`) ?? null;
-}
-
-/** The dialog body: the nearest ancestor that scrolls. */
-function scrollerFor(el: HTMLElement): HTMLElement | null {
-  for (let node = el.parentElement; node; node = node.parentElement) {
-    const overflow = getComputedStyle(node).overflowY;
-    if (overflow === "auto" || overflow === "scroll") return node;
-    if (node.getAttribute("role") === "dialog") break;
-  }
-  return null;
-}
-
-const roomBelow = (body: HTMLElement) => body.scrollHeight - body.clientHeight - body.scrollTop;
-
-/**
- * A focused location field moves just under the dialog header when its list (240px, opening
- * downward) would not fit below it, or always on touch, where a keyboard takes the lower part of the
- * screen (iOS only shrinks the visual viewport, so the body may already be at its maximum scroll). A
- * spacer at the bottom of the body adds only the scroll room that is missing (`locationRoom`). WMDS
- * 0.6.0 does not open the list upward; WMDS #169 will help, this does not depend on it.
- */
-export function raiseField(event: React.FocusEvent<HTMLElement>) {
-  if (typeof window === "undefined") return;
-  const field = event.currentTarget;
-  const body = scrollerFor(field) ?? field.closest<HTMLElement>('[role="dialog"]');
-  const spacer = spacerFor(field);
-  if (!body || !spacer) return;
-  const fieldRect = field.getBoundingClientRect();
-  const bodyRect = body.getBoundingClientRect();
-  const viewport = window.visualViewport;
-  // The list is a popover: it may run past the dialog, down to the visible viewport's bottom.
-  const visibleBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
-  const current = parseFloat(spacer.style.height) || 0;
-  const room = locationRoom({
-    fieldTop: fieldRect.top,
-    fieldBottom: fieldRect.bottom,
-    bodyTop: bodyRect.top,
-    visibleBottom,
-    viewportHeight: window.innerHeight,
-    scrollRoomBelow: roomBelow(body),
-    coarse: window.matchMedia("(pointer: coarse)").matches,
-  });
-  if (room.raise === 0) return;
-  // Keep any spacer already there (focus moving between location fields); add only what is missing.
-  spacer.style.height = `${current + room.spacer}px`;
-  body.scrollTop += room.raise;
-}
-
-/**
- * Focus left Location: drop the spacer below what is on screen now, without moving anything, and the
- * rest as the person scrolls back up (`trimRoom`), so the next field stays where the browser put it.
- */
-function dropSpacer(event: React.FocusEvent<HTMLElement>) {
-  const next = event.relatedTarget as Node | null;
-  if (next && event.currentTarget.contains(next)) return;
-  const spacer = spacerFor(event.currentTarget);
-  const body = scrollerFor(event.currentTarget) ?? event.currentTarget.closest<HTMLElement>('[role="dialog"]');
-  if (!spacer || !body) return;
-  const fieldset = event.currentTarget;
-  const trim = () => {
-    // Back in Location: the spacer is in use again.
-    if (fieldset.contains(document.activeElement)) return body.removeEventListener("scroll", trim);
-    const next = trimRoom(parseFloat(spacer.style.height) || 0, roomBelow(body));
-    spacer.style.height = `${next}px`;
-    if (next === 0) body.removeEventListener("scroll", trim);
-  };
-  // After the browser has moved focus (and scrolled the next field into view).
-  requestAnimationFrame(() => {
-    trim();
-    if ((parseFloat(spacer.style.height) || 0) > 0) body.addEventListener("scroll", trim, { passive: true });
-  });
-}
-
 type Load<T> = { state: "loading" } | { state: "ready"; rows: T } | { state: "failed" };
 
 export function LocationFields({
@@ -252,7 +174,7 @@ export function LocationFields({
   const label = locationLabel(value);
 
   return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0" onBlurCapture={dropSpacer}>
+    <fieldset className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
       <div className="flex flex-col gap-1">
         <legend className="p-0 type-label text-fg">{LOCATION_LEGEND}</legend>
         <p className="m-0 type-supporting text-muted">{label ? locationHelpChosen(label) : LOCATION_HELP_EMPTY}</p>
@@ -262,7 +184,7 @@ export function LocationFields({
         ) : null}
       </div>
 
-      <div className="min-w-0 scroll-mt-3" onFocusCapture={raiseField}>
+      <div className="min-w-0">
         <Combobox
           label={LOCATION_COUNTRY}
           placeholder={LOCATION_COUNTRY_PLACEHOLDER}
@@ -288,7 +210,7 @@ export function LocationFields({
       </div>
 
       {hideAdmin1 ? null : (
-        <div className="min-w-0 scroll-mt-3" onFocusCapture={raiseField}>
+        <div className="min-w-0">
           <Combobox
             // Remount per country so a half-typed state from another country never carries over.
             key={country ?? "none"}
@@ -314,7 +236,7 @@ export function LocationFields({
         </div>
       )}
 
-      <div className="min-w-0 scroll-mt-3" onFocusCapture={raiseField}>
+      <div className="min-w-0">
         <CityField value={value} onChange={onChange} />
       </div>
     </fieldset>
@@ -425,6 +347,10 @@ function CityField({ value, onChange }: { value: LocationValue; onChange: (next:
       moreText={locationCityMore}
       clearable
       clearLabel={LOCATION_CLEAR_CITY}
+      // Leaving City never picks: which rows match depends on what the search returned, so a pick on
+      // leaving is a guess the person never saw ("york" + Tab used to pick York, Pennsylvania). Only
+      // Enter or a click picks. Country and State keep the WMDS default (Product Designer).
+      pickExactMatchOnBlur={false}
       value={value.city ? String(value.city.id) : ""}
       valueLabel={value.city?.name}
       onInputChange={handleInputChange}

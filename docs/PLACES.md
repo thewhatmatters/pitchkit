@@ -87,11 +87,11 @@ Refresh later: repeat step 2 with a newer dump. Cities that left the dump are re
 - **Country:** the list from `/api/places/countries` (loaded once per page); a name or other name equal to the typed text first ("uk" → United Kingdom before Ukraine, "america" → United States before American Samoa; `rankCountryOptions`), then WMDS's default filter with `keywords` (USA, UK, Holland, UAE …), `clearable` ("Clear country"), `valueLabel` for the saved pick, `disabledReason` while the list loads.
 - **State / Province / Region:** that country's list (once per country); label and placeholder follow the country; `disabledReason` "Choose a country first"; `clearable` ("Clear state" / "Clear province" / "Clear region"); hidden when the country has none (Singapore) or one (Monaco, Martinique, Guadeloupe, French Guiana, Réunion). The single admin1 is not saved on its own (the kit line would read "Monaco, Monaco"); a picked city brings its own (`lib/location-value.ts`).
 - **City:** WMDS **Pattern — city search** (`filter={false}`): typed text → `GET /api/places/cities` (200 ms debounce, 2+ letters, `minQueryLength={2}` keeps the list closed below that, inside the chosen country and state); `loading` from the keystroke ("Searching…" past 300 ms); `errorText` "Couldn’t search cities. Try again."; `emptyText` "No city in Texas matches “Bartonvile”" + `emptyDescription` "Check the spelling, or pick the nearest larger city."; rows carry the state as `description` with `descriptionPlacement="end"`; `totalResults` + `moreText` "Showing 50 of 67. Keep typing to narrow it down."; polite count `resultsText` "50 cities, 67 in all"; `clearable` "Clear city"; `valueLabel` for the saved city; `disabledReason` "Choose a country first".
-- Picking a city with State empty fills State. Changing Country clears State and City; changing State clears City. Leaving a field with text that was not picked puts back the last pick; an ambiguous typed name is no longer picked on its own (WMDS 0.6.0).
+- Picking a city with State empty fills State. Changing Country clears State and City; changing State clears City. Leaving City with text that was not picked always puts back the last pick (`pickExactMatchOnBlur={false}`, WMDS 0.6.1: "york" + Tab picks nothing; only Enter or a click picks). Country and State keep the WMDS default (Product Designer): leaving with text that equals exactly one name picks it ("canada" + Tab → Canada).
+- List placement is WMDS's (0.6.1): below the field, or above it when there is no room below (the last field of the dialog, a phone keyboard), never past the visible viewport. The app adds no scroll room of its own (the 0.6.0 spacer and `raiseField` were removed after `artifacts/location/placement.mjs` showed the list fully visible at 390×844, 390×508 — standing in for a phone with the keyboard up — 1440×760 and 1440×1000 in Chromium and WebKit with them switched off).
 
 Save: with the dialog's Save, only when the location changed. The patch sends ids (`details.place`), the route resolves them against the place tables (`lib/places-resolve.ts`, read-only) and stores ids + names + kit line; picking or clearing also clears the old free-text `city`, so clearing all three hides the line. An unchanged location never touches the `place_*` columns. Before db/022: saves without a place still work, a save with a place fails (`UPDATE_KIT_PLACE_SQL` is its own statement), reads return no place (`to_jsonb(kp) ->> 'place_*'`).
 
-Scroll room (`raiseField`, `locationRoom` in `lib/location-value.ts`): a focused location field scrolls up only as far as its 240px list needs to be fully visible — above the viewport's bottom with a mouse, above the keyboard line (60% of the window) on touch, where iOS only shrinks the visual viewport after focus — and never past the dialog header. A spacer at the bottom of the body (`data-location-spacer`) adds only the scroll room the body lacks; nothing at 1440×760 or 1440×1000 (the body has room), 318px at 390×844 (list at y=246–486). When focus leaves Location the spacer below the screen goes at once and the rest as the person scrolls up (`trimRoom`), so nothing jumps (Tab from City to Contact email: email stays put). `artifacts/location/room.mjs`.
 
 Kit line: `kitLocationLine` — the picked place's label (a part that repeats the one before shows once, case and accents ignored: "Monaco", "Singapore", not "Monaco, Monaco"; also for labels saved before this rule, without changing the stored row; the help line follows), else the old free text ("You had “Austin, TX”. Pick it from the lists to keep it." shows in the editor until a pick).
 
@@ -116,16 +116,17 @@ The preview shares production's database, which has no place tables yet. What a 
 
 PGlite (`@electric-sql/pglite`) runs the unit tests; its socket server is not enough for `next dev` (it stops answering after a few hundred short-lived connections), so use a real Postgres for the browser.
 
-### Waiting on WMDS (sent to WMDS 2026-12-18; merge held until a patch release is pinned)
+### WMDS gaps closed by 0.6.1 (pinned 2026-12-18)
 
-| Gap | What happens on 0.6.0 | Wanted |
+| Gap on 0.6.0 | 0.6.1 | Checked |
 |---|---|---|
-| Stale Enter pick | Type "spring", results show, type "x": while the new search loads, row 0 of the old results stays active (`aria-activedescendant`) and Enter picks it ("Spring") | With `filter={false}` + `loading`, a text change clears the active row until `options` change; Enter does nothing while loading with no active row |
-| `aria-busy` | The City input (role combobox) carries `aria-busy` while `loading`; the listbox does not | `aria-busy="true"` on the listbox (and the loading/empty container) while `loading` |
-| Leaving a field commits an exact label | Typing text that equals exactly one option's label ("york" → York, Pennsylvania; "canada" → Canada) and leaving the field (Tab, a click elsewhere, Escape then a click) picks that option (`settleDraft` / `Z()` on blur); other text ("yor", "canad") restores the last pick. Same in WMDS #169 head 025b25e. Spec: only Enter or a click picks | A prop to turn it off, e.g. `commitOnBlur={false}` (leaving always restores the last pick unless `allowCustom`) |
-| List opens downward only | Near the bottom of the dialog the list has little room (off-screen in WebKit at 390 before the app fix) | Open upward when there is more room above |
+| Stale Enter pick: "spring", ↓, "x" → Enter picked "Spring" from the old results | A keystroke in a server search leaves no row active until new results arrive | `conditions.mjs` (3): no `aria-activedescendant`, Enter picks nothing |
+| No `aria-busy` on the listbox | The listbox carries `aria-busy="true"` while `loading` | `conditions.mjs` (4) |
+| Leaving City with an exact name picked it ("york" + Tab → York, Pennsylvania) | `pickExactMatchOnBlur={false}` on City | `room.mjs` (A) |
+| List opened downward only | Opens upward when there is no room below | `placement.mjs`, `room.mjs` (B); the app's scroll room was removed |
+| Two filled rows (keyboard row + pointer row) | One active row in every menu; hover moves it | `menus.mjs`: account MoreMenu and Past brands Logo Select, keyboard and hover |
 
-App-side, not a Combobox patch: a location field focused in the lower 45% of the screen scrolls itself as high in the dialog body as it will go (`raiseField`), so the list has room on desktop and on phones (`05-city-results-*`, `11-phone-city-list-*`).
+Seen while checking, not from 0.6.1: in WebKit a click does not focus the Select's button, so after opening it with a click the arrow keys go to the page (Safari behaviour). Opened from the keyboard (Tab, Enter) it works.
 
 Accepted as they are (Product Designer, 2026-12-18): 240px list height, 40px desktop rows / 44px on touch, the WMDS active-row fill, the clear button not a tab stop, previous results kept while a search loads.
 
@@ -133,8 +134,8 @@ Accepted as they are (Product Designer, 2026-12-18): 240px list height, 40px des
 
 1. Each clear button is in the accessibility tree with its own name (Clear country / Clear state / Clear city): holds.
 2. Deleting all the text and leaving clears the value and the fields below: holds (`lib/location-value.ts`, `lib/location-value.test.ts`, and the browser script).
-3. Enter cannot pick from old results after the text changed: WMDS gap (above).
-4. `aria-busy` while loading: on the input, yes; on the listbox, WMDS gap (above).
+3. Enter cannot pick from old results after the text changed: holds on WMDS 0.6.1.
+4. `aria-busy` while loading: on the input and the listbox (WMDS 0.6.1).
 
 ## Not covered yet
 

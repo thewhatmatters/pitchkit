@@ -1,4 +1,5 @@
-// QA round 2 on #121 (2026-12-18): (A) leaving a field with typed text, (B) scroll room on focus,
+// QA on #121, WMDS 0.6.1: (A) leaving a field with typed text (City: pickExactMatchOnBlur={false};
+// Country keeps the default), (B) list placement with no app scroll room (WMDS opens the list upward),
 // (C) city-state labels. Local next dev on a Postgres with GeoNames loaded (no search delay needed).
 // Usage: node room.mjs <outDir> [chromium|webkit]
 import { chromium, webkit } from "playwright";
@@ -30,8 +31,7 @@ async function openProfile(page, details) {
 const metrics = (page) =>
   page.evaluate(() => {
     const dialog = document.querySelector('[role="dialog"]');
-    const spacer = dialog.querySelector("[data-location-spacer]");
-    let body = spacer.parentElement;
+    let body = dialog.querySelector('input[type="email"]').parentElement;
     while (body && !["auto", "scroll"].includes(getComputedStyle(body).overflowY)) body = body.parentElement;
     // The visible menu: the listbox clipped by its scrolling container (240px max).
     const lb = document.querySelector('[role="listbox"]');
@@ -40,7 +40,6 @@ const metrics = (page) =>
     const list = lb ? (clip && clip.contains(lb) ? clip : lb) : null;
     const header = dialog.querySelector("h2")?.closest("header, div");
     return {
-      spacer: Math.round(parseFloat(spacer.style.height) || 0),
       scrollTop: Math.round(body.scrollTop),
       maxScroll: Math.round(body.scrollHeight - body.clientHeight),
       bodyTop: Math.round(body.getBoundingClientRect().top),
@@ -65,27 +64,18 @@ async function roomCheck(browser, engine, size, phone) {
   await page.waitForTimeout(400);
   const m = await metrics(page);
   await page.screenshot({ path: `${out}/19-room-list-${tag}.png` });
-  const listOk = m.list && m.list[0] >= m.bodyTop && m.list[1] <= (phone ? 508 : size.height);
-  check(tag, "(B) list fully visible", Boolean(listOk) && (!phone || m.list[0] < 508), `list ${m.list?.join("–")}, body top ${m.bodyTop}, spacer ${m.spacer}px, coarse=${m.coarse}`);
-  check(tag, "(B) spacer never a full window", m.spacer < size.height * 0.6, `spacer ${m.spacer}px of ${size.height}`);
-  const fitsBelow = start + 264 <= size.height;
-  if (!phone) check(tag, "(B) mouse: no spacer when the list fits below; else only what is missing", fitsBelow ? m.spacer === 0 : m.spacer <= start + 264 - size.height, `City bottom ${start}, list fits below: ${fitsBelow}, spacer ${m.spacer}`);
+  const listOk = m.list && m.list[0] >= 0 && m.list[1] <= size.height;
+  check(tag, "(B) list fully visible (WMDS placement, no app scroll room)", Boolean(listOk), `City bottom ${start}, list ${m.list?.join("–")}, body top ${m.bodyTop}`);
+  check(tag, "(B) no spacer in the dialog", (await page.locator("[data-location-spacer]").count()) === 0);
   // Scroll end: is the body blank?
   const end = await page.evaluate(() => {
-    const spacer = document.querySelector("[data-location-spacer]");
-    let body = spacer.parentElement;
+    let body = document.querySelector('[role="dialog"] input[type="email"]').parentElement;
     while (body && !["auto", "scroll"].includes(getComputedStyle(body).overflowY)) body = body.parentElement;
     body.scrollTop = body.scrollHeight;
     const inputs = [...document.querySelectorAll('[role="dialog"] input')];
     return { blank: Math.round(body.getBoundingClientRect().bottom - inputs.at(-1).getBoundingClientRect().bottom), height: body.clientHeight };
   });
   check(tag, "(B) no blank body at the scroll end", end.blank < end.height * 0.6, `blank ${end.blank}px of ${end.height}`);
-  await page.evaluate(() => {
-    const spacer = document.querySelector("[data-location-spacer]");
-    let body = spacer.parentElement;
-    while (body && !["auto", "scroll"].includes(getComputedStyle(body).overflowY)) body = body.parentElement;
-    body.scrollTop = body.scrollTop; // stay
-  });
   // Back to City, close the list, Tab to Contact email: no jump.
   await city.focus();
   await page.waitForTimeout(250);
@@ -102,7 +92,7 @@ async function roomCheck(browser, engine, size, phone) {
     tag,
     "(B) Tab to Contact email: no jump",
     focused === "email" && after.email >= after.bodyTop && after.email + 44 <= after.bodyBottom && (!visibleBefore || moved <= 1),
-    `email top ${before.email} → ${after.email} (visible before: ${visibleBefore}), spacer ${before.spacer} → ${after.spacer}`,
+    `email top ${before.email} → ${after.email} (visible before: ${visibleBefore})`,
   );
   await page.screenshot({ path: `${out}/20-room-after-tab-${tag}.png` });
   await ctx.close();
@@ -122,7 +112,8 @@ async function blurCheck(browser, engine) {
     await page.keyboard.press("Tab");
     await page.waitForTimeout(300);
     const state = await page.getByRole("combobox", { name: "State" }).inputValue();
-    note(tag, `(A) City "${typed}" (${label}) + Tab`, `City="${await city.inputValue()}" State="${state}"`);
+    const cityValue = await city.inputValue();
+    check(tag, `(A) City "${typed}" (${label}) + Tab picks nothing`, cityValue === "" && state === "", `City="${cityValue}" State="${state}"`);
   }
   for (const [typed, label] of [["canada", "exact label"], ["canad", "not a label"]]) {
     await openProfile(page, { city: null, place: null });
@@ -131,7 +122,9 @@ async function blurCheck(browser, engine) {
     await page.waitForTimeout(300);
     await page.keyboard.press("Tab");
     await page.waitForTimeout(300);
-    note(tag, `(A) Country "${typed}" (${label}) + Tab`, `Country="${await country.inputValue()}"`);
+    const countryValue = await country.inputValue();
+    const want = typed === "canada" ? "Canada" : "";
+    check(tag, `(A) Country "${typed}" (${label}) + Tab ${want ? "picks Canada (WMDS default)" : "picks nothing"}`, countryValue === want, `Country="${countryValue}"`);
   }
   // (C) Monaco + city Monaco: the help line names it once.
   await openProfile(page, { city: null, place: null });
