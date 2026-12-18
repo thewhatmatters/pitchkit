@@ -20,7 +20,8 @@ export default function TermsPage() {
 
         <PageSection title="Who runs Pitchkit">
           <PageCopy>
-            Pitchkit (pitchkit.app) is a product of WhatMatters. By using Pitchkit you agree to
+            Pitchkit (pitchkit.app) is a product of WhatMatters LLC, a company in the United
+            States. By using Pitchkit you agree to
             these terms and to our <TextLink href="/privacy">privacy policy</TextLink>.
           </PageCopy>
         </PageSection>
@@ -89,6 +90,13 @@ export default function TermsPage() {
             We can’t promise it will always be available or free of mistakes, or that brands
             will reply to you or pay you. As far as the law allows, we are not responsible for
             indirect losses, such as a lost deal.
+          </PageCopy>
+        </PageSection>
+
+        <PageSection title="Governing law">
+          <PageCopy>
+            These terms are governed by the laws of the State of Texas, United States. Disputes
+            go to the courts located in Texas.
           </PageCopy>
         </PageSection>
 

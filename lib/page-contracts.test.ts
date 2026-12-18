@@ -858,6 +858,11 @@ describe("legal pages (Meta App Review 5.1-5.3, 5.5, 5.10)", () => {
 
   it("/terms exists and is linked from the sign-in, landing and expired-link footers", () => {
     assert.ok(existsSync(join(process.cwd(), "app/terms/page.tsx")));
+    const terms = read("app/terms/page.tsx").replace(/\s+/g, " ");
+    assert.match(terms, /a product of WhatMatters LLC, a company in the United States/);
+    assert.match(terms, /title="Governing law"/);
+    assert.match(terms, /governed by the laws of the State of Texas, United States\. Disputes go to the courts located in Texas\./);
+    assert.match(read("app/privacy/page.tsx").replace(/\s+/g, " "), /WhatMatters LLC decides how the data described here is used/);
     assert.match(read("components/sign-in-layout.tsx"), /href="\/terms"/);
     assert.match(read("components/pitch-link-expired.tsx"), /href="\/terms"/);
     assert.match(read("lib/copy.ts"), /\{ href: "\/terms", label: "Terms" \}/);

@@ -25,8 +25,8 @@ export default function PrivacyPage() {
 
         <PageSection title="Who we are">
           <PageCopy>
-            Pitchkit (pitchkit.app) is a product of WhatMatters. WhatMatters decides how the
-            data described here is used. Questions about privacy go to {support}.
+            Pitchkit (pitchkit.app) is a product of WhatMatters LLC, a company in the United
+            States. WhatMatters LLC decides how the data described here is used. Questions about privacy go to {support}.
           </PageCopy>
         </PageSection>
 
