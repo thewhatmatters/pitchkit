@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button, Card, Chart, Meter, SegmentedControl, Sheet, cardTitleClasses } from "@/components/wmds";
+import { Badge, Button, Card, Chart, DescriptionList, Meter, SegmentedControl, Sheet, cardTitleClasses } from "@/components/wmds";
 import {
   AGE_GENDER_TITLE,
   ALL_CITIES,
@@ -15,6 +15,7 @@ import {
   TOP_CITIES_TITLE,
   TOP_COUNTRIES_TITLE,
   WHO_SAW_LINE,
+  WHO_SAW_SMALL_BASE,
   WHO_SAW_TITLE,
   WHO_SAW_WINDOW,
   ageHalfLine,
@@ -33,7 +34,7 @@ import { compactCount } from "@/lib/kit-layout";
 import { cutCaption, largestAgeBand, postKindLabel, timesTypical, topPosts, type BriefingPost, type PostSort } from "@/lib/insights-briefing";
 import { publicObjectUrl } from "@/lib/r2";
 import type { ReachFollowType } from "@/lib/reach-follow-type";
-import { nonFollowerShare } from "@/lib/spread-line";
+import { whoSawView } from "@/lib/spread-line";
 import { Share2 } from "lucide-react";
 import type { ReachPoint } from "@/lib/reach-series";
 import { utcMonthDay } from "@/lib/date-format";
@@ -104,16 +105,33 @@ export function BestDayLine({
  * Left out without data (under 100 followers Instagram sends none) or when the split is stale.
  */
 export function WhoSawCard({ split }: { split: ReachFollowType | null }) {
-  if (!split) return null;
-  const pct = Math.round(nonFollowerShare(split));
+  const view = whoSawView(split);
+  if (!view) return null;
+  const end = <span className="type-supporting text-muted">{WHO_SAW_WINDOW}</span>;
+  if (view.kind === "counts") {
+    // Small base: the two counts as Instagram sends them and why there is no percent; nothing that
+    // reads as a share (no percent, no Meter, no "brands pay extra" line).
+    return (
+      <BriefCard title={WHO_SAW_TITLE} end={end}>
+        <div data-who-saw="counts">
+          {/* Counts on the right (layout only: the value cell is a flex row). */}
+          <DescriptionList aria-label={WHO_SAW_TITLE} className="[&_dd]:justify-end [&_dd]:tabular-nums">
+            <DescriptionList.Item name={WHO_SAW_SMALL_BASE.notFollowing}>{formatCount(view.notFollowing)}</DescriptionList.Item>
+            <DescriptionList.Item name={WHO_SAW_SMALL_BASE.followers}>{formatCount(view.followers)}</DescriptionList.Item>
+          </DescriptionList>
+        </div>
+        <p className="type-supporting text-muted">{WHO_SAW_SMALL_BASE.helper}</p>
+      </BriefCard>
+    );
+  }
   return (
-    <BriefCard title={WHO_SAW_TITLE} end={<span className="type-supporting text-muted">{WHO_SAW_WINDOW}</span>}>
-      <p className="type-display-2 font-normal text-fg [font-family:var(--font-serif)]">{pct}%</p>
+    <BriefCard title={WHO_SAW_TITLE} end={end}>
+      <p data-who-saw="share" className="type-display-2 font-normal text-fg [font-family:var(--font-serif)]">{view.percent}%</p>
       <p className="type-supporting text-muted">{WHO_SAW_LINE}</p>
-      <Meter value={pct} tone="neutral" size="md" aria-hidden />
+      <Meter value={view.percent} tone="neutral" size="md" aria-hidden />
       <div className="flex flex-wrap justify-between gap-2 type-caption text-muted">
-        <span>{whoSawNotFollowing(compactCount(split.non_follower))}</span>
-        <span>{whoSawFollowers(compactCount(split.follower))}</span>
+        <span>{whoSawNotFollowing(compactCount(view.notFollowing))}</span>
+        <span>{whoSawFollowers(compactCount(view.followers))}</span>
       </div>
     </BriefCard>
   );

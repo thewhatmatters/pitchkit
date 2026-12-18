@@ -16,6 +16,7 @@ export {
   Combobox,
   ConnectionList,
   CopyField,
+  DescriptionList,
   Dialog,
   Dropdown,
   EmptyState,

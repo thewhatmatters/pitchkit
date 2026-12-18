@@ -1,3 +1,4 @@
+import type { ReachFollowType } from "./reach-follow-type";
 import { snapshotToday } from "./week-rows";
 import type { Media } from "./schema";
 import type { AccountDaily } from "./snapshots";
@@ -125,4 +126,15 @@ export function lowPreviewPosts(posts: readonly Media[], now: Date): Media[] {
     comments_count: 2,
     hidden_from_kit_at: null,
   }));
+}
+
+/**
+ * The Randy-like account's follow-type split, shaped like what Instagram returned for Randy's real
+ * account on 2026-12-18 (97 followers: Instagram does send it under 100): 5 not following, 3 followers,
+ * over the 28 days ending yesterday UTC. Under PERCENT_MIN_BASE, so the small-base view shows.
+ */
+export function lowPreviewReachFollowType(now: Date): ReachFollowType {
+  const until = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - DAY_MS;
+  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  return { follower: 3, non_follower: 5, since: day(until - 27 * DAY_MS), until: day(until) };
 }

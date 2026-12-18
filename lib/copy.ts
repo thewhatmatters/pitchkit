@@ -1169,11 +1169,29 @@ export const whoSawNotFollowing = (n: string) => `Not following · ${n}`;
 export const whoSawFollowers = (n: string) => `Followers · ${n}`;
 /** The Who saw card's window: Instagram's follow-type split covers the last 28 days (lib/reach-follow-type.ts). */
 export const WHO_SAW_WINDOW = "Last 28 days";
+/**
+ * Who saw card on a small base (the split under PERCENT_MIN_BASE accounts; Product Designer 2026-12-18):
+ * the two counts as rows, then a helper line; no percent, no Meter, no "brands pay extra" line.
+ */
+export const WHO_SAW_SMALL_BASE = {
+  notFollowing: "Not following",
+  followers: "Followers",
+  helper: "Too few accounts yet to show a percentage.",
+} as const;
 /** The shares line (spec "Spread line", final wording 2026-12-17): two facts, never cause and effect. */
 export const spreadShares = (shares: number, formatted: string) =>
   shares === 1 ? "Your last post was shared once." : `Your last post was shared ${formatted} times.`;
-/** "In the last 28 days, 3 of every 4 people your posts reached don’t follow you." */
-export const spreadNonFollowers = (phrase: string) => `In the last 28 days, ${phrase}.`;
+/**
+ * The 28-day sentence uses the Who saw card's own rounded percent (Product Designer 2026-12-18: one
+ * number, stated the same way): "In the last 28 days, 71% of the people your posts reached don’t follow
+ * you." Under 20% and over 95% keep their own sentences.
+ */
+export const spreadNonFollowers = (percent: number) =>
+  percent < 20
+    ? "In the last 28 days, most people your posts reached already follow you."
+    : percent > 95
+      ? "In the last 28 days, almost everyone your posts reached doesn’t follow you."
+      : `In the last 28 days, ${percent}% of the people your posts reached don’t follow you.`;
 export const TOP_CITIES_TITLE = "Top cities";
 export const ALL_CITIES = "All cities";
 export const AGE_GENDER_TITLE = "Age and gender";

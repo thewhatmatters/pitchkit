@@ -145,7 +145,7 @@ Does the split match the customer?
 
 **Bio-link / outbound clicks** — do not add as a Stat. Graph: `website_clicks` if live. Website on the kit is IG User `website` (hide if empty), not a click Stat.
 
-**Audience mix (followers vs non)** — owner Insights only (Who saw your content card and the shares line). Graph: account `reach`, `metric_type=total_value`, `breakdown=follow_type`, over the 28 days ending yesterday (stored as `reach_follow_type`): unique accounts reached that follow / don't follow. Print Instagram's two counts and say "last 28 days"; never multiply a share by another window's reach. None under 100 followers; a split more than 3 days old is not shown.
+**Audience mix (followers vs non)** — owner Insights only (Who saw your content card and the shares line). Graph: account `reach`, `metric_type=total_value`, `breakdown=follow_type`, over the 28 days ending yesterday (stored as `reach_follow_type`): unique accounts reached that follow / don't follow. Print Instagram's two counts and say "last 28 days"; never multiply a share by another window's reach. Instagram sends it under 100 followers too (Randy: 5 / 3); under `PERCENT_MIN_BASE` (30) accounts no percent is shown, only the counts. The line and the card print one rounded percent. A split more than 3 days old is not shown.
 
 **Shares (last post)** — media Insights `shares` of the newest post that has a number ("Your last post was shared 14 times."). A missing number is never 0; zero shares → no clause. Not reposts, not reach brought in by shares (Instagram doesn't give those).
 

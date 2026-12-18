@@ -19,7 +19,7 @@ import { loadOwnerPitches } from "@/lib/pitch-page";
 import { markOwnerBrowser } from "@/lib/pitch-owner-mark";
 import { EMPTY_OWNER_HISTORY, ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
 import { sampleDailyRows, sampleOwnerHistory } from "@/lib/seed-history";
-import { PREVIEW_LOW_FOLLOWERS, lowPreviewDaily, lowPreviewPosts, lowPreviewVariant, previewNow } from "@/lib/preview-low-insights";
+import { PREVIEW_LOW_FOLLOWERS, lowPreviewDaily, lowPreviewReachFollowType, lowPreviewPosts, lowPreviewVariant, previewNow } from "@/lib/preview-low-insights";
 import { settingsCancelledNote, settingsRefusalCopy } from "@/lib/copy";
 import { sanitizeIgHandle } from "@/lib/handle";
 import { shellViewFromQuery } from "@/lib/shell-tabs";
@@ -233,7 +233,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       nonFollowerReachPercent={
         low ? null : full ? PREVIEW_FULL_NON_FOLLOWER_PERCENT : sample ? (SAMPLE_EXTRAS.nonFollowerReachPercent ?? null) : ownerKit.nonFollowerReachPercent
       }
-      reachFollowType={low ? null : full || sample ? previewFullReachFollowType(now) : (ownerKit.reachFollowType ?? null)}
+      reachFollowType={low ? (lowVariant === "none" ? null : lowPreviewReachFollowType(now)) : full || sample ? previewFullReachFollowType(now) : (ownerKit.reachFollowType ?? null)}
       rateCard={ownerKit.rate_card}
       sampleRates={sample ? (SAMPLE_EXTRAS.rates ?? null) : null}
       kitSample={sample}
