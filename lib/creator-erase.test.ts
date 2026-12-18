@@ -271,7 +271,33 @@ describe("disconnect = real data delete (SQL path)", () => {
 const user0Id = "6f1c1b7e-3a0e-4c1e-9d55-1f0c2e7a9b10";
 
 describe("Meta data deletion callback", () => {
-  it("returns 503 when META_APP_SECRET is unset", async () => {
+  it("verifies with IG_APP_SECRET alone (the Instagram app secret; no META_APP_SECRET needed)", async () => {
+    setMetaAppSecretForTests(null);
+    setSecretsForTests({ ...emptySecrets(), IG_APP_SECRET: TEST_SECRET });
+    const { user } = await seedCreator(kv);
+    const response = await handleMetaDataDeletion(
+      deletionRequest(signedRequest({ algorithm: "HMAC-SHA256", user_id: user.ig_user_id })),
+    );
+    assert.equal(response.status, 200);
+    assert.equal(await readGraphSnapshot(user.id, "route"), null);
+  });
+
+  it("with both secrets set, a request signed by either one verifies; a third key does not", async () => {
+    const metaSecret = "test-only-meta-dashboard-secret";
+    setMetaAppSecretForTests(metaSecret);
+    setSecretsForTests({ ...emptySecrets(), IG_APP_SECRET: TEST_SECRET });
+    const payload = { algorithm: "HMAC-SHA256", user_id: "nobody" };
+    for (const key of [TEST_SECRET, metaSecret]) {
+      const response = await handleMetaDataDeletion(deletionRequest(signedRequest(payload, key)));
+      assert.equal(response.status, 200);
+    }
+    const forged = await handleMetaDataDeletion(deletionRequest(signedRequest(payload, "attacker-guess")));
+    assert.equal(forged.status, 400);
+    assert.equal(await parseSignedRequest(signedRequest(payload, metaSecret), [TEST_SECRET, metaSecret]).then(Boolean), true);
+    assert.equal(await parseSignedRequest(signedRequest(payload, metaSecret), []), null);
+  });
+
+  it("returns 503 when neither IG_APP_SECRET nor META_APP_SECRET is set", async () => {
     setMetaAppSecretForTests(null);
     await seedCreator(kv);
     const response = await handleMetaDataDeletion(

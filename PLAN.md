@@ -100,7 +100,7 @@ No IG User location field. No industry. Impressions stay off.
 Short: *Public posts and Insights only. No DMs. No following list. Deleting your account erases everything we stored.*
 
 **Privacy:** `https://pitchkit.app/privacy`  
-**Delete-all:** owner Account settings Dialog (**Delete account**, title “Delete your Pitchkit account?”) in the Danger zone (confirm **Delete account** / **Cancel**, focus on Cancel; route `/auth/disconnect`): `lib/creator-erase.ts` deletes Postgres `users` + `media` and every KV key for the creator (`graph:*`, `hidden:`, all sessions) immediately. Meta's data deletion callback (`POST /api/meta/data-deletion`, env `META_APP_SECRET`, unset → 503) runs the same erase; status at `/data-deletion/status?code=`. `/delete` and `/data-deletion` stay Meta review; they are not the primary owner path.
+**Delete-all:** owner Account settings Dialog (**Delete account**, title “Delete your Pitchkit account?”) in the Danger zone (confirm **Delete account** / **Cancel**, focus on Cancel; route `/auth/disconnect`): `lib/creator-erase.ts` deletes Postgres `users` + `media` and every KV key for the creator (`graph:*`, `hidden:`, all sessions) immediately. Meta's data deletion callback (`POST /api/meta/data-deletion`, `IG_APP_SECRET` or, when set, `META_APP_SECRET`; neither → 503) runs the same erase; status at `/data-deletion/status?code=`. `/delete` and `/data-deletion` stay Meta review; they are not the primary owner path.
 
 **Professional only.** Business **or** Creator. Personal accounts cannot power Insights. If Graph says personal / login fails for that reason, land `/signin?error=personal` and show:
 

@@ -3,9 +3,13 @@
  * https://developers.facebook.com/docs/development/create-an-app/app-dashboard/data-deletion-callback
  *
  * Meta posts `signed_request=<b64url(sig)>.<b64url(payload)>`. `sig` is
- * HMAC-SHA256 of the raw payload segment keyed by the app secret. We read the
- * secret from env `META_APP_SECRET` only; it is never logged, echoed or hardcoded.
- * Unset secret → 503 (callback switched off).
+ * HMAC-SHA256 of the raw payload segment keyed by the app secret. Meta's docs
+ * don't say which secret signs it for an Instagram API with Instagram Login app
+ * (the Instagram app secret, our `IG_APP_SECRET`, or the Meta app secret from
+ * App settings > Basic), so we accept either: `IG_APP_SECRET`, and
+ * `META_APP_SECRET` when set. Every candidate is checked (constant-time), no
+ * early exit. Secrets are never logged, echoed or hardcoded.
+ * Neither set → 503 (callback switched off).
  *
  * Confirmation records: KV `deletion:<code>` → `{ status, requested_at }`.
  * No user id, handle or Instagram id is stored with the code.
@@ -13,6 +17,7 @@
 
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { eraseCreatorData } from "./creator-erase";
+import { readSecrets } from "./env";
 import { readHiddenKitBinding, type HiddenKitAccess } from "./hidden-kit-kv";
 
 export const META_APP_SECRET_ENV = "META_APP_SECRET";
@@ -52,6 +57,16 @@ export async function readMetaAppSecret(access: HiddenKitAccess = "route"): Prom
     // Local Next without a Worker context — fall through to process env.
   }
   return nonEmpty(process.env[META_APP_SECRET_ENV]);
+}
+
+/**
+ * Every secret that may have signed Meta's `signed_request`: the Instagram app
+ * secret (`IG_APP_SECRET`) and, when set, `META_APP_SECRET`. Empty → callback off.
+ */
+export async function readSigningSecrets(access: HiddenKitAccess = "route"): Promise<string[]> {
+  const [secrets, meta] = await Promise.all([readSecrets(access), readMetaAppSecret(access)]);
+  const all = [nonEmpty(secrets.IG_APP_SECRET), meta].filter((value): value is string => value != null);
+  return [...new Set(all)];
 }
 
 function base64urlToBytes(input: string): Uint8Array | null {
@@ -99,8 +114,12 @@ export type SignedRequestPayload = {
 /** Verified payload, or null for any malformed / forged / wrong-algorithm request. */
 export async function parseSignedRequest(
   signedRequest: string | null | undefined,
-  secret: string,
+  secret: string | readonly string[],
 ): Promise<SignedRequestPayload | null> {
+  const secrets = typeof secret === "string" ? [secret] : secret;
+  if (secrets.length === 0) {
+    return null;
+  }
   if (typeof signedRequest !== "string") {
     return null;
   }
@@ -114,8 +133,14 @@ export async function parseSignedRequest(
   if (!sig || !payloadBytes) {
     return null;
   }
-  const expected = await hmacSha256(secret, payloadPart);
-  if (!timingSafeEqual(sig, expected)) {
+  let matched = false;
+  for (const candidate of secrets) {
+    // No early exit: every candidate is checked, each compare is constant-time.
+    if (timingSafeEqual(sig, await hmacSha256(candidate, payloadPart))) {
+      matched = true;
+    }
+  }
+  if (!matched) {
     return null;
   }
   try {
@@ -194,12 +219,12 @@ export async function handleMetaDataDeletion(
   request: Request,
   now: Date = new Date(),
 ): Promise<Response> {
-  const secret = await readMetaAppSecret("route");
-  if (!secret) {
+  const secrets = await readSigningSecrets("route");
+  if (secrets.length === 0) {
     return json(503, { error: "data_deletion_callback_disabled" });
   }
   const signed = await readSignedRequestField(request);
-  const payload = await parseSignedRequest(signed, secret);
+  const payload = await parseSignedRequest(signed, secrets);
   if (!payload) {
     return json(400, { error: "invalid_signed_request" });
   }
