@@ -111,14 +111,15 @@ describe("rate model (CPM table signed off 2026-12-11, option A 2026-12-17)", ()
     assert.equal(s.high, 560); // 10 × $56
     assert.deepEqual([s.inputs.cpmLow, s.inputs.cpmHigh], [22, 56]);
     assert.match(s.reasoning, /median Reel reach of 10,000 people over the last 90 days \(3 Reels\), at \$22–\$56 per 1,000/);
-    assert.match(s.reasoning, /1\.7% points to starting nearer the low end/);
+    assert.match(s.reasoning, /per 1,000 people reached\. A rate under 3% points to starting nearer the low end\.$/);
+    assert.doesNotMatch(s.reasoning, /1\.7%|Engagement rate/);
 
     // 6% engagement: same numbers (already at the High cap), stronger wording.
     const engaged = reels.map((p) => ({ ...p, saves: 450 }));
     const e = suggestRate("reel", engaged, NOW);
     assert.ok(e.status === "ok");
     assert.deepEqual([e.low, e.high], [220, 560]);
-    assert.match(e.reasoning, /\(5% and over\) backs asking near the top/);
+    assert.match(e.reasoning, / A rate of 5% and over backs asking near the top\.$/);
   });
 
   it("a small account (97 followers, 2 posts, low reach) gets no suggestion, only the reason", () => {
@@ -132,6 +133,12 @@ describe("rate model (CPM table signed off 2026-12-11, option A 2026-12-17)", ()
   });
 
   it("Engagement rate rounds to one decimal half up first, then picks the wording from that number", () => {
+    const SENTENCE: Record<string, string> = {
+      "5% and over": "A rate of 5% and over backs asking near the top.",
+      "3–5%": "A rate of 3 to 5% backs asking near the top.",
+      "1–3%": "A rate under 3% points to starting nearer the low end.",
+      "under 1%": "A rate under 3% points to starting nearer the low end.",
+    };
     const cases: [number, string, string][] = [
       [0.0094, "0.9%", "under 1%"],
       [0.0095, "1.0%", "1–3%"],
@@ -148,21 +155,19 @@ describe("rate model (CPM table signed off 2026-12-11, option A 2026-12-17)", ()
       assert.ok(g, String(rate));
       assert.equal(g.shown, shown, `shown for ${rate}`);
       assert.equal(engagementStep(rate)?.label, label, `band for ${rate}`);
-      // The sentence carries the same number it was chosen from.
-      assert.ok(g.sentence.includes(`of ${shown}`), g.sentence);
-      const nearTop = label === "3–5%" || label === "5% and over";
-      assert.equal(/backs asking near the top/.test(g.sentence), nearTop, g.sentence);
-      assert.equal(/starting nearer the low end/.test(g.sentence), !nearTop, g.sentence);
+      // The sentence names the band chosen from the shown number, never the number itself.
+      assert.ok(!g.sentence.includes(shown), `sentence repeats the number: ${g.sentence}`);
+      assert.equal(g.sentence, SENTENCE[label], `sentence for ${rate}`);
     }
     assert.equal(engagementGuidance(null), null);
   });
 
-  it("the rates editor's reasoning uses the same rounded rate (2.95% → 3.0%, 3–5% wording)", () => {
+  it("the rates editor's reasoning picks the band from the rounded rate (2.95% → 3.0% → 3 to 5% sentence)", () => {
     // (100 + 10 + 165 + 20) / 10,000 = 2.95%
     const reels = [1, 2, 3].map((i) => post(i, { saves: 165, shares: 20 }));
     const s = suggestRate("reel", reels, NOW);
     assert.ok(s.status === "ok");
-    assert.match(s.reasoning, /Your Engagement rate of 3\.0% \(3–5%\) backs asking near the top\./);
+    assert.match(s.reasoning, / A rate of 3 to 5% backs asking near the top\.$/);
   });
 
   it("figures unchanged from #122 (guidance never moves the numbers)", () => {

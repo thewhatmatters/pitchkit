@@ -130,6 +130,17 @@ export function engagementStep(rate: number | null) {
 }
 
 /**
+ * The one source for the guidance sentence, per band (Product Designer, 2026-12-17). It names the band,
+ * never the number shown beside it, and reads lower case inside the sentence.
+ */
+const GUIDANCE_SENTENCE: Record<string, string> = {
+  "5% and over": "A rate of 5% and over backs asking near the top.",
+  "3–5%": "A rate of 3 to 5% backs asking near the top.",
+  "1–3%": "A rate under 3% points to starting nearer the low end.",
+  "under 1%": "A rate under 3% points to starting nearer the low end.",
+};
+
+/**
  * Where in the range to start, from Engagement rate. Guidance only: it never changes the numbers.
  * `shown` is the rounded rate, and the sentence is chosen from that same rounded value.
  */
@@ -139,10 +150,7 @@ export function engagementGuidance(rate: number | null): { shown: string; senten
   const shown = formatEngagementRate(rate);
   return {
     shown,
-    sentence:
-      step.multiplier > 1
-        ? `Your Engagement rate of ${shown} (${step.label}) backs asking near the top.`
-        : `Your Engagement rate of ${shown} points to starting nearer the low end.`,
+    sentence: GUIDANCE_SENTENCE[step.label],
   };
 }
 

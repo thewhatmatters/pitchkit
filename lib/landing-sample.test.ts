@@ -36,7 +36,8 @@ describe("landing sample rates come from the real model", () => {
     assert.equal(SAMPLE_GUIDANCE.shown, "6.1%");
     assert.deepEqual(SAMPLE_GUIDANCE, engagementGuidance(SAMPLE_KIT.engagementRate));
     assert.equal(LANDING_RATES.whereToStartValue(SAMPLE_GUIDANCE.shown), "Engagement rate 6.1%");
-    assert.equal(SAMPLE_GUIDANCE.sentence, "Your Engagement rate of 6.1% (5% and over) backs asking near the top.");
+    assert.equal(SAMPLE_GUIDANCE.sentence, "A rate of 5% and over backs asking near the top.");
+    assert.ok(!SAMPLE_GUIDANCE.sentence.includes(SAMPLE_GUIDANCE.shown), "the sentence never repeats the number beside it");
     const page = read("components/landing-page.tsx");
     const reach = page.indexOf('"Typical Reel reach"');
     const priced = page.indexOf('"Priced at"');
