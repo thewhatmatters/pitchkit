@@ -76,7 +76,17 @@ export function DeleteAccountControl({
         {DANGER_ZONE_CAPTION}
       </h2>
       <p className={cardBodyTextClasses}>{DANGER_ZONE_LINE}</p>
-      <Button role="destructive" size="md" type="button" onClick={() => setOpen(true)}>
+      <Button
+        role="destructive"
+        size="md"
+        type="button"
+        onClick={(event) => {
+          // WebKit doesn't focus a clicked button, so the AlertDialog would have nothing to return
+          // focus to on Cancel (it fell to main). Same fix as Change email's opener.
+          event.currentTarget.focus();
+          setOpen(true);
+        }}
+      >
         {DELETE_ACCOUNT_TRIGGER}
       </Button>
       <AlertDialog

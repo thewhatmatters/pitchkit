@@ -53,3 +53,18 @@ export function nextPitchExpiry(
   }
   return next;
 }
+
+/**
+ * Which action a live pitch row leads with. Expired: **Edit** is the filled action and comes first,
+ * **Copy link** goes quiet, so nobody is nudged to send a link that opens "This link has expired".
+ * Otherwise unchanged: Copy link (secondary) then Edit (ghost). Archived rows show Restore instead.
+ */
+export function pitchRowActions(status: "archived" | "expired" | null): {
+  order: readonly ["edit", "copy"] | readonly ["copy", "edit"];
+  edit: "primary" | "ghost";
+  copy: "secondary" | "ghost";
+} {
+  return status === "expired"
+    ? { order: ["edit", "copy"], edit: "primary", copy: "ghost" }
+    : { order: ["copy", "edit"], edit: "ghost", copy: "secondary" };
+}

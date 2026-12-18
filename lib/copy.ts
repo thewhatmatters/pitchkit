@@ -77,6 +77,15 @@ export function settingsRefusalCopy(error: string | undefined, handle: string | 
 export const EMAIL_OFF_FAIL = "Email sign-in is not available yet.";
 export const EMAIL_INVALID_FAIL = "Enter a valid email address.";
 export const EMAIL_RATE_FAIL = "Too many codes sent. Wait a minute, then try again.";
+/**
+ * Too many wrong codes (the verify limit, not the send limit): the same words as Change email's
+ * `CHANGE_EMAIL_TRIES`, plus when a new code will be accepted (the limit is per address for 15 minutes,
+ * so a new code sent sooner would be refused too).
+ */
+export function signInTriesCopy(time: string | null): string {
+  return time ? `Too many tries. Send a new code after ${time}.` : "Too many tries. Wait 15 minutes, then send a new code.";
+}
+export const EMAIL_TRIES_FAIL = signInTriesCopy(null);
 export const EMAIL_SEND_FAIL = "We could not send your code. Try again.";
 export const EMAIL_CODE_FAIL = "That code didn’t work or has expired. Send a new one.";
 export const EMAIL_DEVICE_FAIL =
@@ -198,18 +207,22 @@ export const CONNECT_SLIDES = [
 export function connectSlideLabel(index: number, total: number): string {
   return `${index + 1} of ${total}`;
 }
-/** Decorative slide art (`aria-hidden`): sample creator, rates and pitches. */
+/**
+ * Decorative slide art (`aria-hidden`): sample creator, rates and pitches. Same invented creator,
+ * byline and headline numbers as `SIGN_IN_SAMPLE` / `LANDING_SAMPLE` (one sample creator across
+ * sign-in and Connect; cities as the landing's audience).
+ */
 export const CONNECT_SLIDE_ART = {
-  creator: { name: "Noor Haddad", handle: "@noor.cooks · Food and travel", },
+  creator: { name: SIGN_IN_SAMPLE.name, handle: SIGN_IN_SAMPLE.byline },
   stats: [
-    { value: "48.2K", label: "Followers" },
-    { value: "4.7%", label: "Engagement" },
-    { value: "21.3K", label: "Avg reach" },
+    { value: "18.4K", label: "Followers" },
+    { value: "6.1%", label: "Engagement" },
+    { value: "11.2K", label: "Typical reach" },
   ],
   cities: [
-    { name: "Austin", share: "18%", bar: 80 },
-    { name: "Houston", share: "11%", bar: 49 },
-    { name: "Dallas", share: "9%", bar: 40 },
+    { name: "Austin", share: "33%", bar: 80 },
+    { name: "Houston", share: "12%", bar: 29 },
+    { name: "Dallas", share: "9%", bar: 22 },
   ],
   updated: "Updated today",
   ratesTitle: "Rates",
@@ -319,6 +332,8 @@ export function landingErrorCopy(error: string | undefined, handle: string | nul
       return EMAIL_INVALID_FAIL;
     case "email_rate":
       return EMAIL_RATE_FAIL;
+    case "email_tries":
+      return EMAIL_TRIES_FAIL;
     case "email_send":
       return EMAIL_SEND_FAIL;
     case "email_code":
@@ -626,9 +641,9 @@ export const LANDING_FOOTER = {
  * `pitchBrand` is the one place the sample brand lives (spec §5).
  */
 export const LANDING_SAMPLE = {
-  figureLabel: "Sample media kit for Noor Haddad",
-  name: "Noor Haddad",
-  byline: "@noor.eats · Food · Austin, Texas",
+  figureLabel: `Sample media kit for ${SIGN_IN_SAMPLE.name}`,
+  name: SIGN_IN_SAMPLE.name,
+  byline: SIGN_IN_SAMPLE.byline,
   bylineShort: "@noor.eats · Austin",
   live: "Updated 6 min ago",
   liveShort: "Live",

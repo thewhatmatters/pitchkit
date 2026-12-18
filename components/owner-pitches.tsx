@@ -38,7 +38,7 @@ import {
 } from "@/components/wmds";
 import { quoteFromRateCard, quoteTotal } from "@/lib/pitch-quote";
 import { pitchBrandIssue } from "@/lib/pitch-brand";
-import { nextPitchExpiry, pitchListStatus } from "@/lib/pitch-expiry";
+import { nextPitchExpiry, pitchListStatus, pitchRowActions } from "@/lib/pitch-expiry";
 import { pitchLine, type PitchSummary } from "@/lib/pitch-views";
 import type { RateCard } from "@/lib/rate-card";
 
@@ -386,26 +386,33 @@ export function OwnerPitches({
                         </Button>
                       ) : (
                         <>
-                          <Button role="secondary" size="sm" onClick={() => void copyLink(pitch.path)}>
-                            Copy link
-                          </Button>
-                          <Button
-                            role="ghost"
-                            size="sm"
-                            onClick={() =>
-                              open(
-                                { mode: "edit", id: pitch.id },
-                                {
-                                  brand: pitch.brand_name,
-                                  note: pitch.note ?? "",
-                                  validUntil: pitch.valid_until ?? "",
-                                  quote: quoteDraft(pitch.quote, kitQuote),
-                                },
-                              )
-                            }
-                          >
-                            Edit
-                          </Button>
+                          {pitchRowActions(pitchListStatus(pitch, now)).order.map((action) => {
+                            const roles = pitchRowActions(pitchListStatus(pitch, now));
+                            return action === "copy" ? (
+                              <Button key="copy" role={roles.copy} size="sm" onClick={() => void copyLink(pitch.path)}>
+                                Copy link
+                              </Button>
+                            ) : (
+                              <Button
+                                key="edit"
+                                role={roles.edit}
+                                size="sm"
+                                onClick={() =>
+                                  open(
+                                    { mode: "edit", id: pitch.id },
+                                    {
+                                      brand: pitch.brand_name,
+                                      note: pitch.note ?? "",
+                                      validUntil: pitch.valid_until ?? "",
+                                      quote: quoteDraft(pitch.quote, kitQuote),
+                                    },
+                                  )
+                                }
+                              >
+                                Edit
+                              </Button>
+                            );
+                          })}
                           <Button role="ghost" size="sm" onClick={() => setArchiving(pitch)}>
                             Archive
                           </Button>

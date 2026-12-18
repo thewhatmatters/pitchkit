@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { nextPitchExpiry, pitchExpiresAt, pitchListStatus, pitchPastValidUntil } from "./pitch-expiry";
+import { nextPitchExpiry, pitchExpiresAt, pitchListStatus, pitchPastValidUntil, pitchRowActions } from "./pitch-expiry";
+import { readFileSync } from "node:fs";
 import { pitchPastValidUntil as fromPitches } from "./pitches";
 
 const live = (valid_until: string | null) => ({ archived_at: null, valid_until });
@@ -57,5 +58,22 @@ describe("nextPitchExpiry: when an open tab flips a row", () => {
 
   it("is null when nothing is left to expire", () => {
     assert.equal(nextPitchExpiry([live(null), live("2020-01-01")], Date.parse("2027-01-01T00:00:00Z")), null);
+  });
+});
+
+describe("pitchRowActions: an Expired row leads with Edit (docs/QA.md PX)", () => {
+  it("Expired: Edit filled and first, Copy link quiet", () => {
+    assert.deepEqual(pitchRowActions("expired"), { order: ["edit", "copy"], edit: "primary", copy: "ghost" });
+  });
+  it("live and archived rows keep Copy link (secondary) then Edit (ghost)", () => {
+    for (const status of [null, "archived"] as const) {
+      assert.deepEqual(pitchRowActions(status), { order: ["copy", "edit"], edit: "ghost", copy: "secondary" });
+    }
+  });
+  it("the Pitches tab renders the row's buttons from it", () => {
+    const src = readFileSync("components/owner-pitches.tsx", "utf8");
+    assert.match(src, /pitchRowActions\(pitchListStatus\(pitch, now\)\)\.order\.map/);
+    assert.match(src, /role=\{roles\.copy\}/);
+    assert.match(src, /role=\{roles\.edit\}/);
   });
 });

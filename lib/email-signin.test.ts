@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, it, mock } from "node:test";
 import { createMemoryAccountStore, setAccountStoreForTests } from "./account-store";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { EMAIL_RATE_FAIL, EMAIL_TRIES_FAIL, landingErrorCopy } from "./copy";
 import {
   EMAIL_CONFIRM_AUTOSUBMIT_SCRIPT,
   EMAIL_CONFIRM_FORM_ID,
@@ -408,7 +409,8 @@ describe("email sign-in abuse guards", () => {
     const guess = () =>
       handleEmailVerify(form("/auth/email/verify", { code: "000000" }, `${EMAIL_PENDING_COOKIE}=victim%40example.com`));
     for (let i = 0; i < 8; i++) assert.equal((await guess()).headers.get("location"), "http://localhost/signin?error=email_code");
-    assert.equal((await guess()).headers.get("location"), "http://localhost/signin?error=email_rate");
+    // Too many tries is its own error (not the send limit's email_rate).
+    assert.equal((await guess()).headers.get("location"), "http://localhost/signin?error=email_tries");
   });
 });
 
@@ -641,6 +643,22 @@ describe("in-place code step: JSON replies (Accept: application/json)", () => {
     assert.deepEqual(await ok.json(), { ok: true, redirect: "/signin" });
     assert.equal(ok.headers.getSetCookie().length, 1);
     assert.match(ok.headers.getSetCookie()[0]!, new RegExp(`^${SESSION_COOKIE}=`));
+  });
+
+  it("verify: the 9th try in the window → email_tries with the window's end, not email_rate", async () => {
+    setEmailFetchForTests(supabaseFetch([], false));
+    const pending = `${EMAIL_PENDING_COOKIE}=tries%40example.com`;
+    const guess = () => handleEmailVerify(jsonForm("/auth/email/verify", { code: "000000" }, pending));
+    for (let i = 0; i < 8; i++) assert.equal((await (await guess()).json()).error, "email_code");
+    const before = Date.now();
+    const body = await (await guess()).json();
+    assert.equal(body.error, "email_tries");
+    const reset = new Date(body.resetAt).getTime();
+    assert.equal(reset % (15 * 60 * 1000), 0, "on the 15-minute window boundary");
+    assert.ok(reset > before && reset <= before + 15 * 60 * 1000);
+    // The send limit still answers email_rate for the same address's sends.
+    assert.equal(landingErrorCopy("email_tries"), EMAIL_TRIES_FAIL);
+    assert.equal(landingErrorCopy("email_rate"), EMAIL_RATE_FAIL);
   });
 
   it("without Accept: application/json the same routes still 303 (the no-JS forms)", async () => {

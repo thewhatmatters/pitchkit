@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { codeResent, resendAvailable, resendCountdown, sendLimitNotice } from "./copy";
+import {
+  CHANGE_EMAIL_TRIES,
+  codeResent,
+  landingErrorCopy,
+  resendAvailable,
+  resendCountdown,
+  sendLimitNotice,
+  signInTriesCopy,
+} from "./copy";
 import {
   CODE_LENGTH,
   CODE_MAX_LENGTH,
@@ -35,6 +43,9 @@ describe("sign-in code step outcomes", () => {
     assert.deepEqual(verifyOutcome({ ok: false, error: "email_code" }), { kind: "wrong" });
     assert.deepEqual(verifyOutcome({ ok: false, error: "email_expired" }), { kind: "expired" });
     assert.deepEqual(verifyOutcome({ ok: false, error: "email_rate" }), { kind: "error", error: "email_rate" });
+    const at = "2026-12-11T15:15:00.000Z";
+    assert.deepEqual(verifyOutcome({ ok: false, error: "email_tries", resetAt: at }), { kind: "tries", resetAt: new Date(at) });
+    assert.deepEqual(verifyOutcome({ ok: false, error: "email_tries" }), { kind: "tries", resetAt: null });
     assert.deepEqual(verifyOutcome({ ok: true, redirect: "/insights" }), { kind: "signed-in", redirect: "/insights" });
     assert.deepEqual(verifyOutcome({ ok: true, redirect: "//evil.example" }), { kind: "signed-in", redirect: "/signin" });
     assert.deepEqual(verifyOutcome({ ok: true, redirect: "https://evil.example" }), { kind: "signed-in", redirect: "/signin" });
@@ -62,6 +73,15 @@ describe("sign-in code step outcomes", () => {
     assert.match(sendLimitNotice(null), /or ask for another in about an hour\.$/);
     assert.equal(resendAvailable("3:40 PM"), "Resend available at 3:40 PM");
     assert.equal(resendAvailable(null), "Resend available in about an hour");
+  });
+
+  it("copy: wrong-code lockout says Too many tries (Change email's words); the send limit keeps Too many codes sent", () => {
+    assert.equal(signInTriesCopy("3:40 PM"), "Too many tries. Send a new code after 3:40 PM.");
+    assert.equal(signInTriesCopy(null), "Too many tries. Wait 15 minutes, then send a new code.");
+    assert.ok(signInTriesCopy(null).startsWith(CHANGE_EMAIL_TRIES.split(".")[0]!), "same opening as Change email");
+    assert.equal(landingErrorCopy("email_tries"), signInTriesCopy(null));
+    assert.match(landingErrorCopy("email_rate") ?? "", /^Too many codes sent\./);
+    assert.doesNotMatch(signInTriesCopy("3:40 PM"), /codes sent/);
   });
 });
 

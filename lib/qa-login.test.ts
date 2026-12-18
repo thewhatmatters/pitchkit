@@ -187,7 +187,7 @@ describe("QA login: the QA address", () => {
       assert.equal(wrong.headers.get("set-cookie"), null);
     }
     const locked = await verify(QA_EMAIL, QA_CODE);
-    assert.equal(locked.headers.get("location"), "http://localhost/signin?error=email_rate");
+    assert.equal(locked.headers.get("location"), "http://localhost/signin?error=email_tries");
     assert.equal(locked.headers.get("set-cookie"), null);
     assert.equal(accounts.accounts.size, 0);
     assert.equal(calls.length, 0);

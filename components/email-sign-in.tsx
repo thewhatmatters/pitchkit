@@ -31,6 +31,7 @@ import {
   EMAIL_SIGNIN_NOTE,
   landingErrorCopy,
   sendLimitNotice,
+  signInTriesCopy,
 } from "@/lib/copy";
 import {
   CODE_LENGTH,
@@ -180,9 +181,15 @@ export function EmailSignInFlow({ initialStep, initialEmail, failCopy, previewSt
   const [code, setCode] = useState(p === "verifying" || p === "wrong" ? PREVIEW_CODE : "");
   // A no-JS `?step=code&error=…` lands with the alert on the code card.
   const [status, setStatus] = useState<CodeStatus>(
-    p === "verifying" || p === "wrong" || p === "expired" ? p : initialStep === "code" && failCopy ? "error" : "idle",
+    p === "verifying" || p === "wrong" || p === "expired"
+      ? p
+      : p === "tries" || (initialStep === "code" && failCopy)
+        ? "error"
+        : "idle",
   );
-  const [errorCopy, setErrorCopy] = useState<string | null>(failCopy);
+  const [errorCopy, setErrorCopy] = useState<string | null>(
+    p === "tries" ? signInTriesCopy(formatResetTime(new Date(Date.now() + 12 * 60 * 1000))) : failCopy,
+  );
   const [limit, setLimit] = useState<{ resetAt: Date | null } | null>(
     p === "limit" ? { resetAt: new Date(Date.now() + 40 * 60 * 1000) } : null,
   );
@@ -268,6 +275,10 @@ export function EmailSignInFlow({ initialStep, initialEmail, failCopy, previewSt
     } else if (outcome.kind === "expired") {
       setStatus("expired");
       setCode("");
+    } else if (outcome.kind === "tries") {
+      // Too many tries is the verify limit, not the send limit ("Too many codes sent…").
+      setStatus("error");
+      setErrorCopy(signInTriesCopy(formatResetTime(outcome.resetAt)));
     } else {
       setStatus("error");
       setErrorCopy(landingErrorCopy(outcome.error) ?? CODE_STEP_VERIFY_FAIL);

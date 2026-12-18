@@ -15,7 +15,6 @@ import {
   clientIp,
   SEND_PER_EMAIL,
   SEND_PER_IP,
-  takeAll,
   takeAllWithReset,
   VERIFY_PER_EMAIL,
   VERIFY_PER_IP,
@@ -68,6 +67,7 @@ export const EMAIL_LANDING_ERRORS = [
   "email_off",
   "email_invalid",
   "email_rate",
+  "email_tries",
   "email_send",
   "email_code",
   "email_account",
@@ -162,6 +162,7 @@ async function enabled(): Promise<EmailSignIn | null> {
  * Local development only (`PITCHKIT_DEV_CONNECT_PREVIEW=1`, `next dev`, no Supabase): fake replies
  * so `/signin?preview=signin` can walk every code-step state. Send: an email with "limit" is
  * refused after its first code; "fail" never sends. Verify: 000000 → wrong, 111111 → expired,
+ * 222222 → too many tries,
  * anything else signs in (to the connect preview). Each reply waits 900 ms so the spinners show.
  */
 const devPreviewSends = new Map<string, number>();
@@ -172,6 +173,7 @@ async function devPreview(request: Request, route: "start" | "verify"): Promise<
     const code = normalizeOtpCode(await formField(request, "code"));
     if (code === "000000") return reply(request, fail("email_code"));
     if (code === "111111") return reply(request, fail("email_expired", "/signin?error=email_code"));
+    if (code === "222222") return reply(request, fail("email_tries", undefined, new Date(Date.now() + 12 * 60 * 1000)));
     return reply(request, { path: "/signin?preview=connect", body: { ok: true, redirect: "/signin?preview=connect" } });
   }
   const email = normalizeEmail(await formField(request, "email"));
@@ -278,7 +280,9 @@ export async function handleEmailVerify(request: Request): Promise<Response> {
   if (!email) return reply(request, fail("email_expired", "/signin?error=email_code"));
   if (!code) return reply(request, fail("email_code"));
   // Counted for every address, the QA one included, before any code is checked.
-  if (!(await verifyAllowed(request, email))) return reply(request, fail("email_rate"));
+  // Too many tries (wrong codes), not the send limit: its own words and when a new code is accepted.
+  const allowed = await verifyAllowed(request, email);
+  if (!allowed.ok) return reply(request, fail("email_tries", undefined, allowed.resetAt));
   if (isQaEmail(on.qa, email)) {
     const [identity] = await Promise.all([verifyQaCode(on.qa, code), qaSendPause()]);
     return signIn(request, identity ? { ok: true, identity } : { ok: false, error: "invalid_code" }, email);
@@ -310,12 +314,12 @@ export async function handleEmailConfirm(request: Request): Promise<Response> {
   if (!email) return redirect(request, "/signin?error=email_device");
   const tokenHash = await formField(request, "token_hash");
   if (!tokenHash) return redirect(request, "/signin?error=email_code");
-  if (!(await verifyAllowed(request, email))) return redirect(request, "/signin?error=email_rate");
+  if (!(await verifyAllowed(request, email)).ok) return redirect(request, "/signin?error=email_tries");
   return signIn(request, await verifyEmailTokenHash(on.config, tokenHash, fetchForTests), email);
 }
 
-function verifyAllowed(request: Request, email: string): Promise<boolean> {
-  return takeAll([
+function verifyAllowed(request: Request, email: string): Promise<{ ok: true } | { ok: false; resetAt: Date }> {
+  return takeAllWithReset([
     { rule: VERIFY_PER_EMAIL, subject: email },
     { rule: VERIFY_PER_IP, subject: clientIp(request) },
   ]);

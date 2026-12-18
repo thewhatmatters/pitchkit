@@ -23,17 +23,21 @@ export type SendOutcome =
 export function sendOutcome(reply: EmailStepReply | null): SendOutcome {
   if (!reply) return { kind: "error", error: "email_send" };
   if (reply.ok) return { kind: "sent", email: reply.email ?? null };
-  if (reply.error === "email_rate") {
-    const at = reply.resetAt ? new Date(reply.resetAt) : null;
-    return { kind: "limit", resetAt: at && !Number.isNaN(at.getTime()) ? at : null };
-  }
+  if (reply.error === "email_rate") return { kind: "limit", resetAt: replyResetAt(reply) };
   return { kind: "error", error: reply.error };
+}
+
+function replyResetAt(reply: { resetAt?: string | null }): Date | null {
+  const at = reply.resetAt ? new Date(reply.resetAt) : null;
+  return at && !Number.isNaN(at.getTime()) ? at : null;
 }
 
 export type VerifyOutcome =
   | { kind: "signed-in"; redirect: string }
   | { kind: "wrong" }
   | { kind: "expired" }
+  /** Too many tries (the verify limit): `resetAt` is when a new code is accepted, or null. */
+  | { kind: "tries"; resetAt: Date | null }
   | { kind: "error"; error: string };
 
 export function verifyOutcome(reply: EmailStepReply | null): VerifyOutcome {
@@ -45,6 +49,7 @@ export function verifyOutcome(reply: EmailStepReply | null): VerifyOutcome {
   }
   if (reply.error === "email_code") return { kind: "wrong" };
   if (reply.error === "email_expired") return { kind: "expired" };
+  if (reply.error === "email_tries") return { kind: "tries", resetAt: replyResetAt(reply) };
   return { kind: "error", error: reply.error };
 }
 

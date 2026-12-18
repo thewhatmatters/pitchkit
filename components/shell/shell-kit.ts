@@ -6,7 +6,7 @@ export type ShellKit = {
   /** Display name, else `@handle`. */
   name: string;
   avatarUrl: string | undefined;
-  /** `@noor.eats · Food · Austin` */
+  /** `@noor.eats · Austin, Texas` */
   subline: string;
   status: ShellKitStatus;
   sentence: string;
