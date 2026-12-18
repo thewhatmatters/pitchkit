@@ -1,0 +1,70 @@
+chromium-1440 alertdialog buttons [["Delete account",19],["Keep connected",48],["Disconnect Instagram",48]]
+chromium-1440 01-default-had-text
+chromium-1440 disabled state describedby:  | Choose a country first
+chromium-1440 02-country-typing
+chromium-1440 under-2 expanded=false
+chromium-1440 03-city-under-2
+chromium-1440 04-city-searching
+chromium-1440 05-city-results
+chromium-1440 live: 50 cities, 67 in all
+chromium-1440 06-selected
+chromium-1440 state after pick: Illinois
+chromium-1440 07-city-no-match
+chromium-1440 08-city-failed
+chromium-1440 saved
+chromium-1440 10-no-admin1
+chromium-1440 singapore state fields: 2 comboboxes
+chromium-1440 errors: 1 Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+chromium-390 alertdialog buttons [["Delete account",19],["Keep connected",44],["Disconnect Instagram",44]]
+chromium-390 01-default-had-text
+chromium-390 disabled state describedby:  | Choose a country first
+chromium-390 02-country-typing
+chromium-390 under-2 expanded=false
+chromium-390 03-city-under-2
+chromium-390 04-city-searching
+chromium-390 05-city-results
+chromium-390 live: 50 cities, 67 in all
+chromium-390 06-selected
+chromium-390 state after pick: Illinois
+chromium-390 07-city-no-match
+chromium-390 08-city-failed
+chromium-390 saved
+chromium-390 10-no-admin1
+chromium-390 singapore state fields: 2 comboboxes
+chromium-390 11-phone-city-list
+chromium-390 errors: 1 Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+webkit-1440 alertdialog buttons [["Delete account",19],["Keep connected",48],["Disconnect Instagram",48]]
+webkit-1440 01-default-had-text
+webkit-1440 disabled state describedby:  | Choose a country first
+webkit-1440 02-country-typing
+webkit-1440 under-2 expanded=false
+webkit-1440 03-city-under-2
+webkit-1440 04-city-searching
+webkit-1440 05-city-results
+webkit-1440 live: 50 cities, 67 in all
+webkit-1440 06-selected
+webkit-1440 state after pick: Illinois
+webkit-1440 07-city-no-match
+webkit-1440 08-city-failed
+webkit-1440 saved
+webkit-1440 10-no-admin1
+webkit-1440 singapore state fields: 2 comboboxes
+webkit-1440 errors: 1 Failed to load resource: the server responded with a status of 500 (Internal Server Error)
+webkit-390 alertdialog buttons [["Delete account",19],["Keep connected",44],["Disconnect Instagram",44]]
+webkit-390 01-default-had-text
+webkit-390 disabled state describedby:  | Choose a country first
+webkit-390 02-country-typing
+webkit-390 under-2 expanded=false
+webkit-390 03-city-under-2
+webkit-390 04-city-searching
+webkit-390 05-city-results
+webkit-390 live: 50 cities, 67 in all
+webkit-390 06-selected
+webkit-390 state after pick: Illinois
+webkit-390 07-city-no-match
+webkit-390 08-city-failed
+webkit-390 saved
+webkit-390 10-no-admin1
+webkit-390 singapore state fields: 2 comboboxes
+webkit-390 11-phone-city-list
+webkit-390 errors: 1 Failed to load resource: the server responded with a status of 500 (Internal Server Error)

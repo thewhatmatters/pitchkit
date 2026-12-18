@@ -1,0 +1,30 @@
+// What a Workers preview tester sees before db/021–022: next dev on a database without place tables.
+import { chromium } from "playwright";
+const BASE = "http://localhost:3157";
+const out = process.argv[2];
+const b = await chromium.launch();
+const page = await (await b.newContext({ viewport: { width: 1440, height: 900 } })).newPage();
+page.setDefaultTimeout(15000);
+const log = (l) => console.log(l);
+page.on("response", (r) => r.url().includes("/api/") && log(`${r.request().method()} ${new URL(r.url()).pathname} ${r.status()}`));
+await page.goto(`${BASE}/signin`);
+await page.getByRole("button", { name: "Continue with Instagram" }).click();
+await page.waitForURL(/insights/);
+// An old free-text city, as live kits have today.
+log("seed " + (await page.evaluate(() => fetch("/api/kit/profile", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ details: { city: "Austin, TX" } }) }).then((r) => r.status))));
+await page.goto(`${BASE}/insights?view=edit`);
+await page.getByRole("button", { name: /^Profile/ }).click();
+await page.getByRole("dialog").waitFor();
+await page.waitForTimeout(2500);
+await page.locator("[role=dialog] fieldset").evaluate((el) => el.scrollIntoView({ block: "start" }));
+await page.screenshot({ path: `${out}/12-before-migrations-dialog-chromium-1440.png` });
+log("fieldset: " + (await page.locator("[role=dialog] fieldset").innerText()).replace(/\s+/g, " "));
+log("city disabled: " + (await page.getByRole("combobox", { name: "City" }).isDisabled()));
+await page.getByRole("textbox", { name: "Topics" }).fill("Food, Travel");
+await page.getByRole("button", { name: "Save" }).click();
+await page.getByRole("dialog").waitFor({ state: "detached" });
+await page.waitForTimeout(2500);
+await page.screenshot({ path: `${out}/13-before-migrations-saved-chromium-1440.png` });
+log("toast: " + (await page.getByText("Profile saved").count()));
+log("kit line: " + (await page.frameLocator("iframe[title='Preview of your kit']").locator("[data-kit-identity] p").first().innerText().catch((e) => String(e))));
+await b.close();
