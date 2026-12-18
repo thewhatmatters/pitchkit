@@ -550,8 +550,14 @@ export const LANDING_RATES = {
   /** Then the sample Reel range (lib/landing-sample.ts), kept on one line. */
   heading: "What’s a Reel worth? Your reach says",
   headingRange: (range: string) => `${range}.`,
-  /** Spec v2 §7: saves are not a rate input (lib/rate-model.ts `suggestRate`), so "and saves" is out. */
-  body: "Stop guessing in the DMs. Pitchkit suggests a range for each format from your typical reach and engagement, shows you how it got there, and moves with your numbers.",
+  /**
+   * Product Designer, 2026-12-17: reach sets the range (lib/rate-model.ts `rateRange`); Engagement rate
+   * only says where in it to start (`engagementGuidance`), never changes the numbers.
+   */
+  body: "Pitchkit suggests a range for each format from your typical reach. Your engagement rate shows where in the range to start.",
+  /** Rates card: the guidance row under the inputs (Typical Reel reach, Priced at). */
+  whereToStart: "Where to start",
+  whereToStartValue: (shown: string) => `Engagement rate ${shown}`,
 } as const;
 export const LANDING_PRICING = {
   eyebrow: "Pricing",

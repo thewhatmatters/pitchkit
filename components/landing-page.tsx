@@ -24,7 +24,7 @@ import {
 import {
   SAMPLE_CPM,
   SAMPLE_FORMATS,
-  SAMPLE_KIT,
+  SAMPLE_GUIDANCE,
   SAMPLE_PITCH,
   SAMPLE_REEL_RANGE,
   sampleScale,
@@ -326,7 +326,6 @@ function RatesBand() {
           <dl className={`flex flex-col border-t ${RULE}`}>
             {[
               ["Typical Reel reach", `${S.medianReachLabel} people`],
-              ["Engagement rate", `${(SAMPLE_KIT.engagementRate * 100).toFixed(1)}%`],
               ["Priced at", SAMPLE_CPM],
             ].map(([key, value]) => (
               <div key={key} className={`flex justify-between gap-4 border-b py-3 text-sm md:text-[15px] ${RULE}`}>
@@ -334,6 +333,13 @@ function RatesBand() {
                 <dd className="text-right font-medium tabular-nums">{value}</dd>
               </div>
             ))}
+          </dl>
+          <dl className="-mt-3 text-sm md:text-[15px]">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5">
+              <dt className="text-muted">{LANDING_RATES.whereToStart}</dt>
+              <dd className="text-right font-medium tabular-nums">{LANDING_RATES.whereToStartValue(SAMPLE_GUIDANCE.shown)}</dd>
+              <dd className="col-span-2 text-[13px] leading-[1.45] text-muted md:text-sm">{SAMPLE_GUIDANCE.sentence}</dd>
+            </div>
           </dl>
           <div className="hidden grid-cols-2 gap-2.5 md:grid">
             {SAMPLE_FORMATS.map((f) => (

@@ -59,12 +59,22 @@ export function engagementRate(posts: EngagementMedia[]): number | null {
   return interactions / reach;
 }
 
+/**
+ * Engagement rate as a percent rounded to one decimal, half up (0.0295 → 3.0). The one rounding every
+ * shown rate and every wording choice uses, so the number and the sentence beside it always agree.
+ * `toPrecision(12)` first strips float noise (0.0295 × 100 = 2.9499999999999997).
+ */
+export function engagementPercent(rate: number): number {
+  const percent = Number((rate * 100).toPrecision(12));
+  return Math.floor(percent * 10 + 0.5 + 1e-9) / 10;
+}
+
 export function formatEngagementRate(rate: number | null): string {
   if (rate == null) {
     return "—";
   }
 
-  return `${(rate * 100).toFixed(1)}%`;
+  return `${engagementPercent(rate).toFixed(1)}%`;
 }
 
 export function formatCount(value: number): string {
