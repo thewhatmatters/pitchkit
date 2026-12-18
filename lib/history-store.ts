@@ -31,7 +31,12 @@ export type HistoryMedia = Media & { views: number | null; insights_final_at: st
 export type AudienceCapture = { captured_on: string; audience: unknown; fetched_at: string };
 
 export type HistoryStore = {
-  pollBatch(cutoff: string, limit: number): Promise<HistoryCreator[]>;
+  /**
+   * Creators due a poll: last snapshot before `cutoff`, or (with `retry`) last snapshot before
+   * `retry.cutoff` while `retry.day` (yesterday, Instagram's day) has no reach yet but the day before
+   * it does: yesterday is retried through the morning instead of waiting ~20h for the next poll.
+   */
+  pollBatch(cutoff: string, limit: number, retry?: PollRetry): Promise<HistoryCreator[]>;
   dailyRows(userId: string, fromDay: string, toDayExclusive: string): Promise<AccountDaily[]>;
   upsertDaily(rows: readonly AccountDaily[]): Promise<void>;
   mediaForUser(userId: string): Promise<HistoryMedia[]>;
@@ -54,6 +59,8 @@ export type HistoryStore = {
   ownerState(userId: string): Promise<{ token_status: TokenStatus; last_snapshot_at: string | null; history_started_at: string | null } | null>;
 };
 
+export type PollRetry = { cutoff: string; day: string; dayBefore: string };
+
 // ── SQL ──────────────────────────────────────────────────────────────────
 
 export const SELECT_HISTORY_BATCH_SQL = `
@@ -66,7 +73,16 @@ WHERE u.disconnected_at IS NULL
   AND u.token_status <> 'dead'
   AND c.status <> 'disconnected'
   AND c.token_encrypted IS NOT NULL
-  AND (u.last_snapshot_at IS NULL OR u.last_snapshot_at < $1::timestamptz)
+  AND (
+    u.last_snapshot_at IS NULL
+    OR u.last_snapshot_at < $1::timestamptz
+    OR (
+      $3::timestamptz IS NOT NULL
+      AND u.last_snapshot_at < $3::timestamptz
+      AND NOT EXISTS (SELECT 1 FROM account_daily d WHERE d.user_id = u.id AND d.day = $4::date AND d.reach IS NOT NULL)
+      AND EXISTS (SELECT 1 FROM account_daily d WHERE d.user_id = u.id AND d.day = $5::date AND d.reach IS NOT NULL)
+    )
+  )
 ORDER BY u.last_snapshot_at ASC NULLS FIRST, u.id
 LIMIT $2
 `.trim();
@@ -299,8 +315,10 @@ function mapCreator(row: SqlQueryRow): HistoryCreator {
 
 export function createSqlHistoryStore(sql: SqlExecutor): HistoryStore {
   return {
-    async pollBatch(cutoff, limit) {
-      return (await sql.query(SELECT_HISTORY_BATCH_SQL, [cutoff, limit])).map(mapCreator);
+    async pollBatch(cutoff, limit, retry) {
+      return (
+        await sql.query(SELECT_HISTORY_BATCH_SQL, [cutoff, limit, retry?.cutoff ?? null, retry?.day ?? null, retry?.dayBefore ?? null])
+      ).map(mapCreator);
     },
     async dailyRows(userId, from, to) {
       return (await sql.query(SELECT_DAILY_SQL, [userId, from, to])).map(mapDaily);
@@ -404,15 +422,18 @@ export function createMemoryHistoryStore(creators: HistoryCreator[] = []): Memor
     media: new Map(),
     audience: new Map(),
     monthly: new Map(),
-    async pollBatch(cutoff, limit) {
+    async pollBatch(cutoff, limit, retry) {
       const at = (c: HistoryCreator) => (c.last_snapshot_at ? Date.parse(c.last_snapshot_at) : -Infinity);
+      const reachOn = (c: HistoryCreator, day: string) => store.daily.get(`${c.id}:${day}`)?.reach != null;
+      const retrying = (c: HistoryCreator) =>
+        retry != null && at(c) < Date.parse(retry.cutoff) && !reachOn(c, retry.day) && reachOn(c, retry.dayBefore);
       return [...store.creators.values()]
         .filter(
           (c) =>
             c.disconnected_at == null &&
             c.token_status !== "dead" &&
             c.token_encrypted != null &&
-            at(c) < Date.parse(cutoff),
+            (at(c) < Date.parse(cutoff) || retrying(c)),
         )
         .sort((a, b) => at(a) - at(b) || a.id.localeCompare(b.id))
         .slice(0, limit)

@@ -184,3 +184,5 @@ reach_series: Array<{ day: string; reach: number }> // day = YYYY-MM-DD from end
 Omit field / empty array → hide Chart. One series only.
 
 **Gaps vs typical-vs-spike job:** We **can** show a daily account reach line for ~30 days (spike = high point). We **cannot** from this series alone: organic vs ads / stories vs feed; which post caused the spike; Graph-supplied “typical” percentile; creator-local midnight; impressions / `views` as this Chart.
+
+**Pending day:** a day inside Instagram's reporting delay (`INSTAGRAM_PENDING_DAYS`: today and the day that just closed, midnight Pacific) with no numbers yet. Shown as "Gathering data", never as missing. **Gap:** an older day Instagram sent no numbers for; hatched "No data" and counted as "N days missing".

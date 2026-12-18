@@ -17,7 +17,7 @@ import { loadOwnerPitches } from "@/lib/pitch-page";
 import { markOwnerBrowser } from "@/lib/pitch-owner-mark";
 import { EMPTY_OWNER_HISTORY, ownerTokenStatus, tokenBanner } from "@/lib/owner-history";
 import { sampleDailyRows, sampleOwnerHistory } from "@/lib/seed-history";
-import { PREVIEW_LOW_FOLLOWERS, lowPreviewDaily, lowPreviewPosts } from "@/lib/preview-low-insights";
+import { PREVIEW_LOW_FOLLOWERS, lowPreviewDaily, lowPreviewPosts, lowPreviewVariant, previewNow } from "@/lib/preview-low-insights";
 import { settingsCancelledNote, settingsRefusalCopy } from "@/lib/copy";
 import { sanitizeIgHandle } from "@/lib/handle";
 import { shellViewFromQuery } from "@/lib/shell-tabs";
@@ -53,6 +53,8 @@ type InsightsProps = {
     /** `/settings` forwards a refused connect here (Account shows the Notice). */
     error?: string;
     handle?: string;
+    /** Preview builds only: pin "now" (ISO, or early / mid / late / dst; see RANDY_AT_PRESETS). */
+    at?: string;
   }>;
 };
 
@@ -70,6 +72,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
     state: stateParam,
     error: errorParam,
     handle: refusedHandle,
+    at: atParam,
   } = await searchParams;
   const cookieStore = await cookies();
   const session = await resolveSession(cookieStore.get(SESSION_COOKIE)?.value, "page");
@@ -91,16 +94,18 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
     redirect(SIGN_IN_PATH);
   }
 
-  const now = new Date();
-  const loaded = await loadOwnerHistory(session.userId, now, "page");
-  const pitches = await loadOwnerPitches(session.userId, session.handle, now, "page");
+  const realNow = new Date();
+  const loaded = await loadOwnerHistory(session.userId, realNow, "page");
+  const pitches = await loadOwnerPitches(session.userId, session.handle, realNow, "page");
   if (pitches != null) {
     // Their own taps on pitch links from this network are not counted (see pitch-owner-mark).
-    await markOwnerBrowser(session.userId, (await headers()).get("cf-connecting-ip"), "page", now);
+    await markOwnerBrowser(session.userId, (await headers()).get("cf-connecting-ip"), "page", realNow);
   }
 
   // Preview/demo builds only: production has live Instagram secrets, so these stay off there.
   const previewOnly = !hasLiveAuthSecrets(await readSecrets("page"));
+  // `?at=` (preview builds only): pin "now" for the date-state checks (docs/QA.md, the Randy fixture).
+  const now = (previewOnly ? previewNow(atParam) : null) ?? realNow;
   const menuOpenOnLoad = menu === "open" && previewOnly;
   const previewToken = previewOnly && (token === "expiring" || token === "dead") ? token : null;
   // `?state=full` (preview builds, seed demo): every briefing part filled (lib/preview-full-insights.ts).
@@ -108,14 +113,16 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
   const fullPosts = full ? fullPreviewPosts(ownerKit.posts, now) : null;
   const fullRecent = fullPosts ? fullPosts.filter((p) => now.getTime() - Date.parse(p.posted_at) <= 30 * 86_400_000) : null;
   // `?state=low` (preview builds, seed demo): an account like Randy's (lib/preview-low-insights.ts).
-  const low = previewOnly && session.handle === DEMO_HANDLE && stateParam === "low";
+  // `low` = yesterday still pending (the Randy check); `low-gap` adds a real gap; `low-complete` has every day.
+  const lowVariant = lowPreviewVariant(stateParam);
+  const low = previewOnly && session.handle === DEMO_HANDLE && lowVariant != null;
   const lowPosts = low ? lowPreviewPosts(ownerKit.posts, now) : null;
   const sampleHistory = previewOnly && !low && (historyParam === "sample" || full);
   // `?history=empty` (preview builds only): no stored days, for the week table's empty state (QA HI-2).
   const emptyHistory = previewOnly && historyParam === "empty";
   const history = sampleHistory ? sampleOwnerHistory(now) : emptyHistory ? EMPTY_OWNER_HISTORY : loaded.history;
   const insightsHistory = buildInsightsHistory({
-    daily: low ? dailyPoints(lowPreviewDaily(now)) : full ? dailyPoints(fullPreviewDaily(now)) : sampleHistory ? dailyPoints(sampleDailyRows(now)) : emptyHistory ? [] : loaded.daily,
+    daily: low ? dailyPoints(lowPreviewDaily(now, "demo", lowVariant ?? "pending")) : full ? dailyPoints(fullPreviewDaily(now)) : sampleHistory ? dailyPoints(sampleDailyRows(now)) : emptyHistory ? [] : loaded.daily,
     media: emptyHistory ? [] : (lowPosts ?? fullPosts ?? ownerKit.posts),
     reachSeries: low ? null : ownerKit.reach_series,
     // Today = Instagram's current day (the Pacific date), the rule every series is keyed by.

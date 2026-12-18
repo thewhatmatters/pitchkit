@@ -167,10 +167,11 @@ describe("Daily reach chart: no Typical reach line; gaps and a pending today (#1
     const src = chart();
     assert.match(src, /seriesKeys=\{\["reach"\]\}/);
     assert.match(src, /chartSeriesConfigFromKeys\(\[\{ key: "reach", label: seriesLabel \}\]\)/);
-    assert.match(src, /noData=\{\{ label: REACH_NO_DATA_LABEL \}\}/);
+    // Explicit spans: the gap runs only, so pending days are never hatched.
+    assert.match(src, /noData=\{\{ label: REACH_NO_DATA_LABEL, ranges \}\}/);
     assert.doesNotMatch(src, /"typical"|typicalReach|CHART_SERIES_TYPICAL_REACH|reachGapRanges/);
     // The pending today keeps its badge and accessible name.
-    assert.match(src, /aria-label=\{todayPending \? chartTodayPendingLabel\(title\) : title\}/);
+    assert.match(src, /aria-label=\{pendingNote \? chartTodayPendingLabel\(label, pendingNote\) : label\}/);
     assert.match(src, /TODAY_PENDING_LABEL/);
   });
   it("Insights passes no typical value to the chart; New followers passes its own words", () => {

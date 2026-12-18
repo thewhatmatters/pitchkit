@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
-import { RANGE_LOCK_NOTE } from "./copy";
 import { INSIGHTS_RANGES, RANGE_DAYS, rangeOpen, rangeShowsProLock } from "./insights-range";
 import { SELECT_HISTORY_BATCH_SQL } from "./history-store";
 import { SHELL_TABS, shellViewFromQuery } from "./shell-tabs";
@@ -49,8 +48,8 @@ describe("Shell C tabs (one config; History is an Insights range)", () => {
   });
 });
 
-describe("Insights range: Pro lock is display only; free keeps saving", () => {
-  it("90 days and Year show the lock, every range is open for every plan", () => {
+describe("Insights range: every range open, no lock shown; free keeps saving", () => {
+  it("every range is open for every plan (the plan helper stays, unused by the display)", () => {
     assert.deepEqual(INSIGHTS_RANGES.filter(rangeShowsProLock), ["90d", "year"]);
     for (const r of INSIGHTS_RANGES) {
       assert.equal(rangeOpen(r, "free"), true);
@@ -65,7 +64,6 @@ describe("Insights range: Pro lock is display only; free keeps saving", () => {
       assert.doesNotMatch(src, /DELETE FROM account_(daily|monthly)/, `${file} prunes snapshots`);
       assert.doesNotMatch(src, /\bplan\b\s*(===|!==|=|<>)\s*['"](free|paid)['"]/, `${file} branches on plan`);
     }
-    assert.match(RANGE_LOCK_NOTE, /keeps saving/);
   });
 });
 
@@ -74,7 +72,7 @@ describe("week rows", () => {
     assert.equal(weekLabel("2026-08-28", "2026-09-03"), "Aug 28 to Sep 3");
     assert.equal(weekLabel("2026-08-21", "2026-08-27"), "Aug 21 to 27");
   });
-  it("rolling weeks ending today; a gap leaves reach empty instead of inventing it", () => {
+  it("rolling weeks ending today; a gap is counted, never invented, and never wipes the week", () => {
     const daily = days("2026-12-13", 21, (i) => (i === 3 ? { reach: null } : {}));
     const rows = buildWeekRows({ daily, media: [post("2026-12-12T10:00:00Z", 500)], today: "2026-12-13", days: 365 });
     assert.equal(rows.length, 3, "stops before the first stored day");
@@ -84,7 +82,9 @@ describe("week rows", () => {
     // New followers = the sum of the days' new followers (Instagram follower_count), never end − start.
     assert.equal(rows[0]!.newFollowers, 1014 + 1015 + 1016 + 1017 + 1018 + 1019 + 1020);
     assert.equal(rows[0]!.engagementRate, 10 / 500);
-    assert.equal(rows[2]!.reach, null, "the week with the missing day");
+    assert.equal(rows[2]!.reach, 600, "the week with the missing day: the six days we have");
+    assert.equal(rows[2]!.missingDays, 1);
+    assert.equal(rows[2]!.through, null);
     assert.equal(rows[2]!.newFollowers, 1000 + 1001 + 1002 + 1003 + 1004 + 1005 + 1006);
     assert.equal(weeksForRange(rows, "7d").length, 1);
   });
@@ -137,23 +137,25 @@ describe("Today", () => {
 });
 
 describe("window end", () => {
-  it("ends on the latest stored day, not today (Meta is up to 48h late)", async () => {
+  it("ends yesterday, or today once today's reach is stored (pending days move the coverage, not the window)", async () => {
     const { windowEnd } = await import("./week-rows");
-    assert.equal(windowEnd(days("2026-12-11", 3), null, "2026-12-13"), "2026-12-11");
+    assert.equal(windowEnd(days("2026-12-11", 3), null, "2026-12-13"), "2026-12-12");
     assert.equal(windowEnd([], [{ day: "2026-12-12", reach: 1 }], "2026-12-13"), "2026-12-12");
     assert.equal(windowEnd([], null, "2026-12-13"), "2026-12-12");
+    assert.equal(windowEnd(days("2026-12-13", 3), null, "2026-12-13"), "2026-12-13");
   });
 });
 
-describe("reach chart follows the range only as far as stored days go", () => {
-  it("stored days cover the range → the range; otherwise the Graph 30 days, labelled as 30 days", async () => {
+describe("reach chart plots what exists for the selected range", () => {
+  it("stored days cover the range → the range; a shorter history plots what exists, still titled by the range", async () => {
     const { chartSeriesForRange } = await import("./week-rows");
     const daily = days("2026-12-12", 100).map((d) => ({ day: d.day, reach: d.reach }));
     const graph = days("2026-12-12", 30).map((d) => ({ day: d.day, reach: 5 }));
     assert.equal(chartSeriesForRange({ range: "90d", reachDaily: daily, graphSeries: graph }).series.length, 90);
     assert.equal(chartSeriesForRange({ range: "90d", reachDaily: daily, graphSeries: graph }).covers, "90d");
-    assert.deepEqual(chartSeriesForRange({ range: "year", reachDaily: daily, graphSeries: graph }).covers, "30d");
-    assert.equal(chartSeriesForRange({ range: "year", reachDaily: daily, graphSeries: graph }).series.length, 30);
+    assert.deepEqual(chartSeriesForRange({ range: "year", reachDaily: daily, graphSeries: graph }).covers, "year");
+    assert.equal(chartSeriesForRange({ range: "year", reachDaily: daily, graphSeries: graph }).series.length, 100);
+    assert.equal(chartSeriesForRange({ range: "year", reachDaily: [], graphSeries: graph }).series.length, 30);
     assert.equal(chartSeriesForRange({ range: "7d", reachDaily: [], graphSeries: graph }).series.length, 7);
     assert.equal(chartSeriesForRange({ range: "7d", reachDaily: [], graphSeries: graph }).covers, "7d");
   });
@@ -164,20 +166,28 @@ describe("missing days inside a window", () => {
     const { missingInWindow, rangeSummary } = await import("./week-rows");
     const gap = days("2026-12-12", 100, (i) => (i >= 58 && i <= 60 ? { reach: null } : {}));
     assert.equal(rangeSummary({ daily: gap, media: [], today: "2026-12-12", days: 90 }).missingDays, 3);
-    assert.equal(rangeSummary({ daily: gap, media: [], today: "2026-12-12", days: 90 }).reach, null);
+    // One gap never wipes the total: the days we have, with the gap named.
+    assert.equal(rangeSummary({ daily: gap, media: [], today: "2026-12-12", days: 90 }).reach, 8700);
     assert.equal(rangeSummary({ daily: gap, media: [], today: "2026-12-12", days: 30 }).missingDays, 0);
-    assert.equal(rangeSummary({ daily: gap, media: [], today: "2026-12-12", days: 365 }).missingDays, null, "not enough days yet");
+    // History shorter than the range: the days we have, from the first stored day (days before it are not gaps).
+    const year = rangeSummary({ daily: gap, media: [], today: "2026-12-12", days: 365 });
+    assert.equal(year.reach, 9700);
+    assert.equal(year.missingDays, 3);
+    assert.equal(year.partial?.start, gap[0]!.day);
+    assert.equal(rangeSummary({ daily: [], media: [], today: "2026-12-12", days: 365 }).missingDays, null, "no days at all");
+    // The window's last day without reach is pending (inside the reporting delay), not missing.
     const one = days("2026-12-12", 10, (i) => (i === 9 ? { reach: null } : {}));
-    assert.equal(rangeSummary({ daily: one, media: [], today: "2026-12-12", days: 7 }).missingDays, 1);
+    assert.equal(rangeSummary({ daily: one, media: [], today: "2026-12-12", days: 7 }).missingDays, 0);
+    assert.equal(rangeSummary({ daily: one, media: [], today: "2026-12-12", days: 7 }).partial?.end, "2026-12-11");
+    // Past the delay it is a gap.
+    assert.equal(rangeSummary({ daily: one, media: [], today: "2026-12-12", instagramToday: "2026-12-15", days: 7 }).missingDays, 1);
     assert.equal(missingInWindow([], "2026-12-01", "2026-12-07"), null);
   });
-  it("wording per range, singular and plural", async () => {
-    const { insightsMissingDaysSentence, INSIGHTS_RANGE_EMPTY_SENTENCE } = await import("./copy");
-    assert.equal(insightsMissingDaysSentence(1, 90), "Instagram sent no numbers for 1 of the last 90 days, so there is no 90-day total.");
-    assert.equal(insightsMissingDaysSentence(3, 30), "Instagram sent no numbers for 3 of the last 30 days, so there is no 30-day total.");
-    assert.equal(insightsMissingDaysSentence(1, 7), "Instagram sent no numbers for 1 of the last 7 days, so there is no 7-day total.");
-    assert.equal(insightsMissingDaysSentence(2, 365), "Instagram sent no numbers for 2 days of the last year, so there is no total for the year.");
-    assert.equal(insightsMissingDaysSentence(1, 365), "Instagram sent no numbers for 1 day of the last year, so there is no total for the year.");
+  it("wording: gaps over half the range have no total (one template per range)", async () => {
+    const { insightsMostMissingSentence, INSIGHTS_RANGE_EMPTY_SENTENCE } = await import("./copy");
+    assert.equal(insightsMostMissingSentence(30), "Instagram sent no numbers for most of the last 30 days, so there is no total.");
+    assert.equal(insightsMostMissingSentence(7), "Instagram sent no numbers for most of the last 7 days, so there is no total.");
+    assert.equal(insightsMostMissingSentence(365), "Instagram sent no numbers for most of the last year, so there is no total.");
     assert.equal(INSIGHTS_RANGE_EMPTY_SENTENCE, "Pitchkit shows your reach here once Instagram has sent a full window of days.");
   });
 });
@@ -242,8 +252,9 @@ describe("today is pending, not missing (Randy, 2026-12-14)", () => {
     const h = buildInsightsHistory({ daily, media, reachSeries: null, today: TODAY });
     assert.equal(h.today.reachPending, true);
     assert.equal(h.today.followersPending, true);
-    assert.equal(h.summaries["7d"].reach, null);
+    assert.equal(h.summaries["7d"].reach, 600);
     assert.equal(h.summaries["7d"].missingDays, 1);
+    assert.deepEqual(h.summaries["7d"].partial?.gapDays, ["2026-12-10"]);
     assert.equal(h.summaries["30d"].missingDays, 1);
     assert.equal(h.summaries["90d"].missingDays, 1);
     const chart = chartSeriesForRange({ range: "7d", reachDaily: h.reachDaily, graphSeries: null, today: TODAY });
@@ -290,7 +301,7 @@ describe("today is pending, not missing (Randy, 2026-12-14)", () => {
     const copy = read("lib/copy.ts");
     assert.match(copy, /TODAY_PENDING_LABEL = "Gathering data"/);
     assert.match(copy, /TODAY_PENDING_CAPTION = "Today’s numbers are still coming in\."/);
-    assert.match(read("components/reach-chart.tsx"), /chartTodayPendingLabel\(title\)/);
+    assert.match(read("components/reach-chart.tsx"), /chartTodayPendingLabel\(label, pendingNote\)/);
     assert.match(read("components/shell/week-table.tsx"), /TODAY_PENDING_LABEL/);
     // Never a "no data" gap for today: the chart's hatch label is only for past days.
     assert.doesNotMatch(read("components/reach-chart.tsx"), /noData=\{\{ label: TODAY_PENDING_LABEL/);
@@ -298,12 +309,12 @@ describe("today is pending, not missing (Randy, 2026-12-14)", () => {
 });
 
 describe("range picker is size sm at every width (Product Designer, 2026-12-14)", () => {
-  it("one size, sm; lock icons and the ', Pro' names stay", () => {
+  it("one size, sm; no lock icons and no ', Pro' names (Randy, 2026-12-15: open until Pro exists)", () => {
     const src = read("components/shell/insights-view.tsx");
     assert.match(src, /aria-label=\{RANGE_CONTROL_LABEL\}\s+size="sm"/);
     assert.doesNotMatch(src, /size=\{phone \? "lg"/);
-    assert.match(src, /RANGE_PRO_SUFFIX/);
-    assert.match(src, /<Lock aria-hidden \/>/);
+    assert.doesNotMatch(src, /RANGE_PRO_SUFFIX|<Lock|rangeShowsProLock/);
+    assert.doesNotMatch(read("components/shell/week-table.tsx"), /RANGE_LOCK_NOTE|RANGE_LOCK_OPEN_NOTE/);
   });
 });
 

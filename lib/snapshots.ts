@@ -27,6 +27,8 @@ export const BACKFILL_DAYS = 90;
 export const GRAPH_MAX_WINDOW_DAYS = 30;
 export const POLL_BATCH_SIZE = 50;
 export const POLL_STALE_HOURS = 20;
+/** Yesterday still has no reach: poll again once the last snapshot is this old (see `pollRetry`). */
+export const POLL_RETRY_HOURS = 3;
 export const POLL_REFETCH_DAYS = 3;
 export const TOKEN_MIN_AGE_HOURS = 24;
 export const TOKEN_REFRESH_WITHIN_DAYS = 20;
