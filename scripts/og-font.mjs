@@ -29,7 +29,7 @@ const subset = (src, name) => {
   return out;
 };
 const sansPath = subset("node_modules/next/dist/compiled/@vercel/og/Geist-Regular.ttf", "geist.woff");
-const serifPath = subset("node_modules/@whatmatters/wmds/dist/files/geist-serif-latin-400-normal.woff", "geist-serif.woff");
+const serifPath = subset("node_modules/@thewhatmatters/wmds/dist/files/geist-serif-latin-400-normal.woff", "geist-serif.woff");
 
 // Each face: units per em and [code point, advance width] pairs.
 const metrics = (file) =>

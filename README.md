@@ -74,17 +74,17 @@ Disconnect Instagram (Account settings or the avatar menu; `POST /auth/instagram
 | Piece | Choice |
 |---|---|
 | App | Next.js App Router, TypeScript, Tailwind v4 |
-| UI | WMDS (`@whatmatters/wmds`). No shadcn. Storybook stays in the WMDS repo. |
+| UI | WMDS (`@thewhatmatters/wmds`). No shadcn. Storybook stays in the WMDS repo. |
 | Compute | Cloudflare Workers, official OpenNext (`@opennextjs/cloudflare`) |
 | DB | Supabase Postgres via Hyperdrive |
 | Files | R2 `pitchkit-media` |
 | Auth | Instagram Login + httpOnly cookie |
 | Charts | WMDS `Chart` (`@visx/visx` peer). No Nivo in this app. |
 
-Install WMDS from the npm registry (the package is `@thewhatmatters/wmds`; the app imports it as `@whatmatters/wmds` through an npm alias):
+Install WMDS from the npm registry under its own name, `@thewhatmatters/wmds` (exact pin):
 
 ```bash
-npm install @whatmatters/wmds@npm:@thewhatmatters/wmds@0.6.1
+npm install --save-exact @thewhatmatters/wmds@0.6.2
 ```
 
 The registry package ships `dist/`. Local `npm install ../wmds` still works after `npm run build` there. `postinstall` / `predev` / `prebuild` copy Geist font files into the WMDS `dist/files` path that `styles.css` expects (otherwise Next 500s on the font URLs). Chart needs the `@visx/visx` peer. Details: [PLAN.md](./PLAN.md#stack-locked), [ARCHITECTURE.md](./ARCHITECTURE.md), WMDS [`CONSUMING.md`](https://github.com/thewhatmatters/wmds/blob/main/CONSUMING.md).

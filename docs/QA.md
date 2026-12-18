@@ -281,6 +281,25 @@ Each step is marked **signed out**, **signed in** (the QA account), or **Randy**
 11. **Randy.** Put your real location back (or clear all three with the X buttons, Save, and see the line disappear from `/k/<your handle>`).
 12. **Randy.** At 390×844: the City list opens above the field when the keyboard leaves no room below; it is fully visible and never covers the field. No sideways scroll.
 
+## WM. WMDS 0.6.2 push on pitchkit.app (2026-12-18)
+
+The app now installs `@thewhatmatters/wmds` 0.6.2 under its own name (the `npm:` alias is gone). Nothing should look different except two Combobox fixes in the location fields, plus one local fix: in Safari, Tab from State now brings City fully into view. Locally, before/after screenshots of every page below (Chromium and WebKit, 1440 and 390) were identical to the pixel apart from the random pitch link (`artifacts/wmds-062/`).
+
+Each step is marked **signed out**, **signed in**, or **Randy** (needs Randy's real account or live Instagram). **Unit** names the test that covers the same thing. The QA test login ([QL](#ql-qa-test-login-fixed-code)) has no Instagram connection: signed in, it only reaches the Connect Instagram dialog, so Insights, Kit, Edit profile and Pitches are **Randy**. Run at 1440×900 and 390×844, in Chromium and Safari (WebKit). Never save anything on a real kit except in steps 8–10, on Randy's own kit.
+
+1. **signed out.** Open https://pitchkit.app/, `/signin`, `/k/demo`, `/k/demo?sample=pitch`, `/privacy` and `/terms`. Each loads (200), no console errors, and looks as it did yesterday: same fonts (Geist, Geist Serif headings), colours, spacing, buttons. (**Unit**: `lib/page-contracts.test.ts` checks the pin and that `app/globals.css` imports `@thewhatmatters/wmds/theme.css`.)
+2. **signed out.** On `/` and `/k/demo`, Network tab: no failed requests; the font files (`.woff2`, `.woff`) load with 200. (Chunk names are hashed in production, so the package name can't be seen there.)
+3. **signed in.** QA test login, QL steps 1–3: the Connect Instagram dialog looks as before (carousel, Connect button, Sign out). Sign out.
+4. **Randy.** `/insights`: Insights, then the Kit tab, then Pitches (a pitch row and its Preview). Nothing moved or changed colour.
+5. **Randy.** `/insights?view=edit` → **Profile**: the dialog, About you, Topics and the Location fields (Country, State, City with their clear ✕ buttons) look as before.
+6. **Randy. Enter while searching keeps the text.** In City type "york" and press Enter at once, before the list fills. The field still says "york"; nothing is picked and State stays as it was. When the results show, Enter picks the highlighted row (York, Pennsylvania) and fills State. (Before 0.6.2, Enter during the search emptied the field.) Use the Network tab's throttling (Slow 4G) if the results come back too fast to press Enter first.
+7. **Randy. Clear button tap area (390, touch: a phone, or devtools device mode with touch).** With a country picked, tap the last letters of "United States": the cursor moves into the text and the field keeps its value. Tap the ✕: the field clears and stays focused. The tap area round the ✕ is 44 × 44px and does not reach over the text; the ✕ itself looks the same as before.
+8. **Randy. City after Tab, in Safari at 390×844** (an iPhone, or Safari's responsive mode at 390×844). Edit profile: pick Country United States, State Texas, then press Tab from State. City is fully inside the dialog, its bottom border visible above the dialog's bottom edge (before: cut off by about 10px). Same in Chrome. Close with **Discard** (don't save).
+9. **Randy.** Pick a city (Enter or tap), **Save**: toast "Profile saved"; `/k/<your handle>` shows the line. Put your real location back afterwards (LC step 11).
+10. **Randy.** On `/k/<your handle>` and one pitch link opened with `?preview=1`: unchanged from before.
+
+What can't be seen on the live site: the package name in `package.json` and the lockfile (**Unit**: `lib/page-contracts.test.ts`), and the Worker size (2,467.83 KiB gzip, was 2,468.04).
+
 ## PT. Pitches
 
 **Demo** with `PITCHKIT_DEV_MEMORY_PITCHES=1`, `?view=pitches`.
@@ -443,5 +462,6 @@ Bugs found by hand before this checklist existed. Each must stay fixed.
 | 2026-12-11 | Switch to a different Instagram refused by leftover data | IG-12 |
 | 2026-12-11 | Enter on the email step didn't send what the field showed | SI-6, SI-8, SI-9 |
 | 2026-12-12 | Code reported going to the earlier (pending) address after typing a new one | SI-15 |
+| 2026-12-18 | Safari: Tab from State left City under the Edit profile dialog's bottom edge (390×844) | WM-8 |
 
 The contact-email offer (PK-2 to PK-4) shipped as a feature in #101; its rows guard it.

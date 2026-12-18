@@ -1,0 +1,5 @@
+OK   webkit-1440x900 City focused=true shell bottom 830.5 input bottom 830.5 body visible bottom 830.5 → past by 0px (scrollTop 34/296)
+OK   webkit-1440x760 City focused=true shell bottom 701 input bottom 701 body visible bottom 701 → past by 0px (scrollTop 153/415)
+OK   webkit-1280x720 City focused=true shell bottom 664 input bottom 664 body visible bottom 664 → past by 0px (scrollTop 187/449)
+OK   webkit-390x844 City focused=true shell bottom 842 input bottom 842 body visible bottom 842 → past by 0px (scrollTop 11/293)
+OK   webkit-390x664 City focused=true shell bottom 662 input bottom 662 body visible bottom 662 → past by 0px (scrollTop 191/473)

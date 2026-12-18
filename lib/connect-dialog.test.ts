@@ -11,13 +11,13 @@ import { JSDOM } from "jsdom";
  */
 
 // The components import WMDS statically, and tsx runs them as CommonJS here; WMDS exports only an
-// `import` condition, so point `require("@whatmatters/wmds")` at its ESM entry (Node loads it as ESM).
-const WMDS_ENTRY = join(process.cwd(), "node_modules/@whatmatters/wmds/dist/index.js");
+// `import` condition, so point `require("@thewhatmatters/wmds")` at its ESM entry (Node loads it as ESM).
+const WMDS_ENTRY = join(process.cwd(), "node_modules/@thewhatmatters/wmds/dist/index.js");
 type Resolver = (request: string, ...rest: unknown[]) => string;
 const moduleWithResolver = Module as unknown as { _resolveFilename: Resolver };
 const resolveFilename = moduleWithResolver._resolveFilename;
 moduleWithResolver._resolveFilename = function (this: unknown, request: string, ...rest: unknown[]) {
-  return request === "@whatmatters/wmds" ? WMDS_ENTRY : resolveFilename.call(this, request, ...rest);
+  return request === "@thewhatmatters/wmds" ? WMDS_ENTRY : resolveFilename.call(this, request, ...rest);
 };
 
 const JSDOM_KEYS = [

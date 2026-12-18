@@ -128,6 +128,15 @@ PGlite (`@electric-sql/pglite`) runs the unit tests; its socket server is not en
 | List opened downward only | Opens upward when there is no room below | `placement.mjs`, `room.mjs` (B); the app's scroll room was removed |
 | Two filled rows (keyboard row + pointer row) | One active row in every menu; hover moves it | `menus.mjs`: account MoreMenu and Past brands Logo Select, keyboard and hover |
 
+### WMDS 0.6.2 (pinned 2026-12-18, as `@thewhatmatters/wmds`, no npm alias)
+
+| Gap on 0.6.1 | 0.6.2 | Checked (`artifacts/wmds-062/combobox.mjs`, Chromium and WebKit) |
+|---|---|---|
+| City: Enter while the search loaded emptied the field ("york" → "") | Enter while `loading` picks nothing and keeps the text | "york" kept; Enter after the results picks York, Pennsylvania |
+| Clear tap area 40 / 48px by size and over the end of the text | 44 × 44 on touch at every size, stops where the text ends | hit area 44 × 44 by `elementFromPoint`; a tap on the text keeps the value |
+
+Not WMDS: in WebKit, Tab from State left City 11px under the dialog body's bottom edge at 390×844 (WebKit doesn't scroll a partly visible field in on focus; Chromium does). `LocationFields` now scrolls a focused field to the nearest edge (`artifacts/wmds-062/city-tab.mjs`: 0px in both engines at 1440×900, 1440×760, 1280×720, 390×844, 390×664).
+
 Seen while checking, not from 0.6.1: in WebKit a click does not focus the Select's button, so after opening it with a click the arrow keys go to the page (Safari behaviour). Opened from the keyboard (Tab, Enter) it works.
 
 Accepted as they are (Product Designer, 2026-12-18): 240px list height, 40px desktop rows / 44px on touch, the WMDS active-row fill, the clear button not a tab stop, previous results kept while a search loads.

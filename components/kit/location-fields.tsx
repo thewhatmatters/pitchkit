@@ -174,7 +174,15 @@ export function LocationFields({
   const label = locationLabel(value);
 
   return (
-    <fieldset className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0">
+    <fieldset
+      className="m-0 flex min-w-0 flex-col gap-5 border-0 p-0"
+      // WebKit leaves a partly visible field where it is on focus: Tab from State left City 11px under
+      // the dialog body's bottom edge at 390×844 (artifacts/wmds-062/city-tab.mjs). Chromium already
+      // scrolls it in, so there this is a no-op.
+      onFocus={(event) => {
+        if (event.target instanceof HTMLInputElement) event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
+      }}
+    >
       <div className="flex flex-col gap-1">
         <legend className="p-0 type-label text-fg">{LOCATION_LEGEND}</legend>
         <p className="m-0 type-supporting text-muted">{label ? locationHelpChosen(label) : LOCATION_HELP_EMPTY}</p>

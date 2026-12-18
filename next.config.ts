@@ -8,7 +8,7 @@ import { SIGN_IN_QUERY_KEYS, STATIC_LANDING_PATH } from "./lib/landing-route";
 const SESSION_COOKIE_NAME = "pitchkit_session";
 
 const nextConfig: NextConfig = {
-  transpilePackages: ["@whatmatters/wmds"],
+  transpilePackages: ["@thewhatmatters/wmds"],
   serverExternalPackages: ["postgres"],
   agentRules: false,
   // Dev only: let LAN previews (http://Bos-Mac-mini.local:<port>) load next dev's scripts so pages hydrate.

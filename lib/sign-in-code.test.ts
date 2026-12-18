@@ -79,9 +79,9 @@ describe("sign-in code step markup (no-JS fallback + accessibility contract)", (
     // Without JS WMDS CodeInput shows its real input as a plain field itself (theme `code-input-row`,
     // WMDS #162), so no app-side wrapper; the resend row hides.
     assert.doesNotMatch(flow, /CODE_INPUT_NO_SCRIPT_CLASS|\[&_span\[aria-hidden\]\]|TODO\(wmds\)/);
-    const theme = read("node_modules/@whatmatters/wmds/dist/theme.css");
+    const theme = read("node_modules/@thewhatmatters/wmds/dist/theme.css");
     assert.match(theme, /@import "\.\/codeInput\.css";/, "theme.css brings code-input-row");
-    assert.match(read("app/globals.css"), /@import "@whatmatters\/wmds\/theme\.css";/);
+    assert.match(read("app/globals.css"), /@import "@thewhatmatters\/wmds\/theme\.css";/);
     assert.match(flow, /<div className="\[@media\(scripting:none\)\]:hidden">/);
   });
 

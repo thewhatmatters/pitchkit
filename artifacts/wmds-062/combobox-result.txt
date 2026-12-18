@@ -1,0 +1,14 @@
+PASS chromium-1440 Enter while loading keeps the typed text — field "york" (busy markers: true / 2)
+PASS chromium-1440 nothing picked during the search — field "york" once results arrived (first row "YorkPennsylvania")
+PASS chromium-1440 Enter after the results picks the active row — City "York", State "Pennsylvania"
+PASS chromium-390 clear hit area 44 × 44 on touch (pointer: coarse = true) — hit 45 × 45, drawn 24 × 24
+PASS chromium-390 hit area stops where the text ends — hit starts x=321.5, text ends x=163.0
+PASS chromium-390 tap on the end of the text does not clear — field "United States"
+PASS chromium-390 tap on the clear control clears — field ""
+PASS webkit-1440 Enter while loading keeps the typed text — field "york" (busy markers: true / 2)
+PASS webkit-1440 nothing picked during the search — field "york" once results arrived (first row "YorkPennsylvania")
+PASS webkit-1440 Enter after the results picks the active row — City "York", State "Pennsylvania"
+PASS webkit-390 clear hit area 44 × 44 on touch (pointer: coarse = true) — hit 45 × 45, drawn 24 × 24
+PASS webkit-390 hit area stops where the text ends — hit starts x=321.5, text ends x=163.0
+PASS webkit-390 tap on the end of the text does not clear — field "United States"
+PASS webkit-390 tap on the clear control clears — field ""

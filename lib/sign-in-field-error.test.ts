@@ -10,7 +10,7 @@ describe("sign-in error is tied to its field", () => {
     // Dynamic import: WMDS is ESM-only (same as alert-dialog-role.test.ts).
     const { createElement } = await import("react");
     const { renderToStaticMarkup } = await import("react-dom/server");
-    const { Input } = await import("@whatmatters/wmds");
+    const { Input } = await import("@thewhatmatters/wmds");
     const html = renderToStaticMarkup(
       createElement(Input, {
         id: "pitchkit-email",

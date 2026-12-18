@@ -5,13 +5,13 @@ import { join } from "node:path";
 import { JSDOM } from "jsdom";
 
 // tsx runs this file as CommonJS and WMDS exports only an `import` condition: point
-// `require("@whatmatters/wmds")` at its ESM entry, as lib/connect-dialog.test.ts does.
-const WMDS_ENTRY = join(process.cwd(), "node_modules/@whatmatters/wmds/dist/index.js");
+// `require("@thewhatmatters/wmds")` at its ESM entry, as lib/connect-dialog.test.ts does.
+const WMDS_ENTRY = join(process.cwd(), "node_modules/@thewhatmatters/wmds/dist/index.js");
 type Resolver = (request: string, ...rest: unknown[]) => string;
 const moduleWithResolver = Module as unknown as { _resolveFilename: Resolver };
 const resolveFilename = moduleWithResolver._resolveFilename;
 moduleWithResolver._resolveFilename = function (this: unknown, request: string, ...rest: unknown[]) {
-  return request === "@whatmatters/wmds" ? WMDS_ENTRY : resolveFilename.call(this, request, ...rest);
+  return request === "@thewhatmatters/wmds" ? WMDS_ENTRY : resolveFilename.call(this, request, ...rest);
 };
 
 let dom: JSDOM;
@@ -54,7 +54,7 @@ describe("WMDS CodeInput as the sign-in step uses it (one real input drawn as 3 
     const React = await import("react");
     const { createRoot } = await import("react-dom/client");
     const { act } = await import("react");
-    const { CodeInput } = await import("@whatmatters/wmds");
+    const { CodeInput } = await import("@thewhatmatters/wmds");
     const completed: string[] = [];
     function Harness() {
       const [value, setValue] = React.useState("");

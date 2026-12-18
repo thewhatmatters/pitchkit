@@ -88,7 +88,7 @@ describe("fail-closed: Hide-from-kit AlertDialog role=dialog", () => {
   it("WMDS AlertDialog confirm exposes accessible dialog semantics", async () => {
     const { createElement } = await import("react");
     const { createRoot } = await import("react-dom/client");
-    const { AlertDialog } = await import("@whatmatters/wmds");
+    const { AlertDialog } = await import("@thewhatmatters/wmds");
 
     const host = document.createElement("div");
     document.body.appendChild(host);
@@ -159,7 +159,7 @@ describe("fail-closed: Delete account AlertDialog initial focus lands on Cancel"
   it("opening Delete account… focuses Cancel, not Delete account", async () => {
     const { createElement, act, useState } = await import("react");
     const { createRoot } = await import("react-dom/client");
-    const { AlertDialog, Button } = await import("@whatmatters/wmds");
+    const { AlertDialog, Button } = await import("@thewhatmatters/wmds");
     const copy = await import("./copy");
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     function Harness() {
@@ -199,7 +199,7 @@ describe("fail-closed: Delete account AlertDialog initial focus lands on Cancel"
   it("type-to-confirm: Delete account stays disabled until the username matches; focus stays on Cancel", async () => {
     const { createElement, act, useState } = await import("react");
     const { createRoot } = await import("react-dom/client");
-    const { AlertDialog, Input } = await import("@whatmatters/wmds");
+    const { AlertDialog, Input } = await import("@thewhatmatters/wmds");
     const copy = await import("./copy");
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     const handle = "Demo.Creator";

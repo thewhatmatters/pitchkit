@@ -1,0 +1,49 @@
+SAME    01-landing-chromium-1440.png
+SAME    01-landing-chromium-390.png
+SAME    01-landing-webkit-1440.png
+SAME    01-landing-webkit-390.png
+SAME    02-signin-chromium-1440.png
+SAME    02-signin-chromium-390.png
+SAME    02-signin-webkit-1440.png
+SAME    02-signin-webkit-390.png
+SAME    03-public-kit-chromium-1440.png
+SAME    03-public-kit-chromium-390.png
+SAME    03-public-kit-webkit-1440.png
+SAME    03-public-kit-webkit-390.png
+SAME    04-privacy-chromium-1440.png
+SAME    04-privacy-chromium-390.png
+SAME    04-privacy-webkit-1440.png
+SAME    04-privacy-webkit-390.png
+SAME    05-terms-chromium-1440.png
+SAME    05-terms-chromium-390.png
+SAME    05-terms-webkit-1440.png
+SAME    05-terms-webkit-390.png
+SAME    06-insights-chromium-1440.png
+SAME    06-insights-chromium-390.png
+SAME    06-insights-webkit-1440.png
+SAME    06-insights-webkit-390.png
+SAME    07-kit-chromium-1440.png
+SAME    07-kit-chromium-390.png
+SAME    07-kit-webkit-1440.png
+SAME    07-kit-webkit-390.png
+SAME    08-edit-kit-chromium-1440.png
+SAME    08-edit-kit-chromium-390.png
+SAME    08-edit-kit-webkit-1440.png
+SAME    08-edit-kit-webkit-390.png
+SAME    09-edit-profile-chromium-1440.png
+SAME    09-edit-profile-chromium-390.png
+SAME    09-edit-profile-webkit-1440.png
+SAME    09-edit-profile-webkit-390.png
+SAME    10-edit-profile-location-chromium-1440.png
+SAME    10-edit-profile-location-chromium-390.png
+SAME    10-edit-profile-location-webkit-1440.png
+SAME    10-edit-profile-location-webkit-390.png
+DIFF    11-pitches-chromium-1440.png size 1440x900 → 1440x900, 1397 px, box 384,371,525,388
+DIFF    11-pitches-chromium-390.png size 390x844 → 390x844, 40159 px, box 0,459,389,767
+DIFF    11-pitches-webkit-1440.png size 1440x900 → 1440x900, 1402 px, box 384,372,525,389
+DIFF    11-pitches-webkit-390.png size 390x844 → 390x844, 39394 px, box 2,460,387,767
+SAME    12-pitch-page-chromium-1440.png
+SAME    12-pitch-page-chromium-390.png
+SAME    12-pitch-page-webkit-1440.png
+SAME    12-pitch-page-webkit-390.png
+44 identical

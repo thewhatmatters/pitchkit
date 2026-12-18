@@ -62,5 +62,5 @@ export {
   dialogFooterActionsClasses,
   filterComboboxOptions,
   toast,
-} from "@whatmatters/wmds";
-export type { ComboboxOption } from "@whatmatters/wmds";
+} from "@thewhatmatters/wmds";
+export type { ComboboxOption } from "@thewhatmatters/wmds";

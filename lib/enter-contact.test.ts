@@ -16,12 +16,12 @@ import { JSDOM } from "jsdom";
  * 2. The owner PitchKit banner offers the sign-in email as the contact email, saved only on confirm.
  */
 
-const WMDS_ENTRY = join(process.cwd(), "node_modules/@whatmatters/wmds/dist/index.js");
+const WMDS_ENTRY = join(process.cwd(), "node_modules/@thewhatmatters/wmds/dist/index.js");
 type Resolver = (request: string, ...rest: unknown[]) => string;
 const moduleWithResolver = Module as unknown as { _resolveFilename: Resolver };
 const resolveFilename = moduleWithResolver._resolveFilename;
 moduleWithResolver._resolveFilename = function (this: unknown, request: string, ...rest: unknown[]) {
-  return request === "@whatmatters/wmds" ? WMDS_ENTRY : resolveFilename.call(this, request, ...rest);
+  return request === "@thewhatmatters/wmds" ? WMDS_ENTRY : resolveFilename.call(this, request, ...rest);
 };
 
 const JSDOM_KEYS = [
