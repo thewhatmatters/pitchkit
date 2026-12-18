@@ -54,6 +54,15 @@
       "localConnectionString": "postgres://postgres:postgres@127.0.0.1:5432/postgres",
     },
   ],
+  // Location search (GET /api/places/*, lib/places-route.ts): per-account brake, no KV writes.
+  // namespace_id is any account-unique integer string; 120 requests a minute per account.
+  "ratelimits": [
+    {
+      "name": "PLACES_RATE_LIMIT",
+      "namespace_id": "1101",
+      "simple": { "limit": 120, "period": 60 },
+    },
+  ],
   // Kit images — bucket name planned as pitchkit-media. Public read for kit objects.
   // "r2_buckets": [
   //   { "binding": "MEDIA", "bucket_name": "pitchkit-media" },

@@ -29,6 +29,7 @@
     "react-dom": "^19.2.8"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/jsdom": "^30.0.0",
     "@types/node": "^24.13.3",
