@@ -82,6 +82,9 @@ export function PitchLinkExpired({
         <TextLink href="/privacy" className={TAP}>
           Privacy
         </TextLink>
+        <TextLink href="/terms" className={TAP}>
+          Terms
+        </TextLink>
         <TextLink href={`mailto:${SUPPORT_EMAIL}`} className={TAP}>
           Support
         </TextLink>

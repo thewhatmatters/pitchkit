@@ -63,9 +63,10 @@ export default async function DeletePage({ searchParams }: { searchParams: Promi
           <>
             {deleter ? null : <PageCopy>{DELETE_PAGE_SIGNED_OUT}</PageCopy>}
             <PageCopy>
-              We erase your stored profile, posts and their metrics, Insights,
-              audience breakdowns, your intro, past brands, hidden&#8209;post settings, your
-              Instagram tokens and every Pitchkit sign-in. It happens right away, your
+              We erase your account and sign-in email, your stored profile, posts and their
+              metrics, Insights and history, audience breakdowns, your intro, past brands,
+              rates, contact email, hidden&#8209;post settings, pitch links and their opens,
+              your Instagram tokens and every Pitchkit sign-in. It happens right away, your
               kit link stops working, and it can&rsquo;t be undone.
             </PageCopy>
           </>
@@ -73,7 +74,7 @@ export default async function DeletePage({ searchParams }: { searchParams: Promi
         <PageCopy>
           If you sign in again later, you start with an empty kit.{" "}
           {/* No Instagram connected: there's no Pitchkit entry in Instagram's settings to remove. */}
-          {deleter?.kind === "email" ? null : <>Removing Pitchkit from your Instagram settings also deletes your data. </>}
+          {deleter?.kind === "email" ? null : <>Removing Pitchkit in your Instagram settings stops our access. To erase your data, delete your account here or send a deletion request from Instagram. </>}
           See{" "}
           <TextLink href="/data-deletion">data deletion</TextLink>
           .

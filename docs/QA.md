@@ -373,6 +373,31 @@ Live `/k/demo` (seed), plus `?sample=kit|pitch&theme=paper|studio|report` on bui
 | KP-6 | `/k/demo?sample=pitch`. | Kit plus the brand's note, valid-until, quote/rates. |
 | KP-7 | Link-preview metadata and share card. | `<title>` and `og:title` "{name} (@handle)", description "Instagram media kit on Pitchkit.", `og:url`. `og:image` is an absolute https `/k/{handle}/og.png` with width 1200, height 630 and alt; `twitter:card` is `summary_large_image`. The card (open it directly) is in the kit's theme with name, @handle and the kit's own Followers, Typical reach and Engagement rate; long names and handles end in an ellipsis and never overflow. Pitch pages use the same card. An offline or missing kit's `og.png` is 404; other pages use the static `/og.png`. |
 
+## LG. Legal pages and Meta deletion (`/privacy`, `/terms`, `/delete`, `/data-deletion`)
+
+Run on https://pitchkit.app at 1440×900 and 390×844, Chromium and WebKit. Rows with no mark run **signed out**. **Signed in** = any Pitchkit session (a QA account, or **Demo** on Dev). **Randy-only** = Randy's real account or a live Instagram tester. **Unit** = covered by `lib/page-contracts.test.ts` ("legal pages"), `lib/connect-dialog.test.ts`, `lib/alert-dialog-role.test.ts` or `lib/creator-erase.test.ts` ("Meta data deletion callback"). Never POST to `/api/meta/data-deletion` on production by hand.
+
+| ID | Steps | Expected |
+|---|---|---|
+| LG-1 | Open `https://pitchkit.app/privacy`. | Status 200. One card "Privacy", "Last updated {date}", then headed sections in this order: Who we are · What we tell you before you connect Instagram · What we collect · Why we use it · Who sees it · How long we keep it · Deleting your data · Security · Changes. Footer: Privacy · Terms · Support. **Unit** (sections) |
+| LG-2 | Read "What we tell you before you connect Instagram". | Exactly the Connect dialog's disclosure (`DISCLOSURE_V2`, starts "We use your email to sign you in…"). **Unit** |
+| LG-3 | Search the page for "never Insights". | Not there. "Who sees it" says the public kit and pitch links show a summary (reach, engagement rate, audience) and "Your full Insights dashboard is private to you." **Unit** |
+| LG-4 | "Deleting your data". | Says removing Pitchkit in Instagram settings **stops our access**, and that erasing needs Delete account or a deletion request. Never says removing the app deletes data. **Unit** |
+| LG-5 | Click each link on `/privacy`: the support address, pitchkit.app/delete, data deletion, terms. | Mail app opens for the address; the three pages load (200). |
+| LG-6 | Open `https://pitchkit.app/terms`. | Status 200. Card "Terms", "Last updated {date}", sections: Who runs Pitchkit · Your account · Your content · What you may not do · Instagram · Price · Ending · No guarantees · Changes · Contact. Links to `/privacy` and `/delete` work. |
+| LG-7 | Footers: `/privacy`, `/delete`, `/data-deletion`, `/k/demo`, the landing page `/`, `/signin`. | Each has a **Terms** link to `/terms` (landing: under "Pitchkit"; sign-in: beside Privacy and Support). **Unit** |
+| LG-8 | Signed in: `/insights`, scroll to the footer. **Signed in** | Privacy · Terms · Support · Delete your data. |
+| LG-9 | Open `https://pitchkit.app/delete` signed out. | "Sign in to Pitchkit, then come back… You can also open Account from your avatar menu and choose Delete account under Danger zone." Erase list includes sign-in email, rates, contact email, pitch links and their opens. Instagram line says removing Pitchkit "stops our access". No delete control. **Unit** |
+| LG-10 | `/delete` signed in with a kit. **Signed in** (or **Demo**) | Same copy plus the delete control asking for `@handle`. Don't confirm unless on a throwaway (DA-3). |
+| LG-11 | `/delete` as an email account with no Instagram. **Dev** (`?preview=email`) | No Instagram sentence. |
+| LG-12 | Open `https://pitchkit.app/data-deletion`. | Two ways: Account → Delete account (link to pitchkit.app/delete), or a deletion request from Instagram. Full erase list incl. sign-in email, pitch links and their opens. A separate line: removing Pitchkit from Instagram apps on its own doesn't erase. **Unit** |
+| LG-13 | At 390: each of the four pages. | No sideways scroll; headings wrap; bullet lists indent and wrap; footer links 44px tall and wrap onto a second line if needed. |
+| LG-14 | Keyboard on each page. | Tab: every in-text link in reading order, then the footer links; visible focus on each. |
+| LG-15 | Meta deletion callback: valid request for a known professional-account ID, unknown ID, bad signature, missing secret. **Unit** | Erases and answers `{ url, confirmation_code }`; unknown → `no_data`; bad signature → 400 with nothing deleted; secret unset → 503. |
+| LG-16 | Meta deletion callback with the **app-scoped** ID Meta's docs say it sends. **Unit** (documents the gap) | Today: `no_data` and nothing erased, because we only store the professional-account ID. Must flip to "erased" once we store the app-scoped ID (needs a schema change, Randy's yes). |
+| LG-17 | End to end: connect a throwaway tester Instagram, then in Instagram → Settings → Website permissions → Apps and websites, remove Pitchkit and send the deletion request. Open the status link Meta shows. **Randy-only** | Status page says "We erased your Pitchkit data…"; `/k/<tester>` 404s. If it says "We had no Pitchkit data", LG-16's gap is real: don't submit to Meta until it's fixed. |
+| LG-18 | Remove Pitchkit on Instagram without the deletion request, then open Insights. **Randy-only** | Our access stops (Refresh can't read Instagram); data stays until Delete account. Matches what `/privacy` says. |
+
 ## A11Y. Keyboard and screen reader basics
 
 Once per release on sign-in, Connect dialog, Insights, Pitchkit, Account settings and the public kit.

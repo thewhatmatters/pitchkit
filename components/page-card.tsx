@@ -35,6 +35,27 @@ export function PageCopy({ children }: { children: ReactNode }) {
   return <p className={cardBodyTextClasses}>{children}</p>;
 }
 
+/** A headed section inside a legal PageCard (privacy, terms). */
+export function PageSection({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className={cardTitleClasses}>{title}</h2>
+      {children}
+    </section>
+  );
+}
+
+/** A plain bullet list in card body text. */
+export function PageList({ items }: { items: ReactNode[] }) {
+  return (
+    <ul className={`${cardBodyTextClasses} flex list-disc flex-col gap-1 pl-5`}>
+      {items.map((item, i) => (
+        <li key={i}>{item}</li>
+      ))}
+    </ul>
+  );
+}
+
 export function PageTitle({ children }: { children: ReactNode }) {
   return <h1 className={cardTitleClasses}>{children}</h1>;
 }

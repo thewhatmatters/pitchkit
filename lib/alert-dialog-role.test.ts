@@ -274,7 +274,10 @@ describe("fail-closed: Delete account AlertDialog initial focus lands on Cancel"
     }
     const files = ["app/privacy/page.tsx", "app/delete/page.tsx", "app/data-deletion/page.tsx", "app/data-deletion/status/page.tsx", "app/not-found.tsx", "components/delete-account-control.tsx"];
     for (const f of files) {
-      const text = readFileSync(join(process.cwd(), f), "utf8").replace(/\/auth\/disconnect/g, "");
+      // The privacy policy names the separate, reversible "Disconnect Instagram" action in its retention section.
+      const text = readFileSync(join(process.cwd(), f), "utf8")
+        .replace(/\/auth\/disconnect/g, "")
+        .replace(f === "app/privacy/page.tsx" ? /choose Disconnect Instagram|when you disconnect Instagram/g : /$^/g, "");
       assert.doesNotMatch(text, /disconnect/i, f);
     }
   });

@@ -66,6 +66,9 @@ export function SignInLayout({ children, before }: { children: ReactNode; before
           <TextLink href="/privacy" className={TAP_TARGET_CLASS}>
             Privacy
           </TextLink>
+          <TextLink href="/terms" className={TAP_TARGET_CLASS}>
+            Terms
+          </TextLink>
           <TextLink href={`mailto:${SUPPORT_EMAIL}`} className={TAP_TARGET_CLASS}>
             Support
           </TextLink>

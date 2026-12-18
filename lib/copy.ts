@@ -232,6 +232,9 @@ export const CONNECT_ACTION = "Connect";
 export const SIGNED_IN_AS = "Signed in as";
 /** Links pill under the connect dialog (outside the panel). */
 export const DELETE_YOUR_DATA_LINK = "Delete your data";
+/** "Last updated" date on /privacy and /terms. Change it with every edit to either page. */
+export const LEGAL_UPDATED = "18 December 2026";
+export const FOOTER_TERMS = "Terms";
 export const LEGAL_LINKS_LABEL = "Privacy and your data";
 
 /** `/delete` for a signed-in creator: type-to-confirm word. Email-only accounts type their email (or DELETE). */
@@ -239,7 +242,7 @@ export const LEGAL_LINKS_LABEL = "Privacy and your data";
 export const BACK_ACTION = "Back";
 export const DELETE_PAGE_FALLBACK_WORD = "DELETE";
 export const DELETE_PAGE_SIGNED_OUT =
-  "Sign in to Pitchkit, then come back to this page to delete your account. You can also open Account settings from your avatar on Insights and choose Delete account under Danger zone.";
+  "Sign in to Pitchkit, then come back to this page to delete your account. You can also open Account from your avatar menu and choose Delete account under Danger zone.";
 /** Email-only account (signed in by email, no Instagram yet) types its email, or DELETE without one. */
 export function emailAccountConfirmWord(email: string | null | undefined): string {
   const trimmed = email?.trim() ?? "";
@@ -604,6 +607,7 @@ export const LANDING_FOOTER = {
       label: "Pitchkit",
       links: [
         { href: "/privacy", label: "Privacy" },
+        { href: "/terms", label: "Terms" },
         { href: "/delete", label: "Delete your data" },
         { href: `mailto:${SUPPORT_EMAIL}`, label: "Support" },
         { href: "/signin", label: "Sign in" },

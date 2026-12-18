@@ -500,7 +500,8 @@ describe("/delete for an email-only account (no Instagram)", () => {
     assert.match(page, /EMAIL_ACCOUNT_DELETE_CONFIRM/);
     assert.match(page, /action="\/auth\/disconnect" method="post"/, "noscript fallback");
     assert.match(page, /<TextLink href=\{SIGN_IN_PATH\} className="inline-flex min-h-11 items-center">\s+\{BACK_ACTION\}/, "Back to /signin, 44px");
-    assert.match(page, /deleter\?\.kind === "email" \? null : <>Removing Pitchkit from your Instagram settings/, "no Instagram line for email-only");
+    assert.match(page, /deleter\?\.kind === "email" \? null : <>Removing Pitchkit in your Instagram settings stops our access/, "no Instagram line for email-only");
+    assert.doesNotMatch(page, /also deletes your data/, "removing the app only stops access (no deauthorize erase)");
     const control = readFileSync(join(process.cwd(), "components/delete-account-control.tsx"), "utf8");
     assert.match(control, /action="\/auth\/disconnect" method="post"/);
     assert.match(control, /name="confirm" value="delete"/);

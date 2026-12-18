@@ -738,6 +738,7 @@ describe("critical page contracts", () => {
     assert.match(copy, /RECONNECT_ACTION = "Reconnect"/);
     assert.doesNotMatch(copy, /DISCONNECT_INSTAGRAM_ACTION/);
     assert.match(read("components/support-footer.tsx"), /\/privacy/);
+    assert.match(read("components/support-footer.tsx"), /href="\/terms"/, "Terms in every SupportFooter (Meta needs a Terms URL)");
     assert.match(read("components/support-footer.tsx"), /mailto:\$\{SUPPORT_EMAIL\}/);
     assert.match(read("components/support-footer.tsx"), />Privacy</);
     assert.match(read("components/support-footer.tsx"), />Support</);
@@ -831,5 +832,40 @@ describe("signed in by email, Instagram not connected: skeleton + Connect Instag
     assert.equal(devConnectPreviewEnabled({ NODE_ENV: "development", PITCHKIT_DEV_CONNECT_PREVIEW: "1" }), true);
     assert.equal(devConnectPreviewEnabled({ NODE_ENV: "production", PITCHKIT_DEV_CONNECT_PREVIEW: "1" }), false);
     assert.equal(devConnectPreviewEnabled({ NODE_ENV: "development" }), false);
+  });
+});
+
+describe("legal pages (Meta App Review 5.1-5.3, 5.5, 5.10)", () => {
+  it("/privacy shows the v2 disclosure and never says brands can't see Insights", () => {
+    const page = read("app/privacy/page.tsx");
+    assert.match(page, /\{DISCLOSURE_V2\}/);
+    assert.doesNotMatch(page, /\{DISCLOSURE\}/);
+    assert.doesNotMatch(page, /never Insights/);
+    assert.match(page, /Your full Insights dashboard is private to you/);
+    for (const section of ["Who we are", "What we collect", "Why we use it", "Who sees it", "How long we keep it", "Deleting your data", "Security", "Changes"]) {
+      assert.match(page, new RegExp(`title="${section}"`), section);
+    }
+  });
+
+  it("no page promises that removing the app on Instagram erases data (no deauthorize route)", () => {
+    for (const f of ["app/privacy/page.tsx", "app/delete/page.tsx", "app/data-deletion/page.tsx"]) {
+      const text = read(f);
+      assert.doesNotMatch(text, /Removing Pitchkit on Instagram does the same|also deletes your data|remove\s+Pitchkit from your connected apps, and Meta tells us to delete/, f);
+    }
+    assert.ok(!existsSync(join(process.cwd(), "app/api/meta/deauthorize")), "if a deauthorize route lands, update this test and the copy together");
+  });
+
+  it("/terms exists and is linked from the sign-in, landing and expired-link footers", () => {
+    assert.ok(existsSync(join(process.cwd(), "app/terms/page.tsx")));
+    assert.match(read("components/sign-in-layout.tsx"), /href="\/terms"/);
+    assert.match(read("components/pitch-link-expired.tsx"), /href="\/terms"/);
+    assert.match(read("lib/copy.ts"), /\{ href: "\/terms", label: "Terms" \}/);
+  });
+
+  it("/delete and /data-deletion name the Account menu item and the full erase list", () => {
+    assert.doesNotMatch(read("lib/copy.ts"), /Account settings from your avatar on Insights/);
+    const dd = read("app/data-deletion/page.tsx");
+    assert.match(dd, /sign-in email/);
+    assert.match(dd, /pitch links and their opens/);
   });
 });
