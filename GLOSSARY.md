@@ -5,6 +5,7 @@ Desk research, interviews unrun. Locked with Design 2026-09-02. User Research ow
 **Live Graph stamp (Backend confirmed):**
 - Media object `saved_count` / `shares_count` are **Facebook Login only** — Pitchkit uses Instagram Login; do not use those fields.
 - Post kit: media insights `saved` / `shares` / `reach`.
+- **Shares per 1,000 reached** (Insights, Posts that did the work, Shares sort): that post's own `shares` ÷ its own Insights `reach` × 1,000, rounded; "under 1" below 1; not shown when the post has no reach. Never an account average.
 - Account chart: user insights `reach` `time_series` (includes stories + ads). Different from typical post `reach`.
 - If we ever label account-level saves: user insights `saves`, not `saved`.
 - `follower_demographics` breakdowns `country` / `city` / `age` / `gender` are live (v25/v26 Insights, Instagram Login). ≥100 followers or the metric is omitted — keep the owner Audience Card with State — insufficient audience data (`No audience data yet` / `Connect Instagram Insights demographics when available.`); don’t paint invented zeros or EXAMPLE %. Honest `0` only when Graph returned a zero count. Top 45 only. Graph returns integer counts in `total_value.breakdowns.results.value`, not percents. Our math: % of located sample = `value / sum(results)`. **Never** % of `followers_count` (sums can be less than followers because Meta only counts people with demo data). Empty dataset: keep the Card, hide the bars. Backend persists those counts as objects when Insights lands; no extra Graph columns.

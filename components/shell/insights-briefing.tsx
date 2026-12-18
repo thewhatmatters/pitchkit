@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Badge, Button, Card, Chart, DescriptionList, Meter, SegmentedControl, Sheet, cardTitleClasses } from "@/components/wmds";
+import { Badge, Button, Card, Chart, DescriptionList, Media, Meter, SegmentedControl, Sheet, cardTitleClasses } from "@/components/wmds";
 import {
   AGE_GENDER_TITLE,
   ALL_CITIES,
@@ -11,7 +11,11 @@ import {
   AUDIENCE_UNDER_100_BODY,
   POSTS_SORT,
   POSTS_SORT_LABEL,
+  POSTS_WORK_SHARES_LINE,
   POSTS_WORK_TITLE,
+  POSTS_WORK_UNIT,
+  postsWorkNone,
+  sharesPerThousand,
   TOP_CITIES_TITLE,
   TOP_COUNTRIES_TITLE,
   WHO_SAW_LINE,
@@ -31,11 +35,12 @@ import {
 } from "@/lib/copy";
 import { formatCount } from "@/lib/engagement";
 import { compactCount } from "@/lib/kit-layout";
-import { cutCaption, largestAgeBand, postKindLabel, timesTypical, topPosts, type BriefingPost, type PostSort } from "@/lib/insights-briefing";
+import { cutCaption, largestAgeBand, postKindLabel, sharesPerThousandReached, timesTypical, topPosts, type BriefingPost, type PostSort } from "@/lib/insights-briefing";
 import { publicObjectUrl } from "@/lib/r2";
 import type { ReachFollowType } from "@/lib/reach-follow-type";
 import { whoSawView } from "@/lib/spread-line";
-import { Share2 } from "lucide-react";
+import { Clapperboard, GalleryHorizontalEnd, Image as ImageIcon, Share2 } from "lucide-react";
+import { kindWord } from "@/lib/shell-today";
 import type { ReachPoint } from "@/lib/reach-series";
 import { utcMonthDay } from "@/lib/date-format";
 
@@ -218,7 +223,35 @@ export function AgeGenderCard({ age, gender, under100 = false }: { age: readonly
 
 const SORTS: PostSort[] = ["reach", "saves", "shares"];
 
-/** Row 9: the top five posts in the range as poster tiles. Left out when the range has none. */
+/** The picture-failed frame: WMDS Media's tinted box with the post type's icon (never an empty frame). */
+function PostTypeIcon({ post }: { post: BriefingPost }) {
+  const kind = kindWord(post);
+  const Icon = kind === "Reel" ? Clapperboard : kind === "carousel" ? GalleryHorizontalEnd : ImageIcon;
+  return (
+    <span className="flex size-full items-center justify-center bg-muted-surface text-muted">
+      <Icon aria-hidden className="size-6" strokeWidth={1.75} />
+    </span>
+  );
+}
+
+/** The small line over the picture under the big number: "3.1× typical", or shares per 1,000 reached. */
+function tileDetail(post: BriefingPost, sort: PostSort, typical: number | null): string | null {
+  if (sort === "shares") {
+    const ratio = sharesPerThousandReached(post);
+    return ratio != null ? sharesPerThousand(ratio) : null;
+  }
+  const times = timesTypical(post[sort], typical);
+  return times ? timesTypicalWords(times) : null;
+}
+
+/**
+ * Row 9: the top five posts in the range as poster tiles (Product Designer's "Posts that did the work"):
+ * the rank on the picture's top left, the number in serif over the picture's foot with "3.1× typical"
+ * (reach, saves) or "6 per 1,000 reached" (shares) under it, then the caption (two lines) and the type.
+ * A post with no number for the sort is left out of it, never ranked as 0. The picture is the stored
+ * cover (Reels: Instagram's cover; carousels: the first frame); missing or failing to load, WMDS Media
+ * shows its tinted frame with the post type's icon. Left out when the range has no post.
+ */
 export function PostsWork({
   posts,
   typicalReach,
@@ -230,51 +263,76 @@ export function PostsWork({
 }) {
   const [sort, setSort] = useState<PostSort>("reach");
   const top = topPosts(posts, sort);
-  if (topPosts(posts, "reach").length === 0 && top.length === 0) return null;
+  if (posts.length === 0) return null;
   const typical = sort === "reach" ? typicalReach : sort === "saves" ? typicalSaves : null;
+  const word = POSTS_SORT[sort].toLowerCase();
+  const line = sort === "shares" ? POSTS_WORK_SHARES_LINE : postsWorkLine(word, typical != null ? compactCount(typical) : null);
   return (
-    <section aria-labelledby="posts-work" className="flex min-w-0 flex-col gap-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 id="posts-work" className={cardTitleClasses}>
-            {POSTS_WORK_TITLE}
-          </h2>
-          <p className="type-supporting text-muted">
-            {postsWorkLine(POSTS_SORT[sort].toLowerCase(), typical != null ? compactCount(typical) : null)}
-          </p>
+    <Card as="section" variant="outlined" shape="rounded" aria-labelledby="posts-work" className="min-w-0">
+      <Card.Body>
+        <div className="flex min-w-0 flex-col gap-4 p-4 lg:p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div className="flex min-w-0 flex-col gap-1">
+              <h2 id="posts-work" className={cardTitleClasses}>
+                {POSTS_WORK_TITLE}
+              </h2>
+              <p data-posts-work-line="" className="type-supporting text-muted">
+                {top.length > 0 ? line : postsWorkNone(word)}
+              </p>
+            </div>
+            <SegmentedControl
+              aria-label={POSTS_SORT_LABEL}
+              size="md"
+              value={sort}
+              onValueChange={(v) => {
+                if (SORTS.includes(v as PostSort)) setSort(v as PostSort);
+              }}
+            >
+              {SORTS.map((s) => (
+                <SegmentedControl.Item key={s} value={s}>
+                  {POSTS_SORT[s]}
+                </SegmentedControl.Item>
+              ))}
+            </SegmentedControl>
+          </div>
+          {top.length > 0 ? (
+            <ol className="grid grid-cols-2 gap-x-4 gap-y-6 lg:grid-cols-3 xl:grid-cols-5">
+              {top.map((post, i) => {
+                const detail = tileDetail(post, sort, typical);
+                return (
+                  <li key={post.id} data-post-tile="" className="flex min-w-0 flex-col gap-2">
+                    <div className="relative min-w-0">
+                      <Media
+                        src={publicObjectUrl(post.r2_key) || undefined}
+                        alt=""
+                        ratio="4/5"
+                        radius="md"
+                        fallback={<PostTypeIcon post={post} />}
+                      />
+                      <Badge size="sm" className="absolute left-2 top-2">
+                        #{i + 1}
+                      </Badge>
+                      {/* The number sits on the picture's foot over a scrim (WMDS overlay colour), so it
+                          reads on any picture and on the tinted fallback. */}
+                      <div className="absolute inset-x-0 bottom-0 flex flex-col gap-0.5 rounded-b-[var(--radius-surface-md)] bg-gradient-to-t from-overlay to-transparent px-3 pb-3 pt-10 text-on-accent">
+                        <p className="type-display-3 font-normal leading-none [font-family:var(--font-serif)] [--font-display-weight:400]">
+                          {compactCount(post[sort]!)}
+                          <span className="sr-only"> {POSTS_WORK_UNIT[sort]}</span>
+                        </p>
+                        {detail ? <p className="type-caption">{detail}</p> : null}
+                      </div>
+                    </div>
+                    {post.caption?.trim() ? (
+                      <p className="type-label line-clamp-2 text-fg [overflow-wrap:anywhere]">{post.caption}</p>
+                    ) : null}
+                    <p className="type-caption text-muted">{postKindLabel(post)}</p>
+                  </li>
+                );
+              })}
+            </ol>
+          ) : null}
         </div>
-        <SegmentedControl
-          aria-label={POSTS_SORT_LABEL}
-          size="md"
-          value={sort}
-          onValueChange={(v) => {
-            if (SORTS.includes(v as PostSort)) setSort(v as PostSort);
-          }}
-        >
-          {SORTS.map((s) => (
-            <SegmentedControl.Item key={s} value={s}>
-              {POSTS_SORT[s]}
-            </SegmentedControl.Item>
-          ))}
-        </SegmentedControl>
-      </div>
-      <ol className="grid grid-cols-2 gap-4 lg:grid-cols-3 xl:grid-cols-5">
-        {top.map((post, i) => {
-          const times = timesTypical(post[sort], typical);
-          return (
-            <li key={post.id} className="flex min-w-0 flex-col gap-2">
-              <div className="flex items-baseline justify-between gap-2">
-                <Badge size="sm">#{i + 1}</Badge>
-                <span className="type-heading-3 font-normal text-fg [font-family:var(--font-serif)]">{compactCount(post[sort]!)}</span>
-              </div>
-              <img src={publicObjectUrl(post.r2_key)} alt="" className="aspect-[4/5] w-full rounded-[var(--radius-surface-sm)] object-cover" />
-              {times ? <p className="type-caption text-fg">{timesTypicalWords(times)}</p> : null}
-              <p className="type-caption line-clamp-2 text-muted [overflow-wrap:anywhere]">{post.caption ?? ""}</p>
-              <p className="type-caption text-muted">{postKindLabel(post)}</p>
-            </li>
-          );
-        })}
-      </ol>
-    </section>
+      </Card.Body>
+    </Card>
   );
 }

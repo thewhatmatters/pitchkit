@@ -120,6 +120,15 @@ export function topPosts<T extends BriefingPost>(postsInRange: readonly T[], sor
     .slice(0, limit);
 }
 
+/**
+ * Shares for every 1,000 people the post reached (both lifetime media Insights of the same post),
+ * unrounded (the words round it); null without shares or reach (never estimated).
+ */
+export function sharesPerThousandReached(post: { shares: number | null; reach: number | null }): number | null {
+  if (post.shares == null || post.reach == null || !(post.reach > 0)) return null;
+  return (post.shares / post.reach) * 1000;
+}
+
 /** Row 8's line: "Half your audience is 25–34." when the largest band is 45–55%, else its share. */
 export function largestAgeBand(age: readonly { label: string; percent: number }[]): { band: string; percent: number; half: boolean } | null {
   const top = [...age].sort((a, b) => b.percent - a.percent)[0];
