@@ -5,12 +5,14 @@ import { describe, it } from "node:test";
 import {
   SAMPLE_CPM,
   SAMPLE_FORMATS,
+  SAMPLE_GUIDANCE,
   SAMPLE_KIT,
   SAMPLE_PITCH,
   SAMPLE_REEL_RANGE,
   sampleScale,
 } from "./landing-sample";
-import { rateRange } from "./rate-model";
+import { LANDING_RATES } from "./copy";
+import { engagementGuidance, rateRange } from "./rate-model";
 
 const read = (path: string) => readFileSync(join(process.cwd(), path), "utf8");
 
@@ -28,6 +30,26 @@ describe("landing sample rates come from the real model", () => {
       { name: "Feed post", price: `$${feed.low}–$${feed.high}` },
       { name: "Carousel", price: `$${carousel.low}–$${carousel.high}` },
     ]);
+  });
+
+  it("the card reads inputs first, then where to start; the sentence matches the shown rate", () => {
+    assert.equal(SAMPLE_GUIDANCE.shown, "6.1%");
+    assert.deepEqual(SAMPLE_GUIDANCE, engagementGuidance(SAMPLE_KIT.engagementRate));
+    assert.equal(LANDING_RATES.whereToStartValue(SAMPLE_GUIDANCE.shown), "Engagement rate 6.1%");
+    assert.equal(SAMPLE_GUIDANCE.sentence, "Your Engagement rate of 6.1% (5% and over) backs asking near the top.");
+    const page = read("components/landing-page.tsx");
+    const reach = page.indexOf('"Typical Reel reach"');
+    const priced = page.indexOf('"Priced at"');
+    const start = page.indexOf("LANDING_RATES.whereToStart}");
+    assert.ok(reach > 0 && reach < priced && priced < start, "Typical Reel reach, Priced at, then Where to start");
+    assert.doesNotMatch(page, /\["Engagement rate",/, "Engagement rate is not one of the inputs");
+  });
+
+  it("landing body copy (Product Designer, 2026-12-17)", () => {
+    assert.equal(
+      LANDING_RATES.body,
+      "Pitchkit suggests a range for each format from your typical reach. Your engagement rate shows where in the range to start.",
+    );
   });
 
   it("the sample pitch price sits inside the model's Reel + carousel range", () => {

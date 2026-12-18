@@ -16,7 +16,7 @@
  * the creator set. Client-safe: no SQL / KV imports.
  */
 
-import { engagementRate, median } from "./engagement";
+import { engagementPercent, engagementRate, formatEngagementRate, median } from "./engagement";
 import type { Media } from "./schema";
 
 export const RATE_MODEL_VERSION = "mid-high-2026-12-17";
@@ -119,10 +119,31 @@ function roundTo5(value: number): number {
 
 const usd = (value: number) => `$${value.toLocaleString("en-US")}`;
 
-/** Engagement step for a rate (decimal, 0.061 = 6.1%). */
+/**
+ * Engagement step for a rate (decimal, 0.061 = 6.1%). Compares the SHOWN number (one decimal, half
+ * up, `engagementPercent`) with the bands, so 2.95% shows "3.0%" and gets the 3–5% wording.
+ */
 export function engagementStep(rate: number | null) {
   if (rate == null) return null;
-  return ENGAGEMENT_STEPS.find((step) => rate >= step.minRate) ?? null;
+  const shown = engagementPercent(rate);
+  return ENGAGEMENT_STEPS.find((step) => shown >= Number((step.minRate * 100).toPrecision(12))) ?? null;
+}
+
+/**
+ * Where in the range to start, from Engagement rate. Guidance only: it never changes the numbers.
+ * `shown` is the rounded rate, and the sentence is chosen from that same rounded value.
+ */
+export function engagementGuidance(rate: number | null): { shown: string; sentence: string } | null {
+  const step = engagementStep(rate);
+  if (rate == null || step == null) return null;
+  const shown = formatEngagementRate(rate);
+  return {
+    shown,
+    sentence:
+      step.multiplier > 1
+        ? `Your Engagement rate of ${shown} (${step.label}) backs asking near the top.`
+        : `Your Engagement rate of ${shown} points to starting nearer the low end.`,
+  };
 }
 
 /**
@@ -176,14 +197,9 @@ export function suggestRate(
   }
   const medianReach = median(format.map((post) => post.reach!))!;
   const rate = engagementRate(recent);
-  const step = engagementStep(rate);
   const { low, high, cpmLow, cpmHigh } = rateRange(deliverable, medianReach);
-  const engagementNote =
-    rate == null || step == null
-      ? ""
-      : step.multiplier > 1
-        ? ` Your Engagement rate of ${(rate * 100).toFixed(1)}% (${step.label}) backs asking near the top.`
-        : ` Your Engagement rate of ${(rate * 100).toFixed(1)}% points to starting nearer the low end.`;
+  const guidance = engagementGuidance(rate);
+  const engagementNote = guidance ? ` ${guidance.sentence}` : "";
   return {
     status: "ok",
     low,

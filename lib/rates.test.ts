@@ -8,6 +8,8 @@ import { resetHyperdriveForTests, setHasHyperdriveForTests } from "./hyperdrive"
 import { normalizeRateCard, parseRatesBody, publicRates, type RateCard } from "./rate-card";
 import {
   CPM_BANDS,
+  engagementGuidance,
+  engagementStep,
   rateRange,
   RATE_MODEL_PENDING_SIGNOFF,
   RATE_MODEL_VERSION,
@@ -127,6 +129,51 @@ describe("rate model (CPM table signed off 2026-12-11, option A 2026-12-17)", ()
     const all = suggestRates(two, NOW);
     for (const d of ["reel", "feed", "carousel"] as const) assert.equal(all[d].status, "insufficient");
     assert.match(all.feed.reasoning, /Needs at least 3 feed posts with Insights in the last 90 days \(you have 2\)/);
+  });
+
+  it("Engagement rate rounds to one decimal half up first, then picks the wording from that number", () => {
+    const cases: [number, string, string][] = [
+      [0.0094, "0.9%", "under 1%"],
+      [0.0095, "1.0%", "1–3%"],
+      [0.0294, "2.9%", "1–3%"],
+      [0.0295, "3.0%", "3–5%"],
+      [0.0299, "3.0%", "3–5%"],
+      [0.03, "3.0%", "3–5%"],
+      [0.0494, "4.9%", "3–5%"],
+      [0.0495, "5.0%", "5% and over"],
+      [0.05, "5.0%", "5% and over"],
+    ];
+    for (const [rate, shown, label] of cases) {
+      const g = engagementGuidance(rate);
+      assert.ok(g, String(rate));
+      assert.equal(g.shown, shown, `shown for ${rate}`);
+      assert.equal(engagementStep(rate)?.label, label, `band for ${rate}`);
+      // The sentence carries the same number it was chosen from.
+      assert.ok(g.sentence.includes(`of ${shown}`), g.sentence);
+      const nearTop = label === "3–5%" || label === "5% and over";
+      assert.equal(/backs asking near the top/.test(g.sentence), nearTop, g.sentence);
+      assert.equal(/starting nearer the low end/.test(g.sentence), !nearTop, g.sentence);
+    }
+    assert.equal(engagementGuidance(null), null);
+  });
+
+  it("the rates editor's reasoning uses the same rounded rate (2.95% → 3.0%, 3–5% wording)", () => {
+    // (100 + 10 + 165 + 20) / 10,000 = 2.95%
+    const reels = [1, 2, 3].map((i) => post(i, { saves: 165, shares: 20 }));
+    const s = suggestRate("reel", reels, NOW);
+    assert.ok(s.status === "ok");
+    assert.match(s.reasoning, /Your Engagement rate of 3\.0% \(3–5%\) backs asking near the top\./);
+  });
+
+  it("figures unchanged from #122 (guidance never moves the numbers)", () => {
+    const r = (d: "feed" | "reel", reach: number) => {
+      const x = rateRange(d, reach);
+      return [x.low, x.high];
+    };
+    assert.deepEqual(r("feed", 1_810), [20, 55]);
+    assert.deepEqual(r("feed", 10_000), [120, 300]);
+    assert.deepEqual(r("reel", 10_000), [220, 560]);
+    assert.deepEqual(r("reel", 11_200), [245, 625]);
   });
 
   it("needs 3 posts of the format in the 90 days before the newest fetch", () => {

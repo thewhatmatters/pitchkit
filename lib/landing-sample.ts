@@ -5,7 +5,7 @@
  *
  * SAMPLE: invented creator (Noor Haddad, @noor.eats), labelled as a sample on the page.
  */
-import { rateRange, type RateDeliverable } from "./rate-model";
+import { engagementGuidance, rateRange, type RateDeliverable } from "./rate-model";
 
 export const SAMPLE_KIT = {
   /** Median Reel reach (people). */
@@ -47,6 +47,9 @@ export const SAMPLE_FORMATS = [
 ] as const;
 
 export const SAMPLE_REEL_RANGE = rangeText(sampleReel);
+/** Where to start in the range: the rounded rate and the model's own sentence for it (never moves the numbers). */
+export const SAMPLE_GUIDANCE = engagementGuidance(SAMPLE_KIT.engagementRate)!;
+
 export const SAMPLE_CPM = `${usd(sampleReel.cpmLow)}–${usd(sampleReel.cpmHigh)} per 1,000`;
 
 /**
