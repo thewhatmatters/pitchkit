@@ -568,20 +568,16 @@ export type PreviousPeriod = {
   /** First and last previous-period day the chart spans. */
   from: string;
   to: string;
-  /**
-   * The previous period starts before the stored history: the first previous day with numbers, for
-   * the chart note ("The previous 30 days only has numbers from Nov 3."). Null when the history covers the previous period.
-   */
-  startsOn: string | null;
-  /** Real gap days inside the previous period (from the history's start on). */
+  /** Real gap days inside the previous period (drawn as breaks, never 0). */
   gapDays: number;
 };
 
 /**
  * The previous period for the compare line: for each chart day, the same day one range length earlier
  * (day 1 against day 1). Pending days of this period keep their previous value (the dashed line runs
- * the full width while this period's line stops). Null when no previous day has numbers (a new account,
- * or a history shorter than the range): there is nothing to compare and the switch is hidden.
+ * the full width while this period's line stops). Null unless the stored history covers the whole
+ * previous period, i.e. starts on or before its first day (Randy 2026-12-18): a new account, a history
+ * shorter than the range, or one starting inside the previous period has no switch, no dashed line.
  */
 export function previousPeriodSeries(input: {
   /** The chart's series for the range (`chartSeriesForRange`). */
@@ -603,10 +599,11 @@ export function previousPeriodSeries(input: {
     const previousDay = addDay(p.day, -input.days);
     return { day: p.day, previousDay, previous: values.get(previousDay) ?? null };
   });
-  if (!points.some((p) => p.previous != null)) return null;
   const from = points[0]!.previousDay;
   const to = points.at(-1)!.previousDay;
-  const startsOn = firstStored > from ? (points.find((p) => p.previous != null)?.previousDay ?? null) : null;
-  const gapDays = points.filter((p) => p.previous == null && p.previousDay >= (startsOn ?? from)).length;
-  return { points, from, to, startsOn, gapDays };
+  // History starting inside the previous period: no comparison at all (never a fragment of a line).
+  if (firstStored > from) return null;
+  if (!points.some((p) => p.previous != null)) return null;
+  const gapDays = points.filter((p) => p.previous == null).length;
+  return { points, from, to, gapDays };
 }

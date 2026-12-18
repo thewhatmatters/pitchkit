@@ -1145,21 +1145,16 @@ export const compareSwitchLabel = (rangeLabel: string) => `Compare to previous $
 export const previousPeriodLabel = (rangeLabel: string) => `Previous ${previousRangeWords(rangeLabel)}`;
 /** Tooltip value for a day of this period Instagram hasn't sent yet (WMDS `missingLabel`). */
 export const CHART_NOT_REPORTED_YET = "Not reported yet";
-/** Under the chart when the previous period starts before the stored history (look check 2026-12-18). */
-export const previousStartsNote = (rangeLabel: string, date: string) =>
-  `The previous ${previousRangeWords(rangeLabel)} only has numbers from ${date}.`;
 /** The compare chart's accessible name: this period's coverage label, then the dashed line and its dates. */
 export const chartCompareLabel = (input: {
   label: string;
   previousLabel: string;
   from: string;
   to: string;
-  startsOn: string | null;
   gapDays: number;
 }) =>
   [
     `${input.label}. Dashed line: ${input.previousLabel.toLowerCase()}, ${input.from} to ${input.to}, same day`,
-    input.startsOn ? `it starts ${input.startsOn}` : null,
     input.gapDays > 0 ? `${input.gapDays} ${input.gapDays === 1 ? "day" : "days"} missing` : null,
   ]
     .filter(Boolean)

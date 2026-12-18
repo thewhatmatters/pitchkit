@@ -37,7 +37,6 @@ import {
   chartCompareLabel,
   compareSwitchLabel,
   previousPeriodLabel,
-  previousStartsNote,
 } from "@/lib/copy";
 import { utcMonthDay, utcMonthDayYear } from "@/lib/date-format";
 import { formatCount, formatEngagementRate } from "@/lib/engagement";
@@ -264,8 +263,8 @@ export function InsightsView(props: {
   const hasFollowers = followersChart.series.some((p) => p.reach != null);
   const shownMetric: ChartMetric = metric === "followers" && hasFollowers ? "followers" : "reach";
   const chart = shownMetric === "reach" ? reachChart : followersChart;
-  // The previous period, day 1 against day 1. None at all (a new account, a history shorter than the
-  // range): no switch. Reach only: on New followers the switch is hidden and keeps its state.
+  // The previous period, day 1 against day 1. Only when the history covers all of it (a new account, a
+  // history shorter than the range or starting inside the previous period: no switch, never disabled). Reach only: on New followers the switch is hidden and keeps its state.
   const previous = previousPeriodSeries({
     series: reachChart.series,
     days,
@@ -280,14 +279,12 @@ export function InsightsView(props: {
     return {
       points: previous.points,
       label,
-      note: previous.startsOn ? previousStartsNote(RANGE_LABELS[range], date(previous.startsOn)) : null,
       ariaLabel: (base) =>
         chartCompareLabel({
           label: base.replace(/\.$/, ""),
           previousLabel: label,
           from: date(previous.from),
           to: date(previous.to),
-          startsOn: previous.startsOn ? date(previous.startsOn) : null,
           gapDays: previous.gapDays,
         }),
     };

@@ -137,10 +137,10 @@ function expected(state: State, range: InsightsRange, today: string, history = 8
     prevFrom >= first && !span(prevFrom, prevTo).some((d) => gapSet.has(d) || pendSet.has(d))
       ? { from: prevFrom, to: prevTo, previous: k * 100 }
       : null;
-  // The chart's dashed line: the previous period, day 1 against day 1, when any of it is stored.
+  // The chart's dashed line: the previous period, day 1 against day 1, only when the history starts on
+  // or before its first day (Randy 2026-12-18); otherwise no switch.
   const chartPrevFrom = add(from, -days);
-  const previousLine =
-    short || add(end, -days) < first ? null : { from: chartPrevFrom, startsOn: first > chartPrevFrom ? first : null };
+  const previousLine = short || first > chartPrevFrom ? null : { from: chartPrevFrom };
   const headline = mostMissing
     ? days === 365
       ? "Instagram sent no numbers for most of the last year, so there is no total."
@@ -171,6 +171,16 @@ const TIMES: [string, string][] = [
 
 /** Two years of history, then histories shorter than Year and 90 days (45), than 30 days (20), than 7 days (5). */
 const HISTORIES = [800, 45, 20, 5];
+/**
+ * Whether the Compare switch shows, per history and range: only when the history covers the whole
+ * previous period (Randy 2026-12-18). 45 days covers the previous 7 days only; 20 too; 5 covers none.
+ */
+const SWITCH_SHOWS: Record<number, Record<InsightsRange, boolean>> = {
+  800: { "7d": true, "30d": true, "90d": true, year: true },
+  45: { "7d": true, "30d": false, "90d": false, year: false },
+  20: { "7d": true, "30d": false, "90d": false, year: false },
+  5: { "7d": false, "30d": false, "90d": false, year: false },
+};
 
 describe("every date state × surface × range × history length, in America/Chicago", () => {
   for (const [time, at] of TIMES) {
@@ -216,14 +226,22 @@ describe("every date state × surface × range × history length, in America/Chi
             assert.equal(chart.series.at(-1)!.day, e.end, "the axis ends where the totals end");
             assert.ok(!chart.series.some((p) => p.day === today && p.reach == null), "today is never an empty point");
             // Compare: the previous period runs the full width (pending days included), day 1 against
-            // day 1; none at all → no switch; a history starting inside it → the "Earlier days" note.
+            // day 1; only when the history covers all of it, else no switch.
             const prev = previousPeriodSeries({ series: chart.series, days: RANGE_DAYS[range], reachDaily: h.reachDaily, graphSeries: null });
-            if (e.previousLine == null) assert.equal(prev, null, "no previous period: no switch");
+            assert.equal(prev != null, SWITCH_SHOWS[history]![range], "the switch shows only on a fully covered previous period");
+            if (e.previousLine == null) {
+              assert.equal(prev, null, "previous period not fully stored: no switch");
+              // The sentence and tile never compare against a partly stored previous period.
+              assert.equal(summary.reachChangePercent, null, "no comparison in the sentence or tile");
+              assert.equal(summary.alignedPrevious ?? null, null);
+              assert.doesNotMatch(e.headline, /more than|less than|vs/);
+              assert.doesNotMatch(rangeSentence(summary, RANGE_DAYS[range], today), /more than|less than|Same as/);
+              assert.doesNotMatch(tile ?? "", / vs |Same as/);
+            }
             else {
               assert.ok(prev, "previous period drawn");
               assert.equal(prev.points.length, chart.series.length, "one previous value per chart day");
               assert.equal(prev.from, e.previousLine.from);
-              assert.equal(prev.startsOn, e.previousLine.startsOn, "The previous … only has numbers from …");
               for (const p of prev.points) {
                 assert.equal(p.previousDay, add(p.day, -RANGE_DAYS[range]));
                 const stored = p.previousDay >= e.first && !STATES[state].gaps(today).includes(p.previousDay);
@@ -399,25 +417,35 @@ describe("the Randy fixture (97 followers, 2 posts, yesterday not yet reported, 
       assert.equal(gapRanges(reachSeriesToChartPoints(chart.series), new Set(h.today.reachPendingDays.map((d) => chartDayDate(d).getTime()))).length, 0, "nothing hatched");
     });
   }
-  it("90 days and Year on a history shorter than the range: the days we have, titled by the range (PD fix, 2026-12-15)", async () => {
+  it("Year on a history shorter than the range: the days we have, titled by the range (PD fix, 2026-12-15)", async () => {
     const { RANGE_CHART_TITLES } = await import("./copy");
     const now = new Date(RANDY_AT_PRESETS.early!);
     const today = snapshotToday(now);
     const daily = dailyPoints(lowPreviewDaily(now));
     const first = daily[0]!.day;
+    assert.equal(first, "2026-09-12", "Randy's history starts Sep 12");
     const h = buildInsightsHistory({ daily, media: [], reachSeries: null, today });
+    const sumFrom = (from: string) => daily.filter((d) => d.day >= from).reduce((n, d) => n + (d.reach ?? 0), 0);
+    // Year: history shorter than the range, so the total starts at the first stored day.
+    // 90 days: the window (Sep 16 to Dec 14) lies inside the history; yesterday pending.
     for (const range of ["90d", "year"] as const) {
       const s = h.summaries[range];
-      // PREVIOUS_30 (6) + LAST_30 without yesterday's 1 (8) = 14.
-      assert.equal(rangeSentence(s, RANGE_DAYS[range], today), `Your daily reach added up to 14 from ${md(first)} to ${md(add(today, -2))}.`);
-      assert.equal(reachTileLine(s, range, today), `added up, ${md(first)} to ${md(add(today, -2))}`);
-      assert.equal(s.reachChangePercent, null);
+      const from: string = range === "year" ? first : add(today, -90);
+      assert.equal(rangeSentence(s, RANGE_DAYS[range], today), `Your daily reach added up to ${sumFrom(from)} from ${md(from)} to ${md(add(today, -2))}.`);
+      assert.equal(reachTileLine(s, range, today), `added up, ${md(from)} to ${md(add(today, -2))}`);
+      assert.equal(s.reachChangePercent, null, "the previous period is not fully stored: no comparison");
       assert.equal(s.previousReach, null);
       const chart = chartSeriesForRange({ range, reachDaily: h.reachDaily, graphSeries: null, today });
       assert.equal(chart.covers, range);
       assert.equal(RANGE_CHART_TITLES[chart.covers], range === "90d" ? "Daily reach, last 90 days" : "Daily reach, last year");
-      assert.equal(chart.series[0]!.day, first);
+      assert.equal(chart.series[0]!.day, from);
       assert.equal(chart.series.at(-1)!.day, add(today, -1));
+      assert.equal(previousPeriodSeries({ series: chart.series, days: RANGE_DAYS[range], reachDaily: h.reachDaily, graphSeries: null }), null, "no switch");
+    }
+    // 7 and 30 days: the previous period is fully stored, so the switch shows.
+    for (const range of ["7d", "30d"] as const) {
+      const chart = chartSeriesForRange({ range, reachDaily: h.reachDaily, graphSeries: null, today });
+      assert.ok(previousPeriodSeries({ series: chart.series, days: RANGE_DAYS[range], reachDaily: h.reachDaily, graphSeries: null }), `${range}: switch`);
     }
   });
   it("a week wholly before the first stored day, kept for its post, keeps its own label and a dash", () => {

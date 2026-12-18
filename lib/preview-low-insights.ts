@@ -62,10 +62,18 @@ export function previewNow(at: string | undefined): Date | null {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
+/**
+ * Randy's real history starts Sep 12, 2026 (Insights part 4): the fixture stores from then on, or the
+ * last 60 days when that is longer (the DST preset). Days before the last 60 repeat PREVIOUS_30.
+ */
+export const PREVIEW_LOW_HISTORY_FROM = "2026-09-12";
+
 export function lowPreviewDaily(now: Date, userId = "demo", variant: LowPreviewVariant = "pending"): AccountDaily[] {
   // Instagram's day (snapshotToday), so the demo's running day reads "Gathering data" at every hour.
   const today = Date.parse(`${snapshotToday(now)}T00:00:00.000Z`);
-  const values = [...PREVIOUS_30, ...LAST_30];
+  const earlier = Math.max(0, Math.round((today - Date.parse(`${PREVIEW_LOW_HISTORY_FROM}T00:00:00.000Z`)) / DAY_MS) - 60);
+  const older = Array.from({ length: earlier }, (_, i) => PREVIOUS_30[(PREVIOUS_30.length - earlier % PREVIOUS_30.length + i) % PREVIOUS_30.length]!);
+  const values = [...older, ...PREVIOUS_30, ...LAST_30];
   const rows = values.map((reach, i): AccountDaily => {
     const t = today - (values.length - i) * DAY_MS;
     return {

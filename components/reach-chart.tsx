@@ -46,8 +46,6 @@ export type ReachChartCompare = {
   points: readonly PreviousPeriodPoint[];
   /** Legend and tooltip name: "Previous 30 days". */
   label: string;
-  /** "The previous 30 days only has numbers from Nov 3." when the previous period starts before the history; else null. */
-  note: string | null;
   /** Adds the dashed line and its dates to the chart's accessible name. */
   ariaLabel: (base: string) => string;
 };
@@ -77,7 +75,7 @@ type ReachChartProps = {
   /** Card subtitle and the plotted series' name (the New followers metric passes its own). */
   subtitle?: string;
   seriesLabel?: string;
-  /** Compare to previous period: the dashed line, its legend entry and note. Null or absent: off. */
+  /** Compare to previous period: the dashed line and its legend entry. Null or absent: off. */
   compare?: ReachChartCompare | null;
 };
 
@@ -342,7 +340,7 @@ function reachChartConfig(compare: ReachChartCompare | null, seriesLabel: string
   return { config, seriesKeys };
 }
 
-/** Rows under the plot: legend (compare on), the previous-period note, Gathering data, No data. */
+/** Rows under the plot: legend (compare on), Gathering data, No data. */
 function ReachChartFooter({
   config,
   seriesKeys,
@@ -360,11 +358,6 @@ function ReachChartFooter({
     <>
       {/* One series: no legend, the title names it (Product Designer, 2026-12-14). Compare on: both. */}
       {compare ? <Chart.Legend config={config} keys={seriesKeys} /> : null}
-      {compare?.note ? (
-        <p data-chart-previous-start="" className="type-caption text-muted">
-          {compare.note}
-        </p>
-      ) : null}
       {pendingNote ? (
         // Pending, not missing: no hatch, no zero; the line ends on the latest day with numbers.
         <p data-today-pending="" className="flex flex-wrap items-center gap-2 type-caption text-muted">

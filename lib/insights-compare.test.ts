@@ -4,7 +4,7 @@ process.env.TZ = "America/Chicago";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { chartCompareLabel, compareSwitchLabel, previousPeriodLabel, previousStartsNote } from "./copy";
+import { chartCompareLabel, compareSwitchLabel, previousPeriodLabel } from "./copy";
 import { RANGE_LABELS } from "./copy";
 import { chartSeriesForRange, previousPeriodSeries } from "./week-rows";
 import type { ReachPoint } from "./reach-series";
@@ -34,7 +34,7 @@ describe("previousPeriodSeries", () => {
     assert.equal(prev.points[0]!.previousDay, "2026-10-16");
     assert.equal(prev.points.at(-1)!.previousDay, "2026-11-14");
     assert.ok(prev.points.every((p) => p.previous === 50));
-    assert.deepEqual([prev.from, prev.to, prev.startsOn, prev.gapDays], ["2026-10-16", "2026-11-14", null, 0]);
+    assert.deepEqual([prev.from, prev.to, prev.gapDays], ["2026-10-16", "2026-11-14", 0]);
   });
 
   it("no previous period at all (new account, history shorter than the range): null, so no switch", () => {
@@ -45,16 +45,16 @@ describe("previousPeriodSeries", () => {
     assert.equal(previous("30d", []).prev, null);
   });
 
-  it("previous period with only some days: drawn where it exists, note names the real start date", () => {
-    // 40 days stored: the 30-day window is covered; its previous period has only its last 10 days.
-    const { prev } = previous("30d", stored(40));
+  it("history starting inside the previous period: null, so no switch and no dashed fragment", () => {
+    // 40 days stored: the 30-day window is covered, its previous period only from Nov 5. No comparison.
+    assert.equal(previous("30d", stored(40)).prev, null);
+    // History starting one day after the previous period's first day: still none.
+    assert.equal(previous("30d", stored(59)).prev, null);
+    // Starting exactly on its first day: the whole previous period is covered.
+    const { prev } = previous("30d", stored(60));
     assert.ok(prev);
-    assert.equal(prev.startsOn, "2026-11-05");
-    assert.equal(prev.points.filter((p) => p.previous != null).length, 10);
-    assert.ok(prev.points.filter((p) => p.previousDay < "2026-11-05").every((p) => p.previous === null), "never 0 before the history");
-    assert.equal(previousStartsNote(RANGE_LABELS["30d"], "Nov 5"), "The previous 30 days only has numbers from Nov 5.");
-    assert.equal(previousStartsNote(RANGE_LABELS["90d"], "Aug 4"), "The previous 90 days only has numbers from Aug 4.");
-    assert.equal(previousStartsNote(RANGE_LABELS.year, "Aug 4, 2025"), "The previous year only has numbers from Aug 4, 2025.");
+    assert.equal(prev.from, add(today, -60));
+    assert.ok(prev.points.every((p) => p.previous === 100));
   });
 
   it("a real past gap in the previous period is not filled", () => {
@@ -63,7 +63,6 @@ describe("previousPeriodSeries", () => {
     assert.ok(prev);
     assert.equal(prev.points.find((p) => p.previousDay === gap)!.previous, null);
     assert.equal(prev.gapDays, 1);
-    assert.equal(prev.startsOn, null);
   });
 
   it("pending yesterday: this period's line stops, the previous line runs the full width", () => {
@@ -102,12 +101,12 @@ describe("compare copy", () => {
   });
   it("the chart's accessible name names both lines, the dates and the gaps", () => {
     assert.equal(
-      chartCompareLabel({ label: "Reach over 30 days, through Dec 13, 1 day missing", previousLabel: "Previous 30 days", from: "Oct 16", to: "Nov 14", startsOn: null, gapDays: 0 }),
+      chartCompareLabel({ label: "Reach over 30 days, through Dec 13, 1 day missing", previousLabel: "Previous 30 days", from: "Oct 16", to: "Nov 14", gapDays: 0 }),
       "Reach over 30 days, through Dec 13, 1 day missing. Dashed line: previous 30 days, Oct 16 to Nov 14, same day.",
     );
     assert.equal(
-      chartCompareLabel({ label: "T", previousLabel: "Previous 30 days", from: "Oct 16", to: "Nov 14", startsOn: "Nov 5", gapDays: 2 }),
-      "T. Dashed line: previous 30 days, Oct 16 to Nov 14, same day, it starts Nov 5, 2 days missing.",
+      chartCompareLabel({ label: "T", previousLabel: "Previous 30 days", from: "Oct 16", to: "Nov 14", gapDays: 2 }),
+      "T. Dashed line: previous 30 days, Oct 16 to Nov 14, same day, 2 days missing.",
     );
   });
 });
