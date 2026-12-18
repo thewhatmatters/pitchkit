@@ -37,7 +37,7 @@ import type { KitPlace, KitPlaceSelection } from "@/lib/kit-profile";
 import { ADMIN1_FIELD_COPY, admin1Kind, placeLabel, rankCountryOptions } from "@/lib/places-label";
 import { normalizePlaceSearch } from "@/lib/places-normalize";
 import { CITY_SEARCH_LIMIT_MAX, CITY_SEARCH_MIN_CHARS } from "@/lib/places-search";
-import { admin1FieldShown, EMPTY_LOCATION, showOldText, withAdmin1, withCity, withCountry, type LocationValue } from "@/lib/location-value";
+import { admin1FieldShown, EMPTY_LOCATION, locationRoom, showOldText, trimRoom, withAdmin1, withCity, withCountry, type LocationValue } from "@/lib/location-value";
 
 export type { LocationValue } from "@/lib/location-value";
 export { EMPTY_LOCATION } from "@/lib/location-value";
@@ -115,31 +115,75 @@ function spacerFor(el: HTMLElement): HTMLElement | null {
   return el.closest('[role="dialog"]')?.querySelector<HTMLElement>(`[${LOCATION_SPACER_ATTR}]`) ?? null;
 }
 
+/** The dialog body: the nearest ancestor that scrolls. */
+function scrollerFor(el: HTMLElement): HTMLElement | null {
+  for (let node = el.parentElement; node; node = node.parentElement) {
+    const overflow = getComputedStyle(node).overflowY;
+    if (overflow === "auto" || overflow === "scroll") return node;
+    if (node.getAttribute("role") === "dialog") break;
+  }
+  return null;
+}
+
+const roomBelow = (body: HTMLElement) => body.scrollHeight - body.clientHeight - body.scrollTop;
+
 /**
- * A focused location field moves near the top of the dialog body so its list, which opens downward
- * and (on phones) stops above the keyboard, has room. On iOS the keyboard only shrinks the visual
- * viewport, and the body is already at its maximum scroll, so a spacer at the bottom of the body
- * (one visual viewport tall, only while Location has focus) gives it room to scroll. Phones always
- * raise; wider screens only when the field sits in the lower part. WMDS 0.6.0 does not open the list
- * upward (WMDS #169 will help; this does not depend on it).
+ * A focused location field moves just under the dialog header when its list (240px, opening
+ * downward) would not fit below it, or always on touch, where a keyboard takes the lower part of the
+ * screen (iOS only shrinks the visual viewport, so the body may already be at its maximum scroll). A
+ * spacer at the bottom of the body adds only the scroll room that is missing (`locationRoom`). WMDS
+ * 0.6.0 does not open the list upward; WMDS #169 will help, this does not depend on it.
  */
 export function raiseField(event: React.FocusEvent<HTMLElement>) {
   if (typeof window === "undefined") return;
   const field = event.currentTarget;
-  const phone = window.matchMedia("(max-width: 767px)").matches;
-  const height = window.visualViewport?.height ?? window.innerHeight;
-  if (!phone && field.getBoundingClientRect().bottom <= height * 0.55) return;
+  const body = scrollerFor(field) ?? field.closest<HTMLElement>('[role="dialog"]');
   const spacer = spacerFor(field);
-  if (spacer) spacer.style.height = `${Math.round(window.innerHeight)}px`;
-  field.scrollIntoView({ block: "start" });
+  if (!body || !spacer) return;
+  const fieldRect = field.getBoundingClientRect();
+  const bodyRect = body.getBoundingClientRect();
+  const viewport = window.visualViewport;
+  // The list is a popover: it may run past the dialog, down to the visible viewport's bottom.
+  const visibleBottom = viewport ? viewport.offsetTop + viewport.height : window.innerHeight;
+  const current = parseFloat(spacer.style.height) || 0;
+  const room = locationRoom({
+    fieldTop: fieldRect.top,
+    fieldBottom: fieldRect.bottom,
+    bodyTop: bodyRect.top,
+    visibleBottom,
+    viewportHeight: window.innerHeight,
+    scrollRoomBelow: roomBelow(body),
+    coarse: window.matchMedia("(pointer: coarse)").matches,
+  });
+  if (room.raise === 0) return;
+  // Keep any spacer already there (focus moving between location fields); add only what is missing.
+  spacer.style.height = `${current + room.spacer}px`;
+  body.scrollTop += room.raise;
 }
 
-/** Focus left Location: the spacer goes (the body keeps its scroll where it can). */
+/**
+ * Focus left Location: drop the spacer below what is on screen now, without moving anything, and the
+ * rest as the person scrolls back up (`trimRoom`), so the next field stays where the browser put it.
+ */
 function dropSpacer(event: React.FocusEvent<HTMLElement>) {
   const next = event.relatedTarget as Node | null;
   if (next && event.currentTarget.contains(next)) return;
   const spacer = spacerFor(event.currentTarget);
-  if (spacer) spacer.style.height = "0px";
+  const body = scrollerFor(event.currentTarget) ?? event.currentTarget.closest<HTMLElement>('[role="dialog"]');
+  if (!spacer || !body) return;
+  const fieldset = event.currentTarget;
+  const trim = () => {
+    // Back in Location: the spacer is in use again.
+    if (fieldset.contains(document.activeElement)) return body.removeEventListener("scroll", trim);
+    const next = trimRoom(parseFloat(spacer.style.height) || 0, roomBelow(body));
+    spacer.style.height = `${next}px`;
+    if (next === 0) body.removeEventListener("scroll", trim);
+  };
+  // After the browser has moved focus (and scrolled the next field into view).
+  requestAnimationFrame(() => {
+    trim();
+    if ((parseFloat(spacer.style.height) || 0) > 0) body.addEventListener("scroll", trim, { passive: true });
+  });
 }
 
 type Load<T> = { state: "loading" } | { state: "ready"; rows: T } | { state: "failed" };

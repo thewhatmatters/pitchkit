@@ -99,3 +99,18 @@ describe("location copy and credit", async () => {
     assert.match(page, /CC BY 4\.0/);
   });
 });
+
+describe("city-states show their name once", async () => {
+  const { placeLabel, kitLocationLine, dropRepeatedParts } = await import("./places-label");
+  it("city equal to country or region, case and accents ignored", () => {
+    assert.equal(placeLabel({ country_code: "MC", country_name: "Monaco", admin1_name: null, city_name: "Monaco" }), "Monaco");
+    assert.equal(placeLabel({ country_code: "SG", country_name: "Singapore", admin1_name: null, city_name: "Singapore" }), "Singapore");
+    assert.equal(placeLabel({ country_code: "US", country_name: "United States", admin1_name: "New York", city_name: "New York" }), "New York");
+    assert.equal(dropRepeatedParts("São Paulo, Sao Paulo"), "São Paulo");
+    assert.equal(placeLabel({ country_code: "FR", country_name: "France", admin1_name: null, city_name: "Lyon" }), "Lyon, France");
+  });
+  it("a stored 'Monaco, Monaco' displays once; free text is shown as typed", () => {
+    assert.equal(kitLocationLine({ place: { label: "Monaco, Monaco" }, city: null }), "Monaco");
+    assert.equal(kitLocationLine({ place: null, city: "Paris, Paris" }), "Paris, Paris");
+  });
+});
