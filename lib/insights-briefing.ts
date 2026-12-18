@@ -1,3 +1,5 @@
+import { statOfAccountsReachedLast, statOfAccountsReachedNewest } from "./copy";
+import { utcMonthYear } from "./date-format";
 import { guardedPercent } from "./percent";
 import { TYPICAL_MIN_POSTS, engagementRate, median, typicalFromPosts } from "./engagement";
 import type { Media } from "./schema";
@@ -190,4 +192,14 @@ export function typicalBasisLabel(
   return basis.every((p) => newestN.has(p.id)) && recent
     ? { kind: "last", posts: basis.length }
     : { kind: "newest", posts: basis.length, newest: newest.posted_at };
+}
+
+/**
+ * The Engagement rate tile on the kit's posts (the range has none with Insights), named by Typical
+ * reach's rule: "last N posts" only when they are the newest N and the newest is from the last 90 days.
+ */
+export function engagementBasisLine(basis: TypicalBasisLabel): string {
+  return basis.kind === "last"
+    ? statOfAccountsReachedLast(basis.posts)
+    : statOfAccountsReachedNewest(basis.posts, utcMonthYear(basis.newest));
 }

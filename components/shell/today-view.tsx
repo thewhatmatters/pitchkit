@@ -1,7 +1,12 @@
 "use client";
 
 import { ArrowRight } from "lucide-react";
-import { DailyReachInfoTooltip, EngagementRateFormulaTooltip } from "@/components/engagement-rate-info";
+import {
+  DailyReachInfoTooltip,
+  EngagementRateFormulaTooltip,
+  FollowersInfoTooltip,
+  TypicalReachInfoTooltip,
+} from "@/components/engagement-rate-info";
 import { Button, IconButton, Stat } from "@/components/wmds";
 import { INSIGHTS_NUMBERS_LABEL, STAT_ENGAGEMENT } from "@/lib/copy";
 import type { DoNextAction, DoNextRow, TodayNumber } from "@/lib/shell-today";
@@ -13,6 +18,8 @@ function tileInfo(n: TodayNumber) {
   if (n.value == null) return undefined;
   if (n.info === "engagement" || n.label === STAT_ENGAGEMENT) return <EngagementRateFormulaTooltip />;
   if (n.info === "dailyReach") return <DailyReachInfoTooltip />;
+  if (n.info === "followers" || n.info === "followersNoLine") return <FollowersInfoTooltip line={n.info === "followers"} />;
+  if (n.info === "typical") return <TypicalReachInfoTooltip />;
   return undefined;
 }
 

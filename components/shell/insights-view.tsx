@@ -7,7 +7,7 @@ import { AgeGenderCard, BestDayLine, PostsWork, SpreadLine, TopCitiesCard, WhoSa
 import { freshReachFollowType, spreadLine } from "@/lib/spread-line";
 import type { ReachFollowType } from "@/lib/reach-follow-type";
 import { resolveOwnerAudience } from "@/lib/audience";
-import { percentChange, postsInWindow, signedPercent, signedPoints, typicalBasisLabel, windowStats, type TypicalBasisLabel } from "@/lib/insights-briefing";
+import { engagementBasisLine, percentChange, postsInWindow, signedPercent, signedPoints, typicalBasisLabel, windowStats, type TypicalBasisLabel } from "@/lib/insights-briefing";
 import { insightsSentence } from "@/lib/insights-sentence";
 import { NumbersRow } from "@/components/shell/today-view";
 import { WeekTable } from "@/components/shell/week-table";
@@ -26,7 +26,6 @@ import {
   statMedianOfLast,
   statMedianOfNewest,
   keepDatesTogether,
-  statOfAccountsReachedLast,
   STAT_TYPICAL_REACH,
   METRIC_FOLLOWERS_TITLES,
   NEW_FOLLOWERS_CHART_SUBTITLE,
@@ -203,6 +202,8 @@ function rangeNumbers(input: {
         : s.newFollowers != null
           ? statNewFollowers(formatCount(s.newFollowers))
           : null,
+      // The info names the new-followers line only when the tile shows it.
+      info: !input.under100 && s.newFollowers != null ? "followers" : "followersNoLine",
     },
     {
       label: STAT_TYPICAL_REACH,
@@ -217,6 +218,7 @@ function rangeNumbers(input: {
               : input.kitTypicalBasis.kind === "last"
                 ? statMedianOfLast(input.kitTypicalBasis.posts)
                 : statMedianOfNewest(input.kitTypicalBasis.posts, utcMonthYear(input.kitTypicalBasis.newest)),
+      info: "typical",
     },
     {
       label: STAT_ENGAGEMENT,
@@ -226,8 +228,8 @@ function rangeNumbers(input: {
           ? null
           : rateChange != null
             ? changeVsPrevious(rateChange)
-            : w.engagementRate == null && input.kitTypicalPostCount > 0
-              ? statOfAccountsReachedLast(input.kitTypicalPostCount)
+            : w.engagementRate == null && input.kitTypicalBasis != null
+              ? engagementBasisLine(input.kitTypicalBasis)
               : STAT_OF_PEOPLE_REACHED,
     },
   ];

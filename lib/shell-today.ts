@@ -42,7 +42,7 @@ export type TodayNumber = {
   detail?: string | null;
   spoken?: string | null;
   /** An info button after the context line (same pattern as Engagement rate). */
-  info?: "engagement" | "dailyReach";
+  info?: "engagement" | "dailyReach" | "followers" | "followersNoLine" | "typical";
   /** A metric tab (WMDS Stat.Tab) that switches the chart: Daily reach and Followers only. */
   tab?: "reach" | "followers";
 };

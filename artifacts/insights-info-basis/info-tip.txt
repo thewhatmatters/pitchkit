@@ -1,0 +1,16 @@
+chromium randy What the follower count shows => Your follower count on Instagram today.
+chromium randy How typical reach is worked out => The median reach of your latest posts: half reached more, half reached less. One big post doesn’t move it the way an average would.
+chromium randy Engagement rate formula => Engagement rate = (likes + comments + saves + shares) ÷ reach
+chromium randy How daily reach is added up => Instagram counts the accounts that saw your content each day. This adds those days together, so an account that saw you on three days counts three times.
+chromium full What the follower count shows => Your follower count on Instagram today. The line under it counts new followers in this period; Instagram doesn’t report unfollows.
+chromium full How typical reach is worked out => The median reach of your latest posts: half reached more, half reached less. One big post doesn’t move it the way an average would.
+chromium full Engagement rate formula => Engagement rate = (likes + comments + saves + shares) ÷ reach
+chromium full How daily reach is added up => Instagram counts the accounts that saw your content each day. This adds those days together, so an account that saw you on three days counts three times.
+webkit randy What the follower count shows => Your follower count on Instagram today.
+webkit randy How typical reach is worked out => The median reach of your latest posts: half reached more, half reached less. One big post doesn’t move it the way an average would.
+webkit randy Engagement rate formula => Engagement rate = (likes + comments + saves + shares) ÷ reach
+webkit randy How daily reach is added up => Instagram counts the accounts that saw your content each day. This adds those days together, so an account that saw you on three days counts three times.
+webkit full What the follower count shows => Your follower count on Instagram today. The line under it counts new followers in this period; Instagram doesn’t report unfollows.
+webkit full How typical reach is worked out => The median reach of your latest posts: half reached more, half reached less. One big post doesn’t move it the way an average would.
+webkit full Engagement rate formula => Engagement rate = (likes + comments + saves + shares) ÷ reach
+webkit full How daily reach is added up => Instagram counts the accounts that saw your content each day. This adds those days together, so an account that saw you on three days counts three times.

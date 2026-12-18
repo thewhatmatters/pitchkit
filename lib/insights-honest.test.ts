@@ -135,7 +135,8 @@ describe("narrow round after QA (Engagement rate fallback words, under-100 week 
     assert.equal(copy.statOfAccountsReachedLast(1), "of accounts reached, last 1 post");
     const view = read("components/shell/insights-view.tsx");
     // Fallback: no rate for the range's own posts → the kit's posts, named; else "of accounts reached".
-    assert.match(view, /w\.engagementRate == null && input\.kitTypicalPostCount > 0\s*\? statOfAccountsReachedLast\(input\.kitTypicalPostCount\)\s*: STAT_OF_PEOPLE_REACHED/);
+    // Named by Typical reach's rule (last N / N posts, newest Mon YYYY): lib/metric-tabs.test.ts.
+    assert.match(view, /w\.engagementRate == null && input\.kitTypicalBasis != null\s*\? engagementBasisLine\(input\.kitTypicalBasis\)\s*: STAT_OF_PEOPLE_REACHED/);
   });
   it("under 100 followers the desktop week table leaves the New followers column out", () => {
     const table = read("components/shell/week-table.tsx");

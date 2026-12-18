@@ -5,8 +5,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, it } from "node:test";
 import { TYPICAL_MIN_POSTS } from "./engagement";
-import { TYPICAL_MIN_POSTS as POSTER_FLOOR, TYPICAL_RECENT_DAYS, typicalBasisLabel } from "./insights-briefing";
-import { bestDayCaption, keepDatesTogether, statMedianOfNewest } from "./copy";
+import { TYPICAL_MIN_POSTS as POSTER_FLOOR, TYPICAL_RECENT_DAYS, engagementBasisLine, typicalBasisLabel } from "./insights-briefing";
+import { FOLLOWERS_INFO, FOLLOWERS_INFO_NO_LINE, TYPICAL_REACH_INFO, bestDayCaption, keepDatesTogether, statMedianOfNewest } from "./copy";
 import { utcMonthYear } from "./date-format";
 import { seriesCoversRange } from "./week-rows";
 
@@ -94,5 +94,44 @@ describe("one × typical floor (as-built rules 2026-12-18)", () => {
   it("Kit page Today sentence: no hot-post comparison under the floor", () => {
     assert.match(read("lib/shell-today.ts"), /input\.typicalPosts >= TYPICAL_MIN_POSTS \? hotPost\(/);
     assert.match(read("components/owner-workspace.tsx"), /typicalPosts: kitTypicalReachPosts\(posts, now\)\.length/);
+  });
+});
+
+describe("info buttons and Engagement basis (Metric tabs as-built rules, 2026-12-18)", () => {
+  const view = read("components/shell/insights-view.tsx");
+  const row = read("components/shell/today-view.tsx");
+  it("all four tiles carry an info action", () => {
+    assert.match(view, /info: figure\?\.kind === "sum" \? "dailyReach" : undefined/);
+    assert.match(view, /info: !input\.under100 && s\.newFollowers != null \? "followers" : "followersNoLine"/);
+    assert.match(view, /info: "typical",/);
+    assert.match(row, /n\.info === "engagement" \|\| n\.label === STAT_ENGAGEMENT/);
+    assert.match(row, /<FollowersInfoTooltip line=\{n\.info === "followers"\} \/>/);
+    assert.match(row, /<TypicalReachInfoTooltip \/>/);
+  });
+  it("Followers info names the new-followers line only when the tile shows it", () => {
+    assert.equal(FOLLOWERS_INFO_NO_LINE, "Your follower count on Instagram today.");
+    assert.equal(
+      FOLLOWERS_INFO,
+      "Your follower count on Instagram today. The line under it counts new followers in this period; Instagram doesn’t report unfollows.",
+    );
+    assert.doesNotMatch(FOLLOWERS_INFO_NO_LINE, /line|new followers/);
+    assert.equal(
+      TYPICAL_REACH_INFO,
+      "The median reach of your latest posts: half reached more, half reached less. One big post doesn’t move it the way an average would.",
+    );
+  });
+  it("Engagement basis: last N only for the newest N with the newest in 90 days", () => {
+    const all = [post("a", 2), post("b", 5), post("c", 8)];
+    assert.equal(engagementBasisLine(typicalBasisLabel([all[0]!, all[1]!], all, now)!), "of accounts reached, last 2 posts");
+    assert.equal(engagementBasisLine(typicalBasisLabel([all[1]!, all[2]!], all, now)!), "of accounts reached, 2 posts, newest Dec 2026");
+    const old = [post("o", TYPICAL_RECENT_DAYS + 1)];
+    assert.equal(engagementBasisLine(typicalBasisLabel(old, old, now)!), "of accounts reached, 1 post, newest Sep 2026");
+  });
+  it("Randy: of accounts reached, 2 posts, newest Apr 2024", () => {
+    const all = ["2024-04-28", "2022-12-17", "2019-07-27", "2018-10-09", "2018-10-08", "2017-06-27"].map((d, i) => ({ id: `r${i}`, posted_at: `${d}T16:00:00.000Z` }));
+    assert.equal(engagementBasisLine(typicalBasisLabel(all.slice(0, 2), all, now)!), "of accounts reached, 2 posts, newest Apr 2024");
+  });
+  it("the tile uses the same basis as Typical reach", () => {
+    assert.match(view, /w\.engagementRate == null && input\.kitTypicalBasis != null\s*\? engagementBasisLine\(input\.kitTypicalBasis\)/);
   });
 });

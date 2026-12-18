@@ -759,6 +759,14 @@ export const STAT_DAILY_REACH_SUM = "added up day by day";
 export const DAILY_REACH_INFO =
   "Instagram counts the accounts that saw your content each day. This adds those days together, so an account that saw you on three days counts three times.";
 export const DAILY_REACH_INFO_LABEL = "How daily reach is added up";
+/** Info on the Followers tile (Product Designer, Metric tabs as-built rules 2026-12-18). */
+export const FOLLOWERS_INFO_NO_LINE = "Your follower count on Instagram today.";
+export const FOLLOWERS_INFO = `${FOLLOWERS_INFO_NO_LINE} The line under it counts new followers in this period; Instagram doesn’t report unfollows.`;
+export const FOLLOWERS_INFO_LABEL = "What the follower count shows";
+/** Info on the Typical reach tile. */
+export const TYPICAL_REACH_INFO =
+  "The median reach of your latest posts: half reached more, half reached less. One big post doesn’t move it the way an average would.";
+export const TYPICAL_REACH_INFO_LABEL = "How typical reach is worked out";
 const beforeSpan = (days: number) => (days === 365 ? "the year before" : `the ${days} days before`);
 /** Under the percent floor (lib/percent.ts): the absolute change with the window before. */
 export const reachUpFrom = (previous: string, days: number) => `Up from ${previous} ${beforeSpan(days)}`;
@@ -782,6 +790,9 @@ export const statMedianOfNewest = (n: number, monthYear: string) => `median of $
 export const STAT_OF_PEOPLE_REACHED = "of accounts reached";
 /** Engagement rate falling back to posts older than the range (as Typical reach does). */
 export const statOfAccountsReachedLast = (n: number) => `of accounts reached, last ${n} ${n === 1 ? "post" : "posts"}`;
+/** Engagement rate on the kit's posts when they aren't the newest, or the newest is over 90 days old (Typical reach's rule). */
+export const statOfAccountsReachedNewest = (n: number, monthYear: string) =>
+  `of accounts reached, ${n} ${n === 1 ? "post" : "posts"}, newest ${monthYear}`;
 export const statFollowersIn = (delta: string, days: number) => `${delta} in ${days} days`;
 export const statInAll = (total: string) => `${total} in all`;
 export const statVsBefore = (pct: string, days: number) => (days === 7 ? `${pct} vs the week before` : `${pct} vs the ${days} days before`);
