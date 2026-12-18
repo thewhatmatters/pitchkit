@@ -147,7 +147,7 @@ A rollup **may** contain: a time bucket, a metric name, a hashed or global cohor
 | R2 | Bucket `pitchkit-media`; public read for kit objects |
 | Cloudflare | **randy@whatmatters.so**. Domain `pitchkit.app` on the Worker. |
 | Secrets | `IG_APP_ID`, `IG_APP_SECRET`, `TOKEN_KEY`, Hyperdrive. Never commit values |
-| Support | **randy@whatmatters.so** on the connect page and the public kit (footer), until we change it. Not a Postgres column. |
+| Support | **support@pitchkit.app** (`SUPPORT_EMAIL`) on the connect page, the public kit footer, /privacy and /terms; also the security contact. Not a Postgres column. |
 
 No D1. No Vercel. No Browser Run. No shadcn. No Storybook in this repo.
 

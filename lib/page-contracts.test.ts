@@ -863,6 +863,13 @@ describe("legal pages (Meta App Review 5.1-5.3, 5.5, 5.10)", () => {
     assert.match(read("lib/copy.ts"), /\{ href: "\/terms", label: "Terms" \}/);
   });
 
+  it("support and security address is support@pitchkit.app, from one constant", () => {
+    assert.match(read("lib/copy.ts"), /export const SUPPORT_EMAIL = "support@pitchkit\.app";/);
+    for (const f of ["app/privacy/page.tsx", "app/terms/page.tsx", "app/data-deletion/page.tsx", "components/support-footer.tsx"]) {
+      assert.doesNotMatch(read(f), /@[a-z0-9-]+\.[a-z]{2,}/i, `${f} uses SUPPORT_EMAIL, not a literal address`);
+    }
+  });
+
   it("/delete and /data-deletion name the Account menu item and the full erase list", () => {
     assert.doesNotMatch(read("lib/copy.ts"), /Account settings from your avatar on Insights/);
     const dd = read("app/data-deletion/page.tsx");

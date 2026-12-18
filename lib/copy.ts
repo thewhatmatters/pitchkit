@@ -351,7 +351,8 @@ export function landingErrorCopy(error: string | undefined, handle: string | nul
   }
 }
 
-export const SUPPORT_EMAIL = "randy@whatmatters.so";
+/** Support and security contact on every page (forwards to Randy). */
+export const SUPPORT_EMAIL = "support@pitchkit.app";
 
 export const EMPTY_GRID = "Pulling your grid…";
 

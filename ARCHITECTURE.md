@@ -78,7 +78,8 @@ Same table as [PLAN.md](./PLAN.md#stack-locked). Short version:
 | Hyperdrive → Supabase | Live SoT when bound: `users`, `media`, the M1 history tables, `pitches` + `pitch_views` (pitch links: `/k/[handle]/[slug]`, owner `GET/POST /api/pitches` + `POST /api/pitches/archive`, beacon `POST /api/v/[slug]`, owner **Pitches** tab; all off — 404 / 503 / 204 untracked / tab hidden — without Hyperdrive), empty `weekly_counts` (`detections` dropped in `db/014`). Host is **Supabase Postgres**. Bindings: `HYPERDRIVE` / `HYPERDRIVE_PREVIEW` (bound in `wrangler.jsonc`; both use Hyperdrive config `pitchkit`, id `bf225442516d44f599e083b72df886cd`; same id for preview MVP). Origin URI is the Supabase **direct** connection (port 5432), not the transaction pooler (6543). Workers use postgres.js on `env.HYPERDRIVE.connectionString` — not `@supabase/supabase-js`. Detection is explicit (`lib/hyperdrive.ts`) — missing / empty `connectionString` keeps the KV + seed path. Until a request has a non-empty binding `connectionString`, `/k/demo` and `/insights` read `lib/seed.ts` — same types as live. Schema SQL: `db/*.sql` via `npm run db:apply`. |
 | R2 `pitchkit-media` | Bytes. Public read for kit objects. Keys on `avatar_r2_key` / `r2_key`. Prefix `{user_id}/`. |
 | `/k/[handle]` | Last stored snapshot. Handle frozen at first connect by default. Optional WHA-313 URL update on reconnect if the Instagram username differs (default = keep; old path 404s, no redirect). If the token is dead, this page still works. |
-| Cloudflare / Support | randy@whatmatters.so until we change it |
+| Cloudflare | randy@whatmatters.so |
+| Support | support@pitchkit.app (`SUPPORT_EMAIL`) |
 
 ---
 
