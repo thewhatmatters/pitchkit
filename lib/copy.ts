@@ -1,3 +1,5 @@
+import { plural } from "./plural";
+
 /** disclosure_version = 1 — show before Continue with Instagram. */
 export const DISCLOSURE =
   "We only use your public posts and Instagram Insights to build your media kit. We don’t read DMs, who you follow, or unfollowers. Deleting your account erases your kit and the copies we\u00a0stored.";
@@ -713,7 +715,7 @@ export const TODAY_READING_PROGRESS = "Reading your posts";
 export const TODAY_READING_NEXT = "Audience and reach come next.";
 export const todayFirstSentence = (first: string, reach: string | null) =>
   reach
-    ? `You’re connected, ${first}. Your posts reached ${reach} people in the last 30 days, and your kit already says so.`
+    ? `You’re connected, ${first}. Your posts reached ${reach} ${plural("person", "people", Number(reach.replace(/,/g, "")))} in the last 30 days, and your kit already says so.`
     : `You’re connected, ${first}. Your kit is live and already says what Instagram shows.`;
 export const todayHotPostSentence = (weekday: string, kind: string, times: string) =>
   `${weekday}’s ${kind} is already at ${times} your typical reach. It’s a good week to send your kit.`;

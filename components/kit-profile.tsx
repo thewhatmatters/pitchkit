@@ -492,7 +492,7 @@ function Numbers({
       </div>
       {typicalSaves != null ? (
         <p className={PATTERN_SUPPORTING_CLASS}>
-          <span className="tabular-nums text-fg">{compactCount(typicalSaves)}</span> saves on a typical post
+          <span className="tabular-nums text-fg">{compactCount(typicalSaves)}</span> {plural("save", "saves", typicalSaves)} on a typical post
         </p>
       ) : null}
     </div>
