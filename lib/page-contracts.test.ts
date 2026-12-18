@@ -464,13 +464,13 @@ describe("critical page contracts", () => {
     assert.match(chrome, /setRefreshing\(true\)/);
     // Daily account reach only: a post's median lifetime reach is a different unit (its own tile).
     assert.doesNotMatch(chart, /typicalReach|key: "typical"/);
-    // One series: no legend, the title names it (Product Designer, 2026-12-14).
-    assert.doesNotMatch(chart, /<Chart\.Legend/);
+    // One series: no legend, the title names it (Product Designer, 2026-12-14). Compare on: both lines.
+    assert.match(chart, /\{compare \? <Chart\.Legend config=\{config\} keys=\{seriesKeys\} \/> : null\}/);
     assert.match(chart, /animate="none"/);
     assert.doesNotMatch(read("components/owner-chrome.tsx"), /<ReachChart[^>]*typicalReach/);
     assert.match(read("components/wmds.ts"), /chartMaxTicksForWidth/);
-    assert.match(read("package.json"), /"@thewhatmatters\/wmds": "0\.6\.2"/);
-    // The real package name, no npm alias (WMDS 0.6.2, 2026-12-18).
+    assert.match(read("package.json"), /"@thewhatmatters\/wmds": "0\.6\.3"/);
+    // The real package name, no npm alias (WMDS 0.6.3, 2026-12-18).
     assert.doesNotMatch(read("package.json"), /@whatmatters\/wmds|npm:@thewhatmatters/);
     assert.doesNotMatch(
       read("package.json"),
@@ -568,7 +568,7 @@ describe("critical page contracts", () => {
     assert.match(chart, /as ComponentProps<typeof Chart\.Cartesian>/);
     assert.match(chart, /function ReachCartesianChart/);
     // No Typical reach line on the daily chart (randy-insights-investigation): it draws daily reach only.
-    assert.match(chart, /seriesKeys=\{\["reach"\]\}/);
+    assert.match(chart, /seriesKeys=\{seriesKeys\}/);
     assert.match(read("lib/copy.ts"), /REACH_NO_DATA_LABEL = "No data"/);
     assert.match(read("lib/reach-series.ts"), /fillReachCalendarGaps/);
     assert.doesNotMatch(chart, /backgroundPatternDiagonalLines|hatchPattern/);

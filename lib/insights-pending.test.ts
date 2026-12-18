@@ -16,6 +16,7 @@ import {
   chartSeriesForRange,
   dailyPoints,
   firstPendingDay,
+  previousPeriodSeries,
   snapshotToday,
   weeksForRange,
   type DailyPoint,
@@ -126,20 +127,39 @@ function expected(state: State, range: InsightsRange, today: string, history = 8
   const start = from;
   const last = have.at(-1) ?? "";
   const span365 = days === 365 ? "the last year" : `the last ${days} days`;
+  // Like with like (Product Designer, 2026-12-18): a total partial only by pending days compares its k
+  // reported days with the previous period's first k days, when every one of those is stored.
+  const k = have.length;
+  const prevFrom = add(rangeFrom, -days);
+  const prevTo = add(prevFrom, k - 1);
+  const aligned =
+    partial && !short && gaps.length === 0 && k > 0 && have[0] === from &&
+    prevFrom >= first && !span(prevFrom, prevTo).some((d) => gapSet.has(d) || pendSet.has(d))
+      ? { from: prevFrom, to: prevTo, previous: k * 100 }
+      : null;
+  // The chart's dashed line: the previous period, day 1 against day 1, when any of it is stored.
+  const chartPrevFrom = add(from, -days);
+  const previousLine =
+    short || add(end, -days) < first ? null : { from: chartPrevFrom, startsOn: first > chartPrevFrom ? first : null };
   const headline = mostMissing
     ? days === 365
       ? "Instagram sent no numbers for most of the last year, so there is no total."
       : `Instagram sent no numbers for most of the last ${days} days, so there is no total.`
-    : partial
+    : aligned
+      ? // 100 a day on both sides: 0%, so the sentence states no comparison.
+        `Your daily reach added up to ${thousands(total)} from ${mdStart(start, today)} to ${md(last)}.`
+      : partial
       ? `Your daily reach added up to ${thousands(total)} from ${mdStart(start, today)} to ${md(last)}${gaps.length ? `, with ${plural(gaps.length)} missing` : ""}.`
       : `Your daily reach added up to ${thousands(total)} over ${span365}.`;
   const tile = mostMissing
     ? null
-    : partial
+    : aligned
+      ? `${mdStart(start, today)} to ${md(last)} · 0% vs ${mdStart(aligned.from, today)} to ${md(aligned.to)}`
+      : partial
       ? `added up, ${mdStart(start, today)} to ${md(last)}${gaps.length ? ` · ${plural(gaps.length)} missing` : ""}`
       : // Complete, and the window before is complete too (100 a day): "Same as …" / 0%.
         "complete";
-  return { end, from, first, gaps, pending, total, headline, tile, last, partial, mostMissing };
+  return { end, from, first, gaps, pending, total, headline, tile, last, partial, mostMissing, aligned, previousLine };
 }
 
 const TIMES: [string, string][] = [
@@ -173,10 +193,19 @@ describe("every date state × surface × range × history length, in America/Chi
               assert.ok(tile != null && !tile.startsWith("added up,"), `tile: ${tile}`);
               assert.equal(summary.partial, null);
             } else assert.equal(tile, e.tile, "tile line");
-            // A partial total never compares.
-            if (summary.partial) {
+            // A partial total compares only like with like (pending days only, previous k days stored).
+            if (summary.partial && e.aligned) {
+              assert.equal(summary.reachChangePercent, 0);
+              assert.equal(summary.previousReach, e.aligned.previous);
+              assert.deepEqual(
+                { from: summary.alignedPrevious?.from, to: summary.alignedPrevious?.to },
+                { from: e.aligned.from, to: e.aligned.to },
+                "the previous period's first k days",
+              );
+            } else if (summary.partial) {
               assert.equal(summary.reachChangePercent, null);
               assert.equal(summary.previousReach, null);
+              assert.equal(summary.alignedPrevious ?? null, null);
               assert.doesNotMatch(e.headline, /more than|less than/);
             }
             // Chart: points, hatch spans, badge rows, accessible name.
@@ -186,6 +215,26 @@ describe("every date state × surface × range × history length, in America/Chi
             assert.equal(chart.series[0]!.day, e.from, "a short history starts at its first stored day");
             assert.equal(chart.series.at(-1)!.day, e.end, "the axis ends where the totals end");
             assert.ok(!chart.series.some((p) => p.day === today && p.reach == null), "today is never an empty point");
+            // Compare: the previous period runs the full width (pending days included), day 1 against
+            // day 1; none at all → no switch; a history starting inside it → the "Earlier days" note.
+            const prev = previousPeriodSeries({ series: chart.series, days: RANGE_DAYS[range], reachDaily: h.reachDaily, graphSeries: null });
+            if (e.previousLine == null) assert.equal(prev, null, "no previous period: no switch");
+            else {
+              assert.ok(prev, "previous period drawn");
+              assert.equal(prev.points.length, chart.series.length, "one previous value per chart day");
+              assert.equal(prev.from, e.previousLine.from);
+              assert.equal(prev.startsOn, e.previousLine.startsOn, "Earlier days start …");
+              for (const p of prev.points) {
+                assert.equal(p.previousDay, add(p.day, -RANGE_DAYS[range]));
+                const stored = p.previousDay >= e.first && !STATES[state].gaps(today).includes(p.previousDay);
+                assert.equal(p.previous, stored ? 100 : null, `${p.previousDay}: stored value or a break, never 0`);
+              }
+              // Pending days of this period keep the previous value.
+              for (const d of e.pending.filter((x) => x !== today)) {
+                const pt: { previousDay: string; previous: number | null } | undefined = prev.points.find((x) => x.day === d);
+                if (pt && pt.previousDay >= e.first) assert.equal(pt.previous, 100, "the dashed line runs under pending days");
+              }
+            }
             const nulls = chart.series.filter((p) => p.reach == null).map((p) => p.day);
             assert.deepEqual(nulls, [...e.gaps, ...e.pending.filter((d) => d !== today)].sort(), "empty points");
             const pendingDays = h.today.reachPendingDays;
@@ -258,11 +307,17 @@ describe("every date state × surface × range × history length, in America/Chi
 
 describe("spec decisions (Product Designer, 2026-12-15)", () => {
   const today = "2026-12-15";
-  it("a partial total drops the comparison clause and the Up from line", () => {
+  it("a partial total with a gap drops the comparison clause and the Up from line", () => {
+    const h = buildInsightsHistory({ daily: daily(today, "gap in the current week"), media: [], reachSeries: null, today });
+    const s = h.summaries["30d"];
+    assert.equal(rangeSentence(s, 30, today), "Your daily reach added up to 2,800 from Nov 15 to Dec 13, with 1 day missing.");
+    assert.equal(reachTileLine(s, "30d", today), "added up, Nov 15 to Dec 13 · 1 day missing");
+  });
+  it("pending days only: like with like, naming both spans (Product Designer, 2026-12-18)", () => {
     const h = buildInsightsHistory({ daily: daily(today, "yesterday pending"), media: [], reachSeries: null, today });
     const s = h.summaries["30d"];
     assert.equal(rangeSentence(s, 30, today), "Your daily reach added up to 2,900 from Nov 15 to Dec 13.");
-    assert.equal(reachTileLine(s, "30d", today), "added up, Nov 15 to Dec 13");
+    assert.equal(reachTileLine(s, "30d", today), "Nov 15 to Dec 13 · 0% vs Oct 16 to Nov 13");
   });
   it("gaps over half the range: no total, dash on the tile", () => {
     const h = buildInsightsHistory({ daily: daily(today, "most of the week missing"), media: [], reachSeries: null, today });

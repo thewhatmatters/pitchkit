@@ -2,14 +2,14 @@
 
 import { useState, type ReactNode } from "react";
 import { InsightsLoading } from "@/components/insights-loading";
-import { ReachChart } from "@/components/reach-chart";
+import { ReachChart, type ReachChartCompare } from "@/components/reach-chart";
 import { AgeGenderCard, BestDayLine, PostsWork, TopCitiesCard, WhoSawCard } from "@/components/shell/insights-briefing";
 import { resolveOwnerAudience } from "@/lib/audience";
 import { percentChange, postsInWindow, signedPercent, signedPoints, windowStats } from "@/lib/insights-briefing";
 import { insightsSentence } from "@/lib/insights-sentence";
 import { NumbersRow } from "@/components/shell/today-view";
 import { WeekTable } from "@/components/shell/week-table";
-import { SegmentedControl, Skeleton } from "@/components/wmds";
+import { SegmentedControl, Skeleton, Switch } from "@/components/wmds";
 import {
   INSIGHTS_META,
   RANGE_CONTROL_LABEL,
@@ -34,7 +34,12 @@ import {
   changeVsPrevious,
   shellRefreshed,
   statMedianOf,
+  chartCompareLabel,
+  compareSwitchLabel,
+  previousPeriodLabel,
+  previousStartsNote,
 } from "@/lib/copy";
+import { utcMonthDay, utcMonthDayYear } from "@/lib/date-format";
 import { formatCount, formatEngagementRate } from "@/lib/engagement";
 import {
   INSIGHTS_RANGES,
@@ -49,7 +54,7 @@ import { compactCount } from "@/lib/kit-layout";
 import type { ReachPoint } from "@/lib/reach-series";
 import type { ClientUser, Media } from "@/lib/schema";
 import type { TodayNumber } from "@/lib/shell-today";
-import { chartSeriesForRange, weeksForRange, type InsightsHistory } from "@/lib/week-rows";
+import { chartSeriesForRange, previousPeriodSeries, weeksForRange, type InsightsHistory } from "@/lib/week-rows";
 import { chartCoverage, reachTileLine } from "@/lib/insights-coverage";
 
 /** 7 days, 30 days, 90 days and Year: all open to everyone (Randy, 2026-12-15: no lock, no Pro label until Pro exists). */
@@ -98,6 +103,35 @@ export function RangeControl({
     </SegmentedControl>
   );
   return phone ? <div className={`@container w-full min-w-0 ${className ?? ""}`}>{control}</div> : control;
+}
+
+/**
+ * Compare to previous period (WMDS Switch). Desktop: switch then label, beside the range picker
+ * (Wonder "03 Insights" Desktop, Range Controls). Phones: one full-width 44px row under the range
+ * picker, label left and switch right (`layout="settings"`).
+ */
+function CompareSwitch({
+  range,
+  checked,
+  onChange,
+  phone = false,
+}: {
+  range: InsightsRange;
+  checked: boolean;
+  onChange: (on: boolean) => void;
+  phone?: boolean;
+}) {
+  return (
+    <Switch
+      data-compare-switch=""
+      label={compareSwitchLabel(RANGE_LABELS[range])}
+      layout={phone ? "settings" : "inline"}
+      size="sm"
+      checked={checked}
+      onChange={(e) => onChange(e.currentTarget.checked)}
+      className={phone ? "min-h-11" : "min-h-11 w-auto"}
+    />
+  );
 }
 
 /** Desktop meta row: the mono muted line (as on the Kit page) at the start, the range picker at the end. */
@@ -189,6 +223,9 @@ type ChartMetric = "reach" | "followers";
 export function InsightsView(props: {
   range: InsightsRange;
   onRangeChange: (range: InsightsRange) => void;
+  /** Compare to previous period (session state held with the range). */
+  compare: boolean;
+  onCompareChange: (on: boolean) => void;
   history: InsightsHistory;
   user: ClientUser;
   posts: Media[];
@@ -221,6 +258,34 @@ export function InsightsView(props: {
   const hasFollowers = followersChart.series.some((p) => p.reach != null);
   const shownMetric: ChartMetric = metric === "followers" && hasFollowers ? "followers" : "reach";
   const chart = shownMetric === "reach" ? reachChart : followersChart;
+  // The previous period, day 1 against day 1. None at all (a new account, a history shorter than the
+  // range): no switch. Reach only: on New followers the switch is hidden and keeps its state.
+  const previous = previousPeriodSeries({
+    series: reachChart.series,
+    days,
+    reachDaily: history.reachDaily,
+    graphSeries: props.reachSeries,
+  });
+  const showCompare = shownMetric === "reach" && previous != null;
+  const compareChart: ReachChartCompare | null = (() => {
+    if (!showCompare || !props.compare || !previous) return null;
+    const date = range === "year" ? utcMonthDayYear : utcMonthDay;
+    const label = previousPeriodLabel(RANGE_LABELS[range]);
+    return {
+      points: previous.points,
+      label,
+      note: previous.startsOn ? previousStartsNote(utcMonthDay(previous.startsOn)) : null,
+      ariaLabel: (base) =>
+        chartCompareLabel({
+          label: base.replace(/\.$/, ""),
+          previousLabel: label,
+          from: date(previous.from),
+          to: date(previous.to),
+          startsOn: previous.startsOn ? date(previous.startsOn) : null,
+          gapDays: previous.gapDays,
+        }),
+    };
+  })();
   // Display only: every range is open (see rangeOpen); the lock is a label, nothing is hidden.
   const open = rangeOpen(range, props.plan);
   const inRange = postsInWindow(props.posts, days, now);
@@ -245,10 +310,16 @@ export function InsightsView(props: {
     <div className="flex min-w-0 flex-col gap-8 max-lg:gap-6">
       {/* 16px from the picker row to the sentence (Product Designer, 2026-12-14). */}
       <div className="flex min-w-0 flex-col gap-4">
-        <RangeControl phone value={range} onChange={props.onRangeChange} className="lg:hidden" />
+        <div className="flex min-w-0 flex-col lg:hidden">
+          <RangeControl phone value={range} onChange={props.onRangeChange} />
+          {showCompare ? <CompareSwitch phone range={range} checked={props.compare} onChange={props.onCompareChange} /> : null}
+        </div>
         <div className="max-lg:hidden">
           <InsightsMeta refreshed={props.refreshed ?? null}>
-            <RangeControl value={range} onChange={props.onRangeChange} />
+            <div className="flex items-center gap-4">
+              {showCompare ? <CompareSwitch range={range} checked={props.compare} onChange={props.onCompareChange} /> : null}
+              <RangeControl value={range} onChange={props.onRangeChange} />
+            </div>
           </InsightsMeta>
         </div>
       {/* The sentence follows the tiles: while they show their loading state (Refresh), it does too, so
@@ -314,6 +385,7 @@ export function InsightsView(props: {
           gapNote={coverage.gapNote}
           coverageLabel={coverage.label}
           plotStoredDays
+          compare={compareChart}
           {...(shownMetric === "followers"
             ? { subtitle: NEW_FOLLOWERS_CHART_SUBTITLE, seriesLabel: CHART_SERIES_NEW_FOLLOWERS }
             : {})}

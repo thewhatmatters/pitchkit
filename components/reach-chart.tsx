@@ -19,6 +19,8 @@ import {
   Chart,
   cardSubtitleClasses,
   cardTitleClasses,
+  chartReferenceSeriesEntry,
+  chartSeriesColor,
   chartSeriesConfigFromKeys,
 } from "@/components/wmds";
 import {
@@ -26,6 +28,7 @@ import {
   REACH_INSUFFICIENT_TITLE,
   REACH_CHART_SUBTITLE,
   CHART_SERIES_DAILY_REACH,
+  CHART_NOT_REPORTED_YET,
   REACH_NO_DATA_LABEL,
   TODAY_PENDING_LABEL,
   chartTodayPendingLabel,
@@ -36,6 +39,18 @@ import {
   shouldShowReachChart,
   type ReachPoint,
 } from "@/lib/reach-series";
+import type { PreviousPeriodPoint } from "@/lib/week-rows";
+
+/** The previous period as a dashed reference line (WMDS 0.6.3 `chartReferenceSeriesEntry`). */
+export type ReachChartCompare = {
+  points: readonly PreviousPeriodPoint[];
+  /** Legend and tooltip name: "Previous 30 days". */
+  label: string;
+  /** "Earlier days start Nov 3." when the previous period starts before the history; else null. */
+  note: string | null;
+  /** Adds the dashed line and its dates to the chart's accessible name. */
+  ariaLabel: (base: string) => string;
+};
 
 type ReachChartProps = {
   series?: ReachPoint[] | null;
@@ -62,6 +77,8 @@ type ReachChartProps = {
   /** Card subtitle and the plotted series' name (the New followers metric passes its own). */
   subtitle?: string;
   seriesLabel?: string;
+  /** Compare to previous period: the dashed line, its legend entry and note. Null or absent: off. */
+  compare?: ReachChartCompare | null;
 };
 
 /**
@@ -86,6 +103,7 @@ export function ReachChart({
   plotStoredDays = false,
   subtitle = REACH_CHART_SUBTITLE,
   seriesLabel = CHART_SERIES_DAILY_REACH,
+  compare = null,
 }: ReachChartProps) {
   // Insights: the empty well only when the range has no stored day at all; otherwise the chart, with
   // its hatch and badge rows, even when every stored value is 0 or a gap (`chartHasStoredDays`).
@@ -140,6 +158,7 @@ export function ReachChart({
       coverageLabel={coverageLabel}
       subtitle={subtitle}
       seriesLabel={seriesLabel}
+      compare={compare}
     />
   );
 }
@@ -213,7 +232,9 @@ function ReachChartBand({
   coverageLabel,
   subtitle,
   seriesLabel,
+  compare,
 }: {
+  compare: ReachChartCompare | null;
   series?: ReachPoint[] | null;
   title: string;
   pendingDays: readonly string[];
@@ -225,8 +246,37 @@ function ReachChartBand({
 }) {
   // Daily account reach only. Typical reach (the median lifetime reach of a post) is a different unit
   // from a day's account reach, so it is its own tile, never a line here; the legend lists what is drawn.
-  const data = reachSeriesToChartPoints(series);
-  const config = chartSeriesConfigFromKeys([{ key: "reach", label: seriesLabel }]);
+  const points = reachSeriesToChartPoints(series);
+  // Compare on: each point also carries the previous period's same day (its date for the tooltip, its
+  // value or null: a real gap or a day before the history breaks the dashed line, never 0).
+  const previousByDate = new Map(
+    (compare?.points ?? []).map((p) => [chartDayDate(p.day).getTime(), p] as const),
+  );
+  const data = compare
+    ? points.map((point) => {
+        const previous = previousByDate.get(point.date.getTime());
+        return {
+          ...point,
+          previousDate: previous ? chartDayDate(previous.previousDay) : undefined,
+          previous: previous?.previous ?? null,
+        };
+      })
+    : points;
+  // WMDS `missingLabel` is per series, not per point: it would call a real past gap (hatched, "No data")
+  // "Not reported yet" too. Only when the range has no real gap does a null mean pending; otherwise the
+  // row drops on empty days and the tooltip shows the previous value alone (reported to WMDS, 2026-12-18).
+  const pendingOnlyNulls = !gapNote;
+  const config = compare
+    ? {
+        reach: {
+          label: seriesLabel,
+          color: chartSeriesColor(0),
+          ...(pendingOnlyNulls ? { missingLabel: CHART_NOT_REPORTED_YET } : {}),
+        },
+        previous: chartReferenceSeriesEntry(compare.label, { dateKey: "previousDate" }),
+      }
+    : chartSeriesConfigFromKeys([{ key: "reach", label: seriesLabel }]);
+  const seriesKeys = compare ? ["reach", "previous"] : ["reach"];
   // Date ticks fit the well's width (WMDS's own can crowd: "Dec 7Dec 8" at 390px) and keep the last day.
   const well = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(0);
@@ -241,7 +291,8 @@ function ReachChartBand({
   }, []);
   const pending = new Set(pendingDays.map((day) => chartDayDate(day).getTime()));
   const ranges = gapRanges(data, pending);
-  const label = coverageLabel ? coverageLabel(title) : title;
+  const coverage = coverageLabel ? coverageLabel(title) : title;
+  const base = pendingNote ? chartTodayPendingLabel(coverage, pendingNote) : coverage;
   const maxTicks = chartDateTickBudget(width);
   const xTickValues = maxTicks > 0 ? chartTickDates(data.map((p) => p.date), maxTicks) : undefined;
 
@@ -255,7 +306,7 @@ function ReachChartBand({
         <ReachCartesianChart
           data={data}
           config={config}
-          seriesKeys={["reach"]}
+          seriesKeys={seriesKeys}
           // Small daily counts (0 to 2): WMDS picks fractional ticks and rounds their labels, so "1" and
           // "2" would repeat. Label whole numbers only; the in-between gridlines stay unlabelled.
           yTickFormat={integerTickLabel}
@@ -265,9 +316,15 @@ function ReachChartBand({
           animate="none"
           // Real gaps (past the reporting delay) are hatched; pending days are empty, never hatched.
           noData={{ label: REACH_NO_DATA_LABEL, ranges }}
-          aria-label={pendingNote ? chartTodayPendingLabel(label, pendingNote) : label}
+          aria-label={compare ? compare.ariaLabel(base) : base}
         />
-        {/* One series: no legend, the title names it (Product Designer, 2026-12-14). */}
+        {/* One series: no legend, the title names it (Product Designer, 2026-12-14). Compare on: both. */}
+        {compare ? <Chart.Legend config={config} keys={seriesKeys} /> : null}
+        {compare?.note ? (
+          <p data-chart-previous-start="" className="type-caption text-muted">
+            {compare.note}
+          </p>
+        ) : null}
         {pendingNote ? (
           // Pending, not missing: no hatch, no zero; the line ends on the latest day with numbers.
           <p data-today-pending="" className="flex flex-wrap items-center gap-2 type-caption text-muted">

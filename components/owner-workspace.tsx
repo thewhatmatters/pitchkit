@@ -158,6 +158,8 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   const [view, setView] = useState<ShellView>(props.defaultView ?? "insights");
   const [editing, setEditing] = useState(props.defaultEditing ?? false);
   const [range, setRange] = useState<InsightsRange>(props.defaultRange ?? "30d");
+  // Compare to previous period: on by default, kept for the session like the range (Product Designer, 2026-12-18).
+  const [compare, setCompare] = useState(true);
   const [posts, setPosts] = useState(ownerPosts);
   const [dialog, setDialog] = useState<KitDialog | null>(null);
   const [profileFocusContact, setProfileFocusContact] = useState(false);
@@ -387,6 +389,8 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
       <InsightsView
         range={range}
         onRangeChange={setRange}
+        compare={compare}
+        onCompareChange={setCompare}
         history={insightsHistory}
         user={user}
         posts={posts}

@@ -34,13 +34,14 @@ import type { RangeSummary, WeekRow } from "./week-rows";
 
 /**
  * The range headline: complete → the usual sentence (with its comparison); partial → the dated
- * sentence, gaps counted, no comparison; gaps over half the range → no total; too few days → empty.
+ * sentence, gaps counted (pending days only: compared like with like when the previous days exist); gaps over half the range → no total; too few days → empty.
  */
 export function rangeSentence(summary: RangeSummary, days: number, today: string): string {
   if (summary.reach != null && summary.partial) {
     const p = summary.partial;
     if (summary.alignedPrevious) {
-      return insightsAlignedSentence(formatCount(summary.reach), coverageDay(p.start, today), utcMonthDay(p.end), summary.reachChangePercent, summary.alignedPrevious.days);
+      const a = summary.alignedPrevious;
+      return insightsAlignedSentence(formatCount(summary.reach), coverageDay(p.start, today), utcMonthDay(p.end), summary.reachChangePercent, coverageDay(a.from, today), utcMonthDay(a.to));
     }
     return insightsPartialSentence(formatCount(summary.reach), coverageDay(p.start, today), utcMonthDay(p.end), p.missingDays);
   }
@@ -97,14 +98,16 @@ function reachChangeLine(change: ReachChange, days: number): string {
 
 /**
  * The line under the Daily reach tile: complete → the comparison (or "added up day by day"); partial →
- * "added up, Nov 15 to Dec 13" (+ " · 1 day missing"), never a comparison; no figure → null.
+ * "added up, Nov 15 to Dec 13" (+ " · 1 day missing"); pending days only with the previous period's
+ * first k days stored → "Nov 15 to Dec 13 · +40% vs Oct 16 to Nov 13"; no figure → null.
  */
 export function reachTileLine(summary: RangeSummary, range: InsightsRange, today: string): string | null {
   if (rangeReachFigure(summary, range) == null) return null;
   if (summary.partial) {
     const p = summary.partial;
     if (summary.alignedPrevious && summary.reachChangePercent != null) {
-      return statDailyReachAligned(coverageDay(p.start, today), utcMonthDay(p.end), signedPercent(summary.reachChangePercent));
+      const a = summary.alignedPrevious;
+      return statDailyReachAligned(coverageDay(p.start, today), utcMonthDay(p.end), signedPercent(summary.reachChangePercent), coverageDay(a.from, today), utcMonthDay(a.to));
     }
     return statDailyReachPartial(coverageDay(p.start, today), utcMonthDay(p.end), p.missingDays);
   }

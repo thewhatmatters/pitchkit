@@ -13,8 +13,12 @@ export function NumbersRow({ numbers, loading = false }: { numbers: TodayNumber[
   return (
     <div data-numbers-row className={`grid grid-cols-2 gap-x-6 gap-y-6 border-y border-border py-6 max-[359px]:grid-cols-1 md:grid-cols-4`}>
       {numbers.map((n) => (
+        // Refresh: the tile keeps its own size (invisible, so its old number is never shown or read) and
+        // WMDS's loading Stat sits over it, so nothing below moves when the numbers return (QA 2026-12-18:
+        // the chart jumped 40px / 55px with the shorter loading Stat in the flow).
+        <div key={n.label} data-stat-slot="" className="relative min-w-0" aria-busy={loading || undefined}>
         <Stat
-          key={n.label}
+          className={loading ? "invisible" : undefined}
           variant="plain"
           size="lg"
           label={n.label}
@@ -36,8 +40,13 @@ export function NumbersRow({ numbers, loading = false }: { numbers: TodayNumber[
               (n.context ?? undefined)
             )
           }
-          loading={loading}
         />
+        {loading ? (
+          <div className="absolute inset-0 overflow-hidden">
+            <Stat variant="plain" size="lg" label={n.label} value="—" loading />
+          </div>
+        ) : null}
+        </div>
       ))}
     </div>
   );

@@ -788,14 +788,22 @@ const dayWord = (n: number) => `${n} ${n === 1 ? "day" : "days"}`;
 export const insightsPartialSentence = (reach: string, start: string, end: string, missing: number) =>
   `Your daily reach added up to ${reach} from ${start} to ${end}${missing > 0 ? `, with ${dayWord(missing)} missing` : ""}.`;
 /**
- * Like-with-like (COMPARE_REPORTED_DAYS, off until the Product Designer agrees): a total of the k
- * reported days, compared with the previous period's first k days.
+ * Like-with-like (COMPARE_REPORTED_DAYS; Product Designer, 2026-12-18): a total of the k reported days,
+ * compared with the previous period's first k days, naming both spans.
  */
-export const insightsAlignedSentence = (reach: string, start: string, end: string, change: number | null, days: number) =>
+export const insightsAlignedSentence = (
+  reach: string,
+  start: string,
+  end: string,
+  change: number | null,
+  previousStart: string,
+  previousEnd: string,
+) =>
   change == null || change === 0
     ? `Your daily reach added up to ${reach} from ${start} to ${end}.`
-    : `Your daily reach added up to ${reach} from ${start} to ${end}, ${Math.abs(change)}% ${change > 0 ? "more" : "less"} than the same ${dayWord(days)} of the period before.`;
-export const statDailyReachAligned = (start: string, end: string, change: string) => `added up, ${start} to ${end} · ${change} vs same days before`;
+    : `Your daily reach added up to ${reach} from ${start} to ${end}, ${Math.abs(change)}% ${change > 0 ? "more" : "less"} than ${previousStart} to ${previousEnd}.`;
+export const statDailyReachAligned = (start: string, end: string, change: string, previousStart: string, previousEnd: string) =>
+  `${start} to ${end} · ${change} vs ${previousStart} to ${previousEnd}`;
 /** Gaps are more than half the range: no total (the tile shows a dash). */
 export const insightsMostMissingSentence = (days: number) =>
   days === 365
@@ -1085,7 +1093,8 @@ export const EDIT_PITCH_DESCRIPTION = "The link stays the same.";
 
 // Insights briefing (Product Designer's insights-briefing spec, 2026-12-14).
 /** A full stop only when the caption doesn't already end a sentence (. ! ? … or "..."). */
-const endSentence = (text: string) => (/[.!?…]$/.test(text) ? text : `${text}.`);
+/** A full stop unless the caption already ends a sentence, also inside closing quotes or brackets ("Wow!"). */
+const endSentence = (text: string) => (/[.!?…]["'”’»)\]]*$/.test(text) ? text : `${text}.`);
 export const briefingOneReel = (kind: string, caption: string | null) =>
   caption ? `Most of the jump came from one ${kind}: ${endSentence(caption)}` : `Most of the jump came from one ${kind}.`;
 export const changeVsPrevious = (value: string) => `${value} vs previous`;
@@ -1101,6 +1110,33 @@ export const statNewFollowers = (n: string) => `${n} new in this period`;
 /** Reach chart card: subtitle and series names. */
 export const REACH_CHART_SUBTITLE = "Accounts that saw any of your content each day.";
 export const CHART_SERIES_DAILY_REACH = "Daily reach";
+/**
+ * Compare to previous period (Reach only; Wonder "03 Insights" Desktop: "Compare to previous 30 days",
+ * the number follows the range). The legend names the dashed line "Previous 30 days".
+ */
+const previousRangeWords = (rangeLabel: string) => (rangeLabel === "Year" ? "year" : rangeLabel);
+export const compareSwitchLabel = (rangeLabel: string) => `Compare to previous ${previousRangeWords(rangeLabel)}`;
+export const previousPeriodLabel = (rangeLabel: string) => `Previous ${previousRangeWords(rangeLabel)}`;
+/** Tooltip value for a day of this period Instagram hasn't sent yet (WMDS `missingLabel`). */
+export const CHART_NOT_REPORTED_YET = "Not reported yet";
+/** Under the chart when the previous period starts before the stored history. */
+export const previousStartsNote = (date: string) => `Earlier days start ${date}.`;
+/** The compare chart's accessible name: this period's coverage label, then the dashed line and its dates. */
+export const chartCompareLabel = (input: {
+  label: string;
+  previousLabel: string;
+  from: string;
+  to: string;
+  startsOn: string | null;
+  gapDays: number;
+}) =>
+  [
+    `${input.label}. Dashed line: ${input.previousLabel.toLowerCase()}, ${input.from} to ${input.to}, same day`,
+    input.startsOn ? `it starts ${input.startsOn}` : null,
+    input.gapDays > 0 ? `${input.gapDays} ${input.gapDays === 1 ? "day" : "days"} missing` : null,
+  ]
+    .filter(Boolean)
+    .join(", ") + ".";
 export const NEW_FOLLOWERS_CHART_SUBTITLE = "People who started following you each day. Instagram doesn’t report unfollows.";
 export const CHART_SERIES_NEW_FOLLOWERS = "New followers";
 export const bestDayCaption = (day: string, caption: string, kind: string, reached: string, times: string) =>

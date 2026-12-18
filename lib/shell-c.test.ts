@@ -301,7 +301,7 @@ describe("today is pending, not missing (Randy, 2026-12-14)", () => {
     const copy = read("lib/copy.ts");
     assert.match(copy, /TODAY_PENDING_LABEL = "Gathering data"/);
     assert.match(copy, /TODAY_PENDING_CAPTION = "Today’s numbers are still coming in\."/);
-    assert.match(read("components/reach-chart.tsx"), /chartTodayPendingLabel\(label, pendingNote\)/);
+    assert.match(read("components/reach-chart.tsx"), /chartTodayPendingLabel\(coverage, pendingNote\)/);
     assert.match(read("components/shell/week-table.tsx"), /TODAY_PENDING_LABEL/);
     // Never a "no data" gap for today: the chart's hatch label is only for past days.
     assert.doesNotMatch(read("components/reach-chart.tsx"), /noData=\{\{ label: TODAY_PENDING_LABEL/);

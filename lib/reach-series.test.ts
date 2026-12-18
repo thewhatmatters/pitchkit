@@ -165,13 +165,18 @@ describe("Daily reach chart: no Typical reach line; gaps and a pending today (#1
   });
   it("draws daily reach only, lists only it in the legend, and lets WMDS hatch the gaps from it", () => {
     const src = chart();
-    assert.match(src, /seriesKeys=\{\["reach"\]\}/);
+    // Compare off: one series, as before. Compare on: the previous period as WMDS's reference series.
+    assert.match(src, /const seriesKeys = compare \? \["reach", "previous"\] : \["reach"\];/);
+    assert.match(src, /seriesKeys=\{seriesKeys\}/);
     assert.match(src, /chartSeriesConfigFromKeys\(\[\{ key: "reach", label: seriesLabel \}\]\)/);
+    assert.match(src, /chartReferenceSeriesEntry\(compare\.label, \{ dateKey: "previousDate" \}\)/);
+    assert.match(src, /\{ missingLabel: CHART_NOT_REPORTED_YET \}/);
     // Explicit spans: the gap runs only, so pending days are never hatched.
     assert.match(src, /noData=\{\{ label: REACH_NO_DATA_LABEL, ranges \}\}/);
     assert.doesNotMatch(src, /"typical"|typicalReach|CHART_SERIES_TYPICAL_REACH|reachGapRanges/);
     // The pending today keeps its badge and accessible name.
-    assert.match(src, /aria-label=\{pendingNote \? chartTodayPendingLabel\(label, pendingNote\) : label\}/);
+    assert.match(src, /const base = pendingNote \? chartTodayPendingLabel\(coverage, pendingNote\) : coverage;/);
+    assert.match(src, /aria-label=\{compare \? compare\.ariaLabel\(base\) : base\}/);
     assert.match(src, /TODAY_PENDING_LABEL/);
   });
   it("Insights passes no typical value to the chart; New followers passes its own words", () => {

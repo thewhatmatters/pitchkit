@@ -321,10 +321,11 @@ export function buildWeekRows(input: {
 
 /**
  * Like-with-like comparison for a total that is partial only because of pending days (Instagram has
- * not sent them yet). Off: a partial total never compares (Product Designer, 2026-12-15) until the
- * Product Designer agrees otherwise; flip this one constant to switch it on (tests cover both).
+ * not sent them yet): the k fully reported days against the first k days of the previous period,
+ * naming the dates compared. On since Product Designer's Compare answers (2026-12-18), replacing "a
+ * partial total never compares" (2026-12-15); tests cover both settings.
  */
-export const COMPARE_REPORTED_DAYS = false;
+export const COMPARE_REPORTED_DAYS = true;
 
 export type AlignedPrevious = {
   /** Days compared on each side (this period's fully reported days). */
@@ -532,10 +533,7 @@ export function chartSeriesForRange(input: {
     for (let day = addDay(points.at(-1)!.day, 1); day <= last; day = addDay(day, 1)) out.push({ day, reach: null });
     return out;
   };
-  // Stored days and the Graph series, per day (the stored value wins), as the totals read them.
-  const byDayValue = new Map<string, number | null>();
-  for (const p of input.graphSeries ?? []) if (p.reach != null || !byDayValue.has(p.day)) byDayValue.set(p.day, p.reach);
-  for (const p of input.reachDaily) if (p.reach != null || !byDayValue.has(p.day)) byDayValue.set(p.day, p.reach);
+  const byDayValue = chartDayValues(input.reachDaily, input.graphSeries);
   const merged = [...byDayValue.entries()].map(([day, reach]) => ({ day, reach })).sort((a, b) => a.day.localeCompare(b.day));
   const points = settle(merged);
   if (points.length === 0) return { series: [], covers: input.range };
@@ -543,4 +541,72 @@ export function chartSeriesForRange(input: {
   const start = addDay(last, -(days - 1));
   // A history shorter than the range plots what exists, from its first day; the title keeps the range.
   return { series: withPending(points.filter((p) => p.day >= start && p.day <= last), last), covers: input.range };
+}
+
+/** Stored days and the Graph series, per day (the stored value wins), as the totals read them. */
+function chartDayValues(
+  reachDaily: readonly ReachPoint[],
+  graphSeries: readonly ReachPoint[] | null | undefined,
+): Map<string, number | null> {
+  const byDayValue = new Map<string, number | null>();
+  for (const p of graphSeries ?? []) if (p.reach != null || !byDayValue.has(p.day)) byDayValue.set(p.day, p.reach);
+  for (const p of reachDaily) if (p.reach != null || !byDayValue.has(p.day)) byDayValue.set(p.day, p.reach);
+  return byDayValue;
+}
+
+export type PreviousPeriodPoint = {
+  /** This period's day (the chart's x). */
+  day: string;
+  /** The same day of the previous period: `day` minus the range length. */
+  previousDay: string;
+  /** That day's reach; null for a real gap or a day before the history (never filled, never 0). */
+  previous: number | null;
+};
+
+export type PreviousPeriod = {
+  points: PreviousPeriodPoint[];
+  /** First and last previous-period day the chart spans. */
+  from: string;
+  to: string;
+  /**
+   * The previous period starts before the stored history: the first previous day with numbers, for
+   * the chart note ("Earlier days start Nov 3."). Null when the history covers the previous period.
+   */
+  startsOn: string | null;
+  /** Real gap days inside the previous period (from the history's start on). */
+  gapDays: number;
+};
+
+/**
+ * The previous period for the compare line: for each chart day, the same day one range length earlier
+ * (day 1 against day 1). Pending days of this period keep their previous value (the dashed line runs
+ * the full width while this period's line stops). Null when no previous day has numbers (a new account,
+ * or a history shorter than the range): there is nothing to compare and the switch is hidden.
+ */
+export function previousPeriodSeries(input: {
+  /** The chart's series for the range (`chartSeriesForRange`). */
+  series: readonly ReachPoint[];
+  days: number;
+  reachDaily: readonly ReachPoint[];
+  graphSeries: readonly ReachPoint[] | null | undefined;
+}): PreviousPeriod | null {
+  if (input.series.length === 0) return null;
+  const values = chartDayValues(input.reachDaily, input.graphSeries);
+  // A history shorter than the range: its series starts after the window's start, so the previous
+  // period lies wholly before the history.
+  const windowEndDay = input.series.at(-1)!.day;
+  const windowStart = addDay(windowEndDay, -(input.days - 1));
+  if (input.series[0]!.day > windowStart) return null;
+  const firstStored = [...values.entries()].filter(([, v]) => v != null).map(([d]) => d).sort()[0];
+  if (firstStored == null) return null;
+  const points = input.series.map((p) => {
+    const previousDay = addDay(p.day, -input.days);
+    return { day: p.day, previousDay, previous: values.get(previousDay) ?? null };
+  });
+  if (!points.some((p) => p.previous != null)) return null;
+  const from = points[0]!.previousDay;
+  const to = points.at(-1)!.previousDay;
+  const startsOn = firstStored > from ? (points.find((p) => p.previous != null)?.previousDay ?? null) : null;
+  const gapDays = points.filter((p) => p.previous == null && p.previousDay >= (startsOn ?? from)).length;
+  return { points, from, to, startsOn, gapDays };
 }

@@ -57,6 +57,8 @@ export {
   cardSubtitleClasses,
   cardTitleClasses,
   chartMaxTicksForWidth,
+  chartReferenceSeriesEntry,
+  chartSeriesColor,
   chartSeriesConfigFromKeys,
   chartSeriesConfigFromTone,
   dialogFooterActionsClasses,

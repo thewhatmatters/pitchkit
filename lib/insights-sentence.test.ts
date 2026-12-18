@@ -88,18 +88,27 @@ for (const [when, at] of [["early morning", RANDY_AT_PRESETS.early!], ["late eve
         assert.match(out.lead, /% more than/);
         assert.equal(out.rest, "Most of the jump came from one Reel: Five breakfast tacos under $4.");
       });
-      it(`${range}: yesterday pending — partial total names its dates, no comparison, no driver`, () => {
+      it(`${range}: yesterday pending — partial total names its dates and compares like with like`, () => {
         const daily = rows(today, { current: 100, previous: 80, days }).filter((p) => p.day !== today && p.day !== add(today, -1));
         const h = buildInsightsHistory({ daily, media: [], today });
         const s = h.summaries[range];
         assert.ok(s.partial);
-        assert.equal(s.reachChangePercent, null);
+        // The k reported days against the previous period's first k days (Product Designer, 2026-12-18).
+        const pct = Math.round(((100 - 80) / 80) * 100);
+        assert.equal(s.reachChangePercent, pct);
+        assert.equal(s.alignedPrevious?.days, days - 1);
         const end = add(today, -2);
         const start = add(today, -days);
+        const pFrom = add(start, -days);
+        const pTo = add(pFrom, days - 2);
+        const withYear = (d: string) => `${md(d)}${d.slice(0, 4) !== today.slice(0, 4) ? `, ${d.slice(0, 4)}` : ""}`;
         const out = insightsSentence({ summary: s, days, today, postsInRange: clearPosts });
-        assert.equal(out.lead, `Your daily reach added up to ${(100 * (days - 1)).toLocaleString("en-US")} from ${md(start)}${start.slice(0, 4) !== today.slice(0, 4) ? `, ${start.slice(0, 4)}` : ""} to ${md(end)}.`);
-        assert.equal(out.rest, null, "the lead states no rise, so no post is named");
-        assert.ok(!/vs previous/.test(reachTileLine(s, range, today) ?? ""));
+        assert.equal(
+          out.lead,
+          `Your daily reach added up to ${(100 * (days - 1)).toLocaleString("en-US")} from ${withYear(start)} to ${md(end)}, ${pct}% more than ${withYear(pFrom)} to ${md(pTo)}.`,
+        );
+        assert.equal(reachTileLine(s, range, today), `${withYear(start)} to ${md(end)} · +${pct}% vs ${withYear(pFrom)} to ${md(pTo)}`, "tile agrees");
+        assert.ok(out.rest, "the lead states the rise, so the clear driver is named");
       });
       it(`${range}: a real past gap — counted as missing, never filled, no comparison`, () => {
         const gap = add(today, -5);
@@ -189,9 +198,9 @@ describe("clearly drove it (DRIVER_RULE)", () => {
   });
 });
 
-describe("like with like (COMPARE_REPORTED_DAYS, off in the shipped build)", () => {
+describe("like with like (COMPARE_REPORTED_DAYS, on since 2026-12-18)", () => {
   const today = "2026-12-15";
-  it("is off", () => assert.equal(COMPARE_REPORTED_DAYS, false));
+  it("is on", () => assert.equal(COMPARE_REPORTED_DAYS, true));
   it("day 1 against day 1: k reported days vs the previous period's first k days", () => {
     const values = new Map<string, number>();
     for (let i = 0; i < 80; i++) values.set(add(today, -i), i < 31 ? 100 : 50);
@@ -218,11 +227,13 @@ describe("like with like (COMPARE_REPORTED_DAYS, off in the shipped build)", () 
     assert.equal(s.previousReach, 300);
     assert.equal(s.reachChangePercent, 100);
     const out = insightsSentence({ summary: s, days: 7, today, postsInRange: clearPosts });
-    assert.equal(out.lead, "Your daily reach added up to 600 from Dec 8 to Dec 13, 100% more than the same 6 days of the period before.");
-    assert.equal(reachTileLine(s, "7d", today), "added up, Dec 8 to Dec 13 · +100% vs same days before");
+    assert.equal(out.lead, "Your daily reach added up to 600 from Dec 8 to Dec 13, 100% more than Dec 1 to Dec 6.");
+    assert.equal(reachTileLine(s, "7d", today), "Dec 8 to Dec 13 · +100% vs Dec 1 to Dec 6");
     assert.ok(out.rest);
-    // Off (default): the same data never compares.
-    const off = rangeSummary({ daily, media: [], today: end, instagramToday: today, days: 7 });
+    // The default is on: the same comparison without the flag.
+    assert.equal(rangeSummary({ daily, media: [], today: end, instagramToday: today, days: 7 }).reachChangePercent, 100);
+    // Off: the same data never compares.
+    const off = rangeSummary({ daily, media: [], today: end, instagramToday: today, days: 7, compareReportedDays: false });
     assert.equal(off.reachChangePercent, null);
     assert.equal(off.alignedPrevious, undefined);
   });
@@ -237,6 +248,11 @@ describe("caption punctuation and cutting (QA, Wolverine 2026-12-18)", () => {
   it("adds a full stop only when the caption doesn't end a sentence", async () => {
     const { briefingOneReel } = await import("./copy");
     assert.equal(briefingOneReel("Reel", "Tacos for everyone!"), "Most of the jump came from one Reel: Tacos for everyone!");
+    // Punctuation inside a closing quote or bracket already ends the sentence (QA 2026-12-18).
+    assert.equal(briefingOneReel("Reel", "She said “best tacos ever!”"), "Most of the jump came from one Reel: She said “best tacos ever!”");
+    assert.equal(briefingOneReel("Reel", 'Try "the one."'), 'Most of the jump came from one Reel: Try "the one."');
+    assert.equal(briefingOneReel("Reel", "Tacos (again!)"), "Most of the jump came from one Reel: Tacos (again!)");
+    assert.equal(briefingOneReel("Reel", "She said “best tacos”"), "Most of the jump came from one Reel: She said “best tacos”.");
     assert.equal(briefingOneReel("Reel", "Best soup."), "Most of the jump came from one Reel: Best soup.");
     assert.equal(briefingOneReel("Reel", "Is it soup?"), "Most of the jump came from one Reel: Is it soup?");
     assert.equal(briefingOneReel("Reel", "And then…"), "Most of the jump came from one Reel: And then…");
