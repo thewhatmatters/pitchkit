@@ -15,12 +15,14 @@
  *    from a long-lived key, and the hash itself is nulled once the visit is
  *    past the merge window. Raw IPs are never stored; visitors never get cookies.
  *
+ * Archived or past its valid-until day (`pitchPastValidUntil`, the page's rule) → untracked.
+ *
  * Every outcome answers 204 with no body and no Set-Cookie, so the endpoint
  * does not reveal whether a slug exists. No SQL / no KV → tracking off.
  */
 
 import { isPitchSection, PITCH_SECTIONS } from "./pitch-views";
-import { isPitchSlug, resolvePitchStore, type PitchStore, type PitchViewRow } from "./pitches";
+import { isPitchSlug, pitchPastValidUntil, resolvePitchStore, type PitchStore, type PitchViewRow } from "./pitches";
 import { kvOwnerMarked, type OwnerMarkCheck } from "./pitch-owner-mark";
 import { kvSaltSource, ipDayHash, previousUtcDay, utcDay, type SaltSource } from "./pitch-salt";
 import { takeRateToken, type RateRule } from "./rate-limit";
@@ -219,7 +221,9 @@ export async function recordBeacon(
     // Before any SQL: one IP cannot hammer slug lookups.
     if (!(await rate(BEACON_PER_IP, `ip:${ipKey}`, now))) return "rate_limited";
     const pitch = await store.findBySlug(slug);
-    if (!pitch || pitch.archived_at) return "untracked";
+    // Same rule as the page: archived or past its valid-until day → "This link has expired", never a view
+    // (opens and heartbeats alike, so a visit open across the UTC midnight boundary stops adding dwell).
+    if (!pitch || pitch.archived_at || pitchPastValidUntil(pitch.valid_until, now)) return "untracked";
     if (!(await rate(BEACON_PER_PITCH, `pitch:${pitch.id}`, now))) return "rate_limited";
     // The creator was signed in from this IP today or yesterday: their own check, not stored.
     if (await (deps.ownerMarked ?? kvOwnerMarked)(pitch.user_id, ip, now)) return "owner";

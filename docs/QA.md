@@ -261,7 +261,7 @@ Confirm only on a throwaway account; on the demo session it acts on the seed.
 
 ## PE. Expired pitch link (`/k/<handle>/<slug>`, archived or past its date)
 
-**Demo** with `PITCHKIT_DEV_MEMORY_PITCHES=1` (local data only; never archive or edit a pitch on a preview, it shares production's database): create a pitch, copy its link, Archive it (or Edit it to a valid-until day before today in UTC), then open the link in a private window (signed out). "Past its date" is the UTC calendar day: a pitch valid until Jan 31 works all of Jan 31 UTC and expires at 00:00 UTC on Feb 1 (`pitchPastValidUntil`). The 410 status comes from the Worker (`worker.ts`): check it on `npm run preview` or a Workers preview; `next dev` answers 200 with the same page. Unit: `lib/pitch-link-expired.test.ts`.
+**Demo** with `PITCHKIT_DEV_MEMORY_PITCHES=1` (local data only; never archive or edit a pitch on a preview, it shares production's database): create a pitch, copy its link, Archive it (or Edit it to a valid-until day before today in UTC), then open the link in a private window (signed out). "Past its date": a pitch valid until Jan 31 works until **12:00 UTC on Feb 1**, when Jan 31 has ended in every time zone, then shows this page (`pitchPastValidUntil` in `lib/pitches.ts`). From that moment the view beacon stores nothing for it, opens and heartbeats alike, so the page and the counter never disagree. The 410 status comes from the Worker (`worker.ts`): check it on `npm run preview` or a Workers preview; `next dev` answers 200 with the same page. Unit: `lib/pitch-link-expired.test.ts`.
 
 | ID | Steps | Expected |
 |---|---|---|
@@ -273,7 +273,7 @@ Confirm only on a throwaway account; on the demo session it acts on the seed.
 | PE-6 | Restore the pitch (or Edit its valid-until to today or later, or clear it), reload the link. | The pitch page again (status 200, beacon back). **Unit** |
 | PE-7 | Archived or past-its-date pitch whose kit is offline (Disconnect Instagram) or deleted. **Unit** | Today's "Not found" 404, unchanged; nothing says a pitch existed. |
 | PE-8 | A slug that never existed. **Unit** | Unchanged: 404 "Not found". |
-| PE-9 | Valid-until day boundary. **Unit** | Valid until Jan 31: the pitch page through 23:59:59 UTC on Jan 31; this page from 00:00 UTC Feb 1. No valid-until: never expires. |
+| PE-9 | Valid-until boundary. **Unit** | Valid until Jan 31: the pitch page, still counted, through 11:59:59 UTC on Feb 1; this page and no counting (no open, no heartbeat dwell) from 12:00:00 UTC Feb 1. No valid-until: never expires. |
 
 ## KP. Public kit (`/k/<handle>`)
 

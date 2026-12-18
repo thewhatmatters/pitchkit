@@ -201,16 +201,23 @@ describe("expired pitch link states", () => {
   });
 });
 
-describe("past its valid-until date (UTC calendar day, inclusive)", () => {
-  it("good through 23:59:59.999 UTC on its day, past it from 00:00 UTC the next day; no date never", () => {
+describe("past its valid-until date (12:00 UTC the day after)", () => {
+  it("the pitch through 11:59:59.999 UTC the day after; expired from 12:00:00 UTC; no date never", () => {
     assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-01-31T00:00:00.000Z")), false);
     assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-01-31T23:59:59.999Z")), false);
-    assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-02-01T00:00:00.000Z")), true);
-    assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-01-30T12:00:00.000Z")), false);
-    assert.equal(pitchPastValidUntil("2026-12-31", new Date("2027-01-01T00:00:00.000Z")), true, "year boundary");
-    // A visitor in UTC−8 on the evening of Jan 31 local is already on Feb 1 UTC: past it.
-    assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-01-31T20:00:00-08:00")), true);
+    assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-02-01T00:00:00.000Z")), false, "Jan 31 is not over everywhere yet");
+    assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-02-01T11:59:59.000Z")), false);
+    assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-02-01T11:59:59.999Z")), false);
+    assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-02-01T12:00:00.000Z")), true);
+    assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-02-03T00:00:00.000Z")), true);
+    // A brand in UTC−12 is still on Jan 31 until 12:00 UTC Feb 1: still the pitch.
+    assert.equal(pitchPastValidUntil("2027-01-31", new Date("2027-01-31T23:30:00-12:00")), false);
+    // Year end, month end, leap day.
+    assert.equal(pitchPastValidUntil("2026-12-31", new Date("2027-01-01T11:59:59.999Z")), false);
+    assert.equal(pitchPastValidUntil("2026-12-31", new Date("2027-01-01T12:00:00.000Z")), true);
+    assert.equal(pitchPastValidUntil("2028-02-28", new Date("2028-02-29T12:00:00.000Z")), true);
     assert.equal(pitchPastValidUntil(null, new Date("2099-01-01T00:00:00.000Z")), false);
+    assert.equal(pitchPastValidUntil("not-a-day", new Date("2099-01-01T00:00:00.000Z")), false);
   });
 });
 
