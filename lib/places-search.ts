@@ -5,10 +5,10 @@
  * City search (design spec 2026-12-17, location fields): always inside one country, optionally one
  * admin1; at least 2 letters; matches the start of any word of the city's name or alternate names,
  * accent- and case-insensitive (normalizePlaceSearch on both sides), so "montreal" finds Montréal
- * and "york" finds New York. Ranking: shown name starts with the text, then an alternate name starts
- * with it (people type a city by its other name: munchen, bombay, nyc), then a later word of the shown
- * name, then a later word of an alternate; an exact shown name first; then population (largest
- * first), then geoname id (stable). Returns the total match count for
+ * and "york" finds New York. Ranking: shown name starts with the text (an exact name first); then,
+ * by population, an alternate name that starts with it (munchen, bombay, nyc) or a later word of the
+ * shown name; then a later word of an alternate only; then population (largest first), then geoname
+ * id (stable). Returns the total match count for
  * "Showing 5 of 41".
  */
 
@@ -110,18 +110,18 @@ export type Admin1Row = { id: string; name: string };
 /**
  * `m`: the country's (and admin1's) live cities with any spelling that starts with the query or has
  * a later word that does, one row per city with its best tier. `$1` = 'q%', `$2` = '% q%', `$3` = q.
- * Tiers (lowest wins; Product Designer, 2026-12-18): the shown name equal to q 0, the shown name
- * starting with q 1, an alternate name starting with q 2 (München, Bombay, NYC), the shown name with a
- * later word starting with q 3 (Ottobrunn bei München), only an alternate name with a later word
- * starting with q 4 (Laredo via "Villa de San Augustine de Laredo"). `total` counts every match
- * before LIMIT.
+ * Tiers (lowest wins; Product Designer, 2026-12-18), population inside each: the shown name equal to
+ * q 0, the shown name starting with q 1; then, together, an alternate name starting with q (München,
+ * Bombay, NYC) or the shown name with a later word starting with q (Ottobrunn bei München, New York
+ * City for "york") 2; only an alternate name with a later word starting with q 3 (Laredo via "Villa de
+ * San Augustine de Laredo"). `total` counts every match before LIMIT.
  */
 export const CITY_SEARCH_SQL = `
 WITH m AS (
   SELECT n.geoname_id,
          min(CASE
-               WHEN n.is_primary THEN CASE WHEN n.search_name = $3 THEN 0 WHEN n.search_name LIKE $1 THEN 1 ELSE 3 END
-               ELSE CASE WHEN n.search_name LIKE $1 THEN 2 ELSE 4 END
+               WHEN n.is_primary THEN CASE WHEN n.search_name = $3 THEN 0 WHEN n.search_name LIKE $1 THEN 1 ELSE 2 END
+               ELSE CASE WHEN n.search_name LIKE $1 THEN 2 ELSE 3 END
              END) AS tier
   FROM place_city_names n
   JOIN place_cities c ON c.geoname_id = n.geoname_id
