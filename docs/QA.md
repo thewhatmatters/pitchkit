@@ -247,6 +247,48 @@ Randy's account is the edge case: under 100 followers (97), 2 posts, no daily fo
 | PT-3 | Edit. Also clear Brand, then spaces only, and **Save**. | Bar dialog "Edit the <Brand> pitch" / "The link stays the same."; **Save** disabled until something changes and while Brand is empty; full screen on phones; closing with changes asks first; slug unchanged after save, toast "Pitch saved". Spaces only: not saved, the error under Brand, focus to it; `POST /api/pitches/update` answers the same 400. |
 | PT-4 | Archive → "Keep pitch" / "Archive" → Restore. | Toast "Pitch archived". The archived link shows "This link has expired" ([PE](#pe-expired-pitch-link-khandleslug-archived-or-past-its-date)); Restore shows the pitch again. |
 | PT-5 | Quote. | "Quote for {brand}" with the total (creator's number or the sum); no quote → kit rates under "Rates". |
+| PT-8 | A pitch past its valid-until day (12:00 UTC the day after, the [PE-9](#pe-expired-pitch-link-khandleslug-archived-or-past-its-date) rule, `pitchPastValidUntil`); then archive it; then Edit its date to today or later, or clear it. **Unit** | A muted neutral "Expired" Badge where "Archived" sits (beside the brand, before the quote pill); the brand heading reads "Brand, Expired" (`aria-describedby`). Archived and past its date: "Archived" only (one label). Through 11:59:59 UTC the day after: no label. Save a later date or clear it: the label goes. A tab left open flips the row at 12:00 UTC without a reload (server clock + time elapsed in the tab; re-checked when the tab comes back). No new copy; nothing else in the row, the link or its counting changes. |
+
+## PX. Expired label in the Pitches tab
+
+The rule is the public link's: a pitch stops working at **12:00 UTC on the day after its Valid until date** ([PE-9](#pe-expired-pitch-link-khandleslug-archived-or-past-its-date)). From that moment its row in the owner's Pitches tab shows **Expired**.
+
+**Where each step runs** (the **Runs** column):
+- **Signed out**: https://pitchkit.app, GET only.
+- **Signed in**: a local build, because the Pitches tab needs a session and these steps save pitches. Never sign in or save on pitchkit.app or a preview: previews share production's database.
+- **Randy**: needs Randy's real account and live Instagram. Randy runs it.
+
+**Local setup for signed-in steps.**
+1. `npm ci`, then `PITCHKIT_DEV_MEMORY_PITCHES=1 npm run dev`, and open `http://localhost:3000/signin`.
+2. Press **Continue with Instagram**. With no Instagram secrets you are signed in as the seed `demo` account.
+3. Open `http://localhost:3000/insights?view=pitches`. Pitches live in memory: a dev restart empties the list, which is the "no pitches" state.
+
+**Making a pitch that is already past its date (UI).** **New pitch** → Brand `QA expired` → **Valid until**: a date **two or more days ago** → **Create and copy link**. The date field takes past dates.
+- Two days back is always past.
+- Yesterday is past only from 12:00 UTC today.
+- Today is never past.
+
+Steps marked **Unit** are covered by `lib/pitch-expiry.test.ts` and `lib/pitch-link-expired.test.ts`. A local browser run with a faked clock is in `artifacts/pitch-expired-label/run.mjs`. Skip those steps.
+
+| # | Runs | Steps | What you should see |
+|---|---|---|---|
+| PX-1 | Signed out | Open `https://pitchkit.app/insights?view=pitches` in a private window. | You land on `/signin`. No pitch list, no labels. |
+| PX-2 | Signed in | Fresh dev start, then `/insights?view=pitches` at 1440×900. | "No pitch links yet." No label anywhere. |
+| PX-3 | Signed in | **New pitch**: Brand `QA no date`, no Valid until, **Create and copy link**. | The new card shows the brand, then one grey pill "Kit rates" (or "Quote $…"). No "Expired". |
+| PX-4 | Signed in | **New pitch**: Brand `QA today`, Valid until = today. | No "Expired". The link works through 11:59:59 UTC tomorrow. |
+| PX-5 | Signed in, past-date pitch | Make `QA expired` (three days ago, see above). | Straight after create, with no reload: a grey "Expired" pill after the brand and before "Kit rates". Same tone as "Archived", with no red or warning colour. Reload: it is still there, in the first paint with no flash. |
+| PX-6 | Signed in, past-date pitch | On `QA expired`, press **Preview**. | A new tab shows "This link has expired" (PE-1). Nothing about the brand, note or price. The row still says "Not opened yet". |
+| PX-7 | Signed in, past-date pitch | `QA expired` → **Edit**. | **Valid until** shows the past date. There is no new message about the date. |
+| PX-8 | Signed in, past-date pitch | Set Valid until to a future date → **Save**. Then **Edit**, clear the date → **Save**. | Toast "Pitch saved". "Expired" goes away at once, with no reload. **Preview** shows the pitch page. |
+| PX-9 | Signed in | **Edit** → Valid until three days ago → **Save**. | "Expired" comes back at once. |
+| PX-10 | Signed in, past-date pitch | **Archive** → **Archive** on `QA expired`. Then **Restore**. | Archived: only "Archived" shows, never both. Restore: "Archived" goes and "Expired" is back. |
+| PX-11 | Signed in, past-date pitch | Phone 390×844 (touch): repeat PX-2 and PX-5. | The brand, "Expired" and the price pill sit on one line, or wrap under the brand. No sideways scroll. The buttons are unchanged. |
+| PX-12 | Signed in, past-date pitch | Keyboard: Tab through the `QA expired` card. Safari + VoiceOver: move by headings (VO+Cmd+H) to the brand. | Tab order is unchanged (Preview, Copy link, Edit, Archive), and "Expired" takes no focus. VoiceOver reads "QA expired, heading level 3, Expired". The word carries the meaning, not the colour. |
+| PX-13 | Signed in, past-date pitch | Error: DevTools → Network → Offline. **Edit** `QA expired`, change the date, **Save**. | Toast "Couldn't save the pitch". The label does not change. |
+| PX-14 | Randy | On his own account at `https://pitchkit.app/insights?view=pitches`, look at any real pitch whose Valid until date has passed. | It shows "Expired", or "Archived" if archived, and its public link shows "This link has expired". Live pitches are unchanged. |
+| PX-15 | **Unit** | Boundary: valid until Jan 31 shows no label through 11:59:59 UTC Feb 1, and "Expired" from 12:00:00 UTC. | Skip. |
+| PX-16 | **Unit** + local browser run | A tab left open across 12:00 UTC flips the row with no reload. The clock is the server's render time plus the time passed in the tab, re-checked when the tab comes back. | Skip. |
+| PX-17 | **Unit** | No date, a date that is not a real day, and archived + past its date. | Skip. |
 
 ## AS. Account (`/insights?view=account`; avatar menu → Account; `/settings` redirects here)
 

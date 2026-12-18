@@ -102,6 +102,8 @@ type OwnerWorkspaceProps = {
   /** `?view=edit&full=1`: the parked full-kit edit mode (hide/restore posts, section Edit buttons). */
   /** Pitch rows when SQL is available; null hides the Pitches tab. */
   pitches?: PitchSummary[] | null;
+  /** The server's real clock when the page rendered (never `?at=`): the Pitches "Expired" label follows the public link. */
+  pitchesNowIso?: string;
   /** `/settings?error=oauth_account_connected`: the refusal Notice on Account. */
   refusal?: RefusalNoticeCopy | null;
   /** `/settings?error=oauth_cancelled`: the neutral cancelled-Reconnect note on Account. */
@@ -147,6 +149,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
     insightsHistory,
     tokenBanner = null,
     pitches = null,
+    pitchesNowIso,
     origin,
   } = props;
   const [view, setView] = useState<ShellView>(props.defaultView ?? "insights");
@@ -366,7 +369,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   } else if (view === "pitches" && pitches != null) {
     content = (
       <div className="flex flex-col gap-6">
-        <OwnerPitches initialPitches={pitches} rateCard={rateCard} />
+        <OwnerPitches initialPitches={pitches} rateCard={rateCard} serverNowIso={pitchesNowIso} />
         <ProNote>{PITCHES_PRO_OPEN_NOTE}</ProNote>
       </div>
     );

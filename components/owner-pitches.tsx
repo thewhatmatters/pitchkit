@@ -38,6 +38,7 @@ import {
 } from "@/components/wmds";
 import { quoteFromRateCard, quoteTotal } from "@/lib/pitch-quote";
 import { pitchBrandIssue } from "@/lib/pitch-brand";
+import { nextPitchExpiry, pitchListStatus } from "@/lib/pitch-expiry";
 import { pitchLine, type PitchSummary } from "@/lib/pitch-views";
 import type { RateCard } from "@/lib/rate-card";
 
@@ -52,6 +53,41 @@ function useLocalLines(pitches: readonly PitchSummary[]): Map<string, string> {
     setLines(new Map(pitches.map((p) => [p.id, pitchLine(p.opens, p.visits[0] ?? null, p.sections, now, undefined)])));
   }, [pitches]);
   return lines;
+}
+
+/** Longest setTimeout delay browsers honour (about 24.8 days); later expiries re-arm. */
+const MAX_TIMER_MS = 2_147_483_647;
+
+/**
+ * "Now" for the Expired label, on the server's clock: the page's render time plus the time elapsed in
+ * this tab since it loaded (so a wrong device clock cannot move the label off the public link's rule).
+ * A tab left open flips the row at the expiry moment (a timer to the next expiry; re-checked when the
+ * tab becomes visible again, since timers sleep with the laptop). An edit to the list re-reads it.
+ */
+function usePitchClock(serverNowIso: string | undefined, pitches: readonly PitchSummary[]): Date {
+  const [anchor] = useState(() => ({ server: serverNowIso ? Date.parse(serverNowIso) : Date.now(), client: Date.now() }));
+  const [nowMs, setNowMs] = useState(anchor.server);
+  useEffect(() => {
+    const read = () => anchor.server + Math.max(0, Date.now() - anchor.client);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const arm = () => {
+      clearTimeout(timer);
+      const current = read();
+      setNowMs(current);
+      const next = nextPitchExpiry(pitches, current);
+      if (next != null) timer = setTimeout(arm, Math.min(next - current, MAX_TIMER_MS));
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") arm();
+    };
+    arm();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [anchor, pitches]);
+  return new Date(nowMs);
 }
 
 async function postJson(url: string, body: unknown): Promise<Response> {
@@ -147,9 +183,12 @@ type PitchDialog = { mode: "new" } | { mode: "edit"; id: string };
 export function OwnerPitches({
   initialPitches,
   rateCard = null,
+  serverNowIso,
 }: {
   initialPitches: PitchSummary[];
   rateCard?: RateCard | null;
+  /** The server's clock at render (the same rule as the public link); see usePitchClock. */
+  serverNowIso?: string;
 }) {
   const kitQuote = useMemo(() => quoteFromRateCard(rateCard), [rateCard]);
   const emptyForm = (): FormValues => ({ brand: "", note: "", validUntil: "", quote: quoteDraft(null, kitQuote) });
@@ -166,6 +205,7 @@ export function OwnerPitches({
   const dirty = JSON.stringify(values) !== JSON.stringify(initial);
   const [archiving, setArchiving] = useState<PitchSummary | null>(null);
   const lines = useLocalLines(pitches);
+  const now = usePitchClock(serverNowIso, pitches);
 
   const replace = (pitch: PitchSummary) => setPitches((rows) => rows.map((row) => (row.id === pitch.id ? pitch : row)));
 
@@ -310,14 +350,15 @@ export function OwnerPitches({
                   start={
                     <div className="flex min-w-0 flex-col gap-1">
                       <div className="flex min-w-0 flex-wrap items-center gap-2">
-                        <h3 data-pitch-title={pitch.id} tabIndex={-1} className="type-label text-fg focus-visible:outline-none">
+                        <h3
+                          data-pitch-title={pitch.id}
+                          tabIndex={-1}
+                          aria-describedby={pitchListStatus(pitch, now) ? `pitch-status-${pitch.id}` : undefined}
+                          className="type-label text-fg focus-visible:outline-none"
+                        >
                           {pitch.brand_name}
                         </h3>
-                        {pitch.archived_at ? (
-                          <Badge variant="neutral" emphasis="muted" size="sm">
-                            Archived
-                          </Badge>
-                        ) : null}
+                        <PitchStatusBadge id={`pitch-status-${pitch.id}`} status={pitchListStatus(pitch, now)} />
                         <Badge variant="neutral" emphasis="muted" size="sm">
                           {pitch.quote ? `Quote ${usd(quoteTotal(pitch.quote))}` : "Kit rates"}
                         </Badge>
@@ -412,5 +453,19 @@ export function OwnerPitches({
         }}
       />
     </div>
+  );
+}
+
+/**
+ * One status label per row (Archived wins over Expired). Muted neutral like Archived: a closed link is a
+ * state, not an error. Words, not colour, carry it; the brand's heading points at it (`aria-describedby`),
+ * so the heading reads "Brand, Expired".
+ */
+function PitchStatusBadge({ id, status }: { id: string; status: "archived" | "expired" | null }) {
+  if (!status) return null;
+  return (
+    <Badge id={id} variant="neutral" emphasis="muted" size="sm">
+      {status === "archived" ? "Archived" : "Expired"}
+    </Badge>
   );
 }

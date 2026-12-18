@@ -235,6 +235,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       cancelledNote={settingsCancelledNote(errorParam, ownerKit.user.disconnected_at == null)}
       offline={previewOnly && stateParam === "offline"}
       pitches={pitches}
+      pitchesNowIso={realNow.toISOString()}
     />
   );
 }

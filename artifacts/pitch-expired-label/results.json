@@ -1,0 +1,290 @@
+[
+  {
+    "tag": "chromium-1440",
+    "checks": [
+      {
+        "label": "no date: no label",
+        "ok": true,
+        "detail": {
+          "described": [],
+          "text": "Live c144093317Kit ratesNot opened yet/k/demo/live-c144093317-d5mt92ytcxt46PreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "valid today: no label",
+        "ok": true,
+        "detail": {
+          "described": [],
+          "text": "Today c144093317Kit ratesNot opened yet/k/demo/today-c144093317-qhdqs8ghxc2qkPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "past date: Expired, heading described",
+        "ok": true,
+        "detail": {
+          "described": [
+            "Expired"
+          ],
+          "text": "Past c144093317ExpiredKit ratesNot opened yet/k/demo/past-c144093317-fjpbdh2m3m9guPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "archived + past: Archived only",
+        "ok": true,
+        "detail": {
+          "described": [
+            "Archived"
+          ],
+          "text": "Archived c144093317ArchivedKit ratesNot opened yet/k/demo/archived-c144093317-2i6v375xbi949PreviewRestore"
+        }
+      },
+      {
+        "label": "11:59:58 UTC next day: still no label",
+        "ok": true,
+        "detail": {
+          "described": [],
+          "text": "Today c144093317Kit ratesNot opened yet/k/demo/today-c144093317-qhdqs8ghxc2qkPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "12:00 UTC next day, tab left open: Expired",
+        "ok": true,
+        "detail": {
+          "described": [
+            "Expired"
+          ],
+          "text": "Today c144093317ExpiredKit ratesNot opened yet/k/demo/today-c144093317-qhdqs8ghxc2qkPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "date cleared: label gone",
+        "ok": true,
+        "detail": {
+          "described": [],
+          "text": "Past c144093317Kit ratesNot opened yet/k/demo/past-c144093317-fjpbdh2m3m9guPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "no console errors (hydration)",
+        "ok": true,
+        "detail": []
+      }
+    ]
+  },
+  {
+    "tag": "chromium-390",
+    "checks": [
+      {
+        "label": "no date: no label",
+        "ok": true,
+        "detail": {
+          "described": [],
+          "text": "Live c39095458Kit ratesNot opened yet/k/demo/live-c39095458-4f2gnasnyzdw9PreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "valid today: no label",
+        "ok": true,
+        "detail": {
+          "described": [],
+          "text": "Today c39095458Kit ratesNot opened yet/k/demo/today-c39095458-v7sfssnggy5niPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "past date: Expired, heading described",
+        "ok": true,
+        "detail": {
+          "described": [
+            "Expired"
+          ],
+          "text": "Past c39095458ExpiredKit ratesNot opened yet/k/demo/past-c39095458-6bywabwc2aatrPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "archived + past: Archived only",
+        "ok": true,
+        "detail": {
+          "described": [
+            "Archived"
+          ],
+          "text": "Archived c39095458ArchivedKit ratesNot opened yet/k/demo/archived-c39095458-7225xu592xt47PreviewRestore"
+        }
+      },
+      {
+        "label": "11:59:58 UTC next day: still no label",
+        "ok": true,
+        "detail": {
+          "described": [],
+          "text": "Today c39095458Kit ratesNot opened yet/k/demo/today-c39095458-v7sfssnggy5niPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "12:00 UTC next day, tab left open: Expired",
+        "ok": true,
+        "detail": {
+          "described": [
+            "Expired"
+          ],
+          "text": "Today c39095458ExpiredKit ratesNot opened yet/k/demo/today-c39095458-v7sfssnggy5niPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "date cleared: label gone",
+        "ok": true,
+        "detail": {
+          "described": [],
+          "text": "Past c39095458Kit ratesNot opened yet/k/demo/past-c39095458-6bywabwc2aatrPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "no console errors (hydration)",
+        "ok": true,
+        "detail": []
+      }
+    ]
+  },
+  {
+    "tag": "webkit-1440",
+    "checks": [
+      {
+        "label": "no date: no label",
+        "ok": true,
+        "detail": {
+          "described": [],
+          "text": "Live w144098584Kit ratesNot opened yet/k/demo/live-w144098584-iw6rht3tsjkhnPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "valid today: no label",
+        "ok": true,
+        "detail": {
+          "described": [],
+          "text": "Today w144098584Kit ratesNot opened yet/k/demo/today-w144098584-7zwvsgik4df5rPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "past date: Expired, heading described",
+        "ok": true,
+        "detail": {
+          "described": [
+            "Expired"
+          ],
+          "text": "Past w144098584ExpiredKit ratesNot opened yet/k/demo/past-w144098584-cvb5ar6g6fxf8PreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "archived + past: Archived only",
+        "ok": true,
+        "detail": {
+          "described": [
+            "Archived"
+          ],
+          "text": "Archived w144098584ArchivedKit ratesNot opened yet/k/demo/archived-w144098584-q582e7mshtg4iPreviewRestore"
+        }
+      },
+      {
+        "label": "11:59:58 UTC next day: still no label",
+        "ok": true,
+        "detail": {
+          "described": [],
+          "text": "Today w144098584Kit ratesNot opened yet/k/demo/today-w144098584-7zwvsgik4df5rPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "12:00 UTC next day, tab left open: Expired",
+        "ok": true,
+        "detail": {
+          "described": [
+            "Expired"
+          ],
+          "text": "Today w144098584ExpiredKit ratesNot opened yet/k/demo/today-w144098584-7zwvsgik4df5rPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "date cleared: label gone",
+        "ok": true,
+        "detail": {
+          "described": [],
+          "text": "Past w144098584Kit ratesNot opened yet/k/demo/past-w144098584-cvb5ar6g6fxf8PreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "no console errors (hydration)",
+        "ok": true,
+        "detail": []
+      }
+    ]
+  },
+  {
+    "tag": "webkit-390",
+    "checks": [
+      {
+        "label": "no date: no label",
+        "ok": true,
+        "detail": {
+          "described": [],
+          "text": "Live w390798Kit ratesNot opened yet/k/demo/live-w390798-zhsc3nkpdp3hgPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "valid today: no label",
+        "ok": true,
+        "detail": {
+          "described": [],
+          "text": "Today w390798Kit ratesNot opened yet/k/demo/today-w390798-j6t54smn6yteaPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "past date: Expired, heading described",
+        "ok": true,
+        "detail": {
+          "described": [
+            "Expired"
+          ],
+          "text": "Past w390798ExpiredKit ratesNot opened yet/k/demo/past-w390798-3tsbu5dpd6xepPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "archived + past: Archived only",
+        "ok": true,
+        "detail": {
+          "described": [
+            "Archived"
+          ],
+          "text": "Archived w390798ArchivedKit ratesNot opened yet/k/demo/archived-w390798-j3y7nmdjaiidbPreviewRestore"
+        }
+      },
+      {
+        "label": "11:59:58 UTC next day: still no label",
+        "ok": true,
+        "detail": {
+          "described": [],
+          "text": "Today w390798Kit ratesNot opened yet/k/demo/today-w390798-j6t54smn6yteaPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "12:00 UTC next day, tab left open: Expired",
+        "ok": true,
+        "detail": {
+          "described": [
+            "Expired"
+          ],
+          "text": "Today w390798ExpiredKit ratesNot opened yet/k/demo/today-w390798-j6t54smn6yteaPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "date cleared: label gone",
+        "ok": true,
+        "detail": {
+          "described": [],
+          "text": "Past w390798Kit ratesNot opened yet/k/demo/past-w390798-3tsbu5dpd6xepPreviewCopy linkEditArchive"
+        }
+      },
+      {
+        "label": "no console errors (hydration)",
+        "ok": true,
+        "detail": []
+      }
+    ]
+  }
+]
