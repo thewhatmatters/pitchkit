@@ -21,7 +21,7 @@ import { publicRates } from "./rate-card";
 import { DEMO_HANDLE, seedOwnerMedia } from "./seed";
 import { toClientUser } from "./schema";
 
-export type KitSampleQuery = { sample?: string; theme?: string };
+export type KitSampleQuery = { sample?: string; theme?: string; state?: string; at?: string };
 
 /** Preview-only sample (seed `demo`, no live Instagram secrets): every section, any theme. */
 export function publicKitSample(handle: string, query: KitSampleQuery, liveSecrets: boolean) {
@@ -53,6 +53,8 @@ export function publicKitLayoutProps(input: {
     layout: {
       user: toClientUser(kit.user),
       posts: kit.posts,
+      postsPick: kit.postsPick,
+      postsAt: kit.postsAt,
       engagementRate: kit.engagementRate,
       typicalReach: kit.typicalReach,
       typicalSaves: kit.typicalSaves,

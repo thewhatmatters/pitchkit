@@ -31,6 +31,8 @@ export type KitFullPreviewProps = {
   theme: PitchKitTheme;
   /** `?sample=kit` on the demo (same gate as `/k/demo?sample=kit`, applied again by the route). */
   sample: boolean;
+  /** Preview builds, demo only: `?state=randy|kit-ranked|kit-mixed` (+ `at`) passed to the frame (the route gates it again). */
+  fixture?: { state: string; at?: string } | null;
   reading: boolean;
   offline: boolean;
   /** `Dec 11, 2026`: the last saved numbers (offline line). */
@@ -92,6 +94,10 @@ export function KitFullPreview(props: KitFullPreviewProps) {
 
   const query = new URLSearchParams();
   if (props.sample) query.set("sample", "kit");
+  if (props.fixture) {
+    query.set("state", props.fixture.state);
+    if (props.fixture.at) query.set("at", props.fixture.at);
+  }
   query.set("v", `${version}.${attempt}`);
   const src = `${KIT_PREVIEW_PATH}?${query.toString()}`;
 
