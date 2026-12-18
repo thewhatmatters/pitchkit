@@ -1,5 +1,6 @@
 "use client";
 
+import { kitLocationLine } from "@/lib/places-label";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EditProfileDialog, PastBrandsDialog, RatesDialog } from "@/components/kit/kit-dialogs";
 import { KitPage, type KitDialog } from "@/components/kit/kit-page";
@@ -47,7 +48,7 @@ import {
   PITCHKIT_THEME_LABELS,
   normalizeIntro,
   type KitDetails,
-  type KitProfilePatch,
+  type KitProfileSavePatch,
   type PastBrand,
   type PitchKitTheme,
 } from "@/lib/kit-profile";
@@ -205,7 +206,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
       handle: user.handle,
       name: identity.displayName ?? `@${user.handle}`,
       avatarUrl: identity.profilePictureUrl,
-      subline: [`@${user.handle}`, details.topics[0], details.city].filter(Boolean).join(" · "),
+      subline: [`@${user.handle}`, details.topics[0], kitLocationLine(details)].filter(Boolean).join(" · "),
       status,
       sentence:
         status === "reading"
@@ -250,11 +251,16 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
   }
 
   // Same request as main's profile and contact saves (`/api/kit/profile`, a patch of what changed).
-  async function saveProfile(patch: Pick<KitProfilePatch, "intro" | "details">) {
+  async function saveProfile(patch: Pick<KitProfileSavePatch, "intro" | "details">) {
     const result = await saveKitProfile(patch);
     if (!result.ok) return false;
     if (patch.intro !== undefined) setIntro(patch.intro);
-    if (patch.details !== undefined) setDetails((current) => ({ ...current, ...patch.details }));
+    if (patch.details !== undefined) {
+      // The place comes back resolved (names + kit line) from the server; the rest is what was sent.
+      const { place: _sent, ...sent } = patch.details;
+      const saved = result.profile.details;
+      setDetails((current) => ({ ...current, ...sent, place: saved.place, city: saved.city }));
+    }
     reloadPreview("profile");
     toast.add({ title: PROFILE_SAVED_TOAST, description: PROFILE_SAVED_TOAST_BODY });
     return true;

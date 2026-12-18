@@ -6,6 +6,7 @@
  * and line is omitted when its source is missing.
  */
 
+import { kitLocationLine } from "./places-label";
 import { visibleAudienceMix, type RankedShare } from "./audience";
 import type { KitAudience } from "./kit";
 import type { KitDetails } from "./kit-profile";
@@ -201,7 +202,7 @@ export function kitExtrasFromStored(input: {
     rates: input.rates ?? null,
     contactEmail: input.details.contact_email,
     topics: input.details.topics,
-    city: input.details.city,
+    city: kitLocationLine(input.details),
     replyNote: input.details.reply_note,
     nonFollowerReachPercent: input.nonFollowerReachPercent,
   };

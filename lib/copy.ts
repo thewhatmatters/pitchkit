@@ -911,7 +911,7 @@ export const KIT_OPEN = "Open kit";
 export const KIT_EDIT = "Edit kit";
 export const KIT_EDIT_CARD = "Edit";
 export const KIT_EDIT_PROFILE = "Profile";
-export const KIT_EDIT_PROFILE_BODY = "About you, topics, city and contact";
+export const KIT_EDIT_PROFILE_BODY = "About you, topics, location and contact";
 export const KIT_EDIT_RATES = "Rates";
 export const KIT_EDIT_RATES_BODY = "Your price for each kind of post";
 export const KIT_EDIT_BRANDS = "Past brands";
@@ -926,6 +926,25 @@ export const PROFILE_IDENTITY_NOTE = "Your name, photo and numbers come from Ins
 export const PROFILE_SAVED_TOAST = "Profile saved";
 export const PROFILE_SAVED_TOAST_BODY = "Your kit shows the new details.";
 export const PROFILE_SAVE_FAILED = "That didn’t save. Check your connection and try again.";
+// Location fields in Edit profile (design spec 2026-12-17, location fields).
+export const LOCATION_LEGEND = "Location";
+export const LOCATION_HELP_EMPTY = "Where you’re based. Leave empty to hide it on your kit.";
+export const locationHelpChosen = (label: string) => `Shown on your kit as “${label}”. Clear all three to hide it.`;
+export const locationHadText = (text: string) => `You had “${text}”. Pick it from the lists to keep it.`;
+export const LOCATION_COUNTRY = "Country";
+export const LOCATION_COUNTRY_PLACEHOLDER = "Search countries";
+export const LOCATION_COUNTRY_LOADING = "Loading countries…";
+export const LOCATION_COUNTRY_EMPTY = "No country matches";
+export const LOCATION_ADMIN1_BEFORE = "State or province";
+export const LOCATION_CITY = "City";
+export const LOCATION_CITY_PLACEHOLDER = "Search cities";
+export const LOCATION_CHOOSE_COUNTRY_FIRST = "Choose a country first";
+export const LOCATION_CITY_TYPE_MORE = "Type 2 letters to search.";
+export const LOCATION_CITY_SEARCHING = "Searching…";
+export const LOCATION_CITY_FAILED = "Couldn’t search cities. Try again.";
+export const LOCATION_LISTS_FAILED = "Couldn’t load the list. Close and open Edit profile to try again.";
+export const locationCityNoMatch = (where: string, typed: string) =>
+  `No city in ${where} matches “${typed}”. Check the spelling, or pick the nearest larger city.`;
 export const DISCARD_TITLE = "Discard your changes?";
 export const DISCARD_CONFIRM = "Discard";
 export const DISCARD_KEEP = "Keep editing";

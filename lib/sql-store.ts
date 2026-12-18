@@ -361,7 +361,11 @@ export const DELETE_USER_MEDIA_SQL = deleteCreatorTableSql("media");
 
 /** Kit profile row plus the contact email, which lives on `users` (db/006). Null when no kit_profile row. */
 export const SELECT_KIT_PROFILE_SQL = `
-SELECT kp.intro, kp.past_brands, kp.theme, to_jsonb(kp.topics) AS topics, kp.city, kp.reply_note, u.contact_email
+SELECT kp.intro, kp.past_brands, kp.theme, to_jsonb(kp.topics) AS topics, kp.city, kp.reply_note, u.contact_email,
+       to_jsonb(kp) ->> 'place_country_code' AS place_country_code,
+       to_jsonb(kp) ->> 'place_admin1_id' AS place_admin1_id,
+       to_jsonb(kp) ->> 'place_city_geoname_id' AS place_city_geoname_id,
+       to_jsonb(kp) ->> 'place_label' AS place_label
 FROM kit_profile kp
 JOIN users u ON u.id = kp.user_id
 WHERE kp.user_id = $1
@@ -379,6 +383,28 @@ ON CONFLICT (user_id) DO UPDATE SET
   city = EXCLUDED.city,
   reply_note = EXCLUDED.reply_note,
   updated_at = now()
+`.trim();
+
+/**
+ * Names for a stored place (db/021). Read only when the row has a place; the `place_*` columns above
+ * go through `to_jsonb(kp)`, so this file's reads work before db/022 is applied (they read null).
+ */
+export const SELECT_PLACE_NAMES_SQL = `
+SELECT co.name AS country_name, a.name AS admin1_name, c.name AS city_name
+FROM place_countries co
+LEFT JOIN place_admin1 a ON a.id = $2::text
+LEFT JOIN place_cities c ON c.geoname_id = $3::int
+WHERE co.code = $1::text
+LIMIT 1
+`.trim();
+
+/** Location columns (db/022), written apart from the main upsert so saves without a place work before db/022. */
+export const UPDATE_KIT_PLACE_SQL = `
+UPDATE kit_profile
+SET place_country_code = $2::text, place_admin1_id = $3::text, place_city_geoname_id = $4::int, place_label = $5::text
+WHERE user_id = $1
+  AND (place_country_code, place_admin1_id, place_city_geoname_id, place_label)
+    IS DISTINCT FROM ($2::text, $3::text, $4::int, $5::text)
 `.trim();
 
 export const SELECT_RATE_CARDS_SQL = `
@@ -656,11 +682,31 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
       }
       const brands =
         typeof row.past_brands === "string" ? safeJson(row.past_brands) : row.past_brands;
+      let place: Record<string, unknown> | null = null;
+      if (row.place_country_code != null && row.place_label != null) {
+        place = {
+          country_code: row.place_country_code,
+          admin1_id: row.place_admin1_id,
+          city_geoname_id: row.place_city_geoname_id,
+          label: row.place_label,
+        };
+        try {
+          const [names] = await executor.query(SELECT_PLACE_NAMES_SQL, [
+            row.place_country_code,
+            row.place_admin1_id ?? null,
+            row.place_city_geoname_id ?? null,
+          ]);
+          if (names) place = { ...place, ...names };
+        } catch {
+          // Place tables missing: the stored label still shows on the kit.
+        }
+      }
       return kitProfileFromUnknown(row.intro, brands, row.theme, {
         contact_email: row.contact_email,
         topics: row.topics,
         city: row.city,
         reply_note: row.reply_note,
+        place,
       });
     },
 
@@ -750,8 +796,8 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
     },
 
     async upsertKitProfile(userId, profile) {
+      const clean = kitProfileFromUnknown(profile.intro, profile.past_brands, profile.theme, profile.details);
       try {
-        const clean = kitProfileFromUnknown(profile.intro, profile.past_brands, profile.theme, profile.details);
         await executor.query(UPSERT_KIT_PROFILE_SQL, [
           userId,
           clean.intro,
@@ -762,10 +808,23 @@ export function createSqlStore(executor: SqlExecutor): SqlStore {
           clean.details.reply_note,
         ]);
         await executor.query(UPDATE_CONTACT_EMAIL_SQL, [userId, clean.details.contact_email]);
-        return true;
       } catch {
         return false;
       }
+      const place = clean.details.place;
+      try {
+        await executor.query(UPDATE_KIT_PLACE_SQL, [
+          userId,
+          place?.country_code ?? null,
+          place?.admin1_id ?? null,
+          place?.city_geoname_id ?? null,
+          place?.label ?? null,
+        ]);
+      } catch {
+        // Before db/022 the columns are missing: fine when there is no place to keep.
+        return place == null;
+      }
+      return true;
     },
   };
 }

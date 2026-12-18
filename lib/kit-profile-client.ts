@@ -10,7 +10,7 @@ import {
   normalizeKitProfile,
   type KitProfile,
   type KitProfileError,
-  type KitProfilePatch,
+  type KitProfileSavePatch,
 } from "./kit-profile";
 
 export type SaveKitProfileResult =
@@ -24,6 +24,8 @@ function isKitProfileError(value: unknown): value is KitProfileError {
     value === "intro_too_long" ||
     value === "brands_too_many" ||
     value === "invalid_email" ||
+    value === "invalid_place" ||
+    value === "place_unavailable" ||
     value === "persist_failed"
   );
 }
@@ -45,7 +47,7 @@ function errorFromResponse(status: number, payload: unknown): KitProfileError {
 }
 
 /** Send only the fields that changed (the route merges a patch onto the stored profile). */
-export async function saveKitProfile(profile: KitProfilePatch): Promise<SaveKitProfileResult> {
+export async function saveKitProfile(profile: KitProfileSavePatch): Promise<SaveKitProfileResult> {
   try {
     const response = await fetch(KIT_PROFILE_PATH, {
       method: "POST",

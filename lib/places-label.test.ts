@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { kitExtrasFromStored } from "./kit-layout";
 import { ADMIN1_FIELD_COPY, admin1Kind, kitLocationLine, placeLabel } from "./places-label";
 
 describe("placeLabel", () => {
@@ -17,9 +18,24 @@ describe("placeLabel", () => {
   });
 
   it("the kit keeps the old free text until a place is picked", () => {
-    assert.equal(kitLocationLine({ place_label: null, city: "Austin, TX" }), "Austin, TX");
-    assert.equal(kitLocationLine({ place_label: "Austin, Texas", city: "Austin, TX" }), "Austin, Texas");
-    assert.equal(kitLocationLine({ place_label: " ", city: " " }), null);
+    assert.equal(kitLocationLine({ place: null, city: "Austin, TX" }), "Austin, TX");
+    assert.equal(kitLocationLine({ place: { label: "Austin, Texas" }, city: "Austin, TX" }), "Austin, Texas");
+    assert.equal(kitLocationLine({ place: { label: " " }, city: " " }), null);
+  });
+
+  it("the kit line reads a stored place over the free text", () => {
+    const place = {
+      country_code: "US",
+      country_name: "United States",
+      admin1_id: "US.IL",
+      admin1_name: "Illinois",
+      city_geoname_id: 4250542,
+      city_name: "Springfield",
+      label: "Springfield, Illinois",
+    };
+    const base = { contact_email: null, topics: [], reply_note: null };
+    assert.equal(kitExtrasFromStored({ details: { ...base, city: "Springfield", place }, nonFollowerReachPercent: null }).city, "Springfield, Illinois");
+    assert.equal(kitExtrasFromStored({ details: { ...base, city: "Austin, TX", place: null }, nonFollowerReachPercent: null }).city, "Austin, TX");
   });
 
   it("State / Province / Region by country", () => {

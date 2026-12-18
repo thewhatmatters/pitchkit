@@ -13,6 +13,7 @@ export {
   Chart,
   Chip,
   CodeInput,
+  Combobox,
   ConnectionList,
   CopyField,
   Dialog,
@@ -61,3 +62,4 @@ export {
   dialogFooterActionsClasses,
   toast,
 } from "@whatmatters/wmds";
+export type { ComboboxOption } from "@whatmatters/wmds";

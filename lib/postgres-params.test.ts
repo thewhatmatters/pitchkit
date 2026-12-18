@@ -63,7 +63,7 @@ describe("SQL params under postgres.js fetch_types: false", () => {
     const ok = await store.upsertKitProfile("u1", {
       ...EMPTY_KIT_PROFILE,
       past_brands: [{ id: "acme", name: "Acme" }],
-      details: { contact_email: null, topics: ["Food", "Travel"], city: "Austin, Texas", reply_note: null },
+      details: { contact_email: null, topics: ["Food", "Travel"], city: "Austin, Texas", reply_note: null, place: null },
     });
     assert.equal(ok, true);
     const upsert = calls.find((c) => c.text === UPSERT_KIT_PROFILE_SQL)!;
