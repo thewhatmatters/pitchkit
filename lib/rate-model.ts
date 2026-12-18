@@ -1,3 +1,5 @@
+import { plural } from "./plural";
+
 /**
  * Suggested rates (V1-PLAN-2026-12 §7). ONE config file for the model.
  *
@@ -214,7 +216,7 @@ export function suggestRate(
     high,
     inputs: { medianReach, posts: format.length, windowDays: RATE_WINDOW_DAYS, engagementRate: rate, cpmLow, cpmHigh },
     reasoning:
-      `Based on your median ${one} reach of ${Math.round(medianReach).toLocaleString("en-US")} people ` +
+      `Based on your median ${one} reach of ${Math.round(medianReach).toLocaleString("en-US")} ${plural("person", "people", Math.round(medianReach))} ` +
       `over the last ${RATE_WINDOW_DAYS} days (${format.length} ${many}), at ${usd(cpmLow)}–${usd(cpmHigh)} per 1,000 people reached.` +
       engagementNote,
   };

@@ -9,6 +9,7 @@
 import { visibleAudienceMix, type RankedShare } from "./audience";
 import type { KitAudience } from "./kit";
 import type { KitDetails } from "./kit-profile";
+import { countLabel, plural } from "./plural";
 
 export type KitPriceLine = {
   name: string;
@@ -84,12 +85,12 @@ export function kitSentence(input: {
   audience?: Partial<KitAudience> | null;
 }): SentencePart[] {
   const parts: SentencePart[] = [
-    { strong: `${compactCount(input.followers)} people` },
-    ` follow ${input.name} on Instagram.`,
+    { strong: countLabel(compactCount(input.followers), input.followers, "person", "people") },
+    ` ${plural("follows", "follow", input.followers)} ${input.name} on Instagram.`,
   ];
 
   if (input.typicalReach != null && input.typicalReach > 0) {
-    parts.push(" A typical post reaches ", { strong: `${compactCount(input.typicalReach)} people` });
+    parts.push(" A typical post reaches ", { strong: countLabel(compactCount(input.typicalReach), input.typicalReach, "person", "people") });
     const share = input.nonFollowerReachPercent;
     if (share != null && Number.isFinite(share) && share > 0) {
       parts.push(", and ", { strong: pct(share) }, " of them don’t follow yet");

@@ -2,6 +2,7 @@
 
 import { Card, Skeleton, cardBodyTextClasses } from "@/components/wmds";
 import { formatCount } from "@/lib/engagement";
+import { countLabel } from "@/lib/plural";
 import { publicObjectUrl } from "@/lib/r2";
 import type { Media } from "@/lib/schema";
 
@@ -15,14 +16,14 @@ type PostGridProps = {
 
 function postMetrics(post: Media, hasInsights: boolean): string {
   const parts = [
-    `${formatCount(post.like_count)} likes`,
-    `${formatCount(post.comments_count)} comments`,
+    countLabel(formatCount(post.like_count), post.like_count, "like", "likes"),
+    countLabel(formatCount(post.comments_count), post.comments_count, "comment", "comments"),
   ];
   if (hasInsights && post.reach != null) {
     parts.push(`${formatCount(post.reach)} reach`);
   }
   if (hasInsights && post.saves != null) {
-    parts.push(`${formatCount(post.saves)} saves`);
+    parts.push(countLabel(formatCount(post.saves), post.saves, "save", "saves"));
   }
   return parts.join(" · ");
 }
