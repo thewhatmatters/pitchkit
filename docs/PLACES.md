@@ -27,7 +27,7 @@ Creators pick country, state / province / region and city from lists (design spe
 - Countries: `{ countries: [{ code, name, keywords }] }` (keywords: USA, UK, Holland, UAE …). Admin1: `{ admin1: [{ id, name }], field: { label, placeholder } }`; an empty list means hide the field (Singapore).
 - Rate: Workers Rate Limiting binding `PLACES_RATE_LIMIT`, 120 a minute per account (`wrangler.jsonc`); no KV counters. A limiter error lets the request through (the session gate still holds).
 - Cache: `private, max-age` (cities 1 h, lists 24 h) and the Worker cache keyed by the normalized query; Hyperdrive caches the reads too.
-- Before db/021 is applied or loaded: 503 `places_unavailable` (nothing calls these routes until the location UI ships).
+- Before db/021 is applied or loaded: 503 `places_unavailable` (production has the tables and data since 2026-12-18).
 
 ## Numbers (local, 2026-12-17 dump)
 
@@ -43,7 +43,9 @@ Creators pick country, state / province / region and city from lists (design spe
 
 Real Postgres 18 locally (`embedded-postgres`, cities15000): ~7 ms for a whole country ("spring" in US), ~0.6 ms inside a state; the country and admin1 lists under 1 ms. Supabase plus Hyperdrive adds a network round trip (cached reads skip it). The Worker bundle grows by ~8 KiB gzip (routes, search and editor code; no place data in the bundle).
 
-## Production steps (need Randy's yes; none has run)
+## Production steps
+
+**Done on production 2026-12-18 (Randy's yes):** steps 1 and 2. db/021 + db/022 applied; GeoNames loaded from the **2026-12-17 dump** (252 countries, 3,871 admin1, 34,273 cities, 197,365 search spellings, 0 retired; about 27 MB). The 2026-12-18 dump was not used: it dropped all 68 Malta regions (`MT.*`) from admin1CodesASCII.txt, so Malta's 7 cities would have loaded with no region. Follow-up: refresh the import (step 2) once GeoNames restores the Malta regions. The direct host is IPv6-only, so these ran through the Supabase session pooler (port 5432, SSL) with the same database user and password; the scripts take any connection string in `DATABASE_URL`. Step 3 (mapping) has had a dry run only.
 
 Workers previews share production's database and KV: never run any of this from a preview, and the routes never write. Each script refuses a non-local host unless `--confirm-remote=<that host>` is passed.
 
@@ -97,7 +99,7 @@ Kit line: `kitLocationLine` — the picked place's label (a part that repeats th
 
 Screenshots: `artifacts/location/<state>-<engine>-<width>.png` (Chromium and WebKit, 1440 and 390, local Postgres, demo session), plus `app-insights-*` and `app-alertdialog-*` after the WMDS 0.6.0 bump.
 
-### Before the migrations (Workers preview today)
+### Before the migrations (as previews were until 2026-12-18)
 
 The preview shares production's database, which has no place tables yet. What a tester sees:
 
@@ -112,7 +114,7 @@ The preview shares production's database, which has no place tables yet. What a 
 3. Download GeoNames (step 2 under Production steps, into `/tmp/geonames`), then `DATABASE_URL=… npx tsx scripts/places-import.mts --dir /tmp/geonames --apply` (local host, no `--confirm-remote`).
 4. `HYPERDRIVE_LOCAL_CONNECTION_STRING=postgres://postgres@127.0.0.1:54330/postgres npm run dev`; sign in with **Continue with Instagram** (demo), `/insights?view=edit` → **Profile**.
 5. To see "Searching…": start dev with `PITCHKIT_DEV_PLACES_DELAY_MS=1200` (development only; ignored in any build).
-6. Rows: QA.md PK-12.
+6. Rows: QA.md PK-14; live play-by-play: QA.md LC.
 
 PGlite (`@electric-sql/pglite`) runs the unit tests; its socket server is not enough for `next dev` (it stops answering after a few hundred short-lived connections), so use a real Postgres for the browser.
 
