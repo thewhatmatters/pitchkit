@@ -60,6 +60,7 @@ export {
   chartSeriesConfigFromKeys,
   chartSeriesConfigFromTone,
   dialogFooterActionsClasses,
+  filterComboboxOptions,
   toast,
 } from "@whatmatters/wmds";
 export type { ComboboxOption } from "@whatmatters/wmds";

@@ -2,13 +2,14 @@
  * One-off mapping of the old free-text `kit_profile.city` onto structured place data (db/022),
  * for scripts/places-map-cities.mts. Exact matches only (design spec 2026-12-17): the text before
  * the first comma must equal a city's name (or, failing that, one alternate spelling) after
- * normalizing; anything after a comma ("Texas", "TX", "USA") must name that city's admin1 or
- * country. One city left → matched. More → ambiguous, several cities fit and a person picks. None →
+ * normalizing; anything after a comma ("Texas", "TX", "QC", "USA") must name that city's admin1 or
+ * country. One city left → matched (or "matched by other name" when only an alternate spelling
+ * matched — "LA", "Bombay" — reported apart and applied only with a flag). More → ambiguous, several cities fit and a person picks. None →
  * unmatched. Text that is only a country ("Canada", "UK") maps to the country alone. Ambiguous and
  * unmatched rows are left for a manual fix; the creator also sees "You had …" in the editor.
  */
 
-import { COUNTRY_KEYWORDS, placeLabel } from "./places-label";
+import { ADMIN1_POSTAL_BY_COUNTRY, COUNTRY_KEYWORDS, placeLabel } from "./places-label";
 import { normalizePlaceSearch } from "./places-normalize";
 import type { SqlExecutor } from "./postgres";
 
@@ -33,7 +34,10 @@ export type MapPlace = {
 };
 
 export type MapOutcome =
-  | { kind: "matched"; place: MapPlace }
+  /** `hinted`: a state, province or country after a comma confirmed it; false = the name alone ("Atlantis"). */
+  | { kind: "matched"; place: MapPlace; hinted: boolean }
+  /** Only an alternate name matched ("LA" → Los Angeles, "Atlantis" → Atlantis ZA): reported apart, applied only with a flag. */
+  | { kind: "matched_other_name"; place: MapPlace; name: string }
   | { kind: "ambiguous"; candidates: MapCandidate[] }
   | { kind: "unmatched"; reason: "empty" | "no_city" | "hint_mismatch" };
 
@@ -54,7 +58,9 @@ function hintFits(hint: string, city: MapCandidate, countrySpelling: Map<string,
   if (countrySpelling.get(city.country_code)?.has(hint)) return true;
   if (city.admin1_name && normalizePlaceSearch(city.admin1_name) === hint) return true;
   // GeoNames admin1 code after the dot: TX in US.TX, ENG in GB.ENG (numeric codes never match words).
-  return city.admin1_id != null && city.admin1_id.slice(3).toLowerCase() === hint;
+  if (city.admin1_id != null && city.admin1_id.slice(3).toLowerCase() === hint) return true;
+  // Postal abbreviations where GeoNames numbers the admin1: QC → CA.10, NSW → AU.02.
+  return city.admin1_id != null && ADMIN1_POSTAL_BY_COUNTRY[city.country_code]?.[hint.toUpperCase()] === city.admin1_id;
 }
 
 export async function mapFreeTextCity(text: string | null, lookups: MapLookups): Promise<MapOutcome> {
@@ -74,16 +80,15 @@ export async function mapFreeTextCity(text: string | null, lookups: MapLookups):
 
   if (fits.length === 1) {
     const city = fits[0]!;
+    const byOtherName = primary.length === 0;
     const label = placeLabel({
       country_code: city.country_code,
       country_name: city.country_name,
       admin1_name: city.admin1_name,
       city_name: city.name,
     })!;
-    return {
-      kind: "matched",
-      place: { country_code: city.country_code, admin1_id: city.admin1_id, city_geoname_id: city.geoname_id, label },
-    };
+    const place = { country_code: city.country_code, admin1_id: city.admin1_id, city_geoname_id: city.geoname_id, label };
+    return byOtherName ? { kind: "matched_other_name", place, name: city.name } : { kind: "matched", place, hinted: hints.length > 0 };
   }
   if (fits.length > 1) return { kind: "ambiguous", candidates: fits.sort((a, b) => b.population - a.population) };
 
@@ -93,6 +98,7 @@ export async function mapFreeTextCity(text: string | null, lookups: MapLookups):
       return {
         kind: "matched",
         place: { country_code: country.code, admin1_id: null, city_geoname_id: null, label: country.name },
+        hinted: false,
       };
     }
   }

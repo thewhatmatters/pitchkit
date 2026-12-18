@@ -45,3 +45,57 @@ describe("placeLabel", () => {
     assert.equal(admin1Kind(null), "region");
   });
 });
+
+describe("country ranking", async () => {
+  const { rankCountryOptions, COUNTRY_KEYWORDS } = await import("./places-label");
+  const countries = [
+    "American Samoa",
+    "Ukraine",
+    "United Arab Emirates",
+    "United Kingdom",
+    "United States",
+    "United States Minor Outlying Islands",
+    "The Netherlands",
+    "Tunisia",
+  ].map((label) => {
+    const code = { "United Kingdom": "GB", "United States": "US", "United Arab Emirates": "AE", "The Netherlands": "NL" }[label] ?? label;
+    return { label, keywords: COUNTRY_KEYWORDS[code] ?? [] };
+  });
+  // Stand-in for WMDS filterComboboxOptions: labels starting with the query, then containing it, then keywords.
+  const base = (opts: readonly { label: string; keywords?: readonly string[] }[], q: string) => {
+    const l = q.toLowerCase();
+    const starts = opts.filter((o) => o.label.toLowerCase().startsWith(l));
+    const contains = opts.filter((o) => !starts.includes(o) && o.label.toLowerCase().includes(l));
+    const kw = opts.filter((o) => !starts.includes(o) && !contains.includes(o) && (o.keywords ?? []).some((k) => k.toLowerCase().startsWith(l)));
+    return [...starts, ...contains, ...kw];
+  };
+  const first = (q: string) => rankCountryOptions(countries, q, base).map((o) => o.label);
+
+  it("an exact alias beats a name that only starts with the letters", () => {
+    assert.equal(first("uk")[0], "United Kingdom");
+    assert.equal(first("america")[0], "United States");
+    assert.equal(first("USA")[0], "United States");
+    assert.equal(first("uae")[0], "United Arab Emirates");
+    assert.equal(first("britain")[0], "United Kingdom");
+    assert.equal(first("holland")[0], "The Netherlands");
+    assert.ok(first("uk").includes("Ukraine"), "Ukraine still listed");
+  });
+
+  it("no exact alias: the base order stays ('uni')", () => {
+    assert.deepEqual(first("uni"), base(countries, "uni").map((o) => o.label));
+  });
+});
+
+describe("location copy and credit", async () => {
+  const { locationHelpChosen } = await import("./copy");
+  const { readFileSync } = await import("node:fs");
+  it("help line says 'Clear the fields' (State is hidden for some countries)", () => {
+    assert.equal(locationHelpChosen("Singapore"), "Shown on your kit as “Singapore”. Clear the fields to hide it.");
+  });
+  it("GeoNames credit on /privacy, linked", () => {
+    const page = readFileSync("app/privacy/page.tsx", "utf8");
+    assert.match(page, /Place data from/);
+    assert.match(page, /href="https:\/\/www\.geonames\.org\/">GeoNames<\/TextLink>/);
+    assert.match(page, /CC BY 4\.0/);
+  });
+});

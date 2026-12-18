@@ -94,18 +94,23 @@ describe("city search SQL (PGlite, db/021)", () => {
     assert.deepEqual(names(await search({ q: "são p", country: "BR" })), ["São Paulo|São Paulo"]);
   });
 
-  it("finds alternate names; starts-with beats a later word", async () => {
-    assert.deepEqual(names(await search({ q: "munchen", country: "DE" })), ["Munich|Bavaria", "Ottobrunn bei München|Bavaria"]);
+  it("finds alternate names, after every row whose shown name matches", async () => {
+    assert.deepEqual(names(await search({ q: "munchen", country: "DE" })), ["Ottobrunn bei München|Bavaria", "Munich|Bavaria"]);
     assert.deepEqual(names(await search({ q: "sampa", country: "BR" })), ["São Paulo|São Paulo"]);
   });
 
   it("the shown name beats an alternate; later words match", async () => {
-    // Warner Robins carries "York" as an alternate; York PA's own name wins, New York City is a later word.
+    // Warner Robins carries "York" as an alternate: it comes after York PA and New York City, whose shown names match.
     assert.deepEqual(names(await search({ q: "york", country: "US" })), [
       "York|Pennsylvania",
-      "Warner Robins|-",
       "New York City|New York",
+      "Warner Robins|-",
     ]);
+  });
+
+  it("Texas + 'san': Laredo (GeoNames alternate 'Villa de San Augustine de Laredo') comes after every visible-name match", async () => {
+    const rows = (await search({ q: "san", country: "US", admin1: "US.TX" })).cities.map((c) => c.name);
+    assert.deepEqual(rows, ["San Antonio", "San Marcos", "Laredo"]);
   });
 
   it("stays inside the country", async () => {
@@ -148,6 +153,7 @@ describe("free-text city mapping (PGlite, db/021)", () => {
   async function outcome(text: string | null) {
     const result = await mapFreeTextCity(text, lookups);
     if (result.kind === "matched") return `matched ${result.place.city_geoname_id ?? result.place.country_code} ${result.place.label}`;
+    if (result.kind === "matched_other_name") return `other ${result.place.city_geoname_id} ${result.place.label} (${result.name})`;
     if (result.kind === "ambiguous") return `ambiguous ${result.candidates.map((c) => c.geoname_id).join(",")}`;
     return `unmatched ${result.reason}`;
   }
@@ -160,7 +166,25 @@ describe("free-text city mapping (PGlite, db/021)", () => {
     assert.equal(await outcome("London, Ontario"), "matched 6058560 London, Ontario");
     assert.equal(await outcome("Montreal"), "matched 6077243 Montréal, Quebec");
     assert.equal(await outcome("Sao Paulo, Brazil"), "matched 3448439 São Paulo, Brazil");
-    assert.equal(await outcome("Munchen"), "matched 2867714 Munich, Germany");
+  });
+
+  it("Canadian province codes narrow like US state codes", async () => {
+    assert.equal(await outcome("Montréal, QC"), "matched 6077243 Montréal, Quebec");
+    assert.equal(await outcome("London, ON"), "matched 6058560 London, Ontario");
+    assert.equal(await outcome("London, QC"), "unmatched hint_mismatch");
+  });
+
+  it("a name-only match is marked for review; a hint confirms it", async () => {
+    const nameOnly = await mapFreeTextCity("Montreal", lookups);
+    const hinted = await mapFreeTextCity("Montreal, QC", lookups);
+    assert.ok(nameOnly.kind === "matched" && nameOnly.hinted === false);
+    assert.ok(hinted.kind === "matched" && hinted.hinted === true);
+  });
+
+  it("a match only through an alternate name is its own group", async () => {
+    assert.equal(await outcome("Munchen"), "other 2867714 Munich, Germany (Munich)");
+    assert.equal(await outcome("NYC"), "other 5128581 New York City, New York (New York City)");
+    assert.equal(await outcome("Sampa, Brazil"), "other 3448439 São Paulo, Brazil (São Paulo)");
   });
 
   it("several fits are ambiguous (largest first), never guessed", async () => {

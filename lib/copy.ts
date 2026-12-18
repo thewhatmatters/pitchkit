@@ -929,7 +929,7 @@ export const PROFILE_SAVE_FAILED = "That didn’t save. Check your connection an
 // Location fields in Edit profile (design spec 2026-12-17, location fields).
 export const LOCATION_LEGEND = "Location";
 export const LOCATION_HELP_EMPTY = "Where you’re based. Leave empty to hide it on your kit.";
-export const locationHelpChosen = (label: string) => `Shown on your kit as “${label}”. Clear all three to hide it.`;
+export const locationHelpChosen = (label: string) => `Shown on your kit as “${label}”. Clear the fields to hide it.`;
 export const locationHadText = (text: string) => `You had “${text}”. Pick it from the lists to keep it.`;
 export const LOCATION_COUNTRY = "Country";
 export const LOCATION_COUNTRY_PLACEHOLDER = "Search countries";

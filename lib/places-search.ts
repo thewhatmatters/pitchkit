@@ -5,9 +5,9 @@
  * City search (design spec 2026-12-17, location fields): always inside one country, optionally one
  * admin1; at least 2 letters; matches the start of any word of the city's name or alternate names,
  * accent- and case-insensitive (normalizePlaceSearch on both sides), so "montreal" finds Montréal
- * and "york" finds New York. Ranking: starts-with before a later word, the city's own name before
- * an alternate spelling, an exact name first; then population (largest first), then geoname id
- * (stable). Returns the total match count for
+ * and "york" finds New York. Ranking: the city's own name before any alternate spelling; inside
+ * each, an exact name, then starts-with, then a later word; then population (largest first), then
+ * geoname id (stable). Returns the total match count for
  * "Showing 5 of 41".
  */
 
@@ -109,19 +109,19 @@ export type Admin1Row = { id: string; name: string };
 /**
  * `m`: the country's (and admin1's) live cities with any spelling that starts with the query or has
  * a later word that does, one row per city with its best tier. `$1` = 'q%', `$2` = '% q%', `$3` = q.
- * Tiers (lowest wins): the city's own name (name / ASCII name) equal to q 0, starting with q 1; an
- * alternate spelling (Bombay, München) equal 2, starting 3; a later word of the own name 4, of an
- * alternate 5. Starts-with always beats a later word ("munchen": Munich before Ottobrunn bei
- * München), and the shown name beats an alternate. `total` counts every match before LIMIT.
+ * Tiers (lowest wins): the city's own name (name / ASCII name) equal to q 0, starting with q 1, a
+ * later word 2; an alternate spelling (Bombay, München, "Villa de San Augustine de Laredo") the same as 3-5. Every
+ * row whose shown name matches comes before any row that matches only through another name (Product
+ * Designer, 2026-12-18). `total` counts every match before LIMIT.
  */
 export const CITY_SEARCH_SQL = `
 WITH m AS (
   SELECT n.geoname_id,
          min(CASE
-               WHEN n.search_name = $3 THEN CASE WHEN n.is_primary THEN 0 ELSE 2 END
-               WHEN n.search_name LIKE $1 THEN CASE WHEN n.is_primary THEN 1 ELSE 3 END
-               ELSE CASE WHEN n.is_primary THEN 4 ELSE 5 END
-             END) AS tier
+               WHEN n.search_name = $3 THEN 0
+               WHEN n.search_name LIKE $1 THEN 1
+               ELSE 2
+             END + CASE WHEN n.is_primary THEN 0 ELSE 3 END) AS tier
   FROM place_city_names n
   JOIN place_cities c ON c.geoname_id = n.geoname_id
   WHERE c.country_code = $4::text

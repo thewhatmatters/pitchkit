@@ -31,3 +31,19 @@ describe("location value rules", () => {
     assert.deepEqual(withCity({ country: US, admin1: null, city: null }, SPRINGFIELD), full);
   });
 });
+
+describe("location field visibility", async () => {
+  const { admin1FieldShown, showOldText } = await import("./location-value");
+  it("State field: hidden for zero or one admin1, shown while loading and for two or more", () => {
+    assert.equal(admin1FieldShown(0), false);
+    assert.equal(admin1FieldShown(1), false);
+    assert.equal(admin1FieldShown(2), true);
+    assert.equal(admin1FieldShown(null), true);
+  });
+  it("'You had …' only while the lists can load and nothing is picked", () => {
+    assert.equal(showOldText("Austin, TX", EMPTY_LOCATION, false), true);
+    assert.equal(showOldText("Austin, TX", EMPTY_LOCATION, true), false);
+    assert.equal(showOldText("Austin, TX", full, false), false);
+    assert.equal(showOldText(null, EMPTY_LOCATION, false), false);
+  });
+});

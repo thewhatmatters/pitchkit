@@ -38,6 +38,11 @@ export default function PrivacyPage() {
           <TextLink href="/data-deletion">data deletion</TextLink>
           .
         </PageCopy>
+        <PageCopy>
+          Place data from{" "}
+          <TextLink href="https://www.geonames.org/">GeoNames</TextLink>,{" "}
+          <TextLink href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</TextLink>.
+        </PageCopy>
       </PageCard>
       <SupportFooter />
     </AppFrame>

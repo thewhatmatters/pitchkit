@@ -68,7 +68,7 @@ export const ADMIN1_FIELD_COPY: Record<Admin1Kind, { label: string; placeholder:
 
 /** Other names a creator types for a country (Combobox `keywords`). GeoNames names stay the label. */
 export const COUNTRY_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
-  US: ["USA", "US", "America", "United States of America"],
+  US: ["USA", "US", "America", "United States of America", "U.S.", "U.S.A."],
   GB: ["UK", "Britain", "Great Britain", "England", "Scotland", "Wales", "Northern Ireland"],
   NL: ["Holland", "The Netherlands"],
   AE: ["UAE", "Emirates", "Dubai"],
@@ -80,3 +80,45 @@ export const COUNTRY_KEYWORDS: Readonly<Record<string, readonly string[]>> = {
   SZ: ["Swaziland"],
   MK: ["Macedonia"],
 };
+
+/** Postal abbreviations for admin1 GeoNames keys by number (CA, AU): "QC" → CA.10. US codes are the keys themselves. */
+export const ADMIN1_POSTAL_CODES: Readonly<Record<string, string>> = {
+  AB: "CA.01", BC: "CA.02", MB: "CA.03", NB: "CA.04", NL: "CA.05", NS: "CA.07", ON: "CA.08", PE: "CA.09",
+  QC: "CA.10", SK: "CA.11", YT: "CA.12", NT: "CA.13", NU: "CA.14",
+  ACT: "AU.01", NSW: "AU.02", QLD: "AU.04", SA: "AU.05", TAS: "AU.06", VIC: "AU.07", WA: "AU.08",
+};
+
+/** Postal abbreviations that name an admin1 in a given country ("NT" is both Northwest Territories and Northern Territory). */
+export const ADMIN1_POSTAL_BY_COUNTRY: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  CA: Object.fromEntries(Object.entries(ADMIN1_POSTAL_CODES).filter(([, id]) => id.startsWith("CA."))),
+  AU: { ...Object.fromEntries(Object.entries(ADMIN1_POSTAL_CODES).filter(([, id]) => id.startsWith("AU."))), NT: "AU.03" },
+};
+
+type CountryOption = { label: string; keywords?: readonly string[] };
+
+const foldCountry = (value: string) =>
+  value
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+
+/**
+ * Country list order: a name or other name that is exactly what was typed comes first ("uk" → United
+ * Kingdom before Ukraine, "america" → United States before American Samoa), then the Combobox's own
+ * order (`base`, WMDS `filterComboboxOptions`). "uni" has no exact match, so its order is unchanged.
+ */
+export function rankCountryOptions<T extends CountryOption>(
+  options: readonly T[],
+  query: string,
+  base: (options: readonly T[], query: string) => readonly T[],
+): T[] {
+  const q = foldCountry(query);
+  const ranked = [...base(options, query)];
+  if (q === "") return ranked;
+  const exact = options.filter((o) => foldCountry(o.label) === q || (o.keywords ?? []).some((k) => foldCountry(k) === q));
+  if (exact.length === 0) return ranked;
+  const set = new Set(exact);
+  return [...exact, ...ranked.filter((o) => !set.has(o))];
+}
