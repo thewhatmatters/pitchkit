@@ -28,6 +28,9 @@ export type PitchkitSecrets = {
   SUPABASE_ANON_KEY: string | null;
   /** Workers secret, server only: deletes the Supabase Auth user on Delete account. */
   SUPABASE_SERVICE_ROLE_KEY: string | null;
+  /** Workers secrets: the one QA test address and its fixed code (`lib/qa-login.ts`). Unset = off. */
+  QA_LOGIN_EMAIL: string | null;
+  QA_LOGIN_CODE: string | null;
 };
 
 export type SecretsAccess = "route" | "page";
@@ -45,6 +48,8 @@ export function emptySecrets(): PitchkitSecrets {
     SUPABASE_URL: null,
     SUPABASE_ANON_KEY: null,
     SUPABASE_SERVICE_ROLE_KEY: null,
+    QA_LOGIN_EMAIL: null,
+    QA_LOGIN_CODE: null,
   };
 }
 
@@ -81,6 +86,8 @@ export function secretsFromRecord(record: Record<string, unknown> | undefined): 
     SUPABASE_URL: nonEmpty(env.SUPABASE_URL),
     SUPABASE_ANON_KEY: nonEmpty(env.SUPABASE_ANON_KEY),
     SUPABASE_SERVICE_ROLE_KEY: nonEmpty(env.SUPABASE_SERVICE_ROLE_KEY),
+    QA_LOGIN_EMAIL: nonEmpty(env.QA_LOGIN_EMAIL),
+    QA_LOGIN_CODE: nonEmpty(env.QA_LOGIN_CODE),
   };
 }
 
@@ -175,6 +182,8 @@ export async function readSecrets(access: SecretsAccess = "page"): Promise<Pitch
       SUPABASE_ANON_KEY: fromWorker?.SUPABASE_ANON_KEY ?? processSecrets.SUPABASE_ANON_KEY,
       SUPABASE_SERVICE_ROLE_KEY:
         fromWorker?.SUPABASE_SERVICE_ROLE_KEY ?? processSecrets.SUPABASE_SERVICE_ROLE_KEY,
+      QA_LOGIN_EMAIL: fromWorker?.QA_LOGIN_EMAIL ?? processSecrets.QA_LOGIN_EMAIL,
+      QA_LOGIN_CODE: fromWorker?.QA_LOGIN_CODE ?? processSecrets.QA_LOGIN_CODE,
     };
   } catch {
     return secretsFromRecord(processEnvRecord());

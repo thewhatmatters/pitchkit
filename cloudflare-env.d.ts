@@ -17,4 +17,7 @@ interface CloudflareEnv {
   IG_USER_TOKEN?: string;
   GRAPH_API_VERSION?: string;
   IG_REDIRECT_URI?: string;
+  /** QA test login (`lib/qa-login.ts`): one address + its fixed 6-digit code. Unset = off. */
+  QA_LOGIN_EMAIL?: string;
+  QA_LOGIN_CODE?: string;
 }

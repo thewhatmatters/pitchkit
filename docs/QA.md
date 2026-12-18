@@ -19,7 +19,7 @@ Every user flow, with steps and the expected result. QA Engineer runs the affect
 | (none) | Live https://pitchkit.app signed out, a Workers preview, or Dev. |
 | **Dev** | Local `next dev` with the preview flags (setup below). No email is sent and no live data changes. |
 | **Demo** | Dev, signed in as the seed `demo` session (setup below). Covers display of Insights (and History), Kit and Edit kit with its dialogs, Pitches, Account and the Disconnect/Delete dialogs. |
-| **Inbox** | Needs a real email inbox QA can read. Not available today (Randy declined a test user on live, 2026-12-12). |
+| **Inbox** | Needs a real email inbox QA can read. Not available; on live, sign in with the QA test login instead ([QL](#ql-qa-test-login-fixed-code)). |
 | **Randy-only** | Needs a real Instagram Professional login (and on live, email sign-in with Supabase + Hyperdrive). Randy runs it. |
 | **Unit** | Production-data shaped; covered by the named unit test, not by hand. |
 
@@ -37,7 +37,8 @@ Every user flow, with steps and the expected result. QA Engineer runs the affect
 ### Rules
 
 - Never sign in with Randy's email or Instagram. Never change live data (no hide/restore, profile, pitches, disconnect or delete on a real kit).
-- On live, block every non-GET request in the test browser. The only exception: invalid emails the server refuses (`foo@bar`), which send nothing. A valid email POST to `/auth/email` sends a real email.
+- On live, block every non-GET request in the test browser. The exceptions: invalid emails the server refuses (`foo@bar`), which send nothing, and the [QL](#ql-qa-test-login-fixed-code) steps with the QA address and code (sent privately). Any other valid email POST to `/auth/email` sends a real email.
+- The QA address and code are sent to you privately. Never write them in a report, screenshot name, ticket, commit or chat; blur them in screenshots.
 - Don't open real creators' pitch links (`/k/<handle>/<slug>`): views are counted. Use `/k/demo?sample=pitch`, or `?preview=1` as the owner.
 
 ---
@@ -107,6 +108,33 @@ Live for the signed-out rows; **Dev** `/signin?preview=signin` for anything that
 | SC-16 | `state=sending` and `state=verifying`. | Buttons read "Sending your code…" / "Signing in…". |
 | SC-17 | Resend refused, `state=limit`. | Notice "You’ve asked for 5 codes in the last hour. Use the newest code or sign-in link we sent, or ask for another after {time}." and the button reads "Resend available at {time}". |
 | SC-18 | Without JavaScript: `?step=code&error=email_code`. | Error on the code card; no Resend button. |
+
+## QL. QA test login (fixed code)
+
+One address, the QA address and code (sent privately), signs in on https://pitchkit.app with a fixed 6-digit code and no email. Every other address still gets an emailed code. Code: `lib/qa-login.ts`; unit tests: `lib/qa-login.test.ts` (marked **Unit** below). It is on only while Randy has set both Workers secrets (`QA_LOGIN_EMAIL`, `QA_LOGIN_CODE`); with either unset, empty, or a weak code, the QA address is an ordinary address and would get a real email (**Unit**). Ask Randy before the first run whether they are set.
+
+The account it reaches is an ordinary email account with no Instagram: it lands on the Connect Instagram dialog (CI) and has no kit. Don't press **Connect** with it (that needs a live Instagram and links one to this account). Pitchkit has no public listing, sitemap, directory or creator count, so the account appears nowhere public.
+
+Every pass through step 2 uses one of the address's 5 codes an hour, and every code typed one of its 8 tries per 15 minutes: spread a full run (both widths) over more than an hour, or expect step 10's limit early.
+
+Each step is marked **signed out**, **signed in** (as the QA account), or **Randy** (needs Randy's real account or live Instagram). Run at 1440×900, then again at 390×844 (step 12).
+
+1. **signed out.** Open https://pitchkit.app/signin in a fresh private window. See the sign-in page (SI-3): **Email** field and **Email me a code**.
+2. **signed out.** Type the QA address (any capitals, spaces around it are fine) and press **Email me a code**. See "Sending your code…", then the code step on the same page, URL `/signin?step=code`: "Check your email", "We sent a 6-digit code to **<the QA address, lower case>**", the 3 · 3 code cells focused, "Resend code in 0:59". Exactly what any other address sees (SC-1). No email is sent (**Unit**: no Supabase send for the QA address; others still sent).
+3. **signed out.** Type the QA code. See it auto-submit at the 6th digit ("Signing in…"), then the Connect Instagram dialog "Build your live media kit" with "Signed in as <the QA address>" (CI-1). (**Unit**: right address + right code signs in; the session is a normal email session, no Instagram, no kit.)
+4. **signed in.** Open https://pitchkit.app/insights. See the same Connect Instagram dialog (no kit yet), not Insights. Open https://pitchkit.app/k/ followed by any handle you might guess for it: 404 "Not found". The account has no kit.
+5. **signed in.** In the dialog press **Sign out**. See `/signin`. Open `/insights`: back on `/signin`.
+6. **Randy.** Connecting Instagram on this account, and anything after it (Insights, Kit, Pitches), needs a live Instagram Professional login. Not part of this run.
+
+Edge cases:
+
+7. **signed out. Wrong code.** Steps 1–2, then type a wrong 6-digit code (change the last digit of the QA code). See the cells in the error look and "That code didn’t match. Check the 6 digits and try again."; focus stays in the input; still signed out (SC-6). (**Unit**: wrong code fails and counts toward the limit.)
+8. **signed out. Pasted code.** Steps 1–2, then paste the QA code as `123 456` or `123-456` style (a space or hyphen in the middle). Signs in like step 3 (SC-3).
+9. **signed out. Another address with the fixed code.** No email is sent in this step. In a fresh private window open https://pitchkit.app/signin, set the cookie `pitchkit_email` to `nobody%40example.com` on pitchkit.app in devtools (as in SI-15), open https://pitchkit.app/signin?step=code, type the QA code. See "That code didn’t match…"; still signed out. (**Unit**: other address + the fixed code fails; near-miss addresses, such as the QA address with `+x` before the @, one letter added or dropped, or another domain ending, are ordinary addresses: they get a real email and the fixed code fails for them. Don't try near misses on live: each one sends a real email.)
+10. **signed out. Lockout (run last: it locks the QA address for up to 15 minutes).** Steps 1–2, then enter a wrong code 8 times on the code step. On the 9th try enter the right QA code. See "Too many codes sent. Wait a minute, then try again." and no sign-in; still signed out. After the 15-minute window ends the right code works again. (**Unit**: lockout applies to the fixed code.) The QA address also has everyone's send limit, 5 codes an hour: a 6th **Email me a code** in the hour shows the same message (**Unit**).
+11. **signed out. Keyboard.** Steps 1–3 with the keyboard only: Tab to the field, type, Enter sends; on the code step focus is already in the cells, type the code, it submits; in the Connect dialog focus starts on Connect and Tab reaches **Sign out** (CI-6). Press Enter on **Sign out**.
+12. **signed out, then signed in. 390 width.** Steps 1–5 at 390×844 (touch). The code input has `inputmode=numeric` and `autocomplete=one-time-code` (SC-11); the Connect step is a bottom sheet; no sideways scroll on any page (X-1).
+13. **Randy.** Setting, changing or removing the two secrets (Cloudflare Workers settings). Changing the code ends the old one at once; removing either secret turns the QA login off (**Unit**: off when missing, empty or weak). Pick an address that has never signed in to Pitchkit: if a Pitchkit account already holds it with a real emailed sign-in, the fixed code reaches the sign-in error instead of that account.
 
 ## CI. Connect Instagram dialog
 

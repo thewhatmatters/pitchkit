@@ -1,1 +1,4 @@
 NEXTJS_ENV=development
+# QA test login (lib/qa-login.ts). Local preview only, with fake values; never the real ones.
+# QA_LOGIN_EMAIL=
+# QA_LOGIN_CODE=

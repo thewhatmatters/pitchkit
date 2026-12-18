@@ -20,6 +20,7 @@ import {
   VERIFY_PER_EMAIL,
   VERIFY_PER_IP,
 } from "./rate-limit";
+import { isQaEmail, qaLogin, verifyQaCode, type QaLogin } from "./qa-login";
 import { isSameOriginPost } from "./request-guard";
 import { devConnectPreviewEnabled, hasEmailSignIn, readSecrets, type PitchkitSecrets } from "./env";
 import {
@@ -82,6 +83,16 @@ export function setEmailFetchForTests(impl: FetchLike | undefined): void {
   fetchForTests = impl;
 }
 
+/**
+ * The QA address calls no Supabase (no send, no verify), so it would answer faster than any other
+ * address. Wait about as long as a Supabase call takes, so its replies look the same from outside.
+ * Tests swap in no wait.
+ */
+let qaSendPause = (): Promise<void> => new Promise((resolve) => setTimeout(resolve, 350 + Math.random() * 400));
+export function setQaSendPauseForTests(impl: (() => Promise<void>) | undefined): void {
+  qaSendPause = impl ?? (() => new Promise((resolve) => setTimeout(resolve, 350 + Math.random() * 400)));
+}
+
 function redirect(request: Request, path: string, cookie?: string): Response {
   const headers: Record<string, string> = {
     Location: new URL(path, request.url).toString(),
@@ -138,10 +149,13 @@ async function formField(request: Request, name: string): Promise<string | null>
   }
 }
 
-async function enabled(): Promise<SupabaseAuthConfig | null> {
-  const config = supabaseConfig(await readSecrets("route"));
+type EmailSignIn = { config: SupabaseAuthConfig; qa: QaLogin | null };
+
+async function enabled(): Promise<EmailSignIn | null> {
+  const secrets = await readSecrets("route");
+  const config = supabaseConfig(secrets);
   if (!config) return null;
-  return (await resolveAccountStore("route")) ? config : null;
+  return (await resolveAccountStore("route")) ? { config, qa: qaLogin(secrets) } : null;
 }
 
 /**
@@ -174,8 +188,8 @@ async function devPreview(request: Request, route: "start" | "verify"): Promise<
 export async function handleEmailStart(request: Request): Promise<Response> {
   const preview = await devPreview(request, "start");
   if (preview) return preview;
-  const config = await enabled();
-  if (!config) return reply(request, fail("email_off"));
+  const on = await enabled();
+  if (!on) return reply(request, fail("email_off"));
   if (!isSameOriginPost(request)) return reply(request, fail("email_origin"));
   const email = normalizeEmail(await formField(request, "email"));
   if (!email) return reply(request, fail("email_invalid"));
@@ -184,11 +198,14 @@ export async function handleEmailStart(request: Request): Promise<Response> {
     { rule: SEND_PER_IP, subject: clientIp(request) },
   ]);
   if (!allowed.ok) return reply(request, fail("email_rate", undefined, allowed.resetAt));
-  const sent = await sendEmailOtp(
-    config,
-    { email, redirectTo: new URL(AUTH_EMAIL_CONFIRM_PATH, request.url).toString() },
-    fetchForTests,
-  );
+  // QA address: counted above like any other, but no email (the fixed code is checked on verify).
+  const sent = isQaEmail(on.qa, email)
+    ? await qaSendPause().then(() => ({ ok: true as const }))
+    : await sendEmailOtp(
+        on.config,
+        { email, redirectTo: new URL(AUTH_EMAIL_CONFIRM_PATH, request.url).toString() },
+        fetchForTests,
+      );
   if (!sent.ok) {
     // Supabase's own limit: we don't know when it lifts ("in about an hour").
     return reply(request, sent.error === "rate_limited" ? fail("email_rate", undefined, null) : fail("email_send"));
@@ -252,16 +269,21 @@ async function signIn(
 export async function handleEmailVerify(request: Request): Promise<Response> {
   const preview = await devPreview(request, "verify");
   if (preview) return preview;
-  const config = await enabled();
-  if (!config) return reply(request, fail("email_off"));
+  const on = await enabled();
+  if (!on) return reply(request, fail("email_off"));
   if (!isSameOriginPost(request)) return reply(request, fail("email_origin"));
   const email = pendingEmail(request);
   const code = await formField(request, "code");
   // The pending cookie lasts EMAIL_PENDING_MAX_AGE; once it lapses the code can't be used here.
   if (!email) return reply(request, fail("email_expired", "/signin?error=email_code"));
   if (!code) return reply(request, fail("email_code"));
+  // Counted for every address, the QA one included, before any code is checked.
   if (!(await verifyAllowed(request, email))) return reply(request, fail("email_rate"));
-  return signIn(request, await verifyEmailOtp(config, { email, code }, fetchForTests), email);
+  if (isQaEmail(on.qa, email)) {
+    const [identity] = await Promise.all([verifyQaCode(on.qa, code), qaSendPause()]);
+    return signIn(request, identity ? { ok: true, identity } : { ok: false, error: "invalid_code" }, email);
+  }
+  return signIn(request, await verifyEmailOtp(on.config, { email, code }, fetchForTests), email);
 }
 
 /**
@@ -280,8 +302,8 @@ export async function handleEmailConfirmGet(request: Request): Promise<Response>
 }
 
 export async function handleEmailConfirm(request: Request): Promise<Response> {
-  const config = await enabled();
-  if (!config) return redirect(request, "/signin?error=email_off");
+  const on = await enabled();
+  if (!on) return redirect(request, "/signin?error=email_off");
   if (!isSameOriginPost(request)) return redirect(request, "/signin?error=email_origin");
   // The link only works in the browser that asked for it; elsewhere, use the code.
   const email = pendingEmail(request);
@@ -289,7 +311,7 @@ export async function handleEmailConfirm(request: Request): Promise<Response> {
   const tokenHash = await formField(request, "token_hash");
   if (!tokenHash) return redirect(request, "/signin?error=email_code");
   if (!(await verifyAllowed(request, email))) return redirect(request, "/signin?error=email_rate");
-  return signIn(request, await verifyEmailTokenHash(config, tokenHash, fetchForTests), email);
+  return signIn(request, await verifyEmailTokenHash(on.config, tokenHash, fetchForTests), email);
 }
 
 function verifyAllowed(request: Request, email: string): Promise<boolean> {
