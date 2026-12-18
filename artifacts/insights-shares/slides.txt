@@ -1,0 +1,12 @@
+chromium 1440 slide 1 {"slideRightGap":4,"dialogRightGap":472,"prev":null,"next":null}
+chromium 1440 slide 2 {"slideRightGap":4,"dialogRightGap":472,"prev":null,"next":null}
+chromium 1440 slide 3 {"slideRightGap":16,"dialogRightGap":420,"prev":null,"next":null}
+chromium 390 slide 1 {"slideRightGap":16,"dialogRightGap":43,"prev":null,"next":null}
+chromium 390 slide 2 {"slideRightGap":16,"dialogRightGap":43,"prev":null,"next":null}
+chromium 390 slide 3 {"slideRightGap":16,"dialogRightGap":16,"prev":null,"next":null}
+webkit 1440 slide 1 {"slideRightGap":4,"dialogRightGap":472,"prev":null,"next":null}
+webkit 1440 slide 2 {"slideRightGap":4,"dialogRightGap":472,"prev":null,"next":null}
+webkit 1440 slide 3 {"slideRightGap":16,"dialogRightGap":420,"prev":null,"next":null}
+webkit 390 slide 1 {"slideRightGap":16,"dialogRightGap":43,"prev":null,"next":null}
+webkit 390 slide 2 {"slideRightGap":16,"dialogRightGap":43,"prev":null,"next":null}
+webkit 390 slide 3 {"slideRightGap":16,"dialogRightGap":16,"prev":null,"next":null}

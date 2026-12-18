@@ -1,6 +1,6 @@
 import type { RankedShare } from "./audience";
 import { engagementRate, typicalFromPosts } from "./engagement";
-import { nonFollowerReachPercent } from "./reach-follow-type";
+import { nonFollowerReachPercent, type ReachFollowType } from "./reach-follow-type";
 import { normalizeRateCard, type RateCard } from "./rate-card";
 import {
   EMPTY_KIT_DETAILS,
@@ -51,6 +51,11 @@ export type PublicKit = {
   details: KitDetails;
   /** Percent of reached accounts that don't follow (stored follow-type split), or null. */
   nonFollowerReachPercent: number | null;
+  /**
+   * Owner Insights only (`loadOwnerKit` sets it; public kits never do): Instagram's own 28-day
+   * follower / non-follower reach counts, for the Who saw card and the shares line.
+   */
+  reachFollowType?: ReachFollowType | null;
   /** The creator's stored rates, or null. Brands see only `publicRates(rate_card)`. */
   rate_card: RateCard | null;
 };

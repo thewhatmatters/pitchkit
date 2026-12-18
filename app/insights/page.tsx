@@ -3,6 +3,7 @@ import { engagementRate, typicalFromPosts } from "@/lib/engagement";
 import {
   PREVIEW_FULL_AUDIENCE,
   PREVIEW_FULL_NON_FOLLOWER_PERCENT,
+  previewFullReachFollowType,
   fullPreviewDaily,
   fullPreviewPosts,
 } from "@/lib/preview-full-insights";
@@ -232,6 +233,7 @@ export default async function InsightsPage({ searchParams }: InsightsProps) {
       nonFollowerReachPercent={
         low ? null : full ? PREVIEW_FULL_NON_FOLLOWER_PERCENT : sample ? (SAMPLE_EXTRAS.nonFollowerReachPercent ?? null) : ownerKit.nonFollowerReachPercent
       }
+      reachFollowType={low ? null : full || sample ? previewFullReachFollowType(now) : (ownerKit.reachFollowType ?? null)}
       rateCard={ownerKit.rate_card}
       sampleRates={sample ? (SAMPLE_EXTRAS.rates ?? null) : null}
       kitSample={sample}

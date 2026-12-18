@@ -16,6 +16,7 @@ import {
   TOP_COUNTRIES_TITLE,
   WHO_SAW_LINE,
   WHO_SAW_TITLE,
+  WHO_SAW_WINDOW,
   ageHalfLine,
   ageLargestLine,
   bestDayCaption,
@@ -31,6 +32,9 @@ import { formatCount } from "@/lib/engagement";
 import { compactCount } from "@/lib/kit-layout";
 import { cutCaption, largestAgeBand, postKindLabel, timesTypical, topPosts, type BriefingPost, type PostSort } from "@/lib/insights-briefing";
 import { publicObjectUrl } from "@/lib/r2";
+import type { ReachFollowType } from "@/lib/reach-follow-type";
+import { nonFollowerShare } from "@/lib/spread-line";
+import { Share2 } from "lucide-react";
 import type { ReachPoint } from "@/lib/reach-series";
 import { utcMonthDay } from "@/lib/date-format";
 
@@ -94,23 +98,39 @@ export function BestDayLine({
   return <p className="type-supporting text-muted [overflow-wrap:anywhere]">{line}</p>;
 }
 
-/** Row 6: the non-follower share. Left out without data. */
-export function WhoSawCard({ percent, reach }: { percent: number | null; reach: number | null }) {
-  if (percent == null) return null;
-  const pct = Math.round(percent);
-  const notFollowing = reach != null ? Math.round((reach * pct) / 100) : null;
+/**
+ * Row 6: Instagram's own 28-day split of accounts reached (`reach` by `follow_type`): the share that
+ * doesn't follow, and both counts as Instagram sends them. Nothing derived from other windows.
+ * Left out without data (under 100 followers Instagram sends none) or when the split is stale.
+ */
+export function WhoSawCard({ split }: { split: ReachFollowType | null }) {
+  if (!split) return null;
+  const pct = Math.round(nonFollowerShare(split));
   return (
-    <BriefCard title={WHO_SAW_TITLE}>
+    <BriefCard title={WHO_SAW_TITLE} end={<span className="type-supporting text-muted">{WHO_SAW_WINDOW}</span>}>
       <p className="type-display-2 font-normal text-fg [font-family:var(--font-serif)]">{pct}%</p>
       <p className="type-supporting text-muted">{WHO_SAW_LINE}</p>
       <Meter value={pct} tone="neutral" size="md" aria-hidden />
-      {notFollowing != null && reach != null ? (
-        <div className="flex flex-wrap justify-between gap-2 type-caption text-muted">
-          <span>{whoSawNotFollowing(compactCount(notFollowing))}</span>
-          <span>{whoSawFollowers(compactCount(reach - notFollowing))}</span>
-        </div>
-      ) : null}
+      <div className="flex flex-wrap justify-between gap-2 type-caption text-muted">
+        <span>{whoSawNotFollowing(compactCount(split.non_follower))}</span>
+        <span>{whoSawFollowers(compactCount(split.follower))}</span>
+      </div>
     </BriefCard>
+  );
+}
+
+/**
+ * The shares line under the sentence (spec "Spread line"): a decorative share badge and one
+ * paragraph. WMDS Badge `iconOnly` is the round icon badge (24px at `md`; the spec draws 36px).
+ */
+export function SpreadLine({ text, muted = false }: { text: string; muted?: boolean }) {
+  return (
+    <div data-spread-line="" className={`flex min-w-0 items-start gap-3 ${muted ? "opacity-60" : ""}`}>
+      <span aria-hidden className="flex h-[1.5em] shrink-0 items-center type-body lg:type-large">
+        <Badge iconOnly size="md" emphasis="outline" icon={<Share2 />} />
+      </span>
+      <p className="min-w-0 type-body text-fg text-pretty [overflow-wrap:anywhere] lg:type-large">{text}</p>
+    </div>
   );
 }
 

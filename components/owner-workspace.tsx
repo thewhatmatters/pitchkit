@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReachFollowType } from "@/lib/reach-follow-type";
 import { kitLocationLine } from "@/lib/places-label";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { EditProfileDialog, PastBrandsDialog, RatesDialog } from "@/components/kit/kit-dialogs";
@@ -76,6 +77,8 @@ type OwnerWorkspaceProps = {
   pastBrands?: readonly PastBrand[];
   details?: KitDetails;
   nonFollowerReachPercent?: number | null;
+  /** Instagram's own 28-day follower / non-follower reach counts (owner Insights only). */
+  reachFollowType?: ReachFollowType | null;
   rateCard?: RateCard | null;
   /** Demo preview only (`?sample=kit`): the Kit page's frame loads `/kit-preview?sample=kit`. */
   kitSample?: boolean;
@@ -404,7 +407,7 @@ export function OwnerWorkspace(props: OwnerWorkspaceProps) {
         gridReady={gridReady}
         retrieving={retrieving}
         plan={props.plan ?? null}
-        nonFollowerReachPercent={props.nonFollowerReachPercent ?? null}
+        reachFollowType={props.reachFollowType ?? null}
         offline={props.offline ?? false}
         now={now}
         refreshed={refreshed}

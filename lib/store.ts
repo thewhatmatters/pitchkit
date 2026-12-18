@@ -33,6 +33,7 @@ import { encryptTokenIfPossible } from "./token-crypto";
 import { pollInsights, resolveAccessToken, shouldPollInsights } from "./poll";
 import { hasHyperdrive as hasHyperdriveFlag, resolveHasHyperdrive } from "./hyperdrive";
 import { sqlOwnsUser } from "./sql-store";
+import { isReachFollowType } from "./reach-follow-type";
 
 export { hideFromKit, restoreToKit, HIDDEN_COOKIE, mergeHiddenOverlay } from "./hidden-kit";
 export type { HiddenOverlay, HideRestoreResult } from "./hidden-kit";
@@ -94,7 +95,13 @@ async function ownerFromSnapshot(
   if (!kit) {
     return null;
   }
-  return { ...kit, posts: media, audience: snapshot.audience ?? EMPTY_AUDIENCE };
+  return {
+    ...kit,
+    posts: media,
+    audience: snapshot.audience ?? EMPTY_AUDIENCE,
+    // Instagram's own 28-day counts (owner only); none without Insights.
+    reachFollowType: kit.hasInsights && isReachFollowType(snapshot.reach_follow_type) ? snapshot.reach_follow_type : null,
+  };
 }
 
 async function resolveDemoKitProfile(access: HiddenKitAccess = "page"): Promise<KitProfile> {

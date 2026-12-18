@@ -3,7 +3,9 @@
 import { useState, type ReactNode } from "react";
 import { InsightsLoading } from "@/components/insights-loading";
 import { ReachChart, type ReachChartCompare } from "@/components/reach-chart";
-import { AgeGenderCard, BestDayLine, PostsWork, TopCitiesCard, WhoSawCard } from "@/components/shell/insights-briefing";
+import { AgeGenderCard, BestDayLine, PostsWork, SpreadLine, TopCitiesCard, WhoSawCard } from "@/components/shell/insights-briefing";
+import { freshReachFollowType, spreadLine } from "@/lib/spread-line";
+import type { ReachFollowType } from "@/lib/reach-follow-type";
 import { resolveOwnerAudience } from "@/lib/audience";
 import { percentChange, postsInWindow, signedPercent, signedPoints, windowStats } from "@/lib/insights-briefing";
 import { insightsSentence } from "@/lib/insights-sentence";
@@ -244,7 +246,8 @@ export function InsightsView(props: {
   gridReady: boolean;
   retrieving: boolean;
   plan: string | null;
-  nonFollowerReachPercent?: number | null;
+  /** Instagram's own 28-day follower / non-follower reach counts (Who saw card, shares line). */
+  reachFollowType?: ReachFollowType | null;
   offline?: boolean;
   now: Date;
   /** "N min ago" / day of the latest refresh, for the meta row. */
@@ -305,6 +308,10 @@ export function InsightsView(props: {
   const pendingDays = shownMetric === "reach" ? today.reachPendingDays : today.followersPendingDays;
   const coverage = chartCoverage(chart.series, pendingDays, today.day);
   const mixes = resolveOwnerAudience(props.audience);
+  // Instagram's 28-day split, only while it still covers the last 28 days (a failed poll keeps the old one).
+  const followType = freshReachFollowType(props.reachFollowType ?? null, now);
+  // The shares line: the last post's shares, then the 28-day non-follower share; two facts, or none.
+  const spread = spreadLine({ posts: props.posts, reachFollowType: followType, now });
   const muted = props.offline ? "opacity-60" : "";
 
   if (!props.gridReady) return <InsightsLoading />;
@@ -346,6 +353,7 @@ export function InsightsView(props: {
           </div>
         ) : null}
       </div>
+      {spread ? <SpreadLine text={spread} muted={props.offline || props.retrieving} /> : null}
       </div>
       <div className={muted}>
         <NumbersRow
@@ -396,7 +404,7 @@ export function InsightsView(props: {
         {shownMetric === "reach" ? <BestDayLine series={chart.series} posts={props.posts} typicalReach={props.typicalReach} /> : null}
       </div>
       <div className={`flex min-w-0 flex-col gap-8 max-lg:gap-6 min-[1280px]:flex-row ${muted}`}>
-        <WhoSawCard percent={props.nonFollowerReachPercent ?? null} reach={history.summaries["30d"].reach} />
+        <WhoSawCard split={followType} />
         <TopCitiesCard city={mixes.city} country={mixes.country} under100={under100} />
         <AgeGenderCard age={mixes.age} gender={mixes.gender} under100={under100} />
       </div>

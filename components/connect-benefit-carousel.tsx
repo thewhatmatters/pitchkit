@@ -12,9 +12,10 @@ import {
 } from "@/lib/copy";
 
 /**
- * Desktop slide: 248px tall, the copy column 176px beside the art, the art bleeding off the slide's right
- * and bottom edges below its last row (nothing sliced). Phone slide: copy on top, then the art card,
- * flush right with rounded left corners, ending inside the slide with its own bottom padding and 16px
+ * Desktop slide: 248px tall, the copy column 176px beside the art; slides 1 and 2 bleed their card off the
+ * slide's right and bottom edges below its last row (nothing sliced); slide 3's pitch rows end 16px inside
+ * the slide's right edge, fully rounded. Phone slide: copy on top, then the art card, 16px inside the
+ * slide on both sides with rounded corners, ending inside the slide with its own bottom padding and 16px
  * of slide below it, so no row or tile is ever cut; the slide is as tall as its tallest sibling and the
  * card sits on its bottom padding (`mt-auto`).
  */
@@ -28,9 +29,14 @@ const SLIDE_TITLE_CLASS = "text-base font-semibold leading-normal text-fg";
 const SLIDE_TITLE_DESKTOP_CLASS = "text-lg font-semibold leading-tight text-fg";
 const SLIDE_BODY_CLASS = "text-[13px] leading-[1.4] text-muted";
 const SLIDE_BODY_DESKTOP_CLASS = "text-sm leading-[1.45] text-muted";
-/** Phone art: 16px in from the slide's left, flush with its right edge. Desktop: from 222px, 34px down. */
-const ART_CLASS = "ml-4";
+/** Phone art: 16px in from both edges of the slide. Desktop: from 222px, 34px down. */
+const ART_CLASS = "mx-4";
 const ART_DESKTOP_CLASS = "absolute left-[222px] top-[34px] w-[278px]";
+/**
+ * Slide 3 at desktop: the pitch rows end 16px inside the 504px slide (212 + 276 = 488), 12px after the copy
+ * column, so each row's offer still fits on one line.
+ */
+const PITCH_ART_DESKTOP_CLASS = "absolute left-[212px] top-[34px] w-[276px]";
 const ART_SHADOW = "shadow-[0_10px_30px_rgba(27,27,27,0.12)]";
 /** Phones show the first two rates and the first two pitches: the rows that fit above the card's bottom padding. */
 const PHONE_ROWS = 2;
@@ -57,7 +63,7 @@ function LiveNumbersArt({ desktop }: { desktop: boolean }) {
   return (
     <>
       <div
-        className={`${desktop ? `${ART_DESKTOP_CLASS} h-[240px] gap-3 rounded-tl-[14px] p-4` : `${ART_CLASS} gap-2.5 rounded-l-xl p-3`} flex flex-col bg-surface ${ART_SHADOW}`}
+        className={`${desktop ? `${ART_DESKTOP_CLASS} h-[240px] gap-3 rounded-tl-[14px] p-4` : `${ART_CLASS} gap-2.5 rounded-xl p-3`} flex flex-col bg-surface ${ART_SHADOW}`}
       >
         <div className="flex items-center gap-2.5">
           <Avatar name={art.creator.name} size="sm" />
@@ -106,7 +112,7 @@ function RatesArt({ desktop }: { desktop: boolean }) {
   const rates = desktop ? art.rates : art.rates.slice(0, PHONE_ROWS);
   return (
     <div
-      className={`${desktop ? `${ART_DESKTOP_CLASS} h-[240px] rounded-tl-[14px] p-4` : `${ART_CLASS} rounded-l-xl p-3`} flex flex-col gap-1 bg-surface ${ART_SHADOW}`}
+      className={`${desktop ? `${ART_DESKTOP_CLASS} h-[240px] rounded-tl-[14px] p-4` : `${ART_CLASS} rounded-xl p-3`} flex flex-col gap-1 bg-surface ${ART_SHADOW}`}
     >
       <span className="pb-1 text-sm font-semibold text-fg">{art.ratesTitle}</span>
       {rates.map((rate) => (
@@ -123,9 +129,9 @@ function RatesArt({ desktop }: { desktop: boolean }) {
 function PitchLinksArt({ desktop }: { desktop: boolean }) {
   const pitches = desktop ? CONNECT_SLIDE_ART.pitches : CONNECT_SLIDE_ART.pitches.slice(0, PHONE_ROWS);
   return (
-    <div className={`${desktop ? ART_DESKTOP_CLASS : ART_CLASS} flex flex-col gap-2.5`}>
+    <div className={`${desktop ? PITCH_ART_DESKTOP_CLASS : ART_CLASS} flex flex-col gap-2.5`}>
       {pitches.map((pitch) => (
-        <div key={pitch.brand} className="flex items-center gap-3 rounded-l-xl bg-surface p-3 shadow-[0_6px_20px_rgba(27,27,27,0.08)]">
+        <div key={pitch.brand} className="flex items-center gap-2.5 rounded-xl bg-surface p-3 shadow-[0_6px_20px_rgba(27,27,27,0.08)]">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-fill text-fg">
             <Link2 className="size-4" strokeWidth={2} />
           </span>
@@ -133,7 +139,7 @@ function PitchLinksArt({ desktop }: { desktop: boolean }) {
             <span className="text-[13px] font-semibold text-fg">{pitch.brand}</span>
             <span className="text-xs text-muted">{pitch.offer}</span>
           </span>
-          <span className="pr-1 text-xs text-muted">{pitch.status}</span>
+          <span className="shrink-0 whitespace-nowrap text-xs text-muted">{pitch.status}</span>
         </div>
       ))}
     </div>

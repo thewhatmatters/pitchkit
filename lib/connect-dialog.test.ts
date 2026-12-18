@@ -392,6 +392,16 @@ describe("Connect dialog slides end cleanly (round 2, 2026-12-18)", () => {
   });
 });
 
+describe("Connect dialog slide art ends 16px inside the slide (2026-12-18, round 3)", () => {
+  it("phones: every card 16px in from both edges, fully rounded; desktop slide 3: the pitch rows end 16px inside", () => {
+    const carousel = readFileSync(join(process.cwd(), "components/connect-benefit-carousel.tsx"), "utf8");
+    assert.match(carousel, /const ART_CLASS = "mx-4";/);
+    assert.doesNotMatch(carousel, /rounded-l-xl/, "no card flush with the slide's right edge");
+    // 212 + 276 = 488 of the 504px desktop slide.
+    assert.match(carousel, /const PITCH_ART_DESKTOP_CLASS = "absolute left-\[212px\] top-\[34px\] w-\[276px\]";/);
+  });
+});
+
 describe("Connect dialog sample art: no real-person photo (2026-12-13)", () => {
   it("the sample creator is a letter avatar and the photo file is gone", async () => {
     const copy = await import("./copy");

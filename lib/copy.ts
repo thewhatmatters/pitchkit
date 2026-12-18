@@ -1167,6 +1167,13 @@ export const WHO_SAW_TITLE = "Who saw your content";
 export const WHO_SAW_LINE = "don’t follow you yet. That’s the reach brands pay extra for.";
 export const whoSawNotFollowing = (n: string) => `Not following · ${n}`;
 export const whoSawFollowers = (n: string) => `Followers · ${n}`;
+/** The Who saw card's window: Instagram's follow-type split covers the last 28 days (lib/reach-follow-type.ts). */
+export const WHO_SAW_WINDOW = "Last 28 days";
+/** The shares line (spec "Spread line", final wording 2026-12-17): two facts, never cause and effect. */
+export const spreadShares = (shares: number, formatted: string) =>
+  shares === 1 ? "Your last post was shared once." : `Your last post was shared ${formatted} times.`;
+/** "In the last 28 days, 3 of every 4 people your posts reached don’t follow you." */
+export const spreadNonFollowers = (phrase: string) => `In the last 28 days, ${phrase}.`;
 export const TOP_CITIES_TITLE = "Top cities";
 export const ALL_CITIES = "All cities";
 export const AGE_GENDER_TITLE = "Age and gender";

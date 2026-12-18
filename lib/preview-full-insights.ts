@@ -1,3 +1,4 @@
+import type { ReachFollowType } from "./reach-follow-type";
 import { snapshotToday } from "./week-rows";
 import type { KitAudience } from "./kit";
 import { SAMPLE_AUDIENCE } from "./kit-sample";
@@ -33,6 +34,17 @@ export const PREVIEW_FULL_AUDIENCE: KitAudience = {
 };
 
 export const PREVIEW_FULL_NON_FOLLOWER_PERCENT = 71;
+
+/**
+ * The full demo's follow-type split, shaped like Instagram's (`reach` by `follow_type` over the 28
+ * days that end yesterday UTC; lib/graph.ts fetchReachFollowType): 43,600 not following, 17,800
+ * followers (71%). Display only.
+ */
+export function previewFullReachFollowType(now: Date): ReachFollowType {
+  const until = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - DAY_MS;
+  const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+  return { follower: 17_800, non_follower: 43_600, since: day(until - 27 * DAY_MS), until: day(until) };
+}
 
 /** Instagram's day (snapshotToday), so "today" in the demo matches the chart's today at every hour. */
 function dayStart(now: Date): number {
